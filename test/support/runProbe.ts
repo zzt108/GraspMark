@@ -10,17 +10,22 @@ import {
 	mkdtempSync,
 	openSync,
 	readFileSync,
+	renameSync,
 	rmSync,
 	writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
-import type { RoundTripInputs } from '../probe/observations';
+import {
+	PAGE_HTML_FILE,
+	ROUND_TRIPS_FILE,
+	type RoundTripInputs,
+} from '../probe/observations.ts';
 import { collectEditorTexts } from './editorTexts.ts';
 import { OBSERVATIONS_PATH, OUT, ROOT } from './paths.ts';
-import { isRecording, readEditorTexts, writeNewEditorTexts } from './records.ts';
-import { contentBeforeWriteBack, openedFiles, sampleBytes } from './samples.ts';
+import { type EditorTexts, writeCurrentEditorTexts } from './records.ts';
+import { contentBeforeWriteBack, openedFiles, sampleBytes, sampleNames } from './samples.ts';
 
 const VSCODE_VERSION = '1.151.1';
 const RUN_LIMIT_MS = 180000;
@@ -89,20 +94,36 @@ function startVsCode(
 }
 
 /** What the probe posts to the host code for each sample: the editor's text from the browser half. */
-function roundTripInputs(): RoundTripInputs {
+function roundTripInputs(editorTexts: EditorTexts): RoundTripInputs {
 	return Object.fromEntries(
-		Object.entries(readEditorTexts()).map(([name, postedText]) => [
+		Object.entries(editorTexts).map(([name, postedText]) => [
 			name,
 			{ contentBefore: contentBeforeWriteBack(name), postedText },
 		]),
 	);
 }
 
+/**
+ * The browser half inside the running VS Code: takes the real page from the probe, sends every sample
+ * through it and gives the texts back to the probe.
+ */
+async function supplyRoundTrips(work: string, hasEnded: () => boolean): Promise<void> {
+	const htmlFile = join(work, PAGE_HTML_FILE);
+	while (!existsSync(htmlFile)) {
+		// Then the reason is in the result of VS Code or of the probe.
+		if (hasEnded()) return;
+		await new Promise((resolve) => setTimeout(resolve, 50));
+	}
+	const texts = await collectEditorTexts(readFileSync(htmlFile, 'utf8'));
+	writeCurrentEditorTexts(texts);
+	const inputsFile = join(work, ROUND_TRIPS_FILE);
+	// Under its final name the probe never sees it half written.
+	writeFileSync(`${inputsFile}.part`, JSON.stringify(roundTripInputs(texts)));
+	renameSync(`${inputsFile}.part`, inputsFile);
+}
+
 export default async function runProbe(): Promise<void> {
 	build();
-	if (isRecording) {
-		writeNewEditorTexts(await collectEditorTexts());
-	}
 	const executable = await downloadAndUnzipVSCode({
 		version: VSCODE_VERSION,
 		cachePath: join(ROOT, '.vscode-test'),
@@ -114,7 +135,10 @@ export default async function runProbe(): Promise<void> {
 		for (const [name, { sample, lineEndings }] of Object.entries(openedFiles)) {
 			writeFileSync(join(work, 'opened', name), sampleBytes(sample, lineEndings));
 		}
-		writeFileSync(join(work, 'round-trips.json'), JSON.stringify(roundTripInputs()));
+		mkdirSync(join(work, 'samples'));
+		for (const name of sampleNames()) {
+			writeFileSync(join(work, 'samples', `${name}.md`), sampleBytes(name, 'LF'));
+		}
 		const env: NodeJS.ProcessEnv = {
 			...process.env,
 			GRASPMARK_OBSERVATIONS: OBSERVATIONS_PATH,
@@ -122,7 +146,7 @@ export default async function runProbe(): Promise<void> {
 		};
 		// Set when the tests are started from another Electron app.
 		delete env.ELECTRON_RUN_AS_NODE;
-		await startVsCode(
+		const vsCode = startVsCode(
 			executable,
 			[
 				work,
@@ -142,6 +166,15 @@ export default async function runProbe(): Promise<void> {
 			env,
 			join(temporary, 'vscode-output.txt'),
 		);
+		let ended = false;
+		const markEnded = () => {
+			ended = true;
+		};
+		vsCode.then(markEnded, markEnded);
+		// Without its texts the probe gives up by itself, so VS Code always ends before the clean-up.
+		const [run, supply] = await Promise.allSettled([vsCode, supplyRoundTrips(work, () => ended)]);
+		if (supply.status === 'rejected') throw supply.reason;
+		if (run.status === 'rejected') throw run.reason;
 		if (!existsSync(OBSERVATIONS_PATH)) {
 			throw new Error('The probe wrote no observations.');
 		}

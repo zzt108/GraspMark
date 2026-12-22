@@ -2,7 +2,7 @@ import { AstBuilder, GherkinClassicTokenMatcher, Parser } from '@cucumber/gherki
 import { IdGenerator } from '@cucumber/messages';
 import { describe, expect, it } from 'vitest';
 import { loadFeatures } from '../catalog/repoFiles';
-import { readEditorTexts } from './records';
+import { readRecordedEditorTexts } from './records';
 import { sampleNames } from './samples';
 
 /** The first cell of every example row in `RoundTrip.feature`, over all rules. */
@@ -26,6 +26,6 @@ describe('the samples in test/samples/roundtrip', () => {
 	});
 
 	it('each have a recorded text of the editor', () => {
-		expect(Object.keys(readEditorTexts()).sort()).toEqual(sampleNames());
+		expect(Object.keys(readRecordedEditorTexts()).sort()).toEqual(sampleNames());
 	});
 });

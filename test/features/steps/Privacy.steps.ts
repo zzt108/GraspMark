@@ -59,7 +59,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		When('the user does {string} in the formatted view', async (_ctx, name: LoggedAction) => {
 			action = name;
 			hostLines = observed.logLines[action];
-			page = await openEditorPage();
+			page = await openEditorPage(readObservations().pageHtml);
 			pageLines = await pageLinesOf(page, documentText, action);
 			expect(await page.editorText()).toContain(documentText);
 		});

@@ -7,5 +7,5 @@ export const OBSERVATIONS_PATH = join(OUT, 'observations.json');
 export const SAMPLES_FOLDER = join(ROOT, 'test', 'samples', 'roundtrip');
 export const KNOWN_FAILURES_PATH = join(ROOT, 'test', 'records', 'known-failures.json');
 export const EDITOR_TEXT_PATH = join(ROOT, 'test', 'records', 'editor-text.json');
-/** The editor's texts of a recording run, until the run has ended without errors. */
-export const NEW_EDITOR_TEXT_PATH = join(OUT, 'new-editor-text.json');
+/** The editor's texts of this run; a recording run without errors makes them the record. */
+export const CURRENT_EDITOR_TEXT_PATH = join(OUT, 'current-editor-text.json');

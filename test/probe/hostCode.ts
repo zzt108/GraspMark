@@ -4,7 +4,14 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { MarkdownEditorProvider } from '../../src/markdownEditor';
 import { logLines } from './logCapture';
-import { ChangedOutside, CONTROL_LINE, EditedThroughHost, LoggedActions } from './observations';
+import {
+	ChangedOutside,
+	CONTROL_LINE,
+	EditedThroughHost,
+	LoggedActions,
+	PAGE_ORIGIN,
+	PostedTogether,
+} from './observations';
 import { waitUntil } from './wait';
 
 /** Short enough that all edits can run into it within `RUN_LIMIT_MS` of `runProbe.ts`. */
@@ -15,6 +22,7 @@ const OUTSIDE_CHANGE_LIMIT_MS = 1000;
 const EXTENSION_URI = vscode.Uri.file(path.resolve(__dirname, '../../../../..'));
 
 interface StandInPage {
+	html: string;
 	/** The texts sent to the page with `documentChanged` messages, in order. */
 	receivedTexts: string[];
 	post(message: { type: string; text?: string }): void;
@@ -33,7 +41,7 @@ async function openStandInPage(document: vscode.TextDocument): Promise<StandInPa
 		webview: {
 			options: {},
 			html: '',
-			asWebviewUri: (uri: vscode.Uri) => uri,
+			asWebviewUri: (uri: vscode.Uri) => vscode.Uri.parse(PAGE_ORIGIN + uri.path),
 			onDidReceiveMessage: messages.event,
 			postMessage: async (message: { type: string; text: string }) => {
 				if (message.type === 'documentChanged') {
@@ -48,6 +56,7 @@ async function openStandInPage(document: vscode.TextDocument): Promise<StandInPa
 	await new MarkdownEditorProvider(context).resolveCustomTextEditor(document, panel, token);
 	messages.fire({ type: 'initialized' });
 	return {
+		html: panel.webview.html,
 		receivedTexts,
 		post: (message) => messages.fire(message),
 		// Ends the host's save listener, which would react to every later save.
@@ -58,6 +67,36 @@ async function openStandInPage(document: vscode.TextDocument): Promise<StandInPa
 async function save(document: vscode.TextDocument): Promise<void> {
 	if (!(await document.save())) {
 		throw new Error('A document could not be saved.');
+	}
+}
+
+/** Opens a file with a stand-in page; returns the page's HTML and the texts sent to it. */
+export async function openThroughHost(file: string): Promise<{ html: string; texts: string[] }> {
+	const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+	const page = await openStandInPage(document);
+	page.dispose();
+	return { html: page.html, texts: page.receivedTexts };
+}
+
+/** Posts several texts without a pause. */
+export async function postTogether(
+	file: string,
+	contentBefore: string,
+	postedTexts: string[],
+): Promise<PostedTogether> {
+	fs.writeFileSync(file, contentBefore);
+	const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+	const page = await openStandInPage(document);
+	try {
+		for (const text of postedTexts) {
+			page.post({ type: 'webviewChanged', text });
+		}
+		const last = postedTexts[postedTexts.length - 1];
+		await waitUntil(() => document.getText().trimEnd() === last, CHANGE_LIMIT_MS);
+		return { contentBefore, postedTexts, documentText: document.getText() };
+	} finally {
+		page.dispose();
+		await save(document);
 	}
 }
 
@@ -83,6 +122,8 @@ export async function editThroughHost(
 			await save(document);
 		}
 		return {
+			contentBefore,
+			postedText,
 			documentChanged,
 			documentText,
 			textsSentToPage: page.receivedTexts,
@@ -114,15 +155,19 @@ export async function changeOutside(
 			() => page.receivedTexts.length > textsWhenOpened.length,
 			OUTSIDE_CHANGE_LIMIT_MS,
 		);
+		const textsAfterChange = page.receivedTexts.slice(textsWhenOpened.length);
+		const documentText = document.getText();
+		const textsBeforeSave = page.receivedTexts.length;
+		await save(document);
+		await waitUntil(() => page.receivedTexts.length > textsBeforeSave, TEXT_AFTER_SAVE_LIMIT_MS);
 		return {
 			textsWhenOpened,
-			documentText: document.getText(),
-			textsAfterChange: page.receivedTexts.slice(textsWhenOpened.length),
+			documentText,
+			textsAfterChange,
+			textsAfterSave: page.receivedTexts.slice(textsBeforeSave),
 		};
 	} finally {
 		page.dispose();
-		// Leaves no changed document behind when VS Code ends.
-		await save(document);
 	}
 }
 

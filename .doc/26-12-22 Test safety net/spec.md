@@ -35,6 +35,7 @@ The tests are a separate npm package in `test/`, next to the samples that are al
 | `test/support/knownFailures.ts`, `knownFailures.test.ts` | New: the comparison with today's failures, with plain unit tests |
 | `test/support/knownFailureReporter.ts`, `records.ts`, `test/scripts/record-known-failures.mjs` | New: the end of a run (count, recording), reading and writing the records |
 | `test/support/samples.ts`, `samples.test.ts` | New: the samples as bytes and as text; unit tests that every sample is an example and has a record |
+| `test/support/editorTexts.check.ts` | New: the editor's texts against `editor-text.json` |
 | `test/support/allScenarios.ts`, `editorTexts.ts`, `observed.ts`, `paths.ts` | New: small helpers of the steps and of `runProbe.ts` |
 | `test/records/known-failures.json` | New: today's wrong result per rule and example |
 | `test/records/editor-text.json` | New: what the editor gives back for each sample |
@@ -52,18 +53,19 @@ New samples: `bom`, `no-final-newline`, `table-pipe-in-code`, `table-br`, `code-
 ### Two halves, one judge
 
 - **Judge:** Vitest, running on Node, with the Gherkin steps. Only the steps decide what is right or wrong.
-- **Browser half:** the steps drive Chromium with the `playwright` library. `editorPage.ts` loads the committed `ckeditor.js`, creates the editor as the extension does, and only then adds the unchanged `markdownEditorInitScript.js`. A stand-in for `acquireVsCodeApi()` offers `postMessage`, `getState` and `setState` and keeps the posted messages.
-- **VS Code half:** before the `rules` project starts, `runProbe.ts` deletes the old observations and the old compiled probe, builds the extension, compiles the probe with the project's own TypeScript, and starts a downloaded VS Code 1.151.1 once with `@vscode/test-electron`. The probe performs actions, writes what it saw to a JSON file and judges nothing.
+- **Browser half:** the steps drive Chromium with the `playwright` library. `editorPage.ts` loads the page as the extension builds it: the probe hands over the real HTML with its policy, and the script addresses lead to the files of the repository. A page whose policy blocks its own scripts, styles or fonts is an error. A stand-in for `acquireVsCodeApi()` offers `postMessage`, `getState` and `setState` and keeps the posted messages.
+- **VS Code half:** before the `rules` project starts, `runProbe.ts` deletes the old observations and the old compiled probe, builds the extension, compiles the probe with the project's own TypeScript, and starts a downloaded VS Code 1.151.1 once with `@vscode/test-electron`. The probe performs actions, writes what it saw to a JSON file and judges nothing. While it runs, `runProbe.ts` takes the page's HTML from it, sends every sample through the browser half and gives the texts back.
 - **Same input as in the product:** the browser half gives the page the text as the host does: without byte order mark, line ends as `\n`.
 - **Compiling the probe:** `test/probe/tsconfig.json` has its own `rootDir` (repository root), `outDir`, `types` and `skipLibCheck`. The installed `@types/vscode` 1.63.1 does not know open tabs (`tabGroups`), so the probe declares the few members it uses.
 
 ```ts
 // test/browser/editorPage.ts
-openEditorPage(): Promise<EditorPage>;
+openEditorPage(html: string): Promise<EditorPage>;
 interface EditorPage {
   receive(text: string): Promise<void>;      // the host's documentChanged message
   editorText(): Promise<string>;
   type(keys: string): Promise<void>;         // real keyboard
+  placeCursor(characters: number): Promise<void>;
   postedMessages(): Promise<PostedMessage[]>;
   logLines(): Promise<string[]>;             // full values of all arguments
 }
@@ -81,9 +83,12 @@ expectOrKnownFailure(ruleId: string, example: string, actual: string, wanted: st
 
 ### The round trip
 
-1. Browser half: the sample goes in, the editor's text comes out. It must equal the entry in `editor-text.json`.
-2. VS Code half: that recorded text goes in as `webviewChanged`, the document is saved, the bytes of the file come out.
-3. The steps compare the bytes with the sample.
+1. VS Code half: the host opens the sample. The text it sends to the page must be the sample's text.
+2. Browser half: that text goes in, the editor's text comes out. After a keystroke the page must post exactly what the editor holds.
+3. VS Code half: the editor's text of this run goes in as `webviewChanged`, the document is saved, the bytes of the file come out.
+4. The steps compare the bytes with the sample.
+
+`editor-text.json` is not part of this way. A separate check compares it with the editor's texts of the run, so a changed editor is noticed, and the rules still say what became better or worse in the files.
 
 The probe's file starts with a placeholder text that no sample contains, using the sample's byte order mark and line endings. It always has at least one line break of that kind; without one, VS Code would choose CRLF on Windows. If nothing is written, the placeholder stays and the check fails.
 
@@ -97,7 +102,7 @@ The probe's file starts with a placeholder text that no sample contains, using t
 | another wrong result | yes | red: changed failure |
 | as wanted | yes | red: repaired, remove the entry |
 
-`npm run known-failures:record` works in this order: the browser half writes `editor-text.json`, then VS Code starts and works from that new file, then `known-failures.json` is written once, in one place. A harness error (time limit, exception, missing observation, placeholder still there) is never recorded: the command fails and leaves both files as they were. It is run on purpose only, and the difference is reviewed in `git diff` like code. A normal run never writes them. The end of the run prints the number of known failures.
+`npm run known-failures:record` works in this order: a run like any other collects the results without judging them, then both record files are written once, in one place. A harness error (time limit, exception, missing observation, placeholder still there) is never recorded: the command fails and leaves both files as they were. It is run on purpose only, and the difference is reviewed in `git diff` like code. A normal run never writes them. The end of the run prints the number of known failures.
 
 For the log rule, the recorded result is the sorted set, without repeats, of the fixed beginnings of the log messages that contain the text (for example `updateWebview`). Both halves search the full values of all log arguments, not a shortened preview.
 
@@ -118,7 +123,7 @@ For the log rule, the recorded result is the sorted set, without repeats, of the
 | Waiting for a fixed time makes tests flaky | Wait for events with a limit. Only two cases need real waiting: "nothing arrives within one second", and the settle time before an opened document is closed |
 | The user's own VS Code is open | The test copy is a separate download with its own temporary user data folder |
 | `ELECTRON_RUN_AS_NODE` is set when started from another Electron app | Removed from the environment of the test copy |
-| The page's start code is repeated in `editorPage.ts` (it is inline HTML in `src/markdownEditor.ts:176-186`) | Accepted; `View.Opens` checks the real page |
+| The page's start code is inline HTML in `src/markdownEditor.ts:176-186` and could be repeated wrongly in the tests | Solved: the browser half loads the HTML that the extension builds |
 | A clean checkout has no browser and no test packages | `CLAUDE.md` names the setup: `npm ci` in the root and in `test/`, then `npx playwright install chromium` |
 | Newer type packages in `test/node_modules` may not compile with TypeScript 4.5.4 | The probe's `types` and `skipLibCheck` keep them out; tried in the first trial |
 | Chromium differs from the one inside VS Code | Accepted; exact versions are pinned |
@@ -147,9 +152,7 @@ The descriptions say what is wanted, not what happens today. Where the original 
 
 ### Rule: RoundTrip.MeaningKept
 
-Everything the user did not touch keeps its content and meaning when the formatted view writes a document back.
-
-Checked by exact bytes: the sample must come back as it was.
+Everything the user did not touch keeps its content and meaning when the formatted view writes a document back. Checked by exact bytes.
 
 | Sample | Today |
 | --- | --- |
@@ -211,6 +214,8 @@ Every edit made in the formatted view reaches the document.
 | `alpha` with final newline, just opened | type `x` | `x` arrives with this keystroke | passes |
 | `alpha` with final newline; after a save the view receives the same text again | type `x` | `x` arrives with this keystroke | passes |
 | `alpha` without final newline; after a save the view receives the same text again | type `x` | `x` arrives with this keystroke | fails: it arrives only with the next keystroke |
+| `x` was typed after `al` of `alpha`, and the saved text has arrived | type `y` | `alxypha`: typing goes on at the cursor | passes |
+| the page posts two texts directly after each other, as for the last `*` of `**b**` | none | the document holds the last text | fails: the second text is lost |
 
 The browser half checks that the page posts the text with `x`. The VS Code half checks that a posted text with `x` ends up in the document.
 
@@ -238,6 +243,7 @@ A change made to the document outside the formatted view appears in the formatte
 | Change | Expected | Today |
 | --- | --- | --- |
 | a line is added to the open document, without saving | the page receives the new text within one second | fails: it is sent only after a save |
+| the page receives a changed text, longer or shorter | the page shows it | passes |
 
 ### Rule: Privacy.NoDocumentTextInLogs
 
@@ -256,6 +262,7 @@ Each example first requires that a known harmless log line was captured, so an e
 - Typing after an outside change keeps both texts; an edit changes only its own block; backups: Milestone 1.
 - The reopened view that overwrites newer text (backlog, Issues): needs a VS Code restart; Milestone 0b or 1, still open.
 - Saving another file refreshes this view: Milestone 1.
+- The page inside the real VS Code shows the text and accepts an edit; scrolling writes no document text to a log; undo right after opening; the commands that switch the views: Milestone 0b.
 
 ### Checks of the safety net itself
 
@@ -304,12 +311,14 @@ stop
 @startuml
 participant "Steps\n(Vitest)" as Steps
 participant "Editor page\n(Chromium)" as Page
-database "editor-text.json" as Record
 participant "Probe\n(in VS Code)" as Probe
 participant "Original host code" as Host
 
 == Before the rules ==
-Probe -> Record : read the editor's text
+Probe -> Host : open the sample
+Host --> Probe : page HTML, text for the page
+Probe -> Page : HTML, through runProbe.ts
+Page --> Probe : editor's text of each sample
 Probe -> Host : webviewChanged
 Host -> Host : Prettier, line endings, applyEdit
 Probe -> Probe : save, read the bytes
@@ -318,7 +327,8 @@ Probe --> Steps : observations (JSON)
 == In the rule ==
 Steps -> Page : sample
 Page --> Steps : editor's text
-Steps -> Record : must be equal
+Page --> Steps : posted text
+Steps -> Steps : host's text, editor's text\nand posted text must fit together
 Steps -> Steps : bytes from the probe\nagainst the sample
 @enduml
 ```

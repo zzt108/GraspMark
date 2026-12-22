@@ -17,7 +17,7 @@ export default defineConfig({
 				// The product rules; VS Code is started once before them.
 				test: {
 					name: 'rules',
-					include: ['features/steps/**/*.steps.ts'],
+					include: ['features/steps/**/*.steps.ts', 'support/**/*.check.ts'],
 					exclude: [...configDefaults.exclude, META_STEPS],
 					globalSetup: './support/runProbe.ts',
 				},

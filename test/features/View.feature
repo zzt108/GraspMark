@@ -17,3 +17,14 @@ Feature: View
       Given a document with the line "first", open in the formatted view
       When the line "added outside" is added to the document without saving
       Then the page receives the new text within one second
+
+    # Quoted texts are paragraphs, separated by commas. The cursor is at the end before the change.
+    Scenario Outline: The page shows a changed text
+      Given the formatted view shows the paragraphs "<before>"
+      When it receives the changed paragraphs "<after>"
+      Then it shows the paragraphs "<after>"
+
+      Examples:
+        | before          | after           |
+        | one, two        | one, new, two   |
+        | one, two, three | one             |

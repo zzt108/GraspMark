@@ -1,14 +1,26 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { changeOutside, editThroughHost, logActions } from './hostCode';
+import {
+	changeOutside,
+	editThroughHost,
+	logActions,
+	openThroughHost,
+	postTogether,
+} from './hostCode';
 import { captureConsole, logLines } from './logCapture';
 import {
 	Observations,
 	OBSERVATIONS_PATH_VARIABLE,
+	PAGE_HTML_FILE,
+	ROUND_TRIPS_FILE,
 	RoundTripInputs,
 	WORK_FOLDER_VARIABLE,
 } from './observations';
 import { openAndClose } from './realWindow';
+import { waitUntil } from './wait';
+
+/** `runProbe.ts` sends every sample through the browser in this time. */
+const ROUND_TRIPS_LIMIT_MS = 60000;
 
 function requiredVariable(name: string): string {
 	const value = process.env[name];
@@ -18,7 +30,23 @@ function requiredVariable(name: string): string {
 	return value;
 }
 
+/** Under its final name the file is never seen half written. */
+function writeWhole(file: string, text: string): void {
+	fs.writeFileSync(`${file}.part`, text);
+	fs.renameSync(`${file}.part`, file);
+}
+
 async function act(workFolder: string, observations: Observations): Promise<void> {
+	const samplesFolder = path.join(workFolder, 'samples');
+	for (const file of fs.readdirSync(samplesFolder)) {
+		const { html, texts } = await openThroughHost(path.join(samplesFolder, file));
+		if (observations.pageHtml === '') {
+			observations.pageHtml = html;
+			writeWhole(path.join(workFolder, PAGE_HTML_FILE), html);
+		}
+		observations.textsWhenOpened[path.basename(file, '.md')] = texts;
+	}
+
 	const openedFolder = path.join(workFolder, 'opened');
 	for (const name of fs.readdirSync(openedFolder)) {
 		observations.openedAndClosed[name] = await openAndClose(path.join(openedFolder, name));
@@ -41,9 +69,11 @@ async function act(workFolder: string, observations: Observations): Promise<void
 
 	const roundTripFolder = path.join(workFolder, 'round-trips');
 	fs.mkdirSync(roundTripFolder);
-	const inputs = JSON.parse(
-		fs.readFileSync(path.join(workFolder, 'round-trips.json'), 'utf8'),
-	) as RoundTripInputs;
+	const inputsFile = path.join(workFolder, ROUND_TRIPS_FILE);
+	if (!(await waitUntil(() => fs.existsSync(inputsFile), ROUND_TRIPS_LIMIT_MS))) {
+		throw new Error("The editor's texts did not arrive in time.");
+	}
+	const inputs = JSON.parse(fs.readFileSync(inputsFile, 'utf8')) as RoundTripInputs;
 	for (const [name, { contentBefore, postedText }] of Object.entries(inputs)) {
 		observations.roundTrips[name] = await editThroughHost(
 			path.join(roundTripFolder, `${name}.md`),
@@ -52,6 +82,11 @@ async function act(workFolder: string, observations: Observations): Promise<void
 		);
 	}
 
+	observations.postedTogether = await postTogether(
+		path.join(editedFolder, 'together.md'),
+		'alpha\n',
+		['alphax', 'alphaxy'],
+	);
 	observations.changedOutside = await changeOutside(
 		path.join(editedFolder, 'outside.md'),
 		'first\n',
@@ -70,6 +105,8 @@ export async function run(): Promise<void> {
 	captureConsole();
 	const observations: Observations = {
 		logLines,
+		pageHtml: '',
+		textsWhenOpened: {},
 		openedAndClosed: {},
 		editedThroughHost: {},
 		roundTrips: {},

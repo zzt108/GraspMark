@@ -2,7 +2,7 @@ Feature: RoundTrip
 
   @defect
   Rule: RoundTrip.MeaningKept
-    Everything the user did not touch keeps its content and meaning when the formatted view writes a document back.
+    Everything the user did not touch keeps its content and meaning when the formatted view writes a document back. Checked by exact bytes.
 
     Scenario Outline: A document comes back with its content and meaning
       Given the sample "<sample>"

@@ -1,6 +1,7 @@
 {
 	"File.EditReachesFile": {
-		"alpha without final newline, same text received again after 1 saves": "no message"
+		"alpha without final newline, same text received again after 1 saves": "no message, after one more keystroke: alphax+",
+		"two texts posted together": "alphax\n"
 	},
 	"Privacy.NoDocumentTextInLogs": {
 		"edit": "Changed Document:, VS Code started updateTextDocument, onDidReceiveMessage:",
@@ -42,6 +43,6 @@
 		"underscore-em": "This is _em_ and **strong**.\n"
 	},
 	"View.OutsideChangeShown": {
-		"a line is added without saving": "no message"
+		"a line is added without saving": "no message, after a save: first\nadded outside\n"
 	}
 }

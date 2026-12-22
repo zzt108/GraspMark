@@ -20,15 +20,20 @@ declare module 'vitest' {
 }
 
 /** Throws unless the result is as wanted and not recorded, or wrong exactly as recorded. */
-export function judge(actual: string, wanted: string, recorded: string | undefined): void {
+export function judge(
+	subject: string,
+	actual: string,
+	wanted: string,
+	recorded: string | undefined,
+): void {
 	if (actual === wanted) {
 		if (recorded !== undefined) {
-			throw new Error('Repaired: remove the entry from known-failures.json.');
+			throw new Error(`Repaired: remove the entry from known-failures.json (${subject}).`);
 		}
 	} else if (recorded === undefined) {
-		expect(actual, 'New failure').toBe(wanted);
+		expect(actual, `New failure (${subject})`).toBe(wanted);
 	} else {
-		expect(actual, 'Changed failure: not the recorded one').toBe(recorded);
+		expect(actual, `Changed failure: not the recorded one (${subject})`).toBe(recorded);
 	}
 }
 
@@ -39,9 +44,12 @@ export function expectOrKnownFailure(
 	actual: string,
 	wanted: string,
 ): void {
+	const subject = `${ruleId}: ${example}`;
+	// The step before has failed and left no result.
+	expect(actual, `a result of ${subject}`).toBeDefined();
 	const meta = TestRunner.getCurrentTest()!.meta;
 	(meta.checkedResults ??= []).push({ ruleId, example, actual, wrong: actual !== wanted });
 	if (!isRecording) {
-		judge(actual, wanted, readKnownFailures()[ruleId]?.[example]);
+		judge(subject, actual, wanted, readKnownFailures()[ruleId]?.[example]);
 	}
 }

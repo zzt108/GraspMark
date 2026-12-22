@@ -13,6 +13,9 @@ export function sampleBytes(name: string, lineEndings: LineEndings): Buffer {
 	return lineEndings === 'LF' ? bytes : Buffer.from(bytes.toString('utf8').replaceAll('\n', '\r\n'));
 }
 
+/** The document that a feature file writes as `first, second`: one paragraph for each part. */
+export const paragraphs = (text: string) => text.split(', ').join('\n\n');
+
 export function sampleNames(): string[] {
 	return readdirSync(SAMPLES_FOLDER)
 		.filter((file) => file.endsWith('.md'))

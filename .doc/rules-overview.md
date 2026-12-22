@@ -9,7 +9,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
 | File.OpenCloseUnchanged | Opening a document in the formatted view and closing it without editing leaves the file byte for byte the same. | ✅ | 1 | 3 |  | File.feature |
-| File.EditReachesFile | Every edit made in the formatted view reaches the document. | ✅ 🐞 | 2 | 4 |  | File.feature |
+| File.EditReachesFile | Every edit made in the formatted view reaches the document. | ✅ 🐞 | 4 | 6 |  | File.feature |
 | File.LineEndingsKept | An edit in the formatted view keeps the line endings of the document. | ✅ | 1 | 2 |  | File.feature |
 
 ## Meta
@@ -31,7 +31,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| RoundTrip.MeaningKept | Everything the user did not touch keeps its content and meaning when the formatted view writes a document back. | ✅ 🐞 | 1 | 31 |  | RoundTrip.feature |
+| RoundTrip.MeaningKept | Everything the user did not touch keeps its content and meaning when the formatted view writes a document back. Checked by exact bytes. | ✅ 🐞 | 1 | 31 |  | RoundTrip.feature |
 | RoundTrip.StyleKept | Everything the user did not touch keeps its way of writing when the formatted view writes a document back. | ✅ 🐞 | 1 | 5 |  | RoundTrip.feature |
 
 ## View
@@ -39,4 +39,4 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
 | View.Opens | A Markdown file can be opened in the formatted view in a real VS Code. | ✅ | 1 | 1 |  | View.feature |
-| View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view. | ✅ 🐞 | 1 | 1 |  | View.feature |
+| View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view. | ✅ 🐞 | 2 | 3 |  | View.feature |

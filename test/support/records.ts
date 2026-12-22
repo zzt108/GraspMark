@@ -1,6 +1,6 @@
 /** Reads and writes the record files in `test/records/`. Only a recording run writes them. */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { EDITOR_TEXT_PATH, KNOWN_FAILURES_PATH, NEW_EDITOR_TEXT_PATH, OUT } from './paths.ts';
+import { CURRENT_EDITOR_TEXT_PATH, EDITOR_TEXT_PATH, KNOWN_FAILURES_PATH, OUT } from './paths.ts';
 
 /** Set by `scripts/record-known-failures.mjs`: today's results are recorded instead of judged. */
 export const isRecording = process.env.GRASPMARK_RECORD_KNOWN_FAILURES === '1';
@@ -19,14 +19,17 @@ const sortedByKey = <T>(record: Record<string, T>): Record<string, T> =>
 const toJson = (record: Record<string, unknown>) =>
 	`${JSON.stringify(sortedByKey(record), null, '\t')}\n`;
 
-/** While recording these are the new texts of this run, not yet the record. */
-export function readEditorTexts(): EditorTexts {
-	return readJson(isRecording ? NEW_EDITOR_TEXT_PATH : EDITOR_TEXT_PATH) as EditorTexts;
+export function readRecordedEditorTexts(): EditorTexts {
+	return readJson(EDITOR_TEXT_PATH) as EditorTexts;
 }
 
-export function writeNewEditorTexts(texts: EditorTexts): void {
+export function readCurrentEditorTexts(): EditorTexts {
+	return readJson(CURRENT_EDITOR_TEXT_PATH) as EditorTexts;
+}
+
+export function writeCurrentEditorTexts(texts: EditorTexts): void {
 	mkdirSync(OUT, { recursive: true });
-	writeFileSync(NEW_EDITOR_TEXT_PATH, toJson(texts), 'utf8');
+	writeFileSync(CURRENT_EDITOR_TEXT_PATH, toJson(texts), 'utf8');
 }
 
 export function readKnownFailures(): KnownFailures {
@@ -35,7 +38,7 @@ export function readKnownFailures(): KnownFailures {
 
 /** Replaces both record files; to be called once, at the end of a recording run without errors. */
 export function writeRecords(knownFailures: KnownFailures): void {
-	const editorTexts = readFileSync(NEW_EDITOR_TEXT_PATH, 'utf8');
+	const editorTexts = readFileSync(CURRENT_EDITOR_TEXT_PATH, 'utf8');
 	const failures = toJson(
 		Object.fromEntries(
 			Object.entries(knownFailures).map(([ruleId, examples]) => [ruleId, sortedByKey(examples)]),

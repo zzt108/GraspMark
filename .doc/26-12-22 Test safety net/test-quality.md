@@ -182,3 +182,32 @@ Changed program files on this branch: none, so there is no loss of coverage to r
 | T10 | With T7, or accept: the round trip rules compare whole files |
 | Undo, commands, active view | Backlog, Milestone 0b |
 | Restored view, hidden tab | Accept for now: planned for Milestone 0b or 1 |
+
+## 6. Re-review after the follow-ups (2026-12-22)
+
+Scope: `todo.md` tasks 17 to 20. No file of the program changed. This part was written by the session that made the fixes, not by the independent reader.
+
+| Finding | Status |
+| --- | --- |
+| T1 | Fixed |
+| T2 | Fixed for the page's HTML, policy and start code in Chromium. Open: the page inside VS Code itself, backlog 0b |
+| T3 | Recorded: known failure and entry under Issues. The defect itself stays |
+| T4 | Fixed |
+| T5 | Fixed |
+| T6, T7, T8, T10 | Fixed |
+| T9 | Wording added to `RoundTrip.MeaningKept`. Scrolling: backlog 0b |
+| Undo, commands, active view | Backlog 0b |
+
+| Trial in a copy | Red |
+| --- | --- |
+| Page read-only | `File.EditReachesFile`, both `RoundTrip` rules |
+| Styles blocked by the policy | The run stops: "The policy of the page blocks its own parts" |
+| Host removes `**` from the text for the page | `RoundTrip.MeaningKept` |
+| Page removes `**` from the posted text | Both `RoundTrip` rules |
+| Page ignores later texts | `File.EditReachesFile`, `View.OutsideChangeShown` |
+| Cursor not restored | `File.EditReachesFile` |
+| `applyEdit` skipped | Five rules, as before |
+
+The first read-only trial stayed green because its break did not work in this editor version; the table shows the repeated one.
+
+`npm test`: 251 of 251 passed, 36 known failures. In the records only three lines changed: two finer results and the new example. All round trip results and `editor-text.json` are as before.

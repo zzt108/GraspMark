@@ -1,9 +1,11 @@
 /**
- * Loads the original editor into Chromium, in the order of the page that the extension builds
- * (`getHtmlForWebview` in `src/markdownEditor.ts`), with a stand-in for the VS Code side.
+ * Loads the page that the extension builds (`getHtmlForWebview` in `src/markdownEditor.ts`, taken
+ * from the probe) into Chromium, with its own policy and a stand-in for the VS Code side.
  */
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { isAbsolute, normalize, relative } from 'node:path';
 import { type Browser, chromium } from 'playwright';
+import { PAGE_ORIGIN } from '../probe/observations.ts';
 import { ROOT } from '../support/paths.ts';
 
 export interface PostedMessage {
@@ -15,8 +17,10 @@ export interface EditorPage {
 	/** Sends the host's `documentChanged` message. The host sends no byte order mark, line ends as `\n`. */
 	receive(text: string): Promise<void>;
 	editorText(): Promise<string>;
-	/** Types with the real keyboard, at the end of the document when the editor has no focus yet. */
+	/** Types with the real keyboard, at the end of the last block when the editor has no focus yet. */
 	type(keys: string): Promise<void>;
+	/** Puts the cursor behind the given number of characters. */
+	placeCursor(characters: number): Promise<void>;
 	postedMessages(): Promise<PostedMessage[]>;
 	/** Logs a line of its own, as the page's scripts do. */
 	log(line: string): Promise<void>;
@@ -27,11 +31,11 @@ export interface EditorPage {
 
 /** What the page's scripts and this file share on `window`. */
 interface PageWindow extends Window {
-	editor: { getData(): string; timeLastModified: Date };
-	MarkdownEditor: { create(element: Element | null): Promise<PageWindow['editor']> };
+	editor: { getData(): string };
 	acquireVsCodeApi(): unknown;
 	posted: PostedMessage[];
 	logged: string[];
+	blocked: string[];
 }
 
 let browser: Promise<Browser> | undefined;
@@ -42,30 +46,43 @@ export async function closeBrowser(): Promise<void> {
 	browser = undefined;
 }
 
-export async function openEditorPage(): Promise<EditorPage> {
+const isInside = (folder: string, file: string) => {
+	const path = relative(folder, file);
+	return !path.startsWith('..') && !isAbsolute(path);
+};
+
+/** `html` is `pageHtml` of the observations. */
+export async function openEditorPage(html: string): Promise<EditorPage> {
 	const page = await (await (browser ??= chromium.launch())).newPage();
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
-	const failOnPageError = () => {
+	const failOnPageError = async () => {
+		const blocked = await page.evaluate(() => (window as unknown as PageWindow).blocked);
+		if (blocked.length > 0) {
+			throw new Error(`The policy of the page blocks its own parts: ${blocked.join('; ')}`);
+		}
 		if (errors.length > 0) {
 			throw new Error(`The editor page failed: ${errors.join('; ')}`);
 		}
 	};
 
-	await page.setContent('<!DOCTYPE html><html lang="en"><body><div id="editor"></div></body></html>');
-	await page.evaluate(installStandIns);
-	await page.addScriptTag({ path: join(ROOT, 'ckeditor5-build-markdown', 'build', 'ckeditor.js') });
-	await page.evaluate(async () => {
-		const w = window as unknown as PageWindow;
-		const editor = await w.MarkdownEditor.create(document.querySelector('#editor'));
-		w.editor = editor;
-		editor.timeLastModified = new Date();
-		console.log('CKEditor instance:', editor);
+	await page.route('**/*', (route) => {
+		const url = new URL(route.request().url());
+		if (url.origin !== PAGE_ORIGIN) return route.abort();
+		if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
+		const file = normalize(decodeURIComponent(url.pathname).slice(1));
+		return isInside(ROOT, file) && existsSync(file)
+			? route.fulfill({ path: file })
+			: route.fulfill({ status: 404 });
 	});
-	await page.addScriptTag({ path: join(ROOT, 'src', 'markdownEditorInitScript.js') });
-	failOnPageError();
+	await page.addInitScript(installStandIns);
+	await page.goto(`${PAGE_ORIGIN}/`);
+	await failOnPageError();
+	if (!(await page.evaluate(() => (window as unknown as PageWindow).posted.length > 0))) {
+		throw new Error('The editor page did not report that it is ready.');
+	}
 
-	const editable = page.locator('.ck-editor__editable');
+	const editable = page.locator('.ck-editor__editable:not(.ck-editor__nested-editable)');
 	return {
 		async receive(text) {
 			await page.evaluate(async (received) => {
@@ -75,19 +92,25 @@ export async function openEditorPage(): Promise<EditorPage> {
 				window.postMessage({ type: 'documentChanged', text: received }, '*');
 				await handled;
 			}, text);
-			failOnPageError();
+			await failOnPageError();
 		},
 		async editorText() {
-			failOnPageError();
+			await failOnPageError();
 			return page.evaluate(() => (window as unknown as PageWindow).editor.getData());
 		},
 		async type(keys) {
 			if (!(await editable.evaluate((element) => element.contains(document.activeElement)))) {
-				await editable.click();
-				await page.keyboard.press('Control+End');
+				// A click between the blocks would select a table instead of placing the cursor.
+				await editable.locator('p, h1, h2, h3, li, td, th, pre').last().click();
+				await page.keyboard.press('End');
 			}
 			await page.keyboard.type(keys);
-			failOnPageError();
+			await failOnPageError();
+		},
+		async placeCursor(characters) {
+			await editable.click();
+			await page.keyboard.press('Control+Home');
+			for (let i = 0; i < characters; i++) await page.keyboard.press('ArrowRight');
 		},
 		postedMessages: () => page.evaluate(() => (window as unknown as PageWindow).posted),
 		log: (line) => page.evaluate((text) => console.log(text), line),
@@ -101,6 +124,13 @@ function installStandIns(): void {
 	const w = window as unknown as PageWindow;
 
 	w.posted = [];
+	// Images may be blocked on purpose; without scripts, styles and fonts the editor is broken.
+	w.blocked = [];
+	window.addEventListener('securitypolicyviolation', ({ effectiveDirective, blockedURI }) => {
+		if (/^(script|style|font)-src/.test(effectiveDirective)) {
+			w.blocked.push(`${effectiveDirective} ${blockedURI}`);
+		}
+	});
 	let state: unknown;
 	w.acquireVsCodeApi = () => ({
 		postMessage: (message: PostedMessage) => {

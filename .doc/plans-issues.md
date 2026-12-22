@@ -29,6 +29,8 @@ The notes under a milestone are input for its Phase 1. Those marked (R) come fro
 - From Milestone 0a: `.vscodeignore` also lets `test/node_modules` into the `.vsix`.
 - From Milestone 0a: when the document text leaves the logs, keep a log line without it for `View.Opens`; the test knows the page is ready from the host's log line about `initialized`.
 - From Milestone 0a (review R3): nothing checks the types of the test code. Add TypeScript, a `tsconfig.json` and a `typecheck` script to `test/`, together with the repair of `npm run lint`.
+- From Milestone 0a (test review T2): the tests load the real page only in Chromium. Decide in Phase 1 how to check that the page inside VS Code shows the text and accepts an edit: a manual check, or Playwright attached to VS Code.
+- From Milestone 0a (test review): add examples for scrolling without document text in the logs, for undo right after opening (before the editor upgrade), and a rule for the commands that switch the views and for the active view.
 
 ### [ ] Milestone 1: [Safe files](project-starting-spec.md#1-safe-files)
 
@@ -83,3 +85,9 @@ Fix idea: never restore document text from the webview state. Add a check that r
 ### Remote images load as soon as a document is opened (2026-12-22)
 
 From reading the code, not run. The webview policy allows it, but the starting specification wants remote content only after a click. No milestone has a check for it; the policy change in Milestone 0 is the first step.
+
+### An edit is lost when one keystroke changes the text twice (2026-12-22)
+
+Found in the test review of Milestone 0a. Typing the last `*` of `**b**` makes the editor post two texts directly after each other: first `\*\*b\*\*`, then `**b**`. The host starts the second change without waiting for its first one, and the second is lost. The document keeps `\*\*b\*\*` until the next edit. The two posts were seen in Chromium and the loss in VS Code, not yet together with a real keyboard. Known failure in `File.EditReachesFile` ("two texts posted together").
+
+Fix idea: carry out the changes of a document one after the other. At the latest in Milestone 1.

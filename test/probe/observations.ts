@@ -2,12 +2,18 @@
 export interface Observations {
 	/** Every `console` call of the extension host, with the full values of all arguments, separated by tabs. */
 	logLines: string[];
+	/** The page as the host builds it, with script addresses under `PAGE_ORIGIN`. */
+	pageHtml: string;
+	/** The texts sent to the page when each sample is opened, by sample. */
+	textsWhenOpened: Record<string, string[]>;
 	/** Files opened and closed in the real window, by file name. */
 	openedAndClosed: Record<string, OpenedAndClosed>;
 	/** Texts posted to the unchanged host code, by file name. */
 	editedThroughHost: Record<string, EditedThroughHost>;
 	/** The editor's text of each sample posted to the unchanged host code, by sample. */
 	roundTrips: Record<string, EditedThroughHost>;
+	/** Missing only when the probe failed. */
+	postedTogether?: PostedTogether;
 	/** Missing only when the probe failed. */
 	changedOutside?: ChangedOutside;
 	/** Missing only when the probe failed. */
@@ -28,6 +34,8 @@ export interface OpenedAndClosed {
 }
 
 export interface EditedThroughHost {
+	contentBefore: string;
+	postedText: string;
 	/** The document changed within the time limit after the text was posted. */
 	documentChanged: boolean;
 	/** The text of the document after the change, before saving. */
@@ -37,12 +45,22 @@ export interface EditedThroughHost {
 	bytesAfterSaving: string;
 }
 
+/** Several texts posted without a pause, as the editor does for some keystrokes. */
+export interface PostedTogether {
+	contentBefore: string;
+	postedTexts: string[];
+	/** The text of the document when it held the last text, or after the time limit. */
+	documentText: string;
+}
+
 export interface ChangedOutside {
 	textsWhenOpened: string[];
 	/** The text of the document after the change. */
 	documentText: string;
 	/** The texts sent to the page within one second after the change. */
 	textsAfterChange: string[];
+	/** The texts sent to the page after the document was then saved. */
+	textsAfterSave: string[];
 }
 
 export type LoggedAction = 'open' | 'edit' | 'save';
@@ -58,7 +76,14 @@ export interface LoggedActions {
 /** Logged by the tests themselves after each action; when it is missing, nothing was captured. */
 export const CONTROL_LINE = 'control line without document text';
 
-/** `round-trips.json` in the work folder: the round trips that the probe carries out, by sample. */
+/** Stands for the address that VS Code gives to the files of a page. */
+export const PAGE_ORIGIN = 'https://graspmark.test';
+
+/** Written by the probe first; `runProbe.ts` needs it to collect the editor's texts. */
+export const PAGE_HTML_FILE = 'page.html';
+/** Written by `runProbe.ts` while the probe is running. */
+export const ROUND_TRIPS_FILE = 'round-trips.json';
+/** The round trips that the probe carries out, by sample. */
 export type RoundTripInputs = Record<string, { contentBefore: string; postedText: string }>;
 
 /** Environment variables that `runProbe.ts` uses to talk to the probe. */

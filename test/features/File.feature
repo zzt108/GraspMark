@@ -37,14 +37,26 @@ Feature: File
       When the page posts the text "alphax"
       Then the document has the line "alphax"
 
+    # The editor does this when one keystroke also formats, for example the last "*" of "**b**".
+    Scenario: The last of two texts posted together ends up in the document
+      Given the document "alpha" with "LF" line endings
+      When the page posts "alphax" and "alphaxy" directly after each other
+      Then the document holds the last text "alphaxy"
+
+    Scenario: Typing goes on at the cursor after a save
+      Given the formatted view shows "alpha" with final newline
+      And "x" was typed after "al" and the saved text has arrived
+      When "y" is typed in the formatted view
+      Then the page posts the text "alxypha" with this keystroke
+
   Rule: File.LineEndingsKept
     An edit in the formatted view keeps the line endings of the document.
 
+    # Quoted document texts are paragraphs, separated by commas.
     Scenario Outline: An added line gets the line endings of the document
-      Given the document "two-lines" with "<line endings>" line endings
+      Given the document "first, second" with "<line endings>" line endings
       When the page posts its text with the added line "added line" and the document is saved
-      Then the file contains the line "added line"
-      And every line of the file ends with "<line endings>"
+      Then the file holds "first, second, added line" with "<line endings>" line endings
       And the page received only "LF" line endings
 
       Examples:

@@ -56,3 +56,17 @@ For every task: no file under `src/` or `ckeditor5-build-markdown/` changes. Com
   **Verification:** green today; red in a copy with an additional sample file.
 - [x] **16. R4: documents.** `spec.md` sections 2, 4 and 5 describe the result; R3 goes to Milestone 0b in `.doc/plans-issues.md`; test counts in `CLAUDE.md`.
   **Verification:** the tables agree with `test/records/known-failures.json`; `npm test` is green.
+
+## Batch E: follow-ups of the test review (`test-quality.md`)
+
+- [x] **17. T1, T2, T5: the whole way of a document.** The browser half loads the page's real HTML from the probe; the probe works with the editor's texts of the same run; the texts sent and posted are checked for every sample; `editor-text.json` has its own check.
+  Rules: `RoundTrip.MeaningKept`, `RoundTrip.StyleKept`.
+  **Verification:** in copies, a read-only page, a policy without styles, and `**` removed on the way to or from the page each turn the run red.
+- [x] **18. T3, T4: more edits.** Two texts posted together (known failure), typing on at the cursor after a save, a longer and a shorter later text. Backlog entry for the lost edit.
+  Rules: `File.EditReachesFile`, `View.OutsideChangeShown`.
+  **Verification:** in copies, a page that ignores later texts and a cursor that is not restored each turn a rule red.
+- [x] **19. T6, T7, T8, T10: clear and strict steps.** Failures name the rule and the example, no result is left to the next sample, texts in the feature files are compared with the observations, "no message" says what arrives later, the line ending rule compares the whole file.
+  New step phrases: the old ones could not express the whole file or several paragraphs.
+  **Verification:** the record diff shows only the two finer results and the new example.
+- [x] **20. T9 and documents.** "Checked by exact bytes." in `RoundTrip.MeaningKept`; `spec.md`, overview, backlog, `CLAUDE.md`.
+  **Verification:** `npm test` is green twice in a row with the same result.
