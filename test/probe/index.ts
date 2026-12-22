@@ -1,8 +1,13 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { changeOutside, editThroughHost } from './hostCode';
+import { changeOutside, editThroughHost, logActions } from './hostCode';
 import { captureConsole, logLines } from './logCapture';
-import { Observations, OBSERVATIONS_PATH_VARIABLE, WORK_FOLDER_VARIABLE } from './observations';
+import {
+	Observations,
+	OBSERVATIONS_PATH_VARIABLE,
+	RoundTripInputs,
+	WORK_FOLDER_VARIABLE,
+} from './observations';
 import { openAndClose } from './realWindow';
 
 function requiredVariable(name: string): string {
@@ -33,10 +38,29 @@ async function act(workFolder: string, observations: Observations): Promise<void
 			postedText,
 		);
 	}
+
+	const roundTripFolder = path.join(workFolder, 'round-trips');
+	fs.mkdirSync(roundTripFolder);
+	const inputs = JSON.parse(
+		fs.readFileSync(path.join(workFolder, 'round-trips.json'), 'utf8'),
+	) as RoundTripInputs;
+	for (const [name, { contentBefore, postedText }] of Object.entries(inputs)) {
+		observations.roundTrips[name] = await editThroughHost(
+			path.join(roundTripFolder, `${name}.md`),
+			contentBefore,
+			postedText,
+		);
+	}
+
 	observations.changedOutside = await changeOutside(
 		path.join(editedFolder, 'outside.md'),
 		'first\n',
 		'added outside\n',
+	);
+	observations.loggedActions = await logActions(
+		path.join(editedFolder, 'secret.md'),
+		'secret-4711\n',
+		'secret-4711x',
 	);
 }
 
@@ -44,7 +68,12 @@ async function act(workFolder: string, observations: Observations): Promise<void
 export async function run(): Promise<void> {
 	// Before the first action, which is what activates the extension.
 	captureConsole();
-	const observations: Observations = { logLines, openedAndClosed: {}, editedThroughHost: {} };
+	const observations: Observations = {
+		logLines,
+		openedAndClosed: {},
+		editedThroughHost: {},
+		roundTrips: {},
+	};
 	try {
 		await act(requiredVariable(WORK_FOLDER_VARIABLE), observations);
 	} catch (error) {

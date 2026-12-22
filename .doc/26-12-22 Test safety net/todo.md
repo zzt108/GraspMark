@@ -27,13 +27,13 @@ For every task: no file under `src/` or `ckeditor5-build-markdown/` changes. Com
 - [x] **7. Editor page.** `editorPage.ts` with real keyboard, posted messages and full log values.
   Rule: `File.EditReachesFile` (`File.feature`, `@defect`), both halves.
   **Verification:** 3 examples in the browser half: 2 as wanted, 1 known failure. The VS Code half is green.
-- [ ] **8. Round trip and recording.** `known-failures:record` in the order of spec section 3, the two record files, the steps for the 25 original samples, and the unit test that links entries and `@defect` rules.
+- [x] **8. Round trip and recording.** `known-failures:record` in the order of spec section 3, the two record files, the steps for the 25 original samples, and the unit test that links entries and `@defect` rules.
   Rules: `RoundTrip.MeaningKept`, `RoundTrip.StyleKept` (`RoundTrip.feature`, `@defect`).
   **Verification:** all 25 results equal `roundtrip-baseline.json` (4 unchanged, 21 known failures). **If one differs: stop and report.** An error forced during recording leaves both record files unchanged.
-- [ ] **9. Eleven new samples.** Add the files named in spec section 2 and record today's results. The user looks through the list of results; a pure style change moves to `RoundTrip.StyleKept`.
+- [x] **9. Eleven new samples.** Add the files named in spec section 2 and record today's results. The user looks through the list of results; a pure style change moves to `RoundTrip.StyleKept`.
   Rules: `RoundTrip.MeaningKept`, `RoundTrip.StyleKept`.
   **Verification:** the 25 old files are unchanged in `git status`; every new sample has a result; `git diff` of the records shows only new entries.
-- [ ] **10. No document text in logs.** Search the full values of all log arguments in both halves, with the harmless control line.
+- [x] **10. No document text in logs.** Search the full values of all log arguments in both halves, with the harmless control line.
   Rule: `Privacy.NoDocumentTextInLogs` (`Privacy.feature`, `@defect`).
   **Verification:** open, edit and save are known failures. The recorded message beginnings match the `console` calls named in `facts.md`. An empty capture is red.
 

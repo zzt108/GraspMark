@@ -2,12 +2,8 @@
  * Compares a result with the wanted one, and a wrong result with today's recorded failure. It only
  * reads the records and reports every result to `knownFailureReporter.ts`; it never writes them.
  */
-import { readFileSync } from 'node:fs';
 import { expect, TestRunner } from 'vitest';
-import { KNOWN_FAILURES_PATH } from './paths.ts';
-
-/** Today's wrong result, by rule ID and then by example. */
-export type KnownFailures = Record<string, Record<string, string>>;
+import { isRecording, readKnownFailures } from './records.ts';
 
 /** One comparison; in a passed test a wrong result is a known failure. */
 export interface CheckedResult {
@@ -21,10 +17,6 @@ declare module 'vitest' {
 	interface TaskMeta {
 		checkedResults?: CheckedResult[];
 	}
-}
-
-export function readKnownFailures(): KnownFailures {
-	return JSON.parse(readFileSync(KNOWN_FAILURES_PATH, 'utf8')) as KnownFailures;
 }
 
 /** Throws unless the result is as wanted and not recorded, or wrong exactly as recorded. */
@@ -49,5 +41,7 @@ export function expectOrKnownFailure(
 ): void {
 	const meta = TestRunner.getCurrentTest()!.meta;
 	(meta.checkedResults ??= []).push({ ruleId, example, actual, wrong: actual !== wanted });
-	judge(actual, wanted, readKnownFailures()[ruleId]?.[example]);
+	if (!isRecording) {
+		judge(actual, wanted, readKnownFailures()[ruleId]?.[example]);
+	}
 }

@@ -1,6 +1,6 @@
 import { formatWithOptions } from 'util';
 
-/** Every `console` call since `captureConsole`, with the full values of all arguments. */
+/** Every `console` call since `captureConsole`, with the full values of all arguments, separated by tabs. */
 export const logLines: string[] = [];
 
 /**
@@ -16,7 +16,7 @@ export function captureConsole(): void {
 	};
 	for (const name of ['log', 'info', 'warn', 'error', 'debug', 'trace'] as const) {
 		const capture = (...args: unknown[]) => {
-			logLines.push(formatWithOptions(options, ...(args as [unknown, ...unknown[]])));
+			logLines.push(args.map((arg) => formatWithOptions(options, arg)).join('\t'));
 		};
 		Object.defineProperty(console, name, { configurable: true, get: () => capture, set: () => {} });
 	}

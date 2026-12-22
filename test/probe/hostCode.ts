@@ -3,10 +3,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { MarkdownEditorProvider } from '../../src/markdownEditor';
-import { ChangedOutside, EditedThroughHost } from './observations';
+import { logLines } from './logCapture';
+import { ChangedOutside, CONTROL_LINE, EditedThroughHost, LoggedActions } from './observations';
 import { waitUntil } from './wait';
 
 const CHANGE_LIMIT_MS = 10000;
+const TEXT_AFTER_SAVE_LIMIT_MS = 1000;
 const OUTSIDE_CHANGE_LIMIT_MS = 1000;
 /** The compiled probe runs in `test/out/probe/test/probe`. */
 const EXTENSION_URI = vscode.Uri.file(path.resolve(__dirname, '../../../../..'));
@@ -120,5 +122,43 @@ export async function changeOutside(
 		page.dispose();
 		// Leaves no changed document behind when VS Code ends.
 		await save(document);
+	}
+}
+
+/** Opens, edits and saves one document and keeps the log lines of each action apart. */
+export async function logActions(
+	file: string,
+	contentBefore: string,
+	postedText: string,
+): Promise<LoggedActions> {
+	fs.writeFileSync(file, contentBefore);
+	const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+	const textWhenOpened = document.getText();
+	const linesDuring = async (action: () => Promise<unknown>): Promise<string[]> => {
+		const firstLine = logLines.length;
+		await action();
+		console.log(CONTROL_LINE);
+		return logLines.slice(firstLine);
+	};
+
+	let page: StandInPage | undefined;
+	try {
+		const opened = await linesDuring(async () => {
+			page = await openStandInPage(document);
+		});
+		const edited = await linesDuring(async () => {
+			page!.post({ type: 'webviewChanged', text: postedText });
+			await waitUntil(() => document.isDirty, CHANGE_LIMIT_MS);
+		});
+		const textAfterEdit = document.getText();
+		const saved = await linesDuring(async () => {
+			const textsBefore = page!.receivedTexts.length;
+			await save(document);
+			// The host logs while it sends the saved text to the page again.
+			await waitUntil(() => page!.receivedTexts.length > textsBefore, TEXT_AFTER_SAVE_LIMIT_MS);
+		});
+		return { textWhenOpened, textAfterEdit, logLines: { open: opened, edit: edited, save: saved } };
+	} finally {
+		page?.dispose();
 	}
 }

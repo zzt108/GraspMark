@@ -141,7 +141,7 @@ The descriptions say what is wanted, not what happens today. Where the original 
 
 ### Rule: RoundTrip.MeaningKept
 
-When the formatted view writes a document back, everything the user did not touch keeps its content and meaning.
+Everything the user did not touch keeps its content and meaning when the formatted view writes a document back.
 
 Checked by exact bytes: the sample must come back as it was.
 
@@ -166,7 +166,7 @@ To add, today's result not known yet (backlog, Milestone 0a): BOM, no final newl
 
 ### Rule: RoundTrip.StyleKept
 
-When the formatted view writes a document back, everything the user did not touch keeps its way of writing.
+Everything the user did not touch keeps its way of writing when the formatted view writes a document back.
 
 | Sample | Today |
 | --- | --- |

@@ -7,8 +7,11 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
+import type { RoundTripInputs } from '../probe/observations';
+import { collectEditorTexts } from './editorTexts.ts';
 import { OBSERVATIONS_PATH, OUT, ROOT } from './paths.ts';
-import { openedFiles, sampleBytes } from './samples.ts';
+import { isRecording, readEditorTexts, writeNewEditorTexts } from './records.ts';
+import { contentBeforeWriteBack, openedFiles, sampleBytes } from './samples.ts';
 
 const VSCODE_VERSION = '1.151.1';
 const RUN_LIMIT_MS = 120000;
@@ -63,8 +66,21 @@ function startVsCode(executable: string, args: string[], env: NodeJS.ProcessEnv)
 	});
 }
 
+/** What the probe posts to the host code for each sample: the editor's text from the browser half. */
+function roundTripInputs(): RoundTripInputs {
+	return Object.fromEntries(
+		Object.entries(readEditorTexts()).map(([name, postedText]) => [
+			name,
+			{ contentBefore: contentBeforeWriteBack(name), postedText },
+		]),
+	);
+}
+
 export default async function runProbe(): Promise<void> {
 	build();
+	if (isRecording) {
+		writeNewEditorTexts(await collectEditorTexts());
+	}
 	const executable = await downloadAndUnzipVSCode({
 		version: VSCODE_VERSION,
 		cachePath: join(ROOT, '.vscode-test'),
@@ -76,6 +92,7 @@ export default async function runProbe(): Promise<void> {
 		for (const [name, { sample, lineEndings }] of Object.entries(openedFiles)) {
 			writeFileSync(join(work, 'opened', name), sampleBytes(sample, lineEndings));
 		}
+		writeFileSync(join(work, 'round-trips.json'), JSON.stringify(roundTripInputs()));
 		const env: NodeJS.ProcessEnv = {
 			...process.env,
 			GRASPMARK_OBSERVATIONS: OBSERVATIONS_PATH,

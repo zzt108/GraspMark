@@ -18,7 +18,9 @@ export interface EditorPage {
 	/** Types with the real keyboard, at the end of the document when the editor has no focus yet. */
 	type(keys: string): Promise<void>;
 	postedMessages(): Promise<PostedMessage[]>;
-	/** Every `console` call of the page, with the full values of all arguments. */
+	/** Logs a line of its own, as the page's scripts do. */
+	log(line: string): Promise<void>;
+	/** Every `console` call of the page, with the full values of all arguments, separated by tabs. */
 	logLines(): Promise<string[]>;
 	close(): Promise<void>;
 }
@@ -88,6 +90,7 @@ export async function openEditorPage(): Promise<EditorPage> {
 			failOnPageError();
 		},
 		postedMessages: () => page.evaluate(() => (window as unknown as PageWindow).posted),
+		log: (line) => page.evaluate((text) => console.log(text), line),
 		logLines: () => page.evaluate(() => (window as unknown as PageWindow).logged),
 		close: () => page.close(),
 	};
@@ -142,7 +145,7 @@ function installStandIns(): void {
 	w.logged = [];
 	for (const name of ['log', 'info', 'warn', 'error', 'debug', 'trace'] as const) {
 		console[name] = (...args: unknown[]) => {
-			w.logged.push(args.map(fullValue).join(' '));
+			w.logged.push(args.map(fullValue).join('\t'));
 		};
 	}
 }

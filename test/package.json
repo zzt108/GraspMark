@@ -8,6 +8,7 @@
 	"scripts": {
 		"test": "vitest run",
 		"probe": "node support/runProbe.ts",
+		"known-failures:record": "node scripts/record-known-failures.mjs",
 		"rules:overview": "node scripts/rules-overview.mjs"
 	},
 	"devDependencies": {

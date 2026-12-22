@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 8 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 2
+✅ 11 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 5
 
 ## File
 
@@ -20,6 +20,19 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Meta.FeatureRuleIds | Every `Rule:` in the feature files is titled with an ID `<Area>.<RuleName>`, unique across all feature files. | ✅ | 3 | 3 |  | Meta.feature |
 | Meta.RuleStatusDerived | A rule with scenarios is ✅, one without is ❌; `@partial` makes it ◐ and requires at least one scenario and a `Gaps:` line; `@deprecated` makes it ⛔ and allows no scenarios; `@defect` adds 🐞. | ✅ | 9 | 9 |  | Meta.feature |
 | Meta.OverviewCurrent | `.doc/rules-overview.md` equals the overview rendered from the feature files (line endings ignored); `UPDATE_RULES_OVERVIEW=1` rewrites it. | ◐ | 3 | 3 | the UPDATE_RULES_OVERVIEW rewrite, the stale or missing file message and the line-ending normalisation are checked by hand only. | Meta.feature |
+
+## Privacy
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| Privacy.NoDocumentTextInLogs | The text of a document never appears in a log. | ✅ 🐞 | 1 | 3 |  | Privacy.feature |
+
+## RoundTrip
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| RoundTrip.MeaningKept | Everything the user did not touch keeps its content and meaning when the formatted view writes a document back. | ✅ 🐞 | 1 | 31 |  | RoundTrip.feature |
+| RoundTrip.StyleKept | Everything the user did not touch keeps its way of writing when the formatted view writes a document back. | ✅ 🐞 | 1 | 5 |  | RoundTrip.feature |
 
 ## View
 

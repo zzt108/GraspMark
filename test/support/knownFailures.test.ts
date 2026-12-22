@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { parseCatalog } from '../catalog/featureRuleCatalog';
+import { loadFeatures } from '../catalog/repoFiles';
 import { judge } from './knownFailures';
+import { readKnownFailures } from './records';
 
 /** One test per line of the table "Known failures" in the specification. */
 describe('judge', () => {
@@ -21,5 +24,21 @@ describe('judge', () => {
 
 	it('reports a result as wanted that is still in the list as repaired', () => {
 		expect(() => judge('good', 'good', 'bad')).toThrow('Repaired');
+	});
+});
+
+describe('known-failures.json', () => {
+	it('has entries for exactly the rules marked with @defect', () => {
+		const defectRules = parseCatalog(loadFeatures())
+			.rules.filter((rule) => rule.hasDefect)
+			.map((rule) => rule.id);
+		expect(Object.keys(readKnownFailures()).sort()).toEqual(defectRules.sort());
+	});
+
+	it('has at least one example for each entry', () => {
+		const empty = Object.entries(readKnownFailures())
+			.filter(([, examples]) => Object.keys(examples).length === 0)
+			.map(([ruleId]) => ruleId);
+		expect(empty).toEqual([]);
 	});
 });
