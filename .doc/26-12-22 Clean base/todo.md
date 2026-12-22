@@ -1,0 +1,62 @@
+# Todo: Clean base (Milestone 0b)
+
+Spec: `spec.md`. Branch: `milestone-0b`. No GitHub remote, so no draft PR.
+
+For every task:
+
+- `ckeditor5-build-markdown/` and `test/samples/` do not change.
+- "`npm test` is green" includes: the round trip results stay exactly as recorded, and a repaired entry leaves `test/records/known-failures.json` in the same task (with `@defect`, if it was the rule's last entry).
+- After a feature file change: `npm --prefix test run rules:overview`.
+- Every new example is seen red once: without the repair, or with the repair taken out for a trial.
+- Commits only with the user's approval.
+
+## Batch A: tools, identity, package, real window
+
+- [ ] **1. Lint and type check.** Move `env` out of `rules` in `.eslintrc.js`; `lint` covers `src` with the page's script, and `test`, without generated files. Repair the 9 known errors without changing behaviour. Add TypeScript, `test/tsconfig.json` and the script `typecheck` to `test/`; repair what it finds. Downloads packages (needs the user's OK).
+  **Verification:** `npm run lint` and `npm --prefix test run typecheck` end with exit code 0; an error put in for a trial turns each red; `npm test` is green with unchanged records.
+- [ ] **2. Identity.** `package.json` and `package-lock.json`: name, publisher, version, licence, names, view, commands, context key, `priority: "option"`, `engines.vscode` with matching `@types/vscode`, `repository` removed. The same IDs in `src/extension.ts`, `src/markdownEditor.ts` and `test/probe/realWindow.ts`; unused import in `extension.ts` removed. If the new types do not compile: `skipLibCheck`, then a newer TypeScript and `ts-loader` (spec section 4). Downloads packages (needs the user's OK).
+  Rule: `View.Opens` (`View.feature`), existing example.
+  **Verification:** no `markdownEditor.` ID and no `adamerose` is left in `package.json`, `src/` and `test/`; `npm run webpack`, `npm run test-compile` and `npm test` are green.
+- [ ] **3. README and notes.** Rewrite `README.md` and `NOTES.md` for Graspmark: credit to Adam Rose, list of changes, images from the web are not shown. Before the package, because it contains the README.
+  **Verification:** both credit Adam Rose; the commands in `NOTES.md` are those of the spec; `LICENSE.txt` is unchanged in `git status`.
+- [ ] **4. Package.** `@vscode/vsce` 4.1.1 pinned, script `package`, `.vscodeignore` as a list of allowed files, no source map in the production build. `test/support/buildPackage.ts` builds the `.vsix` once per run and lists its files; `runProbe.ts` no longer builds itself. The package is ready before the probe is compiled and VS Code starts. `vsce` runs `vscode:prepublish` by itself: take care that only one build happens. Downloads packages (needs the user's OK).
+  Rule: `Package.OnlyNeededFiles` (`Package.feature`, new).
+  **Verification:** the example is green; an additional allowed file turns it red in a trial; one test run makes exactly one webpack build.
+- [ ] **5. The real window.** First a trial: does the `.vsix` install into the empty extension folder of the test copy? If not, start VS Code with the unpacked package (fallback of the spec) and report it. Then `test/window/realVsCode.ts`: runs beside the probe with its own user data folder and time limit, and writes observations.
+  Rules: `View.Opens`, `View.SwitchCommands`, `View.PlainTextByDefault` (`View.feature`).
+  **Verification:** all new examples are green, twice in a row; `priority: "default"` turns `View.PlainTextByDefault` red in a trial; no VS Code process of the test is left running. **If the results vary, run the two halves one after the other; if they still vary, stop and report.**
+
+## Batch B: no lost text
+
+- [ ] **6. Edit queue.** `src/editQueue.ts` without VS Code imports, and `test/support/editQueue.test.ts`: order, only the newest text waits, refusal with and without a waiting text, exception, one message until a change succeeds, `whenEmpty`.
+  **Verification:** the unit tests are green in `npm test -- --project meta`; every line of the list has at least one test.
+- [ ] **7. The host uses the queue.** One queue per document in a `WeakMap`; an equal text counts as written; an exception from Prettier counts as refused; error message without text and path. The function that changes a document and the one that shows an error are optional parameters of the provider, so the probe can refuse an edit.
+  Rules: `File.EditReachesFile` ("two texts posted together" leaves the known failures), `File.RefusedEditReported` (message counts, probe half), `File.OpenCloseUnchanged` (equal text), all in `File.feature`.
+  **Verification:** the examples are green; without the queue the first rule is red.
+- [ ] **8. Edit numbers.** The page counts its edits and ignores a text with a lower number before it touches `suppressNextDataChangeEvent`; the first text sets the count. The host keeps the last written number per view and answers `initialized` only when the queue is empty, and never after the view is closed. Harness: numbers in `editorPage.ts`, in the stand-in page of `hostCode.ts` and in `RoundTrip.steps.ts`; the probe now has to wait for the first text, because it no longer arrives at once.
+  Rules: `File.EditReachesFile` (text of edit 1 after edit 2; page loaded again with number 5), `File.RefusedEditReported` (text stays in the view, browser half).
+  **Verification:** the examples are green; the only known failure left in `File.EditReachesFile` is `alpha` without final newline.
+- [ ] **9. Loading.** The page neither reads nor writes the webview state; until the first text it is read-only and posts nothing. The harness can set a saved state.
+  Rules: `File.NewerTextKept`, `File.NothingWrittenBeforeLoading`, `File.OpenCloseUnchanged` (undo directly after opening), all in `File.feature`.
+  **Verification:** the examples are green; with the old page script the first two rules are red.
+- [ ] **10. Fast typing in the real window.** `xyz` without a pause directly after opening, saved after a second; `xyz` and Ctrl+S at once, then a second save.
+  Rule: `File.EditReachesFile` (`File.feature`), window half.
+  **Verification:** green in 3 runs in a row; red without the queue of task 7.
+
+## Batch C: privacy
+
+- [ ] **11. The page's policy.** `src/pageHtml.ts` with the HTML, the policy of the spec and a nonce from `crypto.randomBytes`; `localResourceRoots` in `markdownEditor.ts`. Harness: the stand-in panel gives a policy source, requests that leave the page are recorded, one exception for exactly the address of the Google font.
+  Rule: `Privacy.NoNetworkRequests` (`Privacy.feature`, new).
+  **Verification:** both examples are green; without the `img-src` limit the image example is red; the window half still shows the toolbar with its styles.
+- [ ] **12. No document text or path in logs.** Remove all `console` calls except the fixed line when the page is ready; the start script logs only that the editor failed to start. Remove the scroll listener, its messages and the unused code in `markdownEditor.ts`. Delete `src/util.ts` and `src/dispose.ts`, which nothing imports. `realWindow.ts` waits for the fixed line. The probe gets the action "scroll" with a long document in a plain-text editor beside the view, `secret-4711` also in the file name, and saves once after a view was closed.
+  Rules: `Privacy.NoDocumentTextInLogs` (`Privacy.feature`, `@defect` goes), `View.Opens` (page ready).
+  **Verification:** the rule is green and has no known failures; after closing, a save sends nothing to the view; `console` appears in `src/` only for the two fixed lines.
+
+## Batch D: proof and documents
+
+- [ ] **13. Sabotage check.** One at a time, undone afterwards: start changes without waiting; ignore the edit number; read the saved state again; remove the `img-src` limit; add a log line with the text. Then two normal runs in a row.
+  **Verification:** each sabotage turns at least one rule red (note which); both normal runs give the same result; `git status` shows no leftover change.
+- [ ] **14. Documents.** Overview regenerated. `CLAUDE.md`: commands (`package`, `lint`, `typecheck`), test counts and filters measured again, the table of the original code updated or deleted, manual check slot: none for this feature. The backlog is ticked when closing the feature.
+  **Verification:** the commands in `CLAUDE.md` work as written; `npm test`, `npm run lint` and the type check are green.
+
+No manual check: the user chose the automatic check in the real VS Code (spec section 5).
