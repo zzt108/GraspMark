@@ -11,7 +11,8 @@
 		"url": "https://github.com/adamerose/vscode-markdown-wysiwyg"
 	},
 	"engines": {
-		"vscode": "^1.32.0"
+		"vscode": "^1.32.0",
+		"node": ">=24.5 <25"
 	},
 	"categories": [
 		"Programming Languages",
@@ -92,7 +93,8 @@
 		"webpack": "webpack --mode development",
 		"webpack-dev": "webpack --mode development --watch",
 		"test-compile": "tsc -p ./",
-		"lint": "eslint . --ext .ts,.tsx"
+		"lint": "eslint . --ext .ts,.tsx",
+		"test": "npm --prefix test test --"
 	},
 	"devDependencies": {
 		"@types/node": "^12.12.0",

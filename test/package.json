@@ -1,0 +1,21 @@
+{
+	"name": "graspmark-tests",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=24.5 <25"
+	},
+	"scripts": {
+		"test": "vitest run",
+		"probe": "node support/runProbe.ts",
+		"rules:overview": "node scripts/rules-overview.mjs"
+	},
+	"devDependencies": {
+		"@amiceli/vitest-cucumber": "8.0.1",
+		"@cucumber/gherkin": "43.1.2",
+		"@cucumber/messages": "35.0.0",
+		"@vscode/test-electron": "4.0.0",
+		"playwright": "1.66.1",
+		"vitest": "5.1.2"
+	}
+}

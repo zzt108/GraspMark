@@ -6,12 +6,12 @@ For every task: no file under `src/` or `ckeditor5-build-markdown/` changes. Com
 
 ## Batch A: setup and the open risk
 
-- [ ] **1. Node 24.** Install Node 24 LTS, 24.5 or newer (needs the user's OK: system-wide installation). Add `.nvmrc` and `engines.node`.
+- [x] **1. Node 24.** Install Node 24 LTS, 24.5 or newer (needs the user's OK: system-wide installation). Add `.nvmrc` and `engines.node`.
   **Verification:** `node -v` shows 24.5 or newer; `npm ci` and `npm run webpack` in the root end with exit code 0.
-- [ ] **2. Test package and rule catalog.** Create `test/package.json` with exact versions, `vitest.config.ts` with the projects `meta` and `rules`, and copy the `test-review` template (`catalog/`, `scripts/`, `Meta.feature`, `Meta.steps.ts`). Adapt `repoFiles.ts`. Root script `test`. Downloads packages and Chromium (needs the user's OK).
+- [x] **2. Test package and rule catalog.** Create `test/package.json` with exact versions, `vitest.config.ts` with the projects `meta` and `rules`, and copy the `test-review` template (`catalog/`, `scripts/`, `Meta.feature`, `Meta.steps.ts`). Adapt `repoFiles.ts`. Root script `test`. Downloads packages and Chromium (needs the user's OK).
   Rules: `Meta.*`.
   **Verification:** `npm test` in the root runs all `Meta` scenarios green, the passed count is not 0, and `.doc/rules-overview.md` is generated. Project `meta` alone does not start VS Code.
-- [ ] **3. Trial: does the probe see the extension's log lines?** Write `runProbe.ts` and a minimal probe: build, compile, start VS Code 1.151.1 once (download, about the size of an installer, needs the user's OK), open `plain` in the formatted view, write the captured log lines as JSON. Add `.vscode-test/` to `.gitignore`.
+- [x] **3. Trial: does the probe see the extension's log lines?** Write `runProbe.ts` and a minimal probe: build, compile, start VS Code 1.151.1 once (download, about the size of an installer, needs the user's OK), open `plain` in the formatted view, write the captured log lines as JSON. Add `.vscode-test/` to `.gitignore`.
   **Verification:** the JSON holds the host's `onDidReceiveMessage` line with `initialized`. It also works while the user's own VS Code is open. **If the line is missing: stop and report, the spec has to change.**
 
 ## Batch B: the rules
