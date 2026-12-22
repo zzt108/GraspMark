@@ -39,7 +39,8 @@ For every task: no file under `src/` or `ckeditor5-build-markdown/` changes. Com
 
 ## Batch C: proof and documents
 
-- [ ] **11. Sabotage check.** One at a time, undone afterwards: skip `applyEdit`; force LF; drop the editor's text message. Then two normal runs in a row.
+- [x] **11. Sabotage check.** One at a time, undone afterwards: skip `applyEdit`; force LF (in the text and as the document's end of line, `TextEdit.setEndOfLine`); drop the editor's text message. Then two normal runs in a row.
   **Verification:** each sabotage turns at least one rule red (note which); both normal runs give the same result; `git status` shows no change under `src/`.
-- [ ] **12. Documents.** Regenerate `.doc/rules-overview.md`. Fill in `CLAUDE.md`: test stack, setup and test commands, the slots Example Mapping tests, Coverage and Test Review with measured filters, the table of the original code. Add to Milestone 0b in `.doc/plans-issues.md`: `test/node_modules` in the package because of `.vscodeignore`, and keep a log line without document text for `View.Opens`.
+  Done: skipped `applyEdit` (10 s limit shortened for this trial) turned `File.EditReachesFile`, `File.LineEndingsKept`, `Privacy.NoDocumentTextInLogs`, `RoundTrip.MeaningKept` and `RoundTrip.StyleKept` red; forced LF turned `File.LineEndingsKept` red (LF in the text alone turned nothing red); the dropped message turned `File.EditReachesFile` red. Both normal runs: 237 passed, 35 known failures.
+- [x] **12. Documents.** Regenerate `.doc/rules-overview.md`. Fill in `CLAUDE.md`: test stack, setup and test commands, the slots Example Mapping tests, Coverage and Test Review with measured filters, the table of the original code. Add to Milestone 0b in `.doc/plans-issues.md`: `test/node_modules` in the package because of `.vscodeignore`, and keep a log line without document text for `View.Opens`.
   **Verification:** the commands in `CLAUDE.md` work as written; `npm test` is green.

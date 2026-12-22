@@ -246,7 +246,7 @@ Each example first requires that a known harmless log line was captured, so an e
 
 - Plain unit tests cover the five lines of the known-failure table.
 - After the first recording, the results of the 25 original samples must equal `roundtrip-baseline.json`. A difference means that the harness, not the editor, behaves differently: stop and report.
-- **Sabotage check**, once at the end of Phase 3, each change undone afterwards: skip `applyEdit`; force LF line endings; drop the editor's text message. Each must turn at least one rule red.
+- **Sabotage check**, once at the end of Phase 3, each change undone afterwards: skip `applyEdit`; force LF line endings, both in the text and, with `TextEdit.setEndOfLine` in the same `WorkspaceEdit`, as the document's end of line (LF in the text alone changes nothing: VS Code converts it back to the document's line ending); drop the editor's text message. Each must turn at least one rule red.
 - Two runs in a row give the same result.
 
 ### Manual check

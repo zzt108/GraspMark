@@ -26,6 +26,8 @@ The notes under a milestone are input for its Phase 1. Those marked (R) come fro
 - (R) The webview policy sets only `script-src`, and there are no `localResourceRoots`. Start from `default-src 'none'`. The nonce uses `Math.random`.
 - (R) Identity: extension ID, publisher, command and view IDs, starting version, README, minimum VS Code version. The licence is "version 3 or later" in `LICENSE.txt` but `GPL-3.0-only` in the starting specification's manifest: choose one.
 - (R) Open: is the stale text bug (see Issues) fixed here or in Milestone 1?
+- From Milestone 0a: `.vscodeignore` also lets `test/node_modules` into the `.vsix`.
+- From Milestone 0a: when the document text leaves the logs, keep a log line without it for `View.Opens`; the test knows the page is ready from the host's log line about `initialized`.
 
 ### [ ] Milestone 1: [Safe files](project-starting-spec.md#1-safe-files)
 
