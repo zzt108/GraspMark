@@ -3,19 +3,17 @@
  * it as its global setup; `npm run probe` runs it alone.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
+import { OBSERVATIONS_PATH, OUT, ROOT } from './paths.ts';
+import { openedFiles, sampleBytes } from './samples.ts';
 
 const VSCODE_VERSION = '1.151.1';
 const RUN_LIMIT_MS = 120000;
 
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const OUT = join(ROOT, 'test', 'out');
 const PROBE_OUT = join(OUT, 'probe');
-export const OBSERVATIONS_PATH = join(OUT, 'observations.json');
 
 /** Runs a Node tool of the root package; its output is shown only when it fails. */
 function runRootTool(script: string, args: string[]): void {
@@ -74,8 +72,10 @@ export default async function runProbe(): Promise<void> {
 	const temporary = mkdtempSync(join(tmpdir(), 'graspmark-probe-'));
 	try {
 		const work = join(temporary, 'work');
-		mkdirSync(work);
-		copyFileSync(join(ROOT, 'test', 'samples', 'roundtrip', 'plain.md'), join(work, 'plain.md'));
+		mkdirSync(join(work, 'opened'), { recursive: true });
+		for (const [name, { sample, lineEndings }] of Object.entries(openedFiles)) {
+			writeFileSync(join(work, 'opened', name), sampleBytes(sample, lineEndings));
+		}
 		const env: NodeJS.ProcessEnv = {
 			...process.env,
 			GRASPMARK_OBSERVATIONS: OBSERVATIONS_PATH,

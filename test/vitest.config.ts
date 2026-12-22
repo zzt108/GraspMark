@@ -4,6 +4,7 @@ const META_STEPS = 'features/steps/Meta.steps.ts';
 
 export default defineConfig({
 	test: {
+		reporters: ['default', './support/knownFailureReporter.ts'],
 		projects: [
 			{
 				// Needs neither VS Code nor a browser.

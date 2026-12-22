@@ -16,15 +16,15 @@ For every task: no file under `src/` or `ckeditor5-build-markdown/` changes. Com
 
 ## Batch B: the rules
 
-- [ ] **4. Known failures.** `knownFailures.ts` with `expectOrKnownFailure`, and plain unit tests for the five lines of the table in spec section 3. The end of a run prints the number of known failures.
+- [x] **4. Known failures.** `knownFailures.ts` with `expectOrKnownFailure`, and plain unit tests for the five lines of the table in spec section 3. The end of a run prints the number of known failures.
   **Verification:** the unit tests are green; one test per table line.
-- [ ] **5. Opening and closing.** Probe actions and steps with the real window.
+- [x] **5. Opening and closing.** Probe actions and steps with the real window.
   Rules: `View.Opens` (`View.feature`), `File.OpenCloseUnchanged` (`File.feature`).
   **Verification:** 1 + 3 examples green. A trial with a changed byte in the temporary file turns the second rule red.
-- [ ] **6. Original host code in the probe.** Stand-in panel and context, `webviewChanged`, wait for the document change, save, read the bytes, dispose the panel.
+- [x] **6. Original host code in the probe.** Stand-in panel and context, `webviewChanged`, wait for the document change, save, read the bytes, dispose the panel.
   Rules: `File.LineEndingsKept` (`File.feature`), `View.OutsideChangeShown` (`View.feature`, `@defect`).
   **Verification:** 2 examples green; the outside change is counted as a known failure with the result "no message".
-- [ ] **7. Editor page.** `editorPage.ts` with real keyboard, posted messages and full log values.
+- [x] **7. Editor page.** `editorPage.ts` with real keyboard, posted messages and full log values.
   Rule: `File.EditReachesFile` (`File.feature`, `@defect`), both halves.
   **Verification:** 3 examples in the browser half: 2 as wanted, 1 known failure. The VS Code half is green.
 - [ ] **8. Round trip and recording.** `known-failures:record` in the order of spec section 3, the two record files, the steps for the 25 original samples, and the unit test that links entries and `@defect` rules.

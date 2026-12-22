@@ -1,0 +1,8 @@
+{
+	"File.EditReachesFile": {
+		"alpha without final newline, same text received again after 1 saves": "no message"
+	},
+	"View.OutsideChangeShown": {
+		"a line is added without saving": "no message"
+	}
+}

@@ -2,7 +2,15 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 3 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 8 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 2
+
+## File
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| File.OpenCloseUnchanged | Opening a document in the formatted view and closing it without editing leaves the file byte for byte the same. | ✅ | 1 | 3 |  | File.feature |
+| File.EditReachesFile | Every edit made in the formatted view reaches the document. | ✅ 🐞 | 2 | 4 |  | File.feature |
+| File.LineEndingsKept | An edit in the formatted view keeps the line endings of the document. | ✅ | 1 | 2 |  | File.feature |
 
 ## Meta
 
@@ -12,3 +20,10 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Meta.FeatureRuleIds | Every `Rule:` in the feature files is titled with an ID `<Area>.<RuleName>`, unique across all feature files. | ✅ | 3 | 3 |  | Meta.feature |
 | Meta.RuleStatusDerived | A rule with scenarios is ✅, one without is ❌; `@partial` makes it ◐ and requires at least one scenario and a `Gaps:` line; `@deprecated` makes it ⛔ and allows no scenarios; `@defect` adds 🐞. | ✅ | 9 | 9 |  | Meta.feature |
 | Meta.OverviewCurrent | `.doc/rules-overview.md` equals the overview rendered from the feature files (line endings ignored); `UPDATE_RULES_OVERVIEW=1` rewrites it. | ◐ | 3 | 3 | the UPDATE_RULES_OVERVIEW rewrite, the stale or missing file message and the line-ending normalisation are checked by hand only. | Meta.feature |
+
+## View
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| View.Opens | A Markdown file can be opened in the formatted view in a real VS Code. | ✅ | 1 | 1 |  | View.feature |
+| View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view. | ✅ 🐞 | 1 | 1 |  | View.feature |
