@@ -14,6 +14,10 @@ export interface Observations {
 	roundTrips: Record<string, EditedThroughHost>;
 	/** Missing only when the probe failed. */
 	postedTogether?: PostedTogether;
+	/** By the answers to the edits and their timing, see `refusalKey`. */
+	refusedEdits: Record<string, RefusedEdits>;
+	/** Missing only when the probe failed. */
+	postedEqual?: PostedEqual;
 	/** Missing only when the probe failed. */
 	changedOutside?: ChangedOutside;
 	/** Missing only when the probe failed. */
@@ -53,6 +57,24 @@ export interface PostedTogether {
 	documentText: string;
 }
 
+export type EditTiming = 'one after the other' | 'while the first one runs';
+
+export const refusalKey = (answers: string, timing: string): string => `${answers}; ${timing}`;
+
+/** The text of every edit, and the name of its file, contain this. */
+export const SECRET = 'secret-4711';
+
+export interface RefusedEdits {
+	/** How often the host asked VS Code to change the document. */
+	changesAsked: number;
+	errorMessages: string[];
+}
+
+export interface PostedEqual {
+	contentBefore: string;
+	markedAsChanged: boolean;
+}
+
 export interface ChangedOutside {
 	textsWhenOpened: string[];
 	/** The text of the document after the change. */
@@ -63,7 +85,7 @@ export interface ChangedOutside {
 	textsAfterSave: string[];
 }
 
-export type LoggedAction = 'open' | 'edit' | 'save';
+export type LoggedAction = 'open' | 'edit' | 'save' | 'scroll';
 
 export interface LoggedActions {
 	textWhenOpened: string;
@@ -71,7 +93,12 @@ export interface LoggedActions {
 	textAfterEdit: string;
 	/** What was logged during each action, ending with the control line. */
 	logLines: Record<LoggedAction, string[]>;
+	/** How many texts a closed view still got when its document was saved. */
+	textsSentAfterClosing: number;
 }
+
+/** The one line the host logs; it says that a page is ready. */
+export const PAGE_READY_LINE = 'Graspmark: the page is ready';
 
 /** Logged by the tests themselves after each action; when it is missing, nothing was captured. */
 export const CONTROL_LINE = 'control line without document text';

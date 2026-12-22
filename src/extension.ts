@@ -1,4 +1,3 @@
-import { debuglog } from 'util';
 import * as vscode from 'vscode';
 import { MarkdownEditorProvider } from './markdownEditor';
 
@@ -14,8 +13,6 @@ export const extensionState: {
 };
 
 export function activate(context: vscode.ExtensionContext) {
-	console.log('markdownEditor activated!');
-
 	// Register our custom editor providers
 	context.subscriptions.push(MarkdownEditorProvider.register(context));
 
@@ -24,7 +21,7 @@ export function activate(context: vscode.ExtensionContext) {
 		context.subscriptions.push(vscode.commands.registerCommand(command, callback));
 	}
 
-	registerCommand('markdownEditor.openCustomEditor', async (uri: vscode.Uri) => {
+	registerCommand('graspmark.openFormattedView', async (uri: vscode.Uri) => {
 		// Sanity check. These cases shouldn't happen
 		if (vscode.window.activeTextEditor === undefined) {
 			vscode.window.showErrorMessage('No active text editor.');
@@ -43,7 +40,7 @@ export function activate(context: vscode.ExtensionContext) {
 		});
 	});
 
-	registerCommand('markdownEditor.openDefaultEditor', async (uri: vscode.Uri) => {
+	registerCommand('graspmark.openPlainText', async (uri: vscode.Uri) => {
 		// Sanity check. These cases shouldn't happen
 		if (extensionState?.activeDocument?.uri === undefined) {
 			vscode.window.showErrorMessage('extensionState?.activeDocument?.uri is undefined.');

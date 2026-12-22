@@ -1,5 +1,9 @@
-**/*
-!**/dist/**/*
+# Only the files listed here go into the package.
+**
+!package.json
+!README.md
 !LICENSE.txt
-!ckeditor5-build-markdown/build/**/*
-!**/src/markdownEditorInitScript.js
+!dist/extension.js
+!dist/extension.js.LICENSE.txt
+!src/markdownEditorInitScript.js
+!ckeditor5-build-markdown/build/ckeditor.js

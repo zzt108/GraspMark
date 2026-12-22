@@ -1,18 +1,23 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import {
+	answerEdits,
 	changeOutside,
 	editThroughHost,
 	logActions,
 	openThroughHost,
+	postEqual,
 	postTogether,
 } from './hostCode';
 import { captureConsole, logLines } from './logCapture';
 import {
+	EditTiming,
 	Observations,
 	OBSERVATIONS_PATH_VARIABLE,
 	PAGE_HTML_FILE,
+	refusalKey,
 	ROUND_TRIPS_FILE,
+	SECRET,
 	RoundTripInputs,
 	WORK_FOLDER_VARIABLE,
 } from './observations';
@@ -87,15 +92,29 @@ async function act(workFolder: string, observations: Observations): Promise<void
 		'alpha\n',
 		['alphax', 'alphaxy'],
 	);
+	const refusals: [string, EditTiming][] = [
+		['refused', 'one after the other'],
+		['refused, accepted', 'while the first one runs'],
+		['refused, refused, refused', 'one after the other'],
+		['refused, accepted, refused', 'one after the other'],
+	];
+	for (const [i, [answers, timing]] of refusals.entries()) {
+		observations.refusedEdits[refusalKey(answers, timing)] = await answerEdits(
+			path.join(editedFolder, `refused-${SECRET}-${i}.md`),
+			answers.split(', '),
+			timing,
+		);
+	}
+	observations.postedEqual = await postEqual(path.join(editedFolder, 'equal.md'), 'alpha\n');
 	observations.changedOutside = await changeOutside(
 		path.join(editedFolder, 'outside.md'),
 		'first\n',
 		'added outside\n',
 	);
 	observations.loggedActions = await logActions(
-		path.join(editedFolder, 'secret.md'),
-		'secret-4711\n',
-		'secret-4711x',
+		path.join(editedFolder, `${SECRET}.md`),
+		`${SECRET}\n`,
+		`${SECRET}x`,
 	);
 }
 
@@ -110,6 +129,7 @@ export async function run(): Promise<void> {
 		openedAndClosed: {},
 		editedThroughHost: {},
 		roundTrips: {},
+		refusedEdits: {},
 	};
 	try {
 		await act(requiredVariable(WORK_FOLDER_VARIABLE), observations);

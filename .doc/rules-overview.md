@@ -2,14 +2,17 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 11 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 5
+✅ 18 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 4
 
 ## File
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| File.OpenCloseUnchanged | Opening a document in the formatted view and closing it without editing leaves the file byte for byte the same. | ✅ | 1 | 3 |  | File.feature |
-| File.EditReachesFile | Every edit made in the formatted view reaches the document. | ✅ 🐞 | 4 | 6 |  | File.feature |
+| File.OpenCloseUnchanged | Opening a document in the formatted view and closing it without editing leaves the file byte for byte the same. | ✅ | 3 | 5 |  | File.feature |
+| File.EditReachesFile | Every edit made in the formatted view reaches the document. | ✅ 🐞 | 8 | 10 |  | File.feature |
+| File.RefusedEditReported | If an edit cannot be written into the document, the user sees an error message and the text stays in the view. | ✅ | 2 | 5 |  | File.feature |
+| File.NewerTextKept | A formatted view that is opened again never replaces newer text with an older one. | ✅ | 1 | 1 |  | File.feature |
+| File.NothingWrittenBeforeLoading | The formatted view does not change the document before the document's text has arrived. | ✅ | 1 | 1 |  | File.feature |
 | File.LineEndingsKept | An edit in the formatted view keeps the line endings of the document. | ✅ | 1 | 2 |  | File.feature |
 
 ## Meta
@@ -21,11 +24,18 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Meta.RuleStatusDerived | A rule with scenarios is ✅, one without is ❌; `@partial` makes it ◐ and requires at least one scenario and a `Gaps:` line; `@deprecated` makes it ⛔ and allows no scenarios; `@defect` adds 🐞. | ✅ | 9 | 9 |  | Meta.feature |
 | Meta.OverviewCurrent | `.doc/rules-overview.md` equals the overview rendered from the feature files (line endings ignored); `UPDATE_RULES_OVERVIEW=1` rewrites it. | ◐ | 3 | 3 | the UPDATE_RULES_OVERVIEW rewrite, the stale or missing file message and the line-ending normalisation are checked by hand only. | Meta.feature |
 
+## Package
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| Package.OnlyNeededFiles | The package contains exactly the files the extension needs. | ✅ | 1 | 1 |  | Package.feature |
+
 ## Privacy
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| Privacy.NoDocumentTextInLogs | The text of a document never appears in a log. | ✅ 🐞 | 1 | 3 |  | Privacy.feature |
+| Privacy.NoDocumentTextInLogs | Neither the text nor the path of a document appears in a log. | ✅ | 1 | 4 |  | Privacy.feature |
+| Privacy.NoNetworkRequests | Opening a document sends no request to the network. | ✅ | 1 | 2 |  | Privacy.feature |
 
 ## RoundTrip
 
@@ -38,5 +48,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| View.Opens | A Markdown file can be opened in the formatted view in a real VS Code. | ✅ | 1 | 1 |  | View.feature |
+| View.Opens | A Markdown file can be opened in the formatted view in a real VS Code. | ✅ | 2 | 2 |  | View.feature |
+| View.SwitchCommands | The switch opens the other view of the same document. | ✅ | 1 | 4 |  | View.feature |
+| View.PlainTextByDefault | A Markdown file opens in the plain-text editor unless the user chooses the formatted view. | ✅ | 1 | 1 |  | View.feature |
 | View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view. | ✅ 🐞 | 2 | 3 |  | View.feature |

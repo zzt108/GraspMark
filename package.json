@@ -1,17 +1,13 @@
 {
-	"name": "markdown-wysiwyg",
-	"displayName": "Markdown Editor",
-	"description": "A powerful markdown WYSIWYG editor",
-	"version": "0.7.7",
-	"publisher": "adamerose",
+	"name": "graspmark",
+	"displayName": "Graspmark",
+	"description": "Review Markdown together with Claude",
+	"version": "0.1.0",
+	"publisher": "zzt108",
 	"private": true,
-	"license": "GPLv3",
-	"repository": {
-		"type": "git",
-		"url": "https://github.com/adamerose/vscode-markdown-wysiwyg"
-	},
+	"license": "GPL-3.0-or-later",
 	"engines": {
-		"vscode": "^1.32.0",
+		"vscode": "^1.150.0",
 		"node": ">=24.5 <25"
 	},
 	"categories": [
@@ -25,66 +21,66 @@
 		"ckeditor"
 	],
 	"activationEvents": [
-		"onCustomEditor:markdownEditor.customEditor",
-		"onCommand:markdownEditor.openCustomEditor"
+		"onCustomEditor:graspmark.formattedView",
+		"onCommand:graspmark.openFormattedView"
 	],
 	"main": "./dist/extension",
 	"contributes": {
 		"customEditors": [
 			{
-				"viewType": "markdownEditor.customEditor",
-				"displayName": "Markdown WYSIWYG Editor",
+				"viewType": "graspmark.formattedView",
+				"displayName": "Graspmark formatted view",
 				"selector": [
 					{
 						"filenamePattern": "*.md"
 					}
 				],
-				"priority": "default"
+				"priority": "option"
 			}
 		],
 		"commands": [
 			{
-				"command": "markdownEditor.openCustomEditor",
-				"title": "Open WYSIWYG Editor",
+				"command": "graspmark.openFormattedView",
+				"title": "Open formatted view",
 				"icon": "$(preview)"
 			},
 			{
-				"command": "markdownEditor.openDefaultEditor",
-				"title": "Open Default Editor",
+				"command": "graspmark.openPlainText",
+				"title": "Open plain text",
 				"icon": "$(note)"
 			}
 		],
 		"menus": {
 			"editor/title": [
 				{
-					"command": "markdownEditor.openCustomEditor",
+					"command": "graspmark.openFormattedView",
 					"group": "navigation@-1",
-					"when": "resourceLangId == markdown && !markdownEditor.editorIsActive"
+					"when": "resourceLangId == markdown && !graspmark.formattedViewActive"
 				},
 				{
-					"command": "markdownEditor.openDefaultEditor",
+					"command": "graspmark.openPlainText",
 					"group": "navigation@-1",
-					"when": "resourceLangId == markdown && markdownEditor.editorIsActive"
+					"when": "resourceLangId == markdown && graspmark.formattedViewActive"
 				},
 				{
 					"command": "markdown.showPreviewToSide",
 					"group": "navigation@1",
-					"when": "resourceLangId == markdown && markdownEditor.editorIsActive"
+					"when": "resourceLangId == markdown && graspmark.formattedViewActive"
 				}
 			]
 		},
 		"keybindings": [
 			{
-				"command": "markdownEditor.openCustomEditor",
+				"command": "graspmark.openFormattedView",
 				"key": "ctrl+shift+e",
 				"mac": "cmd+shift+e",
-				"when": "resourceLangId == markdown && !markdownEditor.editorIsActive"
+				"when": "resourceLangId == markdown && !graspmark.formattedViewActive"
 			},
 			{
-				"command": "markdownEditor.openDefaultEditor",
+				"command": "graspmark.openPlainText",
 				"key": "ctrl+shift+e",
 				"mac": "cmd+shift+e",
-				"when": "resourceLangId == markdown && markdownEditor.editorIsActive"
+				"when": "resourceLangId == markdown && graspmark.formattedViewActive"
 			}
 		]
 	},
@@ -92,15 +88,17 @@
 		"vscode:prepublish": "webpack --mode production",
 		"webpack": "webpack --mode development",
 		"webpack-dev": "webpack --mode development --watch",
+		"package": "vsce package --no-dependencies --allow-missing-repository",
 		"test-compile": "tsc -p ./",
-		"lint": "eslint . --ext .ts,.tsx",
+		"lint": "eslint src test --ext .ts,.js,.mjs",
 		"test": "npm --prefix test test --"
 	},
 	"devDependencies": {
 		"@types/node": "^12.12.0",
-		"@types/vscode": "^1.32.0",
+		"@types/vscode": "1.150.0",
 		"@typescript-eslint/eslint-plugin": "^4.16.0",
 		"@typescript-eslint/parser": "^4.16.0",
+		"@vscode/vsce": "4.1.1",
 		"eslint": "^7.21.0",
 		"ts-loader": "^7.0.5",
 		"typescript": "^4.4.3",

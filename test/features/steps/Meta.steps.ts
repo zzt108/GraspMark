@@ -95,7 +95,9 @@ describeFeature(feature, ({ Rule, BeforeEachScenario, defineSteps }) => {
   for (const rule of feature.rules) {
     Rule(rule.name, ({ RuleScenario }) => {
       for (const scenario of rule.scenarii) {
-        RuleScenario(scenario.description, () => {});
+        RuleScenario(scenario.description, () => {
+          // no steps: only the rule and its scenarios matter here
+        });
       }
     });
   }

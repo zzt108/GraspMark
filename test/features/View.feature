@@ -9,6 +9,35 @@ Feature: View
       Then the tab of the formatted view is open
       And the page has reported ready
 
+    Scenario: The installed package shows the document and writes an edit into the file
+      Given a document with the line "alpha", opened with the installed package
+      When "x" is typed at its end and saved
+      Then the formatted view showed the text "alpha"
+      And the toolbar had its styles
+      And the file holds the line "alphax"
+
+  Rule: View.SwitchCommands
+    The switch opens the other view of the same document.
+
+    Scenario Outline: Switching the view of a document
+      Given the active view of a document is "<from>"
+      When the user switches with "<with>"
+      Then the active view of the same document is "<to>"
+
+      Examples:
+        | from           | with         | to             |
+        | plain text     | button       | formatted view |
+        | formatted view | button       | plain text     |
+        | plain text     | Ctrl+Shift+E | formatted view |
+        | formatted view | Ctrl+Shift+E | plain text     |
+
+  Rule: View.PlainTextByDefault
+    A Markdown file opens in the plain-text editor unless the user chooses the formatted view.
+
+    Scenario: A file opened from the Explorer
+      When "a.md" is opened from the Explorer
+      Then it opens in the view "plain text"
+
   @defect
   Rule: View.OutsideChangeShown
     A change made to the document outside the formatted view appears in the formatted view.

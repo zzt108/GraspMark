@@ -1,0 +1,219 @@
+/**
+ * Installs the package into the empty extension folder of the test copy of VS Code and lets
+ * Playwright use it as a person would: open a file, switch the views, type and save.
+ */
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { _electron, type ElectronApplication, type FrameLocator, type Page } from 'playwright';
+import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
+import type { SwitchWith, View, WindowObservations } from './observations.ts';
+
+const RUN_LIMIT_MS = 120000;
+const STEP_LIMIT_MS = 20000;
+
+const SETTINGS = {
+	'chat.disableAIFeatures': true,
+	'extensions.autoCheckUpdates': false,
+	'extensions.autoUpdate': false,
+	'telemetry.telemetryLevel': 'off',
+	'update.mode': 'none',
+	'window.dialogStyle': 'custom',
+	'workbench.startupEditor': 'none',
+};
+
+function install(executable: string, args: string[]): void {
+	const cli = join(dirname(executable), 'bin', 'code.cmd');
+	// One string, because a `.cmd` file needs a shell.
+	const command = [cli, ...args, '--install-extension', PACKAGE_PATH]
+		.map((part) => `"${part}"`)
+		.join(' ');
+	const result = spawnSync(command, { shell: true, encoding: 'utf8', timeout: RUN_LIMIT_MS });
+	if (result.status !== 0) {
+		throw new Error(`Installing the package failed:\n${result.stdout}${result.stderr}`);
+	}
+}
+
+/** The page of the formatted view: VS Code puts it into a frame inside a frame. */
+const formatted = (page: Page): FrameLocator =>
+	page.frameLocator('iframe.webview:visible').frameLocator('iframe#active-frame');
+
+async function currentView(page: Page): Promise<View> {
+	// A view that was left behind may still have its frame, hidden.
+	if (await page.locator('iframe.webview:visible').count()) {
+		return (await formatted(page).locator('.ck-content').isVisible()) ? 'formatted view' : 'neither';
+	}
+	const plain = page.locator('.editor-instance .monaco-editor .view-lines').first();
+	return (await plain.isVisible()) ? 'plain text' : 'neither';
+}
+
+/** Waits for the wanted view and returns what is there, also when it is another one. */
+async function viewAfterWaiting(page: Page, wanted: View): Promise<View> {
+	const end = Date.now() + STEP_LIMIT_MS;
+	let view = await currentView(page);
+	while (view !== wanted && Date.now() < end) {
+		await page.waitForTimeout(100);
+		view = await currentView(page);
+	}
+	return view;
+}
+
+async function switchView(page: Page, from: View, using: SwitchWith, to: View) {
+	// The key goes to the view that has the focus.
+	const editor =
+		from === 'formatted view'
+			? formatted(page).locator('.ck-content')
+			: page.locator('.editor-instance .monaco-editor .view-lines').first();
+	await editor.click();
+	if (using === 'button') {
+		const name = to === 'formatted view' ? /^Open formatted view/ : /^Open plain text/;
+		await page.getByRole('button', { name }).click();
+	} else {
+		await page.keyboard.press('Control+Shift+E');
+	}
+	const seen = await viewAfterWaiting(page, to);
+	const activeFile = await page.locator('.tabs-container .tab.active .label-name').innerText();
+	return { from, with: using, to: seen, activeFile };
+}
+
+function openFromExplorer(page: Page, name: string): Promise<void> {
+	return page.getByRole('treeitem', { name, exact: true }).click();
+}
+
+/** Waits until the active tab has no unsaved changes. */
+const saved = (page: Page) => page.locator('.tabs-container .tab.active:not(.dirty)').waitFor();
+
+/** Opens a new file in the formatted view and types `xyz` at its end without a pause. */
+async function openAndType(page: Page, name: string) {
+	await openFromExplorer(page, name);
+	await viewAfterWaiting(page, 'plain text');
+	await page.getByRole('button', { name: /^Open formatted view/ }).click();
+	const content = formatted(page).locator('.ck-content');
+	await content.getByText('alpha').click();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type('xyz');
+	return content;
+}
+
+async function typeFast(page: Page, work: string, seen: WindowObservations): Promise<void> {
+	const read = (name: string) => readFileSync(join(work, name)).toString('base64');
+
+	await openAndType(page, 'fast.md');
+	await page.waitForTimeout(1000);
+	await page.keyboard.press('Control+S');
+	await saved(page);
+	seen.typedFast = { bytesAfterSaving: read('fast.md') };
+
+	const content = await openAndType(page, 'at-once.md');
+	await page.keyboard.press('Control+S');
+	await page.waitForTimeout(1000);
+	const shownText = await content.innerText();
+	await page.keyboard.press('Control+S');
+	await saved(page);
+	seen.savedAtOnce = { shownText, bytesAfterSecondSave: read('at-once.md') };
+}
+
+async function use(page: Page, work: string, seen: WindowObservations): Promise<void> {
+	await openFromExplorer(page, 'a.md');
+	// The first view that appears counts: a formatted view may take longer than a plain one.
+	await page.locator('.tabs-container .tab.active').waitFor();
+	await page.waitForTimeout(2000);
+	seen.openedFromExplorer = await currentView(page);
+
+	let view = seen.openedFromExplorer;
+	for (const using of ['button', 'button', 'Ctrl+Shift+E', 'Ctrl+Shift+E'] as const) {
+		const to: View = view === 'plain text' ? 'formatted view' : 'plain text';
+		const switched = await switchView(page, view, using, to);
+		seen.switches.push(switched);
+		view = switched.to;
+	}
+
+	const file = join(work, 'alpha.md');
+	await openFromExplorer(page, 'alpha.md');
+	// With the wrong priority the formatted view is already there.
+	if (seen.openedFromExplorer === 'plain text') {
+		await viewAfterWaiting(page, 'plain text');
+		await page.getByRole('button', { name: /^Open formatted view/ }).click();
+	}
+	const content = formatted(page).locator('.ck-content');
+	await content.getByText('alpha').waitFor();
+	const shownText = await content.innerText();
+	const toolbarDisplay = await formatted(page)
+		.locator('.ck-toolbar')
+		.first()
+		.evaluate((toolbar) => getComputedStyle(toolbar).display);
+	await content.click();
+	await page.keyboard.press('Control+End');
+	await page.keyboard.type('x');
+	await page.locator('.tabs-container .tab.active.dirty').waitFor();
+	await page.keyboard.press('Control+S');
+	await page.locator('.tabs-container .tab.active:not(.dirty)').waitFor();
+	seen.typed = {
+		shownText,
+		toolbarDisplay,
+		bytesAfterSaving: readFileSync(file).toString('base64'),
+	};
+
+	// Only in a file that was opened from the plain-text editor, as above.
+	if (seen.openedFromExplorer === 'plain text') {
+		await typeFast(page, work, seen);
+	}
+}
+
+/** Failures are written into the observations; the steps that ask then turn red. */
+export async function observeRealVsCode(executable: string, temporary: string): Promise<void> {
+	const seen: WindowObservations = { switches: [] };
+	let app: ElectronApplication | undefined;
+	let timer: NodeJS.Timeout | undefined;
+	// Only the process tree started here.
+	const stop = () => {
+		if (app) spawnSync('taskkill', ['/pid', String(app.process().pid), '/t', '/f'], { stdio: 'ignore' });
+	};
+	try {
+		const work = join(temporary, 'window-work');
+		const userData = join(temporary, 'window-user-data');
+		const folders = [`--user-data-dir=${userData}`, `--extensions-dir=${join(temporary, 'window-extensions')}`];
+		mkdirSync(work);
+		mkdirSync(join(userData, 'User'), { recursive: true });
+		writeFileSync(join(userData, 'User', 'settings.json'), JSON.stringify(SETTINGS));
+		writeFileSync(join(work, 'a.md'), 'first\n');
+		for (const name of ['alpha.md', 'fast.md', 'at-once.md']) {
+			writeFileSync(join(work, name), 'alpha\n');
+		}
+		install(executable, folders);
+		const env = { ...process.env } as Record<string, string>;
+		delete env.ELECTRON_RUN_AS_NODE;
+		const limit = new Promise<never>((_resolve, reject) => {
+			timer = setTimeout(
+				() => reject(new Error(`VS Code did not finish within ${RUN_LIMIT_MS} ms.`)),
+				RUN_LIMIT_MS,
+			);
+		});
+		const run = async () => {
+			app = await _electron.launch({
+				executablePath: executable,
+				env,
+				args: [
+					work,
+					...folders,
+					'--no-sandbox',
+					'--disable-gpu-sandbox',
+					'--disable-updates',
+					'--skip-welcome',
+					'--skip-release-notes',
+					'--disable-workspace-trust',
+				],
+			});
+			const page = await app.firstWindow();
+			page.setDefaultTimeout(STEP_LIMIT_MS);
+			await use(page, work, seen);
+		};
+		await Promise.race([run(), limit]);
+	} catch (error) {
+		seen.harnessError = error instanceof Error ? (error.stack ?? error.message) : String(error);
+	} finally {
+		clearTimeout(timer);
+		stop();
+		writeFileSync(WINDOW_OBSERVATIONS_PATH, JSON.stringify(seen, null, '\t'));
+	}
+}

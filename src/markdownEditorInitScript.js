@@ -11,6 +11,10 @@ editor.savedData = null;
 
 editor.suppressNextDataChangeEvent = false;
 
+// The document is the only source of the text: until it arrives, nothing can be typed or posted.
+const LOADING = 'graspmark-loading';
+editor.enableReadOnlyMode(LOADING);
+
 // eslint-disable-next-line no-undef
 const vscode = acquireVsCodeApi();
 window.vscode = vscode;
@@ -18,12 +22,13 @@ window.vscode = vscode;
 // We use this to track whether the document's initial content has been set yet
 var initializedFlag = false;
 
+// The number of the last edit made in this view. The host sends it back once that edit is written.
+let editCount = 0;
+
 /**
  * Render the document in the webview.
  */
 function setEditorContent(/** @type {string} */ text) {
-	console.log('setEditorContent', { initializedFlag, text: JSON.stringify(text) });
-
 	// We use setData instead of editor.model.change for initial content otherwise undo history starts with empty content
 	if (!initializedFlag) {
 		editor.setData(text);
@@ -75,6 +80,7 @@ editor.model.document.on('change:data', (e) => {
 	vscode.postMessage({
 		type: 'webviewChanged',
 		text: data,
+		edit: ++editCount,
 	});
 
 	editor.dirty = true;
@@ -82,29 +88,23 @@ editor.model.document.on('change:data', (e) => {
 
 // Handle messages sent from the extension to the webview
 window.addEventListener('message', (event) => {
-	console.log('Recieved Message', { 'event.data': JSON.stringify(event.data) });
 	const message = event.data; // The data that the extension sent
 	switch (message.type) {
 		case 'documentChanged': {
+			// A text from before the last edit would undo it. Checked before the flag below is set.
+			if (message.edit < editCount) {
+				break;
+			}
+			// A reloaded page goes on from the number of its first text.
+			editCount = message.edit;
 			const text = message.text;
 			editor.suppressNextDataChangeEvent = true;
 			setEditorContent(text);
-
-			// This state is returned in the call to `vscode.getState` below when a webview is reloaded.
-			vscode.setState({ text });
-		}
-		case 'scrollChanged': {
-			// TODO
+			editor.disableReadOnlyMode(LOADING);
+			break;
 		}
 	}
 });
-
-// Webviews are normally torn down when not visible and re-created when they become visible again.
-// State lets us save information across these re-loads
-const state = vscode.getState();
-if (state) {
-	setEditorContent(state.text);
-}
 
 vscode.postMessage({
 	type: 'initialized',

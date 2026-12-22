@@ -1,10 +1,17 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect } from 'vitest';
 import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
-import type { EditedThroughHost, OpenedAndClosed, PostedTogether } from '../../probe/observations';
+import {
+	type EditedThroughHost,
+	type OpenedAndClosed,
+	type PostedTogether,
+	type RefusedEdits,
+	refusalKey,
+	SECRET,
+} from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { expectOrKnownFailure } from '../../support/knownFailures';
-import { readObservations } from '../../support/observed';
+import { readObservations, readWindowObservations } from '../../support/observed';
 import { type LineEndings, paragraphs, sampleBytes } from '../../support/samples';
 
 const feature = await loadFeature('features/File.feature');
@@ -29,6 +36,10 @@ let page: EditorPage | undefined;
 let shownText: string;
 let example: string;
 let postedBefore: number;
+let shownInWindow: string | undefined;
+let savedBytes: string;
+let answers: string;
+let refused: RefusedEdits;
 
 const inLineEndings = (text: string, lineEndings: LineEndings) =>
 	lineEndings === 'LF' ? text : text.replaceAll('\n', '\r\n');
@@ -117,6 +128,83 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 				await page!.receive(typed);
 			},
 		);
+		Given(
+			'the formatted view was loaded again and received {string} of edit {any}',
+			async (_ctx, text: string, number: string) => {
+				page = await openEditorPage(readObservations().pageHtml);
+				await page.receive(`${text}\n`, Number(number));
+			},
+		);
+		And('{string} was typed', async (_ctx, keys: string) => {
+			await page!.type(keys);
+			expect(await page!.editorText()).toContain(keys);
+		});
+		When('it receives the text {string} of edit {any}', async (_ctx, text: string, number: string) => {
+			await page!.receive(`${text}\n`, Number(number));
+		});
+		Then('the view still shows {string}', async (_ctx, text: string) => {
+			expect(await page!.editorText()).toBe(text);
+		});
+
+		When('undo is pressed', async () => {
+			await page!.press('Control+Z');
+		});
+		const nothingWasPosted = async () => {
+			// A change is posted at once; this gives a late one the time to show.
+			await new Promise((resolve) => setTimeout(resolve, 500));
+			const changes = (await page!.postedMessages()).filter(({ type }) => type === 'webviewChanged');
+			expect(changes).toEqual([]);
+		};
+		Then('nothing was posted', nothingWasPosted);
+		And('nothing was posted', nothingWasPosted);
+
+		Given(
+			'the view remembers {string} and the document holds {string}',
+			async (_ctx, remembered: string, held: string) => {
+				page = await openEditorPage(readObservations().pageHtml, { text: `${remembered}\n` });
+				await page.receive(`${held}\n`);
+			},
+		);
+
+		Given('the formatted view has not received a text yet', async () => {
+			page = await openEditorPage(readObservations().pageHtml);
+		});
+		When('{string} is typed into it', async (_ctx, keys: string) => {
+			await page!.type(keys);
+		});
+		And(
+			'after {string} arrives, typing {string} posts {string}',
+			async (_ctx, text: string, keys: string, wanted: string) => {
+				await page!.receive(`${text}\n`);
+				postedBefore = (await page!.postedMessages()).length;
+				await page!.type(keys);
+				expect(await firstPostedText()).toBe(wanted);
+			},
+		);
+
+		const fileText = () => Buffer.from(savedBytes, 'base64').toString();
+		Given('{string} was opened with the installed package', () => {
+			// Done in the window run, which writes this text into the files.
+			expect(readWindowObservations().openedFromExplorer).toBe('plain text');
+		});
+		When('{string} was typed at once and saved after a second', () => {
+			savedBytes = readWindowObservations().typedFast!.bytesAfterSaving;
+		});
+		Then('the saved file holds {string}', (_ctx, wanted: string) => {
+			expect(fileText()).toBe(`${wanted}\n`);
+		});
+		When('{string} was typed and saved at once', () => {
+			const seen = readWindowObservations().savedAtOnce!;
+			shownInWindow = seen.shownText;
+			savedBytes = seen.bytesAfterSecondSave;
+		});
+		Then('the view of the window shows {string}', (_ctx, wanted: string) => {
+			expect(shownInWindow!.trim()).toBe(wanted);
+		});
+		And('after a second save the file holds {string}', (_ctx, wanted: string) => {
+			expect(fileText()).toBe(`${wanted}\n`);
+		});
+
 		When('{string} is typed in the formatted view', async (_ctx, keys: string) => {
 			postedBefore = (await page!.postedMessages()).length;
 			await page!.type(keys);
@@ -137,6 +225,29 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 		Then('the document has the line {string}', (_ctx, line: string) => {
 			expect(edited.documentText.split('\n')).toContain(line);
+		});
+
+		When('the page posts a text equal to it', () => {
+			expect(readObservations().postedEqual?.contentBefore).toBe(documentText);
+		});
+		Then('the document is not marked as changed', () => {
+			expect(readObservations().postedEqual!.markedAsChanged).toBe(false);
+		});
+
+		Given('a document whose changes VS Code answers with {string}', (_ctx, wanted: string) => {
+			answers = wanted;
+		});
+		When('the page posts a text for each answer {string}', (_ctx, timing: string) => {
+			refused = readObservations().refusedEdits[refusalKey(answers, timing)]!;
+			expect(refused, `observation of ${answers}`).toBeDefined();
+			// Without this, edits that never reached VS Code would look like silent ones.
+			expect(refused.changesAsked).toBe(answers.split(', ').length);
+		});
+		Then('the user sees {any} error messages', (_ctx, count: string) => {
+			expect(refused.errorMessages).toHaveLength(Number(count));
+		});
+		And('no error message names the text or the path of the document', () => {
+			expect(refused.errorMessages.join('\n')).not.toContain(SECRET);
 		});
 
 		When(

@@ -49,4 +49,8 @@ const config = {
 	},
 };
 
-module.exports = config;
+module.exports = (env, argv) => {
+	// The package carries no source map.
+	if (argv.mode === 'production') config.devtool = false;
+	return config;
+};

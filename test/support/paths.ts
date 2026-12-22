@@ -3,6 +3,9 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const OUT = join(ROOT, 'test', 'out');
+export const WINDOW_OBSERVATIONS_PATH = join(OUT, 'window-observations.json');
+export const PACKAGE_PATH = join(OUT, 'graspmark.vsix');
+export const PACKAGE_FILES_PATH = join(OUT, 'package-files.json');
 export const OBSERVATIONS_PATH = join(OUT, 'observations.json');
 export const SAMPLES_FOLDER = join(ROOT, 'test', 'samples', 'roundtrip');
 export const KNOWN_FAILURES_PATH = join(ROOT, 'test', 'records', 'known-failures.json');

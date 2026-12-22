@@ -1,8 +1,7 @@
 Feature: Privacy
 
-  @defect
   Rule: Privacy.NoDocumentTextInLogs
-    The text of a document never appears in a log.
+    Neither the text nor the path of a document appears in a log.
 
     # The page and VS Code have separate logs; both are searched.
     Scenario Outline: Working in the formatted view logs no document text
@@ -16,3 +15,18 @@ Feature: Privacy
         | open   |
         | edit   |
         | save   |
+        | scroll |
+
+  Rule: Privacy.NoNetworkRequests
+    Opening a document sends no request to the network.
+
+    Scenario Outline: Opening a document asks for nothing outside the page
+      Given a document that holds "<content>"
+      When it is shown in the formatted view
+      Then no request left the page
+      And the view posted no change
+
+      Examples:
+        | content                                    |
+        | plain text                                 |
+        | ![web](https://example.com/picture.png)    |

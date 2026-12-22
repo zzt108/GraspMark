@@ -2,12 +2,12 @@
 import * as fs from 'fs';
 import * as vscode from 'vscode';
 import { logLines } from './logCapture';
-import { OpenedAndClosed } from './observations';
+import { OpenedAndClosed, PAGE_READY_LINE } from './observations';
 import { sleep, waitUntil } from './wait';
 
-const VIEW_TYPE = 'markdownEditor.customEditor';
+const VIEW_TYPE = 'graspmark.formattedView';
 const READY_LIMIT_MS = 30000;
-/** The host logs `initialized` before it sends the text to the page, so wait before closing. */
+/** The host logs that the page is ready before it sends the text to the page, so wait before closing. */
 const SETTLE_MS = 1000;
 
 /** The members of the open tabs used here; the installed `@types/vscode` 1.63.1 lacks them. */
@@ -32,7 +32,7 @@ export async function openAndClose(file: string): Promise<OpenedAndClosed> {
 		() =>
 			logLines
 				.slice(firstLine)
-				.some((line) => line.startsWith('onDidReceiveMessage') && line.includes('initialized')),
+				.includes(PAGE_READY_LINE),
 		READY_LIMIT_MS,
 	);
 	await sleep(SETTLE_MS);
