@@ -1,0 +1,5 @@
+# Text files use LF on every system.
+* text=auto eol=lf
+
+# Round-trip samples must keep their exact bytes on every system.
+test/samples/** -text

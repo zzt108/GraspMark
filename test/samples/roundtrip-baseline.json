@@ -1,0 +1,102 @@
+{
+  "details-html.md": {
+    "unchanged": false,
+    "output": "More\n\nHidden\n"
+  },
+  "escapes.md": {
+    "unchanged": true,
+    "output": "2 \\* 3 and snake_case_name and a_b\n"
+  },
+  "footnote.md": {
+    "unchanged": false,
+    "output": "Fact.[^1](Source.)\n"
+  },
+  "front-matter.md": {
+    "unchanged": false,
+    "output": "---\ntitle: Hi\ntags: \\[a, b\\]\n---\n\n# Head\n\nText.\n"
+  },
+  "hard-break.md": {
+    "unchanged": true,
+    "output": "line one  \nline two\n"
+  },
+  "hard-wrap.md": {
+    "unchanged": false,
+    "output": "line one  \nline two  \nline three\n"
+  },
+  "html-comment.md": {
+    "unchanged": false,
+    "output": "Para.\n\nEnd.\n"
+  },
+  "image.md": {
+    "unchanged": false,
+    "output": "![alt](img/a.png)\n"
+  },
+  "inline-html.md": {
+    "unchanged": false,
+    "output": "Press Ctrl now.\n"
+  },
+  "link-title.md": {
+    "unchanged": false,
+    "output": "See [docs](https://example.com).\n"
+  },
+  "loose-list.md": {
+    "unchanged": false,
+    "output": "one\n\ntwo\n\nthree\n"
+  },
+  "math.md": {
+    "unchanged": false,
+    "output": "Inline $a\\_1 + b\\_1$ and\n\n$$\nx^2\n$$\n"
+  },
+  "mermaid-fence.md": {
+    "unchanged": false,
+    "output": "```\ngraph TD\n  A-->B\n```\n"
+  },
+  "nested-list.md": {
+    "unchanged": false,
+    "output": "1.  a\n    - b\n    - c\n2.  d\n"
+  },
+  "plain.md": {
+    "unchanged": true,
+    "output": "# Head\n\nJust a **bold** word and `code`.\n\n- a\n- b\n\n> quote\n"
+  },
+  "plantuml-fence.md": {
+    "unchanged": false,
+    "output": "```\n@startuml\nAlice -> Bob: Hi\n@enduml\n```\n"
+  },
+  "plantuml-info-string.md": {
+    "unchanged": false,
+    "output": "```\nA -> B\n```\n"
+  },
+  "python-fence.md": {
+    "unchanged": true,
+    "output": "```python\nx = 1\n```\n"
+  },
+  "ref-link.md": {
+    "unchanged": false,
+    "output": "See [docs](https://example.com/x).\n"
+  },
+  "setext.md": {
+    "unchanged": false,
+    "output": "# Title\n\nText\n"
+  },
+  "star-bullets.md": {
+    "unchanged": false,
+    "output": "- one\n- two\n"
+  },
+  "table-align.md": {
+    "unchanged": false,
+    "output": "| a   | b   |\n| --- | --- |\n| 1   | 2   |\n"
+  },
+  "task-list.md": {
+    "unchanged": false,
+    "output": "- one\n- two\n"
+  },
+  "underscore-em.md": {
+    "unchanged": false,
+    "output": "This is _em_ and **strong**.\n"
+  },
+  "wikilink.md": {
+    "unchanged": false,
+    "output": "See \\[\\[Other note\\]\\] now.\n"
+  }
+}
