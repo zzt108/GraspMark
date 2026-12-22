@@ -7,7 +7,8 @@ import { logLines } from './logCapture';
 import { ChangedOutside, CONTROL_LINE, EditedThroughHost, LoggedActions } from './observations';
 import { waitUntil } from './wait';
 
-const CHANGE_LIMIT_MS = 10000;
+/** Short enough that all edits can run into it within `RUN_LIMIT_MS` of `runProbe.ts`. */
+const CHANGE_LIMIT_MS = 2000;
 const TEXT_AFTER_SAVE_LIMIT_MS = 1000;
 const OUTSIDE_CHANGE_LIMIT_MS = 1000;
 /** The compiled probe runs in `test/out/probe/test/probe`. */

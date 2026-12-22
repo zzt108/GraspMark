@@ -28,6 +28,7 @@ The notes under a milestone are input for its Phase 1. Those marked (R) come fro
 - (R) Open: is the stale text bug (see Issues) fixed here or in Milestone 1?
 - From Milestone 0a: `.vscodeignore` also lets `test/node_modules` into the `.vsix`.
 - From Milestone 0a: when the document text leaves the logs, keep a log line without it for `View.Opens`; the test knows the page is ready from the host's log line about `initialized`.
+- From Milestone 0a (review R3): nothing checks the types of the test code. Add TypeScript, a `tsconfig.json` and a `typecheck` script to `test/`, together with the repair of `npm run lint`.
 
 ### [ ] Milestone 1: [Safe files](project-starting-spec.md#1-safe-files)
 

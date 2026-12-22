@@ -29,9 +29,13 @@ The tests are a separate npm package in `test/`, next to the samples that are al
 | `test/features/RoundTrip.feature`, `File.feature`, `View.feature`, `Privacy.feature` | New: the rules |
 | `test/features/steps/<Area>.steps.ts` | New: the steps, one file per feature |
 | `test/browser/editorPage.ts` | New: loads the original editor into Chromium |
-| `test/probe/index.ts`, `test/probe/observations.ts`, `test/probe/tsconfig.json` | New: the script that runs inside VS Code, and the shape of the file it writes |
+| `test/probe/index.ts`, `observations.ts`, `tsconfig.json` | New: the script that runs inside VS Code, and the shape of the file it writes |
+| `test/probe/realWindow.ts`, `hostCode.ts`, `logCapture.ts`, `wait.ts` | New: the probe's actions in the real window and through the provider, the captured log lines, waiting with a limit |
 | `test/support/runProbe.ts` | New: builds, starts VS Code once, waits for the observations |
 | `test/support/knownFailures.ts`, `knownFailures.test.ts` | New: the comparison with today's failures, with plain unit tests |
+| `test/support/knownFailureReporter.ts`, `records.ts`, `test/scripts/record-known-failures.mjs` | New: the end of a run (count, recording), reading and writing the records |
+| `test/support/samples.ts`, `samples.test.ts` | New: the samples as bytes and as text; unit tests that every sample is an example and has a record |
+| `test/support/allScenarios.ts`, `editorTexts.ts`, `observed.ts`, `paths.ts` | New: small helpers of the steps and of `runProbe.ts` |
 | `test/records/known-failures.json` | New: today's wrong result per rule and example |
 | `test/records/editor-text.json` | New: what the editor gives back for each sample |
 | `test/samples/roundtrip/` | 11 new samples; the 25 existing ones stay untouched |
@@ -107,7 +111,9 @@ For the log rule, the recorded result is the sorted set, without repeats, of the
 | Risk | Answer |
 | --- | --- |
 | The probe may not see the extension's log lines (not documented by VS Code) | A small trial right after the setup, before any rule is written. If it fails, stop and report |
-| VS Code or the probe crashes or hangs | Old observations are deleted first, the start has a time limit, a missing file is red with the reason |
+| VS Code or the probe crashes or hangs | Old observations are deleted first, the start has a time limit, a missing file is red with the reason. The message shows the end of VS Code's output |
+| No edit reaches the document any more | The wait for one edit is so short (2 s) that all edits together (about 100 s) stay within the time limit of the run (180 s), so the rules are still checked and named |
+| A sample is added but not tested | A unit test: sample files, examples of the round trip rules and entries of `editor-text.json` have the same names |
 | A check passes because nothing happened | Placeholder text, "nothing happened" recorded explicitly, one harmless log line must be present |
 | Waiting for a fixed time makes tests flaky | Wait for events with a limit. Only two cases need real waiting: "nothing arrives within one second", and the settle time before an opened document is closed |
 | The user's own VS Code is open | The test copy is a separate download with its own temporary user data folder |
@@ -126,16 +132,16 @@ Coverage is not measured: the tested code runs in Chromium and in VS Code, where
 
 The descriptions say what is wanted, not what happens today. Where the original code breaks a rule, the rule carries `@defect`, and today's wrong result is in the list of known failures: the same wrong result keeps the run green, any other result turns it red.
 
-"Today" comes from the recorded baseline (B) or from reading the code (C). Nothing has been run against these rules yet.
+"Today" was first taken from the recorded baseline (B) or from reading the code (C). The tests have confirmed all of it; the exact results are in `test/records/known-failures.json`.
 
 | Rule ID | New / Changed | Feature file | Half | Today |
 | --- | --- | --- | --- | --- |
-| RoundTrip.MeaningKept | New | `RoundTrip.feature` | both | 17 of 21 samples fail (B) |
-| RoundTrip.StyleKept | New | `RoundTrip.feature` | both | 4 of 4 samples fail (B) |
-| File.OpenCloseUnchanged | New | `File.feature` | VS Code | should pass (C) |
+| RoundTrip.MeaningKept | New | `RoundTrip.feature` | both | 25 of 31 samples fail (17 of the 21 original ones, B) |
+| RoundTrip.StyleKept | New | `RoundTrip.feature` | both | 5 of 5 samples fail (4 of them original ones, B) |
+| File.OpenCloseUnchanged | New | `File.feature` | VS Code | passes (C) |
 | File.EditReachesFile | New | `File.feature` | both | 1 of 3 examples fails (tried, see `spec-review.md`) |
-| File.LineEndingsKept | New | `File.feature` | VS Code | should pass (C) |
-| View.Opens | New | `View.feature` | VS Code | should pass (C) |
+| File.LineEndingsKept | New | `File.feature` | VS Code | passes (C) |
+| View.Opens | New | `View.feature` | VS Code | passes (C) |
 | View.OutsideChangeShown | New | `View.feature` | VS Code | fails (C) |
 | Privacy.NoDocumentTextInLogs | New | `Privacy.feature` | both | fails (C) |
 
@@ -161,8 +167,16 @@ Checked by exact bytes: the sample must come back as it was.
 | `loose-list` | list turned into paragraphs |
 | `hard-wrap` | line wraps turned into forced line breaks |
 | `mermaid-fence`, `plantuml-fence`, `plantuml-info-string` | language label removed |
+| `bom`, `relative-image` | unchanged |
+| `alert-note` | `[!NOTE]` becomes `\[!NOTE\]`, line wrap turned into a forced line break |
+| `code-in-list` | code block moved out of the list, behind the last item |
+| `js-fence`, `json-fence` | language label removed |
+| `list-start-3` | the list starts at 1 |
+| `table-br` | the row is torn out of the table |
+| `table-pipe-in-code` | the code is split into two cells |
+| `long-document` | many of the changes above together |
 
-To add, today's result not known yet (backlog, Milestone 0a): BOM, no final newline, `|` inside code in a table cell, `<br>` in a table cell, a code block inside a list, a list starting at 3, `> [!NOTE]`, `json` and `js` code blocks, a relative image, one long realistic document. If one of them turns out to be a style change only, it moves to the next rule.
+The last eight lines are the samples added by this feature. The eleventh new one, `no-final-newline`, turned out to be a style change and belongs to the next rule.
 
 ### Rule: RoundTrip.StyleKept
 
@@ -174,6 +188,7 @@ Everything the user did not touch keeps its way of writing when the formatted vi
 | `setext` | underlined heading becomes `# Title` |
 | `underscore-em` | `__strong__` becomes `**strong**` |
 | `nested-list` | indentation changes |
+| `no-final-newline` | a final newline is added |
 
 ### Rule: File.OpenCloseUnchanged
 

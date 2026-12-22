@@ -3,7 +3,16 @@
  * it as its global setup; `npm run probe` runs it alone.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	closeSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	openSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
@@ -14,7 +23,8 @@ import { isRecording, readEditorTexts, writeNewEditorTexts } from './records.ts'
 import { contentBeforeWriteBack, openedFiles, sampleBytes } from './samples.ts';
 
 const VSCODE_VERSION = '1.151.1';
-const RUN_LIMIT_MS = 120000;
+const RUN_LIMIT_MS = 180000;
+const SHOWN_OUTPUT_LENGTH = 6000;
 
 const PROBE_OUT = join(OUT, 'probe');
 
@@ -42,11 +52,23 @@ function build(): void {
 
 /**
  * Starts VS Code itself instead of calling `runTests`, which has no time limit and does not give
- * out the process to stop.
+ * out the process to stop. Its output goes to a file and is shown only when it fails; a pipe could
+ * be kept open by a process that VS Code leaves behind.
  */
-function startVsCode(executable: string, args: string[], env: NodeJS.ProcessEnv): Promise<void> {
+function startVsCode(
+	executable: string,
+	args: string[],
+	env: NodeJS.ProcessEnv,
+	outputFile: string,
+): Promise<void> {
 	return new Promise((resolve, reject) => {
-		const child = spawn(executable, args, { env, stdio: 'ignore' });
+		const output = openSync(outputFile, 'w');
+		const child = spawn(executable, args, { env, stdio: ['ignore', output, output] });
+		closeSync(output);
+		const failure = (reason: string) =>
+			new Error(
+				`${reason} End of its output:\n${readFileSync(outputFile, 'utf8').slice(-SHOWN_OUTPUT_LENGTH)}`,
+			);
 		let timedOut = false;
 		const timer = setTimeout(() => {
 			timedOut = true;
@@ -59,8 +81,8 @@ function startVsCode(executable: string, args: string[], env: NodeJS.ProcessEnv)
 		});
 		child.on('exit', (code) => {
 			clearTimeout(timer);
-			if (timedOut) reject(new Error(`VS Code did not finish within ${RUN_LIMIT_MS} ms.`));
-			else if (code !== 0) reject(new Error(`VS Code ended with exit code ${code}.`));
+			if (timedOut) reject(failure(`VS Code did not finish within ${RUN_LIMIT_MS} ms.`));
+			else if (code !== 0) reject(failure(`VS Code ended with exit code ${code}.`));
 			else resolve();
 		});
 	});
@@ -118,6 +140,7 @@ export default async function runProbe(): Promise<void> {
 				`--extensionTestsPath=${join(PROBE_OUT, 'test', 'probe', 'index.js')}`,
 			],
 			env,
+			join(temporary, 'vscode-output.txt'),
 		);
 		if (!existsSync(OBSERVATIONS_PATH)) {
 			throw new Error('The probe wrote no observations.');

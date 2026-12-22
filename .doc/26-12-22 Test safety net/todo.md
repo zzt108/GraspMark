@@ -44,3 +44,15 @@ For every task: no file under `src/` or `ckeditor5-build-markdown/` changes. Com
   Done: skipped `applyEdit` (10 s limit shortened for this trial) turned `File.EditReachesFile`, `File.LineEndingsKept`, `Privacy.NoDocumentTextInLogs`, `RoundTrip.MeaningKept` and `RoundTrip.StyleKept` red; forced LF turned `File.LineEndingsKept` red (LF in the text alone turned nothing red); the dropped message turned `File.EditReachesFile` red. Both normal runs: 237 passed, 35 known failures.
 - [x] **12. Documents.** Regenerate `.doc/rules-overview.md`. Fill in `CLAUDE.md`: test stack, setup and test commands, the slots Example Mapping tests, Coverage and Test Review with measured filters, the table of the original code. Add to Milestone 0b in `.doc/plans-issues.md`: `test/node_modules` in the package because of `.vscodeignore`, and keep a log line without document text for `View.Opens`.
   **Verification:** the commands in `CLAUDE.md` work as written; `npm test` is green.
+
+## Batch D: follow-ups of the review (`review.md`)
+
+- [x] **13. R1: a broken write-back names its rules.** Limit of one edit in `test/probe/hostCode.ts` from 10 s to 2 s, limit of the VS Code run in `test/support/runProbe.ts` from 120 s to 180 s.
+  **Verification:** with `applyEdit` skipped in a copy of the repository and the committed limits, the run ends in time and the round trip and file rules are red by name.
+  Done: VS Code needed 100 s; `File.EditReachesFile`, `File.LineEndingsKept`, `Privacy.NoDocumentTextInLogs`, `RoundTrip.MeaningKept` and `RoundTrip.StyleKept` were red.
+- [x] **14. R5: the reason when VS Code fails.** `runProbe.ts` keeps VS Code's output and shows its end in the error message.
+  **Verification:** in a copy with a missing probe file the message holds the reason, not only the exit code.
+- [x] **15. R2: no forgotten sample.** `test/support/samples.test.ts`: sample files, round trip examples and entries of `editor-text.json` have the same names.
+  **Verification:** green today; red in a copy with an additional sample file.
+- [x] **16. R4: documents.** `spec.md` sections 2, 4 and 5 describe the result; R3 goes to Milestone 0b in `.doc/plans-issues.md`; test counts in `CLAUDE.md`.
+  **Verification:** the tables agree with `test/records/known-failures.json`; `npm test` is green.
