@@ -144,10 +144,10 @@ The descriptions say what is wanted, not what happens today. Where the original 
 | RoundTrip.MeaningKept | New | `RoundTrip.feature` | both | 25 of 31 samples fail (17 of the 21 original ones, B) |
 | RoundTrip.StyleKept | New | `RoundTrip.feature` | both | 5 of 5 samples fail (4 of them original ones, B) |
 | File.OpenCloseUnchanged | New | `File.feature` | VS Code | passes (C) |
-| File.EditReachesFile | New | `File.feature` | both | 1 of 3 examples fails (tried, see `spec-review.md`) |
+| File.EditReachesFile | New | `File.feature` | both | 2 of 6 examples fail |
 | File.LineEndingsKept | New | `File.feature` | VS Code | passes (C) |
 | View.Opens | New | `View.feature` | VS Code | passes (C) |
-| View.OutsideChangeShown | New | `View.feature` | VS Code | fails (C) |
+| View.OutsideChangeShown | New | `View.feature` | both | 1 of 3 examples fails |
 | Privacy.NoDocumentTextInLogs | New | `Privacy.feature` | both | fails (C) |
 
 ### Rule: RoundTrip.MeaningKept

@@ -8,7 +8,7 @@ Built in this order, each as one feature. Goals and first ideas for the checks a
 
 The notes under a milestone are input for its Phase 1. Those marked (R) come from the review of the starting state on 2026-12-22.
 
-### [ ] Milestone 0a: [Test safety net](project-starting-spec.md#0-clean-base)
+### [x] Milestone 0a: [Test safety net](project-starting-spec.md#0-clean-base)
 
 - Decided 2026-12-22: Milestone 0 is split. 0a puts BDD tests around the original code and records its failures, without changing how it behaves. 0b makes the changes, protected by those tests.
 - Decided 2026-12-22: tests run on Windows only. This replaces the starting specification's "Windows, macOS and Linux" check.
@@ -31,6 +31,7 @@ The notes under a milestone are input for its Phase 1. Those marked (R) come fro
 - From Milestone 0a (review R3): nothing checks the types of the test code. Add TypeScript, a `tsconfig.json` and a `typecheck` script to `test/`, together with the repair of `npm run lint`.
 - From Milestone 0a (test review T2): the tests load the real page only in Chromium. Decide in Phase 1 how to check that the page inside VS Code shows the text and accepts an edit: a manual check, or Playwright attached to VS Code.
 - From Milestone 0a (test review): add examples for scrolling without document text in the logs, for undo right after opening (before the editor upgrade), and a rule for the commands that switch the views and for the active view.
+- From Milestone 0a (test review), not checked by any test: pasting as plain text, the clean-up after closing a view, and that a posted text equal to the document changes nothing.
 
 ### [ ] Milestone 1: [Safe files](project-starting-spec.md#1-safe-files)
 

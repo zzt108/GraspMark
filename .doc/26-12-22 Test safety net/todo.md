@@ -45,7 +45,7 @@ For every task: no file under `src/` or `ckeditor5-build-markdown/` changes. Com
 - [x] **12. Documents.** Regenerate `.doc/rules-overview.md`. Fill in `CLAUDE.md`: test stack, setup and test commands, the slots Example Mapping tests, Coverage and Test Review with measured filters, the table of the original code. Add to Milestone 0b in `.doc/plans-issues.md`: `test/node_modules` in the package because of `.vscodeignore`, and keep a log line without document text for `View.Opens`.
   **Verification:** the commands in `CLAUDE.md` work as written; `npm test` is green.
 
-## Batch D: follow-ups of the review (`review.md`)
+## Batch D: follow-ups of the review (Phase 4)
 
 - [x] **13. R1: a broken write-back names its rules.** Limit of one edit in `test/probe/hostCode.ts` from 10 s to 2 s, limit of the VS Code run in `test/support/runProbe.ts` from 120 s to 180 s.
   **Verification:** with `applyEdit` skipped in a copy of the repository and the committed limits, the run ends in time and the round trip and file rules are red by name.
@@ -57,7 +57,7 @@ For every task: no file under `src/` or `ckeditor5-build-markdown/` changes. Com
 - [x] **16. R4: documents.** `spec.md` sections 2, 4 and 5 describe the result; R3 goes to Milestone 0b in `.doc/plans-issues.md`; test counts in `CLAUDE.md`.
   **Verification:** the tables agree with `test/records/known-failures.json`; `npm test` is green.
 
-## Batch E: follow-ups of the test review (`test-quality.md`)
+## Batch E: follow-ups of the test review (Phase 5)
 
 - [x] **17. T1, T2, T5: the whole way of a document.** The browser half loads the page's real HTML from the probe; the probe works with the editor's texts of the same run; the texts sent and posted are checked for every sample; `editor-text.json` has its own check.
   Rules: `RoundTrip.MeaningKept`, `RoundTrip.StyleKept`.
