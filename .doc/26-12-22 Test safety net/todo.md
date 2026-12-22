@@ -1,0 +1,45 @@
+# Todo: Test safety net (Milestone 0a)
+
+Spec: `spec.md`. Branch: `milestone-0a`. No GitHub remote, so no draft PR.
+
+For every task: no file under `src/` or `ckeditor5-build-markdown/` changes. Commits only with the user's approval.
+
+## Batch A: setup and the open risk
+
+- [ ] **1. Node 24.** Install Node 24 LTS, 24.5 or newer (needs the user's OK: system-wide installation). Add `.nvmrc` and `engines.node`.
+  **Verification:** `node -v` shows 24.5 or newer; `npm ci` and `npm run webpack` in the root end with exit code 0.
+- [ ] **2. Test package and rule catalog.** Create `test/package.json` with exact versions, `vitest.config.ts` with the projects `meta` and `rules`, and copy the `test-review` template (`catalog/`, `scripts/`, `Meta.feature`, `Meta.steps.ts`). Adapt `repoFiles.ts`. Root script `test`. Downloads packages and Chromium (needs the user's OK).
+  Rules: `Meta.*`.
+  **Verification:** `npm test` in the root runs all `Meta` scenarios green, the passed count is not 0, and `.doc/rules-overview.md` is generated. Project `meta` alone does not start VS Code.
+- [ ] **3. Trial: does the probe see the extension's log lines?** Write `runProbe.ts` and a minimal probe: build, compile, start VS Code 1.151.1 once (download, about the size of an installer, needs the user's OK), open `plain` in the formatted view, write the captured log lines as JSON. Add `.vscode-test/` to `.gitignore`.
+  **Verification:** the JSON holds the host's `onDidReceiveMessage` line with `initialized`. It also works while the user's own VS Code is open. **If the line is missing: stop and report, the spec has to change.**
+
+## Batch B: the rules
+
+- [ ] **4. Known failures.** `knownFailures.ts` with `expectOrKnownFailure`, and plain unit tests for the five lines of the table in spec section 3. The end of a run prints the number of known failures.
+  **Verification:** the unit tests are green; one test per table line.
+- [ ] **5. Opening and closing.** Probe actions and steps with the real window.
+  Rules: `View.Opens` (`View.feature`), `File.OpenCloseUnchanged` (`File.feature`).
+  **Verification:** 1 + 3 examples green. A trial with a changed byte in the temporary file turns the second rule red.
+- [ ] **6. Original host code in the probe.** Stand-in panel and context, `webviewChanged`, wait for the document change, save, read the bytes, dispose the panel.
+  Rules: `File.LineEndingsKept` (`File.feature`), `View.OutsideChangeShown` (`View.feature`, `@defect`).
+  **Verification:** 2 examples green; the outside change is counted as a known failure with the result "no message".
+- [ ] **7. Editor page.** `editorPage.ts` with real keyboard, posted messages and full log values.
+  Rule: `File.EditReachesFile` (`File.feature`, `@defect`), both halves.
+  **Verification:** 3 examples in the browser half: 2 as wanted, 1 known failure. The VS Code half is green.
+- [ ] **8. Round trip and recording.** `known-failures:record` in the order of spec section 3, the two record files, the steps for the 25 original samples, and the unit test that links entries and `@defect` rules.
+  Rules: `RoundTrip.MeaningKept`, `RoundTrip.StyleKept` (`RoundTrip.feature`, `@defect`).
+  **Verification:** all 25 results equal `roundtrip-baseline.json` (4 unchanged, 21 known failures). **If one differs: stop and report.** An error forced during recording leaves both record files unchanged.
+- [ ] **9. Eleven new samples.** Add the files named in spec section 2 and record today's results. The user looks through the list of results; a pure style change moves to `RoundTrip.StyleKept`.
+  Rules: `RoundTrip.MeaningKept`, `RoundTrip.StyleKept`.
+  **Verification:** the 25 old files are unchanged in `git status`; every new sample has a result; `git diff` of the records shows only new entries.
+- [ ] **10. No document text in logs.** Search the full values of all log arguments in both halves, with the harmless control line.
+  Rule: `Privacy.NoDocumentTextInLogs` (`Privacy.feature`, `@defect`).
+  **Verification:** open, edit and save are known failures. The recorded message beginnings match the `console` calls named in `facts.md`. An empty capture is red.
+
+## Batch C: proof and documents
+
+- [ ] **11. Sabotage check.** One at a time, undone afterwards: skip `applyEdit`; force LF; drop the editor's text message. Then two normal runs in a row.
+  **Verification:** each sabotage turns at least one rule red (note which); both normal runs give the same result; `git status` shows no change under `src/`.
+- [ ] **12. Documents.** Regenerate `.doc/rules-overview.md`. Fill in `CLAUDE.md`: test stack, setup and test commands, the slots Example Mapping tests, Coverage and Test Review with measured filters, the table of the original code. Add to Milestone 0b in `.doc/plans-issues.md`: `test/node_modules` in the package because of `.vscodeignore`, and keep a log line without document text for `View.Opens`.
+  **Verification:** the commands in `CLAUDE.md` work as written; `npm test` is green.

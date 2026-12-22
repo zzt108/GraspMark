@@ -8,17 +8,22 @@ Built in this order, each as one feature. Goals and first ideas for the checks a
 
 The notes under a milestone are input for its Phase 1. Those marked (R) come from the review of the starting state on 2026-12-22.
 
-### [ ] Milestone 0: [Clean base](project-starting-spec.md#0-clean-base)
+### [ ] Milestone 0a: [Test safety net](project-starting-spec.md#0-clean-base)
 
+- Decided 2026-12-22: Milestone 0 is split. 0a puts BDD tests around the original code and records its failures, without changing how it behaves. 0b makes the changes, protected by those tests.
 - Decided 2026-12-22: tests run on Windows only. This replaces the starting specification's "Windows, macOS and Linux" check.
 - Decided 2026-12-22: Node 24 LTS. Vitest 5 does not support Node 23. Pin it with `.nvmrc` and `engines`.
 - (R) Order of the CKEditor upgrade (35 to 49): build the test harness and record the failures of the old editor first, then upgrade and record a second baseline. The Markdown converter changed between the versions, so other samples fail afterwards. Consider a short block-editing spike before the full migration, because Milestone 1 may still replace CKEditor.
+- (R) Add samples for: CRLF, BOM, no final newline, `|` inside code in a table cell, `<br>` in a table cell, a code block inside a list, a list starting at 3, `> [!NOTE]`, `json` and `js` code blocks, a relative image, one long realistic document. Leave the existing 25 as they are.
+
+### [ ] Milestone 0b: [Clean base](project-starting-spec.md#0-clean-base)
+
+- Everything of the starting specification's section 0 that changes the program: rename, `.vsix` build, CKEditor upgrade, no document text in logs, optional editor for `.md` files.
 - (R) `ckeditor5-build-markdown`: the committed build is 35.4.0, the lock file pins 35.1.0. Make the build reproducible or stop committing its output.
 - (R) `.vscodeignore`: `!**/dist/**/*` pulls about 1,975 `node_modules` files into the package when the sub-package is installed. Use anchored paths, drop the source maps, check the packaged file list.
 - (R) Document text is logged in three places: the extension host, `markdownEditorInitScript.js` and the editor build. The host also logs document paths.
 - (R) The scroll listener in `markdownEditor.ts` is never disposed, so closed editors leave listeners behind.
 - (R) The webview policy sets only `script-src`, and there are no `localResourceRoots`. Start from `default-src 'none'`. The nonce uses `Math.random`.
-- (R) Add samples for: CRLF, BOM, no final newline, `|` inside code in a table cell, `<br>` in a table cell, a code block inside a list, a list starting at 3, `> [!NOTE]`, `json` and `js` code blocks, a relative image, one long realistic document. Leave the existing 25 as they are.
 - (R) Identity: extension ID, publisher, command and view IDs, starting version, README, minimum VS Code version. The licence is "version 3 or later" in `LICENSE.txt` but `GPL-3.0-only` in the starting specification's manifest: choose one.
 - (R) Open: is the stale text bug (see Issues) fixed here or in Milestone 1?
 
