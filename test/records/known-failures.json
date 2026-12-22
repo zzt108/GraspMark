@@ -1,0 +1,48 @@
+{
+	"File.EditReachesFile": {
+		"alpha without final newline, same text received again after 1 saves": "no message, after one more keystroke: alphax+",
+		"two texts posted together": "alphax\n"
+	},
+	"Privacy.NoDocumentTextInLogs": {
+		"edit": "Changed Document:, VS Code started updateTextDocument, onDidReceiveMessage:",
+		"open": "Recieved Message, setEditorContent, updateWebview",
+		"save": "Changed Document:, Recieved Message, setEditorContent, updateWebview"
+	},
+	"RoundTrip.MeaningKept": {
+		"alert-note": "> \\[!NOTE\\]  \n> Useful text.\n",
+		"code-in-list": "- one\n- two\n\n```python\nx = 1\n```\n",
+		"details-html": "More\n\nHidden\n",
+		"footnote": "Fact.[^1](Source.)\n",
+		"front-matter": "---\ntitle: Hi\ntags: \\[a, b\\]\n---\n\n# Head\n\nText.\n",
+		"hard-wrap": "line one  \nline two  \nline three\n",
+		"html-comment": "Para.\n\nEnd.\n",
+		"image": "![alt](img/a.png)\n",
+		"inline-html": "Press Ctrl now.\n",
+		"js-fence": "```\nconst greeting = 'hello'\nconsole.log(greeting)\n```\n",
+		"json-fence": "```\n{\"name\":\"demo\",\"sizes\":[1,2]}\n```\n",
+		"link-title": "See [docs](https://example.com).\n",
+		"list-start-3": "1.  three\n2.  four\n",
+		"long-document": "---\ntitle: Garden sensor guide\nstatus: draft\n---\n\n# Garden sensor guide\n\nThis guide describes an invented garden sensor. It measures soil moisture and sends  \nthe values to a small server in the house. Read the  \n[safety notes](docs/safety.md) before you start.\n\n## Parts\n\n| Part    | Count | Note               |\n| ------- | ----- | ------------------ |\n| Sensor  | 3     | one for each bed   |\n| Battery | 6     | type AA            |\n| Server  | 1     | any small computer |\n\n## Setup\n\n1.  Put the batteries into the sensor.\n2.  Push the sensor into the soil:\n    - at least 5 cm deep\n    - not next to a stone\n3.  Start the server with `garden-server --port 8080`.\n\n```\ngarden-server --port 8080\ncurl http://localhost:8080/status\n```\n\n> \\[!WARNING\\]  \n> Do not open the sensor while it is wet.\n\n## Settings\n\nThe server reads the file `garden.json`:\n\n```\n{\n  \"interval_minutes\": 15,\n  \"beds\": [\"herbs\", \"tomatoes\", \"roses\"]\n}\n```\n\n| Setting             | Meaning                 |\n| ------------------- | ----------------------- |\n| `interval_minutes`  | time between two values |\n| `beds`              | names of the beds       |\n| in the order wanted |\n\n### How a value travels\n\n```\nsequenceDiagram\n  Sensor->>Server: moisture\n  Server-->>Page: chart\n```\n\n![The page with the chart](images/chart.png)\n\n## Open points\n\n- Choose the batteries\n- Measure the range in the _rear_ garden\n- Decide what happens when the server is **off**\n\nThe value 0 means \"dry\" and 100 means \"wet\".\\[^1\\] Values below 20 need water\\*.\n\n---\n\nQuestions go to the _garden team_.\n\n\\[^1\\]: The scale is invented.\n",
+		"loose-list": "one\n\ntwo\n\nthree\n",
+		"math": "Inline $a\\_1 + b\\_1$ and\n\n$$\nx^2\n$$\n",
+		"mermaid-fence": "```\ngraph TD\n  A-->B\n```\n",
+		"plantuml-fence": "```\n@startuml\nAlice -> Bob: Hi\n@enduml\n```\n",
+		"plantuml-info-string": "```\nA -> B\n```\n",
+		"ref-link": "See [docs](https://example.com/x).\n",
+		"table-align": "| a   | b   |\n| --- | --- |\n| 1   | 2   |\n",
+		"table-br": "| a   | b   |\n| --- | --- |\n\n| one  \ntwo | 2 |\n",
+		"table-pipe-in-code": "| code | use |\n| ---- | --- | --- |\n| `a   | b`  | or  |\n",
+		"task-list": "- one\n- two\n",
+		"wikilink": "See \\[\\[Other note\\]\\] now.\n"
+	},
+	"RoundTrip.StyleKept": {
+		"nested-list": "1.  a\n    - b\n    - c\n2.  d\n",
+		"no-final-newline": "# Head\n\nLast line\n",
+		"setext": "# Title\n\nText\n",
+		"star-bullets": "- one\n- two\n",
+		"underscore-em": "This is _em_ and **strong**.\n"
+	},
+	"View.OutsideChangeShown": {
+		"a line is added without saving": "no message, after a save: first\nadded outside\n"
+	}
+}

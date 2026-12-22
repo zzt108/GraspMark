@@ -1,0 +1,91 @@
+/** What the probe saw in one VS Code run, as written to the JSON file. It holds no judgement. */
+export interface Observations {
+	/** Every `console` call of the extension host, with the full values of all arguments, separated by tabs. */
+	logLines: string[];
+	/** The page as the host builds it, with script addresses under `PAGE_ORIGIN`. */
+	pageHtml: string;
+	/** The texts sent to the page when each sample is opened, by sample. */
+	textsWhenOpened: Record<string, string[]>;
+	/** Files opened and closed in the real window, by file name. */
+	openedAndClosed: Record<string, OpenedAndClosed>;
+	/** Texts posted to the unchanged host code, by file name. */
+	editedThroughHost: Record<string, EditedThroughHost>;
+	/** The editor's text of each sample posted to the unchanged host code, by sample. */
+	roundTrips: Record<string, EditedThroughHost>;
+	/** Missing only when the probe failed. */
+	postedTogether?: PostedTogether;
+	/** Missing only when the probe failed. */
+	changedOutside?: ChangedOutside;
+	/** Missing only when the probe failed. */
+	loggedActions?: LoggedActions;
+	/** Set when the probe itself failed; never a result of the code under test. */
+	harnessError?: string;
+}
+
+export interface OpenedAndClosed {
+	/** The page reported `initialized` within the time limit. */
+	pageReady: boolean;
+	/** A tab with the formatted view of this file was open. */
+	formattedViewOpen: boolean;
+	/** The document was marked as changed after the settle time. */
+	markedAsChanged: boolean;
+	/** The bytes of the file after closing, as base64. */
+	bytesAfterClosing: string;
+}
+
+export interface EditedThroughHost {
+	contentBefore: string;
+	postedText: string;
+	/** The document changed within the time limit after the text was posted. */
+	documentChanged: boolean;
+	/** The text of the document after the change, before saving. */
+	documentText: string;
+	textsSentToPage: string[];
+	/** The bytes of the file after saving, as base64. */
+	bytesAfterSaving: string;
+}
+
+/** Several texts posted without a pause, as the editor does for some keystrokes. */
+export interface PostedTogether {
+	contentBefore: string;
+	postedTexts: string[];
+	/** The text of the document when it held the last text, or after the time limit. */
+	documentText: string;
+}
+
+export interface ChangedOutside {
+	textsWhenOpened: string[];
+	/** The text of the document after the change. */
+	documentText: string;
+	/** The texts sent to the page within one second after the change. */
+	textsAfterChange: string[];
+	/** The texts sent to the page after the document was then saved. */
+	textsAfterSave: string[];
+}
+
+export type LoggedAction = 'open' | 'edit' | 'save';
+
+export interface LoggedActions {
+	textWhenOpened: string;
+	/** The text of the document after the posted edit, before saving. */
+	textAfterEdit: string;
+	/** What was logged during each action, ending with the control line. */
+	logLines: Record<LoggedAction, string[]>;
+}
+
+/** Logged by the tests themselves after each action; when it is missing, nothing was captured. */
+export const CONTROL_LINE = 'control line without document text';
+
+/** Stands for the address that VS Code gives to the files of a page. */
+export const PAGE_ORIGIN = 'https://graspmark.test';
+
+/** Written by the probe first; `runProbe.ts` needs it to collect the editor's texts. */
+export const PAGE_HTML_FILE = 'page.html';
+/** Written by `runProbe.ts` while the probe is running. */
+export const ROUND_TRIPS_FILE = 'round-trips.json';
+/** The round trips that the probe carries out, by sample. */
+export type RoundTripInputs = Record<string, { contentBefore: string; postedText: string }>;
+
+/** Environment variables that `runProbe.ts` uses to talk to the probe. */
+export const OBSERVATIONS_PATH_VARIABLE = 'GRASPMARK_OBSERVATIONS';
+export const WORK_FOLDER_VARIABLE = 'GRASPMARK_WORK_FOLDER';
