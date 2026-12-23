@@ -88,9 +88,9 @@
 		"vscode:prepublish": "webpack --mode production",
 		"webpack": "webpack --mode development",
 		"webpack-dev": "webpack --mode development --watch",
-		"package": "vsce package --no-dependencies --allow-missing-repository",
+		"package": "node scripts/package.ts",
 		"test-compile": "tsc -p ./",
-		"lint": "eslint src test --ext .ts,.js,.mjs",
+		"lint": "eslint src test scripts --ext .ts,.js,.mjs",
 		"test": "npm --prefix test test --",
 		"test:all": "npm --prefix test run test:all --"
 	},
