@@ -91,7 +91,8 @@
 		"package": "vsce package --no-dependencies --allow-missing-repository",
 		"test-compile": "tsc -p ./",
 		"lint": "eslint src test --ext .ts,.js,.mjs",
-		"test": "npm --prefix test test --"
+		"test": "npm --prefix test test --",
+		"test:all": "npm --prefix test run test:all --"
 	},
 	"devDependencies": {
 		"@types/node": "^12.12.0",

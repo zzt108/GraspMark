@@ -14,8 +14,10 @@ export interface Observations {
 	roundTrips: Record<string, EditedThroughHost>;
 	/** Missing only when the probe failed. */
 	postedTogether?: PostedTogether;
-	/** By the answers to the edits and their timing, see `refusalKey`. */
-	refusedEdits: Record<string, RefusedEdits>;
+	/** By the answers to the edits and their timing, see `answersKey`. */
+	answeredEdits: Record<string, AnsweredEdits>;
+	/** Missing only when the probe failed. */
+	loadedAgain?: LoadedAgain;
 	/** Missing only when the probe failed. */
 	postedEqual?: PostedEqual;
 	/** Missing only when the probe failed. */
@@ -59,15 +61,29 @@ export interface PostedTogether {
 
 export type EditTiming = 'one after the other' | 'while the first one runs';
 
-export const refusalKey = (answers: string, timing: string): string => `${answers}; ${timing}`;
+export const answersKey = (answers: string, timing: string): string => `${answers}; ${timing}`;
 
 /** The text of every edit, and the name of its file, contain this. */
 export const SECRET = 'secret-4711';
 
-export interface RefusedEdits {
+/** A text on its way to the page, with the number of the view's last edit that is in it. */
+export interface SentText {
+	text: string;
+	edit: number;
+}
+
+export interface AnsweredEdits {
 	/** How often the host asked VS Code to change the document. */
 	changesAsked: number;
 	errorMessages: string[];
+	/** What the page got after the document was then saved; empty when there was nothing to save. */
+	sentAfterSave: SentText[];
+}
+
+/** A page loaded again while the change of its edit 1 was running, and another document saved then. */
+export interface LoadedAgain {
+	postedText: string;
+	sentTexts: SentText[];
 }
 
 export interface PostedEqual {
@@ -105,6 +121,8 @@ export const CONTROL_LINE = 'control line without document text';
 
 /** Stands for the address that VS Code gives to the files of a page. */
 export const PAGE_ORIGIN = 'https://graspmark.test';
+/** What `webview.cspSource` is in VS Code 1.151.1; `'self'` covers `PAGE_ORIGIN`. */
+export const CSP_SOURCE = "'self' https://*.vscode-cdn.net";
 
 /** Written by the probe first; `runProbe.ts` needs it to collect the editor's texts. */
 export const PAGE_HTML_FILE = 'page.html';

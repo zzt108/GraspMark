@@ -1,5 +1,6 @@
 Feature: View
 
+  @slow
   Rule: View.Opens
     A Markdown file can be opened in the formatted view in a real VS Code.
 
@@ -16,6 +17,7 @@ Feature: View
       And the toolbar had its styles
       And the file holds the line "alphax"
 
+  @slow
   Rule: View.SwitchCommands
     The switch opens the other view of the same document.
 
@@ -31,6 +33,7 @@ Feature: View
         | plain text     | Ctrl+Shift+E | formatted view |
         | formatted view | Ctrl+Shift+E | plain text     |
 
+  @slow
   Rule: View.PlainTextByDefault
     A Markdown file opens in the plain-text editor unless the user chooses the formatted view.
 
@@ -42,6 +45,7 @@ Feature: View
   Rule: View.OutsideChangeShown
     A change made to the document outside the formatted view appears in the formatted view.
 
+    @slow
     Scenario: A line added outside reaches the page
       Given a document with the line "first", open in the formatted view
       When the line "added outside" is added to the document without saving

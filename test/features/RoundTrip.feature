@@ -1,6 +1,7 @@
 Feature: RoundTrip
 
   @defect
+  @slow
   Rule: RoundTrip.MeaningKept
     Everything the user did not touch keeps its content and meaning when the formatted view writes a document back. Checked by exact bytes.
 
@@ -44,6 +45,7 @@ Feature: RoundTrip
         | wikilink             |
 
   @defect
+  @slow
   Rule: RoundTrip.StyleKept
     Everything the user did not touch keeps its way of writing when the formatted view writes a document back.
 

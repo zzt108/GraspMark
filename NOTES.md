@@ -10,7 +10,8 @@ npm --prefix test ci
 
 npm run webpack                     # development build
 npm run package                     # production build and .vsix
-npm test                            # all tests, see CLAUDE.md
+npm test                            # fast tests, without VS Code (seconds)
+npm run test:all                    # all tests, starts VS Code twice (about 1.5 minutes)
 npm run lint
 npm --prefix test run typecheck
 

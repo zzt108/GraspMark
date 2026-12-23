@@ -1,6 +1,6 @@
 # Spec: Clean base (Milestone 0b)
 
-Status: approved by the user on 2026-12-22, with the changes from `spec-review.md` (F1 to F10).
+Status: approved by the user on 2026-12-22, with the changes from `spec-review.md` (F1 to F10). Changed on 2026-12-23 by the accepted findings F1 to F6 of the QA review.
 
 ## 1. Context & Goal
 
@@ -37,9 +37,11 @@ Facts and trials behind this spec: `facts.md`.
 | `test/features/File.feature`, `View.feature`, `Privacy.feature` and their steps | Changed and new rules |
 | `test/features/Package.feature`, `test/features/steps/Package.steps.ts` | New |
 | `test/support/editQueue.test.ts` | New: unit tests of the queue |
+| `test/support/closedView.check.ts` | New: a closed view gets nothing after a save |
+| `test/support/builtPage.ts`, `builtPage.check.ts`, `test/vitest.config.ts` | New on 2026-12-23: the fast tests without VS Code |
 | `test/support/buildPackage.ts` | New: builds the `.vsix` once per run and lists its files |
 | `test/window/realVsCode.ts` | New: Playwright drives the installed package in the test copy of VS Code |
-| `test/support/runProbe.ts`, `test/probe/*`, `test/browser/editorPage.ts`, `test/vitest.config.ts` | New IDs, new observations, the page's policy source, attempted requests, edit numbers, a saved state set by the test, one production build |
+| `test/support/runProbe.ts`, `test/probe/*`, `test/browser/editorPage.ts` | New IDs, new observations, the page's policy source, attempted requests, edit numbers, a saved state set by the test, one production build |
 | `test/features/steps/RoundTrip.steps.ts` | Posted messages carry a number |
 | `test/catalog/`, `test/support/`, `test/features/steps/Meta.steps.ts` | Only what lint and the type check find |
 | `test/records/known-failures.json` | Repaired entries removed |
@@ -91,7 +93,7 @@ After a save the host sends the document's text to the view. If the user has typ
 - The host sends back the number of the last edit of this view that is in the document: `{ type: 'documentChanged', text, edit }`.
 - The page ignores a text whose number is lower than its own count, before it touches `suppressNextDataChangeEvent`.
 - After a refused edit the number stays lower, so no save can replace the user's text in the view. The next edit tries again with the whole text. The error message says that the last changes are not in the document, and that the user should copy the text and open the view again.
-- A page can be loaded again while the view stays open ("Developer: Reload Webviews"). The host therefore answers `initialized` only when the queue is empty, and the page takes over the number that comes with its first text.
+- A page can be loaded again while the view stays open ("Developer: Reload Webviews"). The host therefore answers `initialized` only when the queue is empty, sends the page nothing before that answer, also not after a save, and the page takes over the number that comes with its first text.
 
 ### Loading
 
@@ -102,10 +104,11 @@ After a save the host sends the document's text to the view. If the user has typ
 
 ```text
 default-src 'none'; script-src 'nonce-…'; style-src <webview source> 'unsafe-inline';
-font-src <webview source>; img-src <webview source> data:
+font-src <webview source>; img-src data:
 ```
 
 - CKEditor puts its styles into the page while it runs, so `'unsafe-inline'` is needed for styles. Scripts stay limited to the nonce, which now comes from `crypto.randomBytes`.
+- `<webview source>` is `'self' https://*.vscode-cdn.net` in VS Code 1.151.1. That is also a public domain, so it does not belong in `img-src`. The test's stand-in for the page's panel gives the same value.
 - `localResourceRoots` allows only `src` and `ckeditor5-build-markdown/build`.
 - The policy also blocks the font that the editor build requests from Google. The page uses VS Code's own font.
 
@@ -122,7 +125,8 @@ The scroll listener goes completely: the page never used its messages, it was ne
 ### Tests
 
 - **Browser half and probe** stay as in 0a. The provider takes the function that changes a document and the one that shows an error as optional parameters, so the probe can refuse an edit and see the message.
-- **Window half**, new: installs the `.vsix` into the empty extension folder of the test copy, opens a file, switches the view with the button, types with real key presses and saves. It runs at the same time as the probe, with its own user data folder, and writes observations. The steps judge them, as for the probe.
+- **Window half**, new: installs the `.vsix` into the empty extension folder of the test copy, opens a file, switches the view with the button, types with real key presses and saves. It runs after the probe, because side by side the results varied, with its own user data folder, and writes observations. The steps judge them, as for the probe.
+- **Fast and slow** (user, 2026-12-23): `npm test` runs only what needs no VS Code. `npm run test:all` runs everything. Rules and scenarios that need VS Code carry the tag `@slow`. The fast tests build the page from `src/pageHtml.ts`; a check in the slow run makes sure that it equals the page of the host.
 - **Order:** the package is finished before the probe is compiled and before either copy of VS Code starts.
 - **`npm run lint`** covers `src` with the page's script, and `test`. It and the type check of the tests are separate commands.
 
@@ -144,7 +148,7 @@ The scroll listener goes completely: the page never used its messages, it was ne
 | `@types/vscode` 1.150.0 does not compile with TypeScript 4.5.4 | `skipLibCheck`; if that is not enough, raise TypeScript and `ts-loader` in the same task |
 | Installing the `.vsix` into the test copy does not work | Not tried yet. Fallback: start VS Code with the unpacked package |
 | The window half depends on VS Code's own page structure | VS Code is pinned to 1.151.1. Buttons are found by their names, not by position |
-| The window half and the probe slow each other down | Each has its own time limit; if results vary, run them one after the other |
+| The window half and the probe slow each other down | Each has its own time limit; they run one after the other, because results varied side by side |
 | The harness treats blocked styles as an error | One exception, for exactly the address of the Google font |
 | A stricter policy breaks something not seen in the trial | The page showed toolbar, icons and text with this policy in the test copy; the window half repeats this |
 
@@ -177,6 +181,8 @@ Every edit made in the formatted view reaches the document. The rule keeps `@def
 | the page posts two texts directly after each other (exists) | the document holds the last text | fails |
 | the view has sent edit 2 and receives the text of edit 1 | the view keeps its text | fails |
 | the page is loaded again and its first text comes with number 5; `x` is typed, then a text with number 5 arrives | the view keeps the `x` | fails |
+| edits accepted; accepted, accepted; accepted, refused; then a save | the host sends the text of edit 1; 2; 1 with this number | no number |
+| the page is loaded again while its edit 1 is on the way, and another document is saved meanwhile | the view gets only the text of edit 1, with number 1 | no number |
 
 ### Rule: File.RefusedEditReported
 
@@ -232,6 +238,7 @@ Opening a document sends no request to the network.
 | --- | --- |
 | plain text | no request leaves the page, also not for a font |
 | with an image from the web | no request leaves the page; the document does not change |
+| with an image from `main.vscode-cdn.net` | the same |
 
 ### Rule: View.Opens
 
@@ -319,11 +326,8 @@ Queue --> Host : edit 2 is in the document
 @startuml
 start
 :Build the package;
-fork
-  :Probe inside VS Code\nand browser half;
-fork again
-  :Playwright drives VS Code\nwith the installed package;
-end fork
+:Probe inside VS Code\nand browser half;
+:Playwright drives VS Code\nwith the installed package;
 :Steps compare what was seen with the rules;
 stop
 @enduml

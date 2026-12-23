@@ -7,14 +7,17 @@ import { logLines } from './logCapture';
 import {
 	ChangedOutside,
 	CONTROL_LINE,
+	CSP_SOURCE,
 	EditedThroughHost,
 	EditTiming,
+	LoadedAgain,
 	LoggedActions,
 	PAGE_ORIGIN,
 	PostedEqual,
 	PostedTogether,
-	RefusedEdits,
+	AnsweredEdits,
 	SECRET,
+	SentText,
 } from './observations';
 import { sleep, waitUntil } from './wait';
 
@@ -24,6 +27,8 @@ const TEXT_AFTER_SAVE_LIMIT_MS = 1000;
 const OUTSIDE_CHANGE_LIMIT_MS = 1000;
 /** Long enough for the next text to arrive while a change runs. */
 const ANSWER_DELAY_MS = 100;
+/** Long enough to load the page again and to save another document while a change runs. */
+const SLOW_CHANGE_MS = 1000;
 /** Time for a message or a change that should not come. */
 const SETTLE_MS = 500;
 /** The compiled probe runs in `test/out/probe/test/probe`. */
@@ -33,6 +38,8 @@ interface StandInPage {
 	html: string;
 	/** The texts sent to the page with `documentChanged` messages, in order. */
 	receivedTexts: string[];
+	/** The same texts with their numbers. */
+	sentTexts: SentText[];
 	/** Numbers each `webviewChanged` message, as the page does. */
 	post(message: { type: string; text?: string }): void;
 	dispose(): void;
@@ -47,6 +54,7 @@ async function openStandInPage(
 	...hostFunctions: HostFunctions
 ): Promise<StandInPage> {
 	const receivedTexts: string[] = [];
+	const sentTexts: SentText[] = [];
 	const messages = new vscode.EventEmitter<unknown>();
 	const viewState = new vscode.EventEmitter<vscode.WebviewPanelOnDidChangeViewStateEvent>();
 	const disposed = new vscode.EventEmitter<void>();
@@ -57,11 +65,12 @@ async function openStandInPage(
 		webview: {
 			options: {},
 			html: '',
-			cspSource: PAGE_ORIGIN,
+			cspSource: CSP_SOURCE,
 			asWebviewUri: (uri: vscode.Uri) => vscode.Uri.parse(PAGE_ORIGIN + uri.path),
 			onDidReceiveMessage: messages.event,
-			postMessage: async (message: { type: string; text: string }) => {
+			postMessage: async (message: { type: string; text: string; edit: number }) => {
 				if (message.type === 'documentChanged') {
+					sentTexts.push({ text: message.text, edit: message.edit });
 					receivedTexts.push(message.text);
 				}
 				return true;
@@ -78,6 +87,7 @@ async function openStandInPage(
 	return {
 		html: panel.webview.html,
 		receivedTexts,
+		sentTexts,
 		post: (message) =>
 			messages.fire(
 				message.type === 'webviewChanged' ? { ...message, edit: ++edit } : message,
@@ -128,11 +138,11 @@ export async function answerEdits(
 	file: string,
 	answers: string[],
 	timing: EditTiming,
-): Promise<RefusedEdits> {
+): Promise<AnsweredEdits> {
 	fs.writeFileSync(file, `${SECRET}\n`);
 	const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
 	const waiting = [...answers];
-	const seen: RefusedEdits = { changesAsked: 0, errorMessages: [] };
+	const seen: AnsweredEdits = { changesAsked: 0, errorMessages: [], sentAfterSave: [] };
 	const page = await openStandInPage(
 		document,
 		async (edit) => {
@@ -153,7 +163,52 @@ export async function answerEdits(
 		}
 		await waitUntil(() => seen.changesAsked >= answers.length, CHANGE_LIMIT_MS);
 		await sleep(SETTLE_MS);
+		if (document.isDirty) {
+			const textsBefore = page.sentTexts.length;
+			await save(document);
+			await waitUntil(() => page.sentTexts.length > textsBefore, TEXT_AFTER_SAVE_LIMIT_MS);
+			seen.sentAfterSave = page.sentTexts.slice(textsBefore);
+		}
 		return seen;
+	} finally {
+		page.dispose();
+		await save(document);
+	}
+}
+
+/** Loads the page again while its edit is on the way, and saves another document meanwhile. */
+export async function loadAgain(
+	file: string,
+	contentBefore: string,
+	postedText: string,
+): Promise<LoadedAgain> {
+	const otherFile = file.replace(/\.md$/, '-other.md');
+	fs.writeFileSync(file, contentBefore);
+	fs.writeFileSync(otherFile, contentBefore);
+	const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+	const other = await vscode.workspace.openTextDocument(vscode.Uri.file(otherFile));
+	const change = new vscode.WorkspaceEdit();
+	change.insert(other.uri, new vscode.Position(0, 0), 'other ');
+	await vscode.workspace.applyEdit(change);
+	let changed = false;
+	const page = await openStandInPage(document, async (edit) => {
+		await sleep(SLOW_CHANGE_MS);
+		const written = await vscode.workspace.applyEdit(edit);
+		changed = true;
+		return written;
+	});
+	try {
+		const textsBefore = page.sentTexts.length;
+		page.post({ type: 'webviewChanged', text: postedText });
+		page.post({ type: 'initialized' });
+		// The host reacts to the save of any document.
+		await save(other);
+		if (changed) {
+			throw new Error('The change was over before the other document was saved.');
+		}
+		await waitUntil(() => changed, CHANGE_LIMIT_MS);
+		await sleep(SETTLE_MS);
+		return { postedText, sentTexts: page.sentTexts.slice(textsBefore) };
 	} finally {
 		page.dispose();
 		await save(document);

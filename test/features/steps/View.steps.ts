@@ -3,6 +3,7 @@ import { expect } from 'vitest';
 import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
 import type { ChangedOutside, OpenedAndClosed } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
+import { builtPageHtml } from '../../support/builtPage';
 import { expectOrKnownFailure } from '../../support/knownFailures';
 import { readObservations, readWindowObservations } from '../../support/observed';
 import { paragraphs } from '../../support/samples';
@@ -94,7 +95,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 
 		Given('the formatted view shows the paragraphs {string}', async (_ctx, text: string) => {
-			page = await openEditorPage(readObservations().pageHtml);
+			page = await openEditorPage(builtPageHtml());
 			await page.receive(`${paragraphs(text)}\n`);
 			await page.placeCursor(paragraphs(text).length);
 			expect(await page.editorText()).toBe(paragraphs(text));

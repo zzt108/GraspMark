@@ -17,7 +17,8 @@ export function pageHtml({ cspSource, ckeditorUri, initScriptUri, nonce }: PageS
 		`script-src 'nonce-${nonce}'`,
 		`style-src ${cspSource} 'unsafe-inline'`,
 		`font-src ${cspSource}`,
-		`img-src ${cspSource} data:`,
+		// Not the source of the files: in VS Code it includes a public domain.
+		'img-src data:',
 	].join('; ');
 
 	const html = String.raw; // https://prettier.io/docs/en/options.html#embedded-language-formatting

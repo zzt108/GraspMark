@@ -16,6 +16,7 @@ Feature: File
         | plain        | CRLF         |
         | html-comment | LF           |
 
+    @slow
     Scenario: A posted text equal to the document changes nothing
       Given the document "alpha" with "LF" line endings
       When the page posts a text equal to it
@@ -43,22 +44,26 @@ Feature: File
         | with            | 1     |
         | without         | 1     |
 
+    @slow
     Scenario: A text posted by the page ends up in the document
       Given the document "alpha" with "LF" line endings
       When the page posts the text "alphax"
       Then the document has the line "alphax"
 
     # The editor does this when one keystroke also formats, for example the last "*" of "**b**".
+    @slow
     Scenario: The last of two texts posted together ends up in the document
       Given the document "alpha" with "LF" line endings
       When the page posts "alphax" and "alphaxy" directly after each other
       Then the document holds the last text "alphaxy"
 
+    @slow
     Scenario: Letters typed without a pause directly after opening are in the file
       Given "alpha" was opened with the installed package
       When "xyz" was typed at once and saved after a second
       Then the saved file holds "alphaxyz"
 
+    @slow
     Scenario: Saving while the last letters are on their way loses nothing
       Given "alpha" was opened with the installed package
       When "xyz" was typed and saved at once
@@ -77,6 +82,26 @@ Feature: File
       When it receives the text "alpha" of edit 5
       Then the view still shows "alphax"
 
+    # The page compares this number with its own count, see the two scenarios above.
+    @slow
+    Scenario Outline: A text sent after a save carries the number of the last edit in it
+      Given a document whose changes VS Code answers with "<answers>"
+      When the page posts a text for each answer "one after the other"
+      And the document is saved
+      Then the view receives the text of edit <edit> with this number
+
+      Examples:
+        | answers            | edit |
+        | accepted           | 1    |
+        | accepted, accepted | 2    |
+        | accepted, refused  | 1    |
+
+    @slow
+    Scenario: A view that is loaded again during a change gets only the new text
+      Given the page posted "alphax" as edit 1 and was loaded again at once
+      When another document is saved before the edit is in the document
+      Then the view receives only the text "alphax" of edit 1
+
     Scenario: Typing goes on at the cursor after a save
       Given the formatted view shows "alpha" with final newline
       And "x" was typed after "al" and the saved text has arrived
@@ -86,6 +111,7 @@ Feature: File
   Rule: File.RefusedEditReported
     If an edit cannot be written into the document, the user sees an error message and the text stays in the view.
 
+    @slow
     Scenario Outline: A refused edit is reported once until an edit succeeds
       Given a document whose changes VS Code answers with "<answers>"
       When the page posts a text for each answer "<timing>"
@@ -122,6 +148,7 @@ Feature: File
       Then nothing was posted
       And after "alpha" arrives, typing "x" posts "alphax"
 
+  @slow
   Rule: File.LineEndingsKept
     An edit in the formatted view keeps the line endings of the document.
 

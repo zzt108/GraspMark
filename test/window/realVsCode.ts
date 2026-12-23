@@ -11,6 +11,8 @@ import type { SwitchWith, View, WindowObservations } from './observations.ts';
 
 const RUN_LIMIT_MS = 120000;
 const STEP_LIMIT_MS = 20000;
+/** For the answer to one key event; normally a few milliseconds. */
+const KEY_LIMIT_MS = 2000;
 
 const SETTINGS = {
 	'chat.disableAIFeatures': true,
@@ -41,7 +43,13 @@ const formatted = (page: Page): FrameLocator =>
 async function currentView(page: Page): Promise<View> {
 	// A view that was left behind may still have its frame, hidden.
 	if (await page.locator('iframe.webview:visible').count()) {
-		return (await formatted(page).locator('.ck-content').isVisible()) ? 'formatted view' : 'neither';
+		try {
+			return (await formatted(page).locator('.ck-content').isVisible()) ? 'formatted view' : 'neither';
+		} catch (error) {
+			// The view can close between the two questions; only a closed window is a failure.
+			if (page.isClosed()) throw error;
+			return 'neither';
+		}
 	}
 	const plain = page.locator('.editor-instance .monaco-editor .view-lines').first();
 	return (await plain.isVisible()) ? 'plain text' : 'neither';
@@ -58,6 +66,25 @@ async function viewAfterWaiting(page: Page, wanted: View): Promise<View> {
 	return view;
 }
 
+/**
+ * The key closes the view that has the focus, and sometimes the answer to a key event is lost with
+ * it. Playwright's keyboard has no time limit and would wait for ever, so this waits only a moment.
+ * Whether the view was switched is judged by what is there afterwards.
+ */
+async function pressSwitchKey(page: Page): Promise<void> {
+	const answered = async (event: Promise<void>) => {
+		let timer: NodeJS.Timeout | undefined;
+		const limit = new Promise<void>((resolve) => {
+			timer = setTimeout(resolve, KEY_LIMIT_MS);
+		});
+		await Promise.race([event, limit]);
+		clearTimeout(timer);
+	};
+	const keys = ['Control', 'Shift', 'E'];
+	for (const key of keys) await answered(page.keyboard.down(key));
+	for (const key of keys.reverse()) await answered(page.keyboard.up(key));
+}
+
 async function switchView(page: Page, from: View, using: SwitchWith, to: View) {
 	// The key goes to the view that has the focus.
 	const editor =
@@ -69,7 +96,7 @@ async function switchView(page: Page, from: View, using: SwitchWith, to: View) {
 		const name = to === 'formatted view' ? /^Open formatted view/ : /^Open plain text/;
 		await page.getByRole('button', { name }).click();
 	} else {
-		await page.keyboard.press('Control+Shift+E');
+		await pressSwitchKey(page);
 	}
 	const seen = await viewAfterWaiting(page, to);
 	const activeFile = await page.locator('.tabs-container .tab.active .label-name').innerText();

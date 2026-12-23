@@ -16,7 +16,9 @@ A Markdown file opens in the plain-text editor as usual. Switch with the button 
 ## Limits
 
 - Images from the web are not shown: opening a document sends nothing to the network. The file does not change.
-- The formatted view can write Markdown in a different style than the file had before, once you edit it.
+- Once you edit a file in the formatted view, it writes the whole file again. Some content is lost or changed: HTML comments and other HTML, the checkboxes of task lists, the language of code blocks, and parts of footnotes, tables and front matter. The style of the Markdown can change too. Keep a copy, for example in Git.
+- After a save, the first letter you type reaches the file only together with the next one.
+- Two formatted views of the same file do not show each other's unsaved changes, and one can replace what you typed in the other.
 
 ## Credit and licence
 
@@ -28,7 +30,7 @@ Changed since December 2026:
 
 - New name, publisher, version and command IDs.
 - The formatted view is no longer the default editor for Markdown files.
-- Edits reach the document one after the other, so typing fast no longer loses text.
+- Edits reach the document one after the other, so typing fast directly after opening no longer loses text.
 - An edit that VS Code refuses is reported with an error message.
 - A reopened view never replaces newer text with older text.
 - No network requests: web images and the web font are blocked.

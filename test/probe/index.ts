@@ -4,6 +4,7 @@ import {
 	answerEdits,
 	changeOutside,
 	editThroughHost,
+	loadAgain,
 	logActions,
 	openThroughHost,
 	postEqual,
@@ -15,7 +16,7 @@ import {
 	Observations,
 	OBSERVATIONS_PATH_VARIABLE,
 	PAGE_HTML_FILE,
-	refusalKey,
+	answersKey,
 	ROUND_TRIPS_FILE,
 	SECRET,
 	RoundTripInputs,
@@ -92,19 +93,23 @@ async function act(workFolder: string, observations: Observations): Promise<void
 		'alpha\n',
 		['alphax', 'alphaxy'],
 	);
-	const refusals: [string, EditTiming][] = [
+	const answered: [string, EditTiming][] = [
 		['refused', 'one after the other'],
 		['refused, accepted', 'while the first one runs'],
 		['refused, refused, refused', 'one after the other'],
 		['refused, accepted, refused', 'one after the other'],
+		['accepted', 'one after the other'],
+		['accepted, accepted', 'one after the other'],
+		['accepted, refused', 'one after the other'],
 	];
-	for (const [i, [answers, timing]] of refusals.entries()) {
-		observations.refusedEdits[refusalKey(answers, timing)] = await answerEdits(
-			path.join(editedFolder, `refused-${SECRET}-${i}.md`),
+	for (const [i, [answers, timing]] of answered.entries()) {
+		observations.answeredEdits[answersKey(answers, timing)] = await answerEdits(
+			path.join(editedFolder, `answered-${SECRET}-${i}.md`),
 			answers.split(', '),
 			timing,
 		);
 	}
+	observations.loadedAgain = await loadAgain(path.join(editedFolder, 'again.md'), 'alpha\n', 'alphax');
 	observations.postedEqual = await postEqual(path.join(editedFolder, 'equal.md'), 'alpha\n');
 	observations.changedOutside = await changeOutside(
 		path.join(editedFolder, 'outside.md'),
@@ -129,7 +134,7 @@ export async function run(): Promise<void> {
 		openedAndClosed: {},
 		editedThroughHost: {},
 		roundTrips: {},
-		refusedEdits: {},
+		answeredEdits: {},
 	};
 	try {
 		await act(requiredVariable(WORK_FOLDER_VARIABLE), observations);

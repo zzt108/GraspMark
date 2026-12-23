@@ -3,6 +3,7 @@ import { expect } from 'vitest';
 import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
 import { CONTROL_LINE, type LoggedAction, type LoggedActions } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
+import { builtPageHtml } from '../../support/builtPage';
 import { readObservations } from '../../support/observed';
 
 const feature = await loadFeature('features/Privacy.feature');
@@ -52,7 +53,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			content = text;
 		});
 		When('it is shown in the formatted view', async () => {
-			page = await openEditorPage(readObservations().pageHtml);
+			page = await openEditorPage(builtPageHtml());
 			await page.receive(`${content}\n`);
 			// Time for an image or a font to be asked for.
 			await new Promise((resolve) => setTimeout(resolve, 500));
@@ -74,7 +75,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		When('the user does {string} in the formatted view', async (_ctx, name: LoggedAction) => {
 			action = name;
 			hostLines = observed.logLines[action];
-			page = await openEditorPage(readObservations().pageHtml);
+			page = await openEditorPage(builtPageHtml());
 			pageLines = await pageLinesOf(page, documentText, action);
 			expect(await page.editorText()).toContain(documentText);
 		});

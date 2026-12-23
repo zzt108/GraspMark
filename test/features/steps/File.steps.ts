@@ -5,11 +5,12 @@ import {
 	type EditedThroughHost,
 	type OpenedAndClosed,
 	type PostedTogether,
-	type RefusedEdits,
-	refusalKey,
+	type AnsweredEdits,
+	answersKey,
 	SECRET,
 } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
+import { builtPageHtml } from '../../support/builtPage';
 import { expectOrKnownFailure } from '../../support/knownFailures';
 import { readObservations, readWindowObservations } from '../../support/observed';
 import { type LineEndings, paragraphs, sampleBytes } from '../../support/samples';
@@ -39,7 +40,7 @@ let postedBefore: number;
 let shownInWindow: string | undefined;
 let savedBytes: string;
 let answers: string;
-let refused: RefusedEdits;
+let answered: AnsweredEdits;
 
 const inLineEndings = (text: string, lineEndings: LineEndings) =>
 	lineEndings === 'LF' ? text : text.replaceAll('\n', '\r\n');
@@ -104,7 +105,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 				}
 				shownText = withOrWithout === 'with' ? `${text}\n` : text;
 				example = `${text} ${withOrWithout} final newline`;
-				page = await openEditorPage(readObservations().pageHtml);
+				page = await openEditorPage(builtPageHtml());
 				await page.receive(shownText);
 				expect(await page.editorText()).toBe(text);
 			},
@@ -131,7 +132,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		Given(
 			'the formatted view was loaded again and received {string} of edit {any}',
 			async (_ctx, text: string, number: string) => {
-				page = await openEditorPage(readObservations().pageHtml);
+				page = await openEditorPage(builtPageHtml());
 				await page.receive(`${text}\n`, Number(number));
 			},
 		);
@@ -161,13 +162,13 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		Given(
 			'the view remembers {string} and the document holds {string}',
 			async (_ctx, remembered: string, held: string) => {
-				page = await openEditorPage(readObservations().pageHtml, { text: `${remembered}\n` });
+				page = await openEditorPage(builtPageHtml(), { text: `${remembered}\n` });
 				await page.receive(`${held}\n`);
 			},
 		);
 
 		Given('the formatted view has not received a text yet', async () => {
-			page = await openEditorPage(readObservations().pageHtml);
+			page = await openEditorPage(builtPageHtml());
 		});
 		When('{string} is typed into it', async (_ctx, keys: string) => {
 			await page!.type(keys);
@@ -238,16 +239,35 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			answers = wanted;
 		});
 		When('the page posts a text for each answer {string}', (_ctx, timing: string) => {
-			refused = readObservations().refusedEdits[refusalKey(answers, timing)]!;
-			expect(refused, `observation of ${answers}`).toBeDefined();
+			answered = readObservations().answeredEdits[answersKey(answers, timing)]!;
+			expect(answered, `observation of ${answers}`).toBeDefined();
 			// Without this, edits that never reached VS Code would look like silent ones.
-			expect(refused.changesAsked).toBe(answers.split(', ').length);
+			expect(answered.changesAsked).toBe(answers.split(', ').length);
 		});
 		Then('the user sees {any} error messages', (_ctx, count: string) => {
-			expect(refused.errorMessages).toHaveLength(Number(count));
+			expect(answered.errorMessages).toHaveLength(Number(count));
 		});
 		And('no error message names the text or the path of the document', () => {
-			expect(refused.errorMessages.join('\n')).not.toContain(SECRET);
+			expect(answered.errorMessages.join('\n')).not.toContain(SECRET);
+		});
+
+		And('the document is saved', () => {
+			expect(answered.sentAfterSave, 'texts sent after the save').toHaveLength(1);
+		});
+		Then('the view receives the text of edit {any} with this number', (_ctx, edit: string) => {
+			// The probe numbers its texts from 0, the page its edits from 1.
+			const text = `${SECRET} ${Number(edit) - 1}\n`;
+			expect(answered.sentAfterSave).toEqual([{ text, edit: Number(edit) }]);
+		});
+
+		Given('the page posted {string} as edit 1 and was loaded again at once', (_ctx, text: string) => {
+			expect(readObservations().loadedAgain?.postedText).toBe(text);
+		});
+		When('another document is saved before the edit is in the document', () => {
+			// The probe checks the order and reports a failure of its own otherwise.
+		});
+		Then('the view receives only the text {string} of edit 1', (_ctx, text: string) => {
+			expect(readObservations().loadedAgain!.sentTexts).toEqual([{ text: `${text}\n`, edit: 1 }]);
 		});
 
 		When(

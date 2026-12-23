@@ -1,5 +1,6 @@
 Feature: Privacy
 
+  @slow
   Rule: Privacy.NoDocumentTextInLogs
     Neither the text nor the path of a document appears in a log.
 
@@ -27,6 +28,7 @@ Feature: Privacy
       And the view posted no change
 
       Examples:
-        | content                                    |
-        | plain text                                 |
-        | ![web](https://example.com/picture.png)    |
+        | content                                          |
+        | plain text                                       |
+        | ![web](https://example.com/picture.png)          |
+        | ![web](https://main.vscode-cdn.net/picture.png)  |

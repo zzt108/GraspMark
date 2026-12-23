@@ -61,4 +61,24 @@ For every task:
 - [x] **14. Documents.** Overview regenerated. `CLAUDE.md`: commands (`package`, `lint`, `typecheck`), test counts and filters measured again, the table of the original code updated or deleted, manual check slot: none for this feature. The backlog is ticked when closing the feature.
   **Verification:** the commands in `CLAUDE.md` work as written; `npm test`, `npm run lint` and the type check are green.
 
+## Batch E: follow-ups of the QA review
+
+Findings F1 to F6 of `review.md`, accepted by the user on 2026-12-23.
+
+- [x] **15. The numbers the host sends (F1, F6).** The probe records the number with each text. The host's save listener sends nothing until `initialized` is answered. `spec.md` section 3 says so.
+  Rule: `File.EditReachesFile` (`File.feature`): the text after a save carries the number of the last written edit, also after a refused one; a page that is loaded again during a change gets one text, the new one.
+  **Verification:** the examples are green; each of the four trials of F1, and the save listener without the wait, turns a rule red.
+- [x] **16. No image from any address (F2).** `img-src data:` in `src/pageHtml.ts` and in `spec.md`; the stand-in panel gives the source that VS Code gives.
+  Rule: `Privacy.NoNetworkRequests` (`Privacy.feature`), an image from `main.vscode-cdn.net`.
+  **Verification:** the example is red with the old policy and green with the new one; the window half still shows the toolbar with its styles.
+- [x] **17. README (F3).** "Limits" names what an edit can remove and the first letter after a save; the sentence on fast typing covers only typing directly after opening.
+  **Verification:** each named loss is in `test/records/known-failures.json` or the backlog.
+- [x] **18. The hanging window run (F4).** Find the cause, then repair it. Cause: Ctrl+Shift+E closes the view that has the focus, the answer to the key event is sometimes lost, and Playwright's `keyboard.press` has no time limit. Each key event now waits at most 2 seconds. A second race was found on the way: the view can close while the test asks whether it is visible; now it asks again.
+  **Verification:** a loop that only switches the views hangs with the old way and completes 100 rounds with the new one; normal runs are green; no VS Code process of the test is left running.
+- [x] **19. Spec as built (F5).** The two VS Code runs follow each other: section 3, the second diagram; `closedView.check.ts` in section 2.
+  **Verification:** PlantUML finds no error; lint, type check and `npm test` are green; the counts in `CLAUDE.md` are measured again.
+
+- [x] **20. Fast and slow tests apart (user, 2026-12-23).** `npm test` without VS Code, `npm run test:all` with everything; `@slow` marks what needs VS Code.
+  **Verification:** `npm test` starts no VS Code and takes seconds; a defect in the page turns it red; `npm run test:all` runs every example.
+
 No manual check: the user chose the automatic check in the real VS Code (spec section 5).

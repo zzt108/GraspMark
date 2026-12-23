@@ -1,5 +1,6 @@
 Feature: Package
 
+  @slow
   Rule: Package.OnlyNeededFiles
     The package contains exactly the files the extension needs.
 

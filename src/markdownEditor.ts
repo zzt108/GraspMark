@@ -88,6 +88,8 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 
 		// The number of the last edit of this view that is in the document.
 		let lastWritten = 0;
+		// Until its first text is sent, a page gets nothing else: a save could give it an older one.
+		let pageLoading = true;
 		let disposed = false;
 
 		function updateWebview() {
@@ -100,7 +102,9 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		}
 
 		const saveDocumentSubscription = vscode.workspace.onDidSaveTextDocument(() => {
-			updateWebview();
+			if (!pageLoading) {
+				updateWebview();
+			}
 		});
 
 		// Make sure we get rid of the listener when our editor is closed.
@@ -126,11 +130,13 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 					return;
 				case 'initialized':
 					console.log(PAGE_READY_LINE);
+					pageLoading = true;
 					// A page that was loaded again must not get a text that an edit is about to replace.
 					void this.queueFor(document)
 						.whenEmpty()
 						.then(() => {
 							if (!disposed) {
+								pageLoading = false;
 								updateWebview();
 							}
 						});

@@ -1,9 +1,18 @@
-import type { Reporter, TestModule, TestRunEndReason } from 'vitest/node';
+import type { Reporter, TestModule, TestRunEndReason, Vitest } from 'vitest/node';
 import type { CheckedResult } from './knownFailures';
 import { isRecording, type KnownFailures, readKnownFailures, writeRecords } from './records.ts';
 
+/** Measured on 23 December 2026. */
+const SLOW_RUN_TIME = 'about 90 seconds';
+
 /** The one place that sees the results of all test files, whichever worker ran them. */
 export default class KnownFailureReporter implements Reporter {
+	onInit(vitest: Vitest): void {
+		if (vitest.projects.some((project) => project.name === 'rules')) {
+			console.log(`Slow tests: VS Code is started twice, ${SLOW_RUN_TIME}.`);
+		}
+	}
+
 	onTestRunEnd(
 		testModules: ReadonlyArray<TestModule>,
 		unhandledErrors: ReadonlyArray<unknown>,
@@ -35,6 +44,9 @@ export default class KnownFailureReporter implements Reporter {
 			}
 		}
 		console.log(`Known failures: ${results.filter((result) => result.wrong).length}\n`);
+		if (!testModules.some((module) => module.project.name === 'rules')) {
+			console.log(`Not run: the @slow examples, which need VS Code (npm run test:all, ${SLOW_RUN_TIME}).\n`);
+		}
 	}
 }
 

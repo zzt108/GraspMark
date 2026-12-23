@@ -9,7 +9,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
 | File.OpenCloseUnchanged | Opening a document in the formatted view and closing it without editing leaves the file byte for byte the same. | ✅ | 3 | 5 |  | File.feature |
-| File.EditReachesFile | Every edit made in the formatted view reaches the document. | ✅ 🐞 | 8 | 10 |  | File.feature |
+| File.EditReachesFile | Every edit made in the formatted view reaches the document. | ✅ 🐞 | 10 | 14 |  | File.feature |
 | File.RefusedEditReported | If an edit cannot be written into the document, the user sees an error message and the text stays in the view. | ✅ | 2 | 5 |  | File.feature |
 | File.NewerTextKept | A formatted view that is opened again never replaces newer text with an older one. | ✅ | 1 | 1 |  | File.feature |
 | File.NothingWrittenBeforeLoading | The formatted view does not change the document before the document's text has arrived. | ✅ | 1 | 1 |  | File.feature |
@@ -35,7 +35,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
 | Privacy.NoDocumentTextInLogs | Neither the text nor the path of a document appears in a log. | ✅ | 1 | 4 |  | Privacy.feature |
-| Privacy.NoNetworkRequests | Opening a document sends no request to the network. | ✅ | 1 | 2 |  | Privacy.feature |
+| Privacy.NoNetworkRequests | Opening a document sends no request to the network. | ✅ | 1 | 3 |  | Privacy.feature |
 
 ## RoundTrip
 
