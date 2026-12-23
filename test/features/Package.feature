@@ -12,7 +12,8 @@ Feature: Package
         | [Content_Types].xml                                    |
         | extension.vsixmanifest                                 |
         | extension/LICENSE.txt                                  |
-        | extension/ckeditor5-build-markdown/build/ckeditor.js   |
+        | extension/dist/editor.css                              |
+        | extension/dist/editor.js                               |
         | extension/dist/extension.js                            |
         | extension/package.json                                 |
         | extension/readme.md                                    |

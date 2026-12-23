@@ -3,15 +3,21 @@
 export interface PageSources {
 	/** The address that VS Code allows the files of the page to come from. */
 	cspSource: string;
-	ckeditorUri: string;
+	editorScriptUri: string;
+	editorStyleUri: string;
 	initScriptUri: string;
 	/** Only scripts with this value run. */
 	nonce: string;
 }
 
-export function pageHtml({ cspSource, ckeditorUri, initScriptUri, nonce }: PageSources): string {
-	// Nothing from the network. CKEditor puts its styles into the page while it runs, so inline
-	// styles are allowed.
+export function pageHtml({
+	cspSource,
+	editorScriptUri,
+	editorStyleUri,
+	initScriptUri,
+	nonce,
+}: PageSources): string {
+	// Nothing from the network. CKEditor sets inline styles while it runs, so they are allowed.
 	const policy = [
 		"default-src 'none'",
 		`script-src 'nonce-${nonce}'`,
@@ -30,11 +36,12 @@ export function pageHtml({ cspSource, ckeditorUri, initScriptUri, nonce }: PageS
 				<meta charset="UTF-8" />
 				<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 				<title>Graspmark</title>
+				<link rel="stylesheet" href="${editorStyleUri}" />
 			</head>
 			<body>
 				<div id="editor"></div>
 
-				<script nonce="${nonce}" src="${ckeditorUri}"></script>
+				<script nonce="${nonce}" src="${editorScriptUri}"></script>
 				<script nonce="${nonce}">
 					MarkdownEditor.create(document.querySelector('#editor'))
 						.then((editor) => {

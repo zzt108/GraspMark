@@ -81,6 +81,7 @@ Feature: View
         | Ctrl+6           | ab               | ###### ab        |
         | Ctrl+Shift+1     | # ab             | ab               |
         | Ctrl+Shift+Alt+C | ab               | ```\nab\n```     |
+        | Ctrl+Shift+Alt+B | ab               | > ab             |
         | Ctrl+Shift+B     | ab               | * ab             |
         | Ctrl+Shift+N     | ab               | 1. ab            |
         | Tab              | * one\n* two     | * one\n    * two |

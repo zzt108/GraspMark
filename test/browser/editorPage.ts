@@ -43,7 +43,14 @@ export interface EditorPage {
 
 /** What the page's scripts and this file share on `window`. */
 interface PageWindow extends Window {
-	editor: { getData(): string };
+	editor: {
+		getData(): string;
+		model: {
+			document: {
+				selection: { getFirstRange(): { start: { offset: number }; end: { offset: number } } };
+			};
+		};
+	};
 	acquireVsCodeApi(): unknown;
 	posted: PostedMessage[];
 	logged: string[];
@@ -144,6 +151,11 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 		async selectText(characters) {
 			await opened.placeCursor(0);
 			for (let i = 0; i < characters; i++) await page.keyboard.press('Shift+ArrowRight');
+			// The browser reports a new selection a moment later; a key pressed before that meets the old one.
+			await page.waitForFunction((wanted) => {
+				const { start, end } = (window as unknown as PageWindow).editor.model.document.selection.getFirstRange();
+				return end.offset - start.offset === wanted;
+			}, characters);
 			await failOnPageError();
 		},
 		outsideRequests: () => [...outside],

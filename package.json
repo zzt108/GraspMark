@@ -85,8 +85,8 @@
 		]
 	},
 	"scripts": {
-		"vscode:prepublish": "webpack --mode production",
-		"webpack": "webpack --mode development",
+		"vscode:prepublish": "node scripts/buildEditor.ts && webpack --mode production",
+		"webpack": "node scripts/buildEditor.ts --if-outdated && webpack --mode development",
 		"webpack-dev": "webpack --mode development --watch",
 		"package": "node scripts/package.ts",
 		"test-compile": "tsc -p ./",

@@ -55,4 +55,4 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | View.SwitchCommands | The switch opens the other view of the same document. | ✅ | 1 | 4 |  | View.feature |
 | View.PlainTextByDefault | A Markdown file opens in the plain-text editor unless the user chooses the formatted view. | ✅ | 1 | 1 |  | View.feature |
 | View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view. | ✅ 🐞 | 2 | 3 |  | View.feature |
-| View.ShortcutsWork | Each keyboard shortcut of the formatted view does what it is for. | ✅ | 3 | 17 |  | View.feature |
+| View.ShortcutsWork | Each keyboard shortcut of the formatted view does what it is for. | ✅ | 3 | 18 |  | View.feature |

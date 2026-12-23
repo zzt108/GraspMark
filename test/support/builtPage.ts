@@ -9,7 +9,8 @@ const addressOf = (file: string) => encodeURI(`${PAGE_ORIGIN}/${ROOT.replaceAll(
 export const builtPageHtml = (): string =>
 	pageHtml({
 		cspSource: CSP_SOURCE,
-		ckeditorUri: addressOf('ckeditor5-build-markdown/build/ckeditor.js'),
+		editorScriptUri: addressOf('dist/editor.js'),
+		editorStyleUri: addressOf('dist/editor.css'),
 		initScriptUri: addressOf('src/markdownEditorInitScript.js'),
 		nonce: 'test',
 	});

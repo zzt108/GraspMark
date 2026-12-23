@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Open+Sans');
-
 /* -------------------------- Aesthetics -------------------------- */
 
 body,
@@ -111,28 +109,16 @@ hr {
 	margin: 8px 0;
 }
 
-/* Tables */
-.ck-content .table table {
-	border-collapse: collapse;
-	border-spacing: 0;
-	width: 100%;
-	height: 100%;
-	border: 1px solid var(--background-4);
-}
+/* Tables. The colors of their borders are variables, see below. */
 .ck-content .table {
-	margin: 10px 0px;
-	display: table;
+	margin: 10px 0 !important;
 }
-.ck-content .table table td {
-	min-width: 2em;
-	padding: 5px 10px;
-	border: 1px solid var(--background-4);
+.ck-content .table table td,
+.ck-content .table table th {
+	padding: 5px 10px !important;
 }
 .ck-content .table table th {
-	min-width: 2em;
-	padding: 5px 10px;
-	border: 1px solid var(--background-4);
-	border-bottom: 1px solid var(--background-5);
+	border-bottom-color: var(--background-5) !important;
 }
 
 /* -------------------------- CKEditor5 layout -------------------------- */
@@ -182,7 +168,8 @@ Editor body in Source mode:
 /* Remove borders */
 .ck-editor__main > .ck-content,
 .ck-source-editing-area > textarea,
-.ck-toolbar {
+.ck-toolbar,
+.ck-editor__top .ck-sticky-panel__content {
 	border-width: 0 !important;
 }
 .ck-editor__main > .ck-content {
@@ -344,6 +331,18 @@ Editor body in Source mode:
 	--ck-color-link-default: var(--link-color);
 	--ck-color-link-selected-background: transparent;
 	--ck-color-link-fake-selection: var(--link-color);
+
+	/* -- Content ------------------------------------------------------------------------------- */
+
+	/* Without these the text is black, in CKEditor's own font. */
+	--ck-content-font-color: var(--foreground-1);
+	--ck-content-font-family: var(--vscode-editor-font-family);
+	--ck-content-font-size: var(--vscode-editor-font-size);
+	--ck-content-line-height: normal;
+	--ck-content-table-border-color: var(--background-4);
+	--ck-content-table-border-style: solid;
+	--ck-content-table-cell-border-color: var(--background-4);
+	--ck-content-todo-list-checkmark-border-color: var(--foreground-1);
 
 	/* Editor ------------------------------------------------------------------------------------ */
 
