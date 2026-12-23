@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Open+Sans');
-
 /* -------------------------- Aesthetics -------------------------- */
 
 body,
@@ -111,28 +109,16 @@ hr {
 	margin: 8px 0;
 }
 
-/* Tables */
-.ck-content .table table {
-	border-collapse: collapse;
-	border-spacing: 0;
-	width: 100%;
-	height: 100%;
-	border: 1px solid var(--background-4);
-}
+/* Tables. The colors of their borders are variables, see below. */
 .ck-content .table {
-	margin: 10px 0px;
-	display: table;
+	margin: 10px 0 !important;
 }
-.ck-content .table table td {
-	min-width: 2em;
-	padding: 5px 10px;
-	border: 1px solid var(--background-4);
+.ck-content .table table td,
+.ck-content .table table th {
+	padding: 5px 10px !important;
 }
 .ck-content .table table th {
-	min-width: 2em;
-	padding: 5px 10px;
-	border: 1px solid var(--background-4);
-	border-bottom: 1px solid var(--background-5);
+	border-bottom-color: var(--background-5) !important;
 }
 
 /* -------------------------- CKEditor5 layout -------------------------- */
@@ -166,7 +152,15 @@ Editor body in Source mode:
 	flex-grow: 1;
 	overflow-y: scroll;
 	padding: 0 42px;
-	padding-bottom: 20px;
+	/* Room for CKEditor's logo: below the last line, and below the line with the cursor while typing. */
+	padding-bottom: 32px;
+	scroll-padding-bottom: 32px;
+}
+
+/* CKEditor's logo has dark letters; its background is a variable, see below. */
+body.vscode-dark .ck-powered-by-balloon .ck-icon,
+body.vscode-high-contrast:not(.vscode-high-contrast-light) .ck-powered-by-balloon .ck-icon {
+	filter: brightness(10);
 }
 
 /* Make source editor fullscreen scrollable */
@@ -182,7 +176,8 @@ Editor body in Source mode:
 /* Remove borders */
 .ck-editor__main > .ck-content,
 .ck-source-editing-area > textarea,
-.ck-toolbar {
+.ck-toolbar,
+.ck-editor__top .ck-sticky-panel__content {
 	border-width: 0 !important;
 }
 .ck-editor__main > .ck-content {
@@ -266,6 +261,7 @@ Editor body in Source mode:
 	--ck-color-button-default-active-shadow: var(--shadow-3);
 	--ck-color-button-default-disabled-background: transparent;
 
+	--ck-color-button-on-color: var(--foreground-1);
 	--ck-color-button-on-background: var(--background-4);
 	--ck-color-button-on-hover-background: var(--background-3);
 	--ck-color-button-on-active-background: var(--background-3);
@@ -305,7 +301,8 @@ Editor body in Source mode:
 	--ck-color-input-text: var(--ck-color-base-text);
 	--ck-color-input-disabled-background: var(--background-1);
 	--ck-color-input-disabled-border: var(--background-2);
-	--ck-color-input-disabled-text: var(--background-3);
+	/* Also the label of an empty field. */
+	--ck-color-input-disabled-text: var(--vscode-disabledForeground);
 
 	/* -- List ---------------------------------------------------------------------------------- */
 
@@ -331,6 +328,11 @@ Editor body in Source mode:
 	--ck-color-tooltip-background: var(--ck-color-base-text);
 	--ck-color-tooltip-text: var(--background-1);
 
+	/* -- Logo ---------------------------------------------------------------------------------- */
+
+	--ck-powered-by-background: var(--background-1);
+	--ck-powered-by-text-color: var(--foreground-1);
+
 	/* -- Engine -------------------------------------------------------------------------------- */
 
 	--ck-color-engine-placeholder-text: hsl(0, 0%, 44%);
@@ -344,6 +346,18 @@ Editor body in Source mode:
 	--ck-color-link-default: var(--link-color);
 	--ck-color-link-selected-background: transparent;
 	--ck-color-link-fake-selection: var(--link-color);
+
+	/* -- Content ------------------------------------------------------------------------------- */
+
+	/* Without these the text is black, in CKEditor's own font. */
+	--ck-content-font-color: var(--foreground-1);
+	--ck-content-font-family: var(--vscode-editor-font-family);
+	--ck-content-font-size: var(--vscode-editor-font-size);
+	--ck-content-line-height: normal;
+	--ck-content-table-border-color: var(--background-4);
+	--ck-content-table-border-style: solid;
+	--ck-content-table-cell-border-color: var(--background-4);
+	--ck-content-todo-list-checkmark-border-color: var(--foreground-1);
 
 	/* Editor ------------------------------------------------------------------------------------ */
 

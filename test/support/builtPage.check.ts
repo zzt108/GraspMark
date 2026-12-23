@@ -6,7 +6,10 @@ import { readObservations } from './observed.ts';
 const comparable = (html: string) =>
 	html
 		.replaceAll(/nonce(-|=")[^'"]+/g, 'nonce')
-		.replaceAll(/src="([^"]*)"/g, (_all, address: string) => decodeURIComponent(address).toLowerCase());
+		.replaceAll(
+			/(src|href)="([^"]*)"/g,
+			(_all, name: string, address: string) => `${name}="${decodeURIComponent(address).toLowerCase()}"`,
+		);
 
 test('the fast tests use the same page as the host builds in VS Code', () => {
 	expect(comparable(builtPageHtml())).toBe(comparable(readObservations().pageHtml));

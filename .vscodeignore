@@ -6,4 +6,5 @@
 !dist/extension.js
 !dist/extension.js.LICENSE.txt
 !src/markdownEditorInitScript.js
-!ckeditor5-build-markdown/build/ckeditor.js
+!dist/editor.js
+!dist/editor.css

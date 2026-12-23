@@ -1,5 +1,4 @@
 import { randomBytes } from 'crypto';
-import { posix } from 'path';
 import * as vscode from 'vscode';
 import { viewLeft, viewStateChanged } from './activeView';
 import { EditQueue } from './editQueue';
@@ -18,8 +17,9 @@ const PAGE_READY_LINE = 'Graspmark: the page is ready';
 const REFUSED_MESSAGE =
 	'Graspmark: the last changes are not in the document. Copy the text from the formatted view and open the view again.';
 
-// The scripts of the page. The package has to hold them too, see `.vscodeignore`.
-const CKEDITOR_SCRIPT = 'ckeditor5-build-markdown/build/ckeditor.js';
+// The files of the page. The package has to hold them too, see `.vscodeignore`.
+const EDITOR_SCRIPT = 'dist/editor.js';
+const EDITOR_STYLE = 'dist/editor.css';
 const INIT_SCRIPT = 'src/markdownEditorInitScript.js';
 
 const withLineEndings = (text: string, lineEnding: '\n' | '\r\n') =>
@@ -61,9 +61,9 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		// Setup initial webview HTML and settings
 		webviewPanel.webview.options = {
 			enableScripts: true,
-			// The page may read only the folders of its two scripts.
-			localResourceRoots: [CKEDITOR_SCRIPT, INIT_SCRIPT].map((script) =>
-				vscode.Uri.joinPath(this.context.extensionUri, posix.dirname(script))
+			// The page may read only the folders of its own files.
+			localResourceRoots: ['src', 'dist'].map((folder) =>
+				vscode.Uri.joinPath(this.context.extensionUri, folder)
 			),
 		};
 		webviewPanel.webview.html = this.getHtmlForWebview(webviewPanel.webview);
@@ -103,12 +103,13 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 
 	// Get the static html used for the editor webviews.
 	private getHtmlForWebview(webview: vscode.Webview): string {
-		const addressOf = (script: string) =>
-			webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, script)).toString();
+		const addressOf = (file: string) =>
+			webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, file)).toString();
 
 		return pageHtml({
 			cspSource: webview.cspSource,
-			ckeditorUri: addressOf(CKEDITOR_SCRIPT),
+			editorScriptUri: addressOf(EDITOR_SCRIPT),
+			editorStyleUri: addressOf(EDITOR_STYLE),
 			initScriptUri: addressOf(INIT_SCRIPT),
 			nonce: randomBytes(16).toString('base64'),
 		});

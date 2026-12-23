@@ -46,6 +46,10 @@ let answered: AnsweredEdits;
 const inLineEndings = (text: string, lineEndings: LineEndings) =>
 	lineEndings === 'LF' ? text : text.replaceAll('\n', '\r\n');
 
+/** The texts of `File.LineBreakKept` and `File.FrontMatterClosed` write a line end as `\n`, a space as `·` and a tab as `→`. */
+const shownLines = (text: string) =>
+	text.replaceAll('\\n', '\n').replaceAll('·', ' ').replaceAll('→', '\t');
+
 /** The observation of exactly this edit; the probe has its own copy of the texts. */
 function readEdited(isPostedText: (text: string) => boolean): EditedThroughHost {
 	const result = Object.values(readObservations().editedThroughHost).find(
@@ -148,6 +152,29 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 		Then('the view still shows {string}', async (_ctx, text: string) => {
 			expect(await page!.editorText()).toBe(text);
+		});
+
+		Given('the formatted view has received the lines {string}', async (_ctx, text: string) => {
+			page = await openEditorPage(builtPageHtml());
+			await page.receive(`${shownLines(text)}\n`);
+		});
+		Given('the formatted view holds the lines {string}', async (_ctx, text: string) => {
+			page = await openEditorPage(builtPageHtml());
+			await page.receive(`${shownLines(text)}\n`);
+			expect(await page.editorText()).toBe(shownLines(text));
+		});
+		And('its first {number} characters are selected', async (_ctx, count: number) => {
+			await page!.selectText(count);
+		});
+		const press = (key: string) => page!.press(key.replace('Ctrl', 'Control'));
+		When('{string} is pressed at the end of the text', async (_ctx, key: string) => {
+			await page!.press('Control+End');
+			await press(key);
+		});
+		When('{string} is pressed', (_ctx, key: string) => press(key));
+		And('{string} is pressed', (_ctx, key: string) => press(key));
+		Then('the editor holds the lines {string}', async (_ctx, text: string) => {
+			expect(await page!.editorText()).toBe(shownLines(text));
 		});
 
 		When('undo is pressed', async () => {

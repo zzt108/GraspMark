@@ -22,6 +22,7 @@ export default defineConfig({
 					include: ['features/steps/**/*.steps.ts', 'support/pagePolicy.check.ts'],
 					exclude: [...configDefaults.exclude, META_STEPS, ...ONLY_SLOW_STEPS],
 					env: { VITEST_EXCLUDE_TAGS: 'slow' },
+					globalSetup: './support/currentEditor.ts',
 				},
 			},
 			{

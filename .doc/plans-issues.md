@@ -33,7 +33,9 @@ Finished on 2026-12-23: [feature folder](<26-12-22 Clean base/spec.md>). What is
 - From Milestone 0a (test review): add examples for scrolling without document text in the logs, for undo right after opening (before the editor upgrade), and a rule for the commands that switch the views and for the active view.
 - From Milestone 0a (test review), not checked by any test: pasting as plain text, the clean-up after closing a view, and that a posted text equal to the document changes nothing.
 
-### [ ] Milestone 0c: [CKEditor upgrade](project-starting-spec.md#0-clean-base)
+### [x] Milestone 0c: [CKEditor upgrade](project-starting-spec.md#0-clean-base)
+
+Finished on 2026-12-23: [feature folder](<26-12-23 CKEditor upgrade/spec.md>).
 
 - Upgrade CKEditor from 35 to 49, protected by the tests of 0a. Needs Milestone 0b.
 - From Milestone 0b: delete the `@import` of a Google font in `ckeditor5-build-markdown/src/styles.css`. Browsers ignore it today only because of its place in the built style sheet; the page's policy would block it.
@@ -117,3 +119,31 @@ Planned for Milestone 1, which has a check for it ("typing afterwards keeps both
 Seen in the spec review of Milestone 0b, in the test copy of VS Code driven by Playwright: in an empty document, `b`, save, `c` gave `cb` instead of `bc` in 1 of 2 trials. Cause not known.
 
 First step: repeat it often enough to see when it happens. Planned for Milestone 1.
+
+### Underlined text loses its underline when it is saved (2026-12-23)
+
+Found while preparing Milestone 0c, seen in Chromium with the old editor. Ctrl+U and the toolbar button show the text underlined in the formatted view, but nothing is written into the file, because Markdown has no sign for it. After the file is opened again the underline is gone.
+
+Fix idea: remove the button and the shortcut, or write `<u>` once Milestone 1 keeps HTML.
+
+### The package lacks the licence notices of the bundled libraries (2026-12-23)
+
+Found in the spec review of Milestone 0c. CKEditor brings many small libraries under licences such as MIT, whose text has to go with every copy that is given to others. The bundled file keeps only the notices that stand in the code.
+
+Must be done before the `.vsix` is given to anyone. Fix idea: the editor build writes a file with the notices from the list of bundled packages. Settle it together with the licence question of Milestone 2.
+
+### A paragraph with a line wrap only half becomes a small heading (2026-12-23)
+
+Found in the review of Milestone 0c, seen in Chromium; the old editor does the same. In a paragraph that is wrapped in the file, Ctrl+3 to Ctrl+6 show one heading, but the file gets a heading of the first line and a paragraph of the rest. Headings of level 1 and 2 are not affected.
+
+Fix idea: write the wraps inside such a heading as spaces.
+
+### Typing in a very large document is slow (2026-12-23)
+
+Measured once in the review of Milestone 0c, in Chromium: every keystroke writes the whole document as Markdown again, 0.4 s at 100 KB and 1.8 s at 500 KB. The old editor needed 1.4 s and 34 s.
+
+Fix idea: editing block by block in Milestone 1 writes only the changed block. Measure again there.
+
+### The code block shortcut does not turn a code block without a language back into text (2026-12-23)
+
+Found in Milestone 0c, seen in Chromium; the old editor does the same. Ctrl+Shift+Alt+C turns a paragraph into a code block, but pressed again in a code block without a language it does not turn it back into text.

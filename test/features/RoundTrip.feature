@@ -24,8 +24,10 @@ Feature: RoundTrip
         | html-comment         |
         | image                |
         | inline-html          |
+        | italic-in-word       |
         | js-fence             |
         | json-fence           |
+        | line-breaks          |
         | link-title           |
         | list-start-3         |
         | long-document        |
@@ -56,6 +58,7 @@ Feature: RoundTrip
 
       Examples:
         | sample           |
+        | bare-link        |
         | nested-list      |
         | no-final-newline |
         | setext           |

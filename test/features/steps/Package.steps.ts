@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect } from 'vitest';
+import { buildEditor, buildEditorIfOutdated } from '../../../scripts/editorBuild.ts';
 import { packageVersion, readMarkerNames } from '../../../scripts/packageVersion.ts';
 import { registerAllScenarios } from '../../support/allScenarios';
 import type { PackageVersions } from '../../support/buildPackage';
@@ -38,6 +39,70 @@ function createMarkers(entries: string): string {
 		else writeFileSync(join(markers, entry), '');
 	}
 	return markers;
+}
+
+let builds: number;
+
+function write(file: string, content: string): void {
+	mkdirSync(dirname(join(folder!, file)), { recursive: true });
+	writeFileSync(join(folder!, file), content);
+}
+
+/** Stands in for esbuild. */
+async function bundle(): Promise<void> {
+	builds++;
+	write('dist/editor.js', '');
+	write('dist/editor.css', '');
+}
+
+/** A project with what the editor build reads, in a new temporary folder, and its first build. */
+async function createBuiltEditor(): Promise<void> {
+	folder = mkdtempSync(join(tmpdir(), 'graspmark-editor-'));
+	write('package.json', JSON.stringify({ devDependencies: { ckeditor5: '1.2.3' } }));
+	write('node_modules/ckeditor5/package.json', JSON.stringify({ version: '1.2.3' }));
+	for (const file of [
+		'package-lock.json',
+		'node_modules/.package-lock.json',
+		'src/editor/editor.js',
+		'scripts/buildEditor.ts',
+		'scripts/editorBuild.ts',
+	]) {
+		write(file, 'first\n');
+	}
+	await buildEditor({ root: folder, bundle });
+}
+
+async function change(what: string): Promise<void> {
+	const add = (file: string) => appendFileSync(join(folder!, file), 'second\n');
+	switch (what) {
+		case 'no editor file':
+			rmSync(join(folder!, 'dist/editor.js'));
+			rmSync(join(folder!, 'dist/editor.css'));
+			break;
+		case 'a source file changed':
+			add('src/editor/editor.js');
+			break;
+		case 'package-lock.json changed':
+		case 'node_modules/.package-lock.json changed':
+			add(what.replace(' changed', ''));
+			break;
+		case 'the last build was interrupted': {
+			const interrupted = async () => {
+				await bundle();
+				throw new Error('interrupted');
+			};
+			await expect(buildEditor({ root: folder!, bundle: interrupted })).rejects.toThrow('interrupted');
+			break;
+		}
+		case 'another CKEditor is installed':
+			write('node_modules/ckeditor5/package.json', JSON.stringify({ version: '1.2.4' }));
+			add('node_modules/.package-lock.json');
+			break;
+		case 'nothing changed':
+			break;
+		default:
+			throw new Error(`Unknown change "${what}"`);
+	}
 }
 
 describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
@@ -94,6 +159,25 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 				// Quoted, so that "pr7" is not found inside another name.
 				expect(error).toMatch(new RegExp(`['"\\\\/]${name.replaceAll('.', '\\.')}['"]`));
 			}
+		});
+
+		Given('an editor that was built', createBuiltEditor);
+		And('since then: {string}', async (_ctx, what: string) => {
+			await change(what);
+			builds = 0;
+		});
+		When('the editor is built if needed', async () => {
+			try {
+				await buildEditorIfOutdated({ root: folder!, bundle });
+			} catch (caught) {
+				error = (caught as Error).message;
+			}
+		});
+		Then('it was built: {string}', (_ctx, built: string) => {
+			expect(builds).toBe(built === 'yes' ? 1 : 0);
+		});
+		And('the build failed with an error that names {string}', (_ctx, named: string) => {
+			expect(error).toContain(named);
 		});
 	});
 

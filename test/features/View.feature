@@ -61,3 +61,67 @@ Feature: View
         | before          | after           |
         | one, two        | one, new, two   |
         | one, two, three | one             |
+
+  Rule: View.ShortcutsWork
+    Each keyboard shortcut of the formatted view does what it is for.
+
+    # Texts are Markdown; how many spaces separate the words does not count. The cursor is at the end of the last line.
+    Scenario Outline: A shortcut changes the block at the cursor
+      Given the formatted view holds the Markdown "<before>"
+      When the shortcut "<key>" is pressed
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | key              | before           | after            |
+        | Ctrl+1           | ab               | # ab             |
+        | Ctrl+2           | ab               | ## ab            |
+        | Ctrl+3           | ab               | ### ab           |
+        | Ctrl+4           | ab               | #### ab          |
+        | Ctrl+5           | ab               | ##### ab         |
+        | Ctrl+6           | ab               | ###### ab        |
+        | Ctrl+Shift+1     | # ab             | ab               |
+        | Ctrl+Shift+Alt+C | ab               | ```\nab\n```     |
+        | Ctrl+Shift+Alt+B | ab               | > ab             |
+        | Ctrl+Shift+B     | ab               | * ab             |
+        | Ctrl+Shift+N     | ab               | 1. ab            |
+        | Tab              | * one\n* two     | * one\n    * two |
+        | Shift+Tab        | * one\n    * two | * one\n* two     |
+
+    Scenario Outline: A shortcut formats the selected text
+      Given the formatted view holds the Markdown "ab"
+      And the text "ab" is selected
+      When the shortcut "<key>" is pressed
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | key          | after  |
+        | Ctrl+B       | **ab** |
+        | Ctrl+Q       | **ab** |
+        | Ctrl+I       | *ab*   |
+        | Ctrl+Shift+C | `ab`   |
+
+    Scenario: The shortcut for plain paste asks the host to paste
+      Given the formatted view holds the Markdown "ab"
+      When the shortcut "Ctrl+Shift+V" is pressed
+      Then the editor holds the Markdown "ab"
+      And the page has asked the host for a "plainPaste"
+
+  Rule: View.LogoVisible
+    CKEditor's logo, which its free licence key asks for, is visible while the user writes and does not cover the end of the document.
+
+    Scenario: The logo is visible while the cursor is in the text
+      Given the formatted view holds the Markdown "ab"
+      When the cursor is placed in the text
+      Then the logo is visible
+
+    Scenario Outline: The logo does not cover the last line of a long document
+      Given the formatted view holds 100 paragraphs
+      When the user goes to the end of the document by "<way>"
+      Then the logo is visible
+      And the logo is below the last line
+
+      Examples:
+        | way       |
+        | scrolling |
+        | typing    |
+        | Enter     |
