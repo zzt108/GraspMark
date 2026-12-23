@@ -43,22 +43,31 @@ Finished on 2026-12-23: [feature folder](<26-12-23 CKEditor upgrade/spec.md>).
 - (R) The failures of the old editor are recorded (0a). After the upgrade record a second baseline: the Markdown converter changed between the versions, so other samples will fail.
 - (R) `ckeditor5-build-markdown`: the committed build is 35.4.0, the lock file pins 35.1.0. Make the build reproducible or stop committing its output.
 
-### [ ] Milestone 1: [Safe files](project-starting-spec.md#1-safe-files)
+### [ ] Milestone 1a: [Editor replacement](project-starting-spec.md#1-safe-files)
 
-- Decision point at the end: keep CKEditor or replace it.
-- (R) "Raw source card if not reproduced exactly" would make most blocks raw: 21 of the 25 samples fail exact reproduction today. Separate exact, style-only change and loss of meaning; only the last needs a raw card.
-- (R) Specify how blocks keep their identity through split, merge, paste and undo, and pass link definitions to the blocks that use them.
+- Decided 2026-12-23: Milestone 1 is split. 1a makes an edit change only what the user touched, 1b handles changes from outside, 1c adds backups and what is left.
+- Decided 2026-12-23 after a trial: CodeMirror 6 replaces CKEditor. The user edits the Markdown text itself and sees it formatted. Raw source cards and block identity are no longer needed. Design and trial: [feature folder](<26-12-23 Editor replacement/facts.md>).
+- Decided 2026-12-23: a table is edited as Markdown source and shows as a table again after the edit.
+- (R) The first keystroke is lost after any save where the text already matches.
+
+### [ ] Milestone 1b: [Outside changes](project-starting-spec.md#1-safe-files)
+
+- An outside change appears within one second, typing afterwards keeps both changes, and the user sees both versions of a conflict. Also for two formatted views of one document.
+- (R) Every formatted view refreshes when any file is saved.
+- From Milestone 0b, accepted: a save in the few milliseconds between the start of a page that is loaded again and its `initialized` message can still give it an older text. From reading the code.
+
+### [ ] Milestone 1c: [Backups and leftovers](project-starting-spec.md#1-safe-files)
+
 - (R) Backups are built here but have no check.
 - Decided 2026-12-22: images from the web, blocked since Milestone 0b, load here after a click. Needs a check.
+- Decided 2026-12-23: images embedded in the text (`data:`) are drawn again here. Since Milestone 1a every image shows as source.
 - From Milestone 0b: no test checks pasting as plain text (`plainPaste`).
 - From Milestone 0b: `src/messages.ts` holds the types of the messages, but the build does not check the page's script against them; only the editor does.
-- From Milestone 0b, accepted: a save in the few milliseconds between the start of a page that is loaded again and its `initialized` message can still give it an older text. From reading the code.
 - From Milestone 0b: that images from `*.vscode-cdn.net` are blocked was seen in Chromium, not with a real image inside VS Code. Check it together with loading images after a click.
-- (R) The first keystroke is lost after any save where the text already matches, and every formatted view refreshes when any file is saved.
 
 ### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
 
-- Needs only Milestone 1.
+- Needs only Milestones 1a to 1c.
 - Open question: do any diagrams use `!include` with local files? Assumed: no.
 - (R) Licence: `@plantuml/core` is MIT, but its layout file `viz-global.js` contains Graphviz (EPL 1.0) and Expat. The EPL may conflict with GPLv3. Fine for personal use; settle it before giving the `.vsix` to anyone.
 - (R) No check covers comments on a diagram with the two-diagram preview.
@@ -90,6 +99,10 @@ Finished on 2026-12-23: [feature folder](<26-12-23 CKEditor upgrade/spec.md>).
 
 Parked on 2026-12-22: Windows only for now. Take it up when the project has a remote with CI, or before a public release.
 
+### What the new editor of the formatted view leaves out (2026-12-23)
+
+From the design of Milestone 1a: editing a table in its cells, tables drawn inside lists and quotes (5 of 380 real tables), pasting formatted text from Word or a web page, opening a link from the view.
+
 ## Issues
 
 ### [Fixed in Milestone 0b] A reopened formatted view can overwrite newer text with old text (2026-12-22)
@@ -100,7 +113,7 @@ Fix idea: never restore document text from the webview state. Add a check that r
 
 ### [Fixed in Milestone 0b] Remote images load as soon as a document is opened (2026-12-22)
 
-From reading the code, not run. The webview policy allows it, but the starting specification wants remote content only after a click. Decided 2026-12-22: Milestone 0b blocks all images from the web, Milestone 1 adds loading after a click.
+From reading the code, not run. The webview policy allows it, but the starting specification wants remote content only after a click. Decided 2026-12-22: Milestone 0b blocks all images from the web, Milestone 1c adds loading after a click.
 
 ### [Fixed in Milestone 0b] An edit is lost when one keystroke changes the text twice (2026-12-22)
 
@@ -112,19 +125,19 @@ Fix idea: carry out the changes of a document one after the other. Planned for M
 
 Found in the backlog review. When the document changes outside the formatted view, the host only writes a log line; the view gets the new text after the next save. Known failure in `View.OutsideChangeShown`. From reading the code, not run: the next keystroke in the view then replaces the whole document with the view's old text, so the outside change is lost.
 
-Planned for Milestone 1, which has a check for it ("typing afterwards keeps both changes").
+Planned for Milestone 1b, which has a check for it ("typing afterwards keeps both changes").
 
 ### The cursor can jump to the start after a save (2026-12-22)
 
 Seen in the spec review of Milestone 0b, in the test copy of VS Code driven by Playwright: in an empty document, `b`, save, `c` gave `cb` instead of `bc` in 1 of 2 trials. Cause not known.
 
-First step: repeat it often enough to see when it happens. Planned for Milestone 1.
+First step: repeat it often enough to see when it happens. Planned for Milestone 1b.
 
 ### Underlined text loses its underline when it is saved (2026-12-23)
 
 Found while preparing Milestone 0c, seen in Chromium with the old editor. Ctrl+U and the toolbar button show the text underlined in the formatted view, but nothing is written into the file, because Markdown has no sign for it. After the file is opened again the underline is gone.
 
-Fix idea: remove the button and the shortcut, or write `<u>` once Milestone 1 keeps HTML.
+Goes away with Milestone 1a: the new editor has no underline that the file does not have.
 
 ### The package lacks the licence notices of the bundled libraries (2026-12-23)
 
@@ -136,14 +149,18 @@ Must be done before the `.vsix` is given to anyone. Fix idea: the editor build w
 
 Found in the review of Milestone 0c, seen in Chromium; the old editor does the same. In a paragraph that is wrapped in the file, Ctrl+3 to Ctrl+6 show one heading, but the file gets a heading of the first line and a paragraph of the rest. Headings of level 1 and 2 are not affected.
 
-Fix idea: write the wraps inside such a heading as spaces.
+The code behind it goes away in Milestone 1a. Check the new heading command with such a paragraph.
 
 ### Typing in a very large document is slow (2026-12-23)
 
 Measured once in the review of Milestone 0c, in Chromium: every keystroke writes the whole document as Markdown again, 0.4 s at 100 KB and 1.8 s at 500 KB. The old editor needed 1.4 s and 34 s.
 
-Fix idea: editing block by block in Milestone 1 writes only the changed block. Measure again there.
+Milestone 1a replaces the editor; its trial needed about 3 ms at 488 KB, without the host. Measure again there.
 
 ### The code block shortcut does not turn a code block without a language back into text (2026-12-23)
 
 Found in Milestone 0c, seen in Chromium; the old editor does the same. Ctrl+Shift+Alt+C turns a paragraph into a code block, but pressed again in a code block without a language it does not turn it back into text.
+
+### After a slow test run, `vscode://` links open the test copy of VS Code (2026-12-23)
+
+Seen on Windows: `HKCU\Software\Classes\vscode\shell\open\command` points to `.vscode-test/`, and a link clicked in another program opened the test copy with the user's own profile. The slow tests start that copy, and the entry was not put back. Cause (read in its `mainImpl.js`): on Windows every VS Code registers itself at its start, unless it runs in portable mode. Until it is repaired, starting the normal VS Code puts the entry right. Repair: run the test copy in portable mode, or put the entry back after the run.
