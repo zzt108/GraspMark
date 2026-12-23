@@ -97,7 +97,7 @@ Feature: View
         | key          | after  |
         | Ctrl+B       | **ab** |
         | Ctrl+Q       | **ab** |
-        | Ctrl+I       | _ab_   |
+        | Ctrl+I       | *ab*   |
         | Ctrl+Shift+C | `ab`   |
 
     Scenario: The shortcut for plain paste asks the host to paste

@@ -20,16 +20,17 @@ Create:
 
 - `src/editor/editor.js`: plugins, configuration, the global `MarkdownEditor`
 - `src/editor/lineBreaks.js`: the plugin that keeps both kinds of line break
+- `src/editor/markdownWriter.js`: writes the view as Markdown
 - `src/editor/shortcuts.js`: the keyboard shortcuts
 - `src/editor/styles.css`: moved from the old package, without the `@import` of the Google font
 - `scripts/buildEditor.ts`: the command that builds the editor
 - `scripts/editorBuild.ts`: the build, and the check whether it is up to date
 - `test/support/currentEditor.ts`: Vitest global setup of the project `page`
-- `test/samples/roundtrip/line-breaks.md`, `test/samples/roundtrip/bare-link.md`
+- `test/samples/roundtrip/line-breaks.md`, `test/samples/roundtrip/bare-link.md`, `test/samples/roundtrip/italic-in-word.md`
 
 Modify:
 
-- `package.json`, `package-lock.json`: exact versions of `ckeditor5` 49.3.2, `esbuild` and `unist-util-visit` as development dependencies; the scripts
+- `package.json`, `package-lock.json`: exact versions of `ckeditor5` 49.3.2, `esbuild`, `unist-util-visit`, `unified`, `remark-gfm`, `rehype-remark`, `remark-stringify` and `hast-util-from-dom` as development dependencies; the scripts
 - `src/pageHtml.ts`: a `<link>` for the style sheet
 - `src/markdownEditor.ts`: paths of the editor files, `localResourceRoots`
 - `src/markdownEditorInitScript.js`: only if version 49 needs it
@@ -49,19 +50,25 @@ Unchanged: the existing samples and `test/samples/roundtrip-baseline.json`, whic
 
 One file for each job, so that Milestone 1 can replace one without the others. The files are JavaScript, like the page's init script: the root project's TypeScript 4 is not checked against the type declarations of version 49.
 
-- `editor.js` imports from `ckeditor5` only, lists the plugins of today plus `TodoList`, `ListProperties`, `KeepLineBreaks` and `Shortcuts`, and sets `window.MarkdownEditor`. The page still calls `MarkdownEditor.create(element)`. The toolbar gets a button for task lists. The invalid toolbar entry `imageStyle:full` goes.
+- `editor.js` imports from `ckeditor5` and our own files only, lists the plugins of today plus `TodoList`, `ListProperties`, `KeepLineBreaks` and `Shortcuts`, and sets `window.MarkdownEditor`. The page still calls `MarkdownEditor.create(element)`. The toolbar gets a button for task lists. The invalid toolbar entry `imageStyle:full` goes.
 - `shortcuts.js` keeps today's keys. The quote shortcut calls `blockQuote`. The debug lines in the console go.
 
 ### Line breaks (`lineBreaks.js`)
 
-`KeepLineBreaks` replaces the editor's data processor (the part that turns Markdown into the view and back) with its own, composed only of classes that `ckeditor5` exports: `HtmlDataProcessor`, `MarkdownGfmMdToHtml` with an extended plugin chain, `MarkdownGfmHtmlToMd`. Tried in Chromium, see the second trial in `facts.md`.
+`KeepLineBreaks` replaces the editor's data processor (the part that turns Markdown into the view and back) with its own. It is composed of `HtmlDataProcessor` and `MarkdownGfmMdToHtml` with an extended plugin chain, both exported by `ckeditor5`, and of our own writer. Tried in Chromium, see the second and the third trial in `facts.md`.
 
 - Reading: a step before `remark-breaks` marks the hard breaks of the source. The breaks that `remark-breaks` adds afterwards are wraps and get the attribute `data-wrap` on their `<br>`.
 - In the editor: a wrap is a model element of its own, `lineWrap`. It inherits the rules of `softBreak` and shows as `<br data-wrap>`. A break typed with Shift+Enter is a `softBreak`, so it is a hard break. An attribute on `softBreak` would not do: CKEditor removes it with the next keystroke in the block.
 - In a code block, a `lineWrap` is replaced by a `softBreak`, because CKEditor's code for moving lines in and out knows only that element.
-- Writing: each `<br>` without `data-wrap` gets a marker character in front. After the conversion, marker plus line end becomes two spaces plus line end, and any other marker is removed. The marker is a private-use character that does not occur in the text, chosen for each conversion.
+- Writing: `markdownWriter.js` gives a `<br>` with `data-wrap` a line end, and any other `<br>` two spaces and a line end.
 
 A hard break written as `\` at the end of a line comes back as two spaces, as today.
+
+### Markdown writer (`markdownWriter.js`)
+
+CKEditor's own writer (`MarkdownGfmHtmlToMd`) always marks italics with `_`. Inside a word that sign does not count as italics, so the writer replaces the letters around it with character codes: `foo*bar*baz` becomes `fo&#x6F;_&#x62;a&#x72;_&#x62;az`. The sign cannot be configured.
+
+Our writer is the same chain of published packages with two differences: italics are marked with `*`, and it writes the two kinds of line break. Afterwards Prettier turns `*` into `_` wherever that is safe, so other italics look as before. When CKEditor is upgraded, compare this file with CKEditor's writer and set the package versions to the ones it uses.
 
 ### Build (`scripts/`)
 
@@ -91,9 +98,9 @@ esbuild and not the project's webpack: it needs no loaders for the styles and to
 - **Look:** our style sheet overrides CKEditor's variables and class names, and they may have changed since version 35. No test sees this; the manual check does.
 - **Styles as a file of their own:** if the page may not load it, the toolbar has no layout. `View.Opens` checks the toolbar in the real VS Code.
 - **Text after a hard break** such as `- x` or `# x` is escaped, so it does not become a list or a heading (tried).
-- **A document that contains the marker character** keeps it, because the marker is chosen to be absent.
 - **Break inside a table cell** (`<br>`): still breaks the table, as today. Known failure `table-br`.
 - **Accepted, as in the old editor:** pasted plain text gets hard breaks, Shift+Enter in a table cell breaks the table, Shift+Enter in a heading splits it.
+- **Accepted, no worse than the old editor:** in bold and italic together inside a word (`***a***b`), one letter is still written as a character code, but the formatting stays. Shift+Enter pressed twice becomes two paragraphs after a save.
 - **Licence notices** of the bundled libraries: backlog, before the `.vsix` is given to anyone.
 - **Footnotes** get an extra "Footnotes" heading. Known failure, with a new recorded result.
 - **Prettier** still reformats JSON and JavaScript code blocks. Known failures until Milestone 1.
@@ -106,8 +113,8 @@ esbuild and not the project's webpack: it needs no loaders for the styles and to
 
 | Rule ID | New / Changed | Examples (input → expected) | Open questions | Feature file |
 | --- | --- | --- | --- | --- |
-| `File.LineBreakKept` | New | "ab", Shift+Enter, "c" → `ab··⏎c`; a wrap and a hard break in one block, then a letter typed into the same block → both breaks as before; once in a paragraph, a list item and a quote (`··` = two spaces) | none | `File.feature` |
-| `RoundTrip.MeaningKept` | Changed | sample `line-breaks`: a wrap and a hard break in a paragraph, a list item and a quote → same bytes | none | `RoundTrip.feature` |
+| `File.LineBreakKept` | New | "ab", Shift+Enter, "c" → `ab··⏎c`; a wrap and a hard break in one block, then a letter typed into the same block → both breaks as before; once in a paragraph, a list item and a quote (`··` = two spaces); a paragraph with a wrap and a hard break turned into a code block → Tab and Shift+Tab move its lines in and out | none | `File.feature` |
+| `RoundTrip.MeaningKept` | Changed | sample `line-breaks`: a wrap and a hard break in a paragraph, a list item and a quote → same bytes; sample `italic-in-word`: italics at the start, in the middle and at the end of a word, with and without accented letters → same bytes | none | `RoundTrip.feature` |
 | `RoundTrip.StyleKept` | Changed | sample `bare-link` → same bytes; known failure `[address](address)` | none | `RoundTrip.feature` |
 | `View.ShortcutsWork` | New | table below | none | `View.feature` |
 | `Package.EditorUpToDate` | New | table below | none | `Package.feature` |
@@ -165,6 +172,7 @@ Other checks:
 folder "src/editor" as source {
   [editor.js]
   [lineBreaks.js]
+  [markdownWriter.js]
   [shortcuts.js]
   [styles.css]
 }

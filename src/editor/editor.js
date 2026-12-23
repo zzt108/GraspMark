@@ -36,6 +36,7 @@ import {
 	TodoList,
 	Underline,
 } from 'ckeditor5';
+import { KeepLineBreaks } from './lineBreaks.js';
 import { Shortcuts } from './shortcuts.js';
 
 // The order counts: our styles replace some of CKEditor's.
@@ -79,6 +80,7 @@ MarkdownEditor.builtinPlugins = [
 	TableToolbar,
 	TodoList,
 	Underline,
+	KeepLineBreaks,
 	Shortcuts,
 ];
 

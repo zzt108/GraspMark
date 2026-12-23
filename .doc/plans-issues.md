@@ -129,3 +129,7 @@ Fix idea: remove the button and the shortcut, or write `<u>` once Milestone 1 ke
 Found in the spec review of Milestone 0c. CKEditor brings many small libraries under licences such as MIT, whose text has to go with every copy that is given to others. The bundled file keeps only the notices that stand in the code.
 
 Must be done before the `.vsix` is given to anyone. Fix idea: the editor build writes a file with the notices from the list of bundled packages. Settle it together with the licence question of Milestone 2.
+
+### The code block shortcut does not turn a code block without a language back into text (2026-12-23)
+
+Found in Milestone 0c, seen in Chromium; the old editor does the same. Ctrl+Shift+Alt+C turns a paragraph into a code block, but pressed again in a code block without a language it does not turn it back into text.

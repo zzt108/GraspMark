@@ -77,3 +77,11 @@ Must fit: the page loads one plain script and its styles (`src/pageHtml.ts`), th
 - An attribute `wrap` on `softBreak` does not work. CKEditor's `ShiftEnter` removes, at the next change in the same block, every attribute of a soft break that the text after it does not have (`removeStaleSoftBreakAttributes` in `ckeditor5-enter`). After one typed letter every wrap of the paragraph became a hard break. The first trial did not type after loading and missed it.
 - A model element of its own, `lineWrap` (`inheritAllFrom: 'softBreak'`, in the view `<br data-wrap="1">`), works. Tried: typing before, after and behind a wrap, Backspace and Delete over it, undo, arrow keys, splitting, bold over a wrap, copy and paste, lists, quotes, text replaced by the host's way (`insertContent`), and turning the paragraph into a code block.
 - Not tried: moving the lines of a code block in and out after a paragraph with wraps was turned into one. CKEditor's code for it looks for `softBreak` only.
+
+## Third trial: italics inside a word, with our own writer (2026-12-23, Chromium)
+
+- CKEditor 49 writes `foo*bar*baz` as `fo&#x6F;_&#x62;a&#x72;_&#x62;az`. CKEditor 35 wrote `foo_bar_baz`, which is no longer italic. Bold and struck text are not affected.
+- `MarkdownGfmHtmlToMd` has the sign `_` fixed in its code (`ckeditor5-markdown-gfm/dist/index.js:164`).
+- A writer of our own from the same packages (`unified` 11.0.5, `remark-gfm` 4.0.1, `rehype-remark` 10.0.1, `remark-stringify` 11.0.0, `hast-util-from-dom` 5.0.1; all already installed by CKEditor) with `emphasis: '*'` keeps it. It also needs no marker character for line breaks: its handler for `<br>` sees `data-wrap`.
+- All line-break cases of the second trial gave the right result with it, except that moving code lines was again not tried.
+- Prettier keeps `*` inside a word and writes `_` elsewhere.

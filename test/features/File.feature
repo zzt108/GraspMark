@@ -157,6 +157,37 @@ Feature: File
       Then nothing was posted
       And after "alpha" arrives, typing "x" posts "alphax"
 
+  Rule: File.LineBreakKept
+    A line break that the user typed and a line wrap in the file stay what they are.
+
+    # In these texts "\n" is a line end and "·" a space: two spaces before a line end are a typed line break.
+    Scenario: A line break typed with Shift+Enter is written with two spaces
+      Given the formatted view holds the lines "ab"
+      When "Shift+Enter" is pressed at the end of the text
+      And "c" is typed in the formatted view
+      Then the editor holds the lines "ab··\nc"
+
+    Scenario Outline: A letter typed into a block changes none of its line breaks
+      Given the formatted view holds the lines "<before>"
+      When "x" is pressed at the end of the text
+      Then the editor holds the lines "<after>"
+
+      Examples:
+        | before          | after            |
+        | a\nb··\nc       | a\nb··\ncx       |
+        | *·a\n··b··\n··c | *·a\n··b··\n··cx |
+        | >·a\n>·b··\n>·c | >·a\n>·b··\n>·cx |
+
+    # Each line break counts as one character. In a code block both kinds are the same.
+    Scenario: The lines of a paragraph that became a code block can be moved in and out
+      Given the formatted view holds the lines "a\nb··\nc"
+      And its first 5 characters are selected
+      When "Ctrl+Shift+Alt+C" is pressed
+      And "Tab" is pressed
+      Then the editor holds the lines "```\n→a\n→b\n→c\n```"
+      When "Shift+Tab" is pressed
+      Then the editor holds the lines "```\na\nb\nc\n```"
+
   @slow
   Rule: File.LineEndingsKept
     An edit in the formatted view keeps the line endings of the document.

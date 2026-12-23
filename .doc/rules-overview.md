@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 22 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 4
+✅ 23 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 4
 
 ## File
 
@@ -13,6 +13,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | File.RefusedEditReported | If an edit cannot be written into the document, the user sees an error message and the text stays in the view. | ✅ | 2 | 5 |  | File.feature |
 | File.NewerTextKept | A formatted view that is opened again never replaces newer text with an older one. | ✅ | 1 | 1 |  | File.feature |
 | File.NothingWrittenBeforeLoading | The formatted view does not change the document before the document's text has arrived. | ✅ | 1 | 1 |  | File.feature |
+| File.LineBreakKept | A line break that the user typed and a line wrap in the file stay what they are. | ✅ | 3 | 5 |  | File.feature |
 | File.LineEndingsKept | An edit in the formatted view keeps the line endings of the document. | ✅ | 1 | 2 |  | File.feature |
 
 ## Meta

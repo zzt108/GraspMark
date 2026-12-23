@@ -20,12 +20,12 @@ Limits for every task:
   - **Verification:** `node scripts/buildEditor.ts` writes `dist/editor.js` and `dist/editor.css`; a second run with the check says that nothing is to do; `fonts.googleapis.com` is not in the source or in the output.
 - [x] **5. Switch the page to the new editor.** `pageHtml.ts`, `markdownEditor.ts`, `.vscodeignore`, the npm scripts, `builtPage.ts`, `builtPage.check.ts`, the Vitest global setup `currentEditor.ts`, `Package.OnlyNeededFiles`, the quote example of `View.ShortcutsWork`. Adapt `markdownEditorInitScript.js` only if a test shows the need. Delete `ckeditor5-build-markdown/`.
   - **Verification:** `npm test` passes, the quote included; no reference to `ckeditor5-build-markdown` is left outside `.doc/`; `npm test` builds the editor when `dist/` is missing and does not build it the second time.
-- [ ] **6. Line breaks.** Rule `File.LineBreakKept` in `test/features/File.feature` first, seen failing; then `src/editor/lineBreaks.js`, with `lineWrap` turned into `softBreak` in code blocks.
-  - **Verification:** `npm test -- -t LineBreakKept` passes for the paragraph, the list item, the quote and Shift+Enter; a check moves a line of such a code block in and out.
-- [ ] **7. New samples.** `line-breaks.md` in `RoundTrip.MeaningKept`, `bare-link.md` in `RoundTrip.StyleKept`.
+- [x] **6. Line breaks and italics inside a word.** Rule `File.LineBreakKept` in `test/features/File.feature` first, seen failing; then `src/editor/markdownWriter.js` (own writer, the five packages at the exact versions that are installed) and `src/editor/lineBreaks.js`, with `lineWrap` turned into `softBreak` in code blocks.
+  - **Verification:** `npm test -- -t LineBreakKept` passes for the paragraph, the list item, the quote and Shift+Enter; a check moves a line of such a code block in and out; `foo*bar*baz` comes back unchanged.
+- [ ] **7. New samples.** `line-breaks.md` and `italic-in-word.md` in `RoundTrip.MeaningKept`, `bare-link.md` in `RoundTrip.StyleKept`.
   - **Verification:** `npm run test:all`: the only failures are round trip results that differ from the records, and none of them is a sample that passed before.
 - [ ] **8. Record the new results.** Review the difference sample by sample, then `npm --prefix test run known-failures:record`.
-  - **Verification:** `git diff -- test/records` shows no new known failure except `bare-link`; at least 13 of the 36 old samples and `line-breaks` come back unchanged; `npm run test:all` is green.
+  - **Verification:** `git diff -- test/records` shows no new known failure except `bare-link`; at least 13 of the 36 old samples and the samples `line-breaks` and `italic-in-word` come back unchanged; `npm run test:all` is green.
 - [ ] **9. Documents.** `README.md`, `NOTES.md`, `CLAUDE.md` (layout, build notes, tests, limits on parallel runs), `npm --prefix test run rules:overview`.
   - **Verification:** `Meta.OverviewCurrent` passes; no text tells the reader not to rebuild the editor.
 - [ ] **10. Clean install.** `npm ci` in the root, then `npm run webpack`, `npm run package`, `npm test`.
