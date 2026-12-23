@@ -13,25 +13,33 @@ The notes under a milestone are input for its Phase 1. Those marked (R) come fro
 - Decided 2026-12-22: Milestone 0 is split. 0a puts BDD tests around the original code and records its failures, without changing how it behaves. 0b makes the changes, protected by those tests.
 - Decided 2026-12-22: tests run on Windows only. This replaces the starting specification's "Windows, macOS and Linux" check.
 - Decided 2026-12-22: Node 24 LTS. Vitest 5 does not support Node 23. Pin it with `.nvmrc` and `engines`.
-- (R) Order of the CKEditor upgrade (35 to 49): build the test harness and record the failures of the old editor first, then upgrade and record a second baseline. The Markdown converter changed between the versions, so other samples fail afterwards. Consider a short block-editing spike before the full migration, because Milestone 1 may still replace CKEditor.
 - (R) Add samples for: CRLF, BOM, no final newline, `|` inside code in a table cell, `<br>` in a table cell, a code block inside a list, a list starting at 3, `> [!NOTE]`, `json` and `js` code blocks, a relative image, one long realistic document. Leave the existing 25 as they are.
 
-### [ ] Milestone 0b: [Clean base](project-starting-spec.md#0-clean-base)
+### [x] Milestone 0b: [Clean base](project-starting-spec.md#0-clean-base)
 
-- Everything of the starting specification's section 0 that changes the program: rename, `.vsix` build, CKEditor upgrade, no document text in logs, optional editor for `.md` files.
-- (R) `ckeditor5-build-markdown`: the committed build is 35.4.0, the lock file pins 35.1.0. Make the build reproducible or stop committing its output.
-- (R) `.vscodeignore`: `!**/dist/**/*` pulls about 1,975 `node_modules` files into the package when the sub-package is installed. Use anchored paths, drop the source maps, check the packaged file list.
-- (R) Document text is logged in three places: the extension host, `markdownEditorInitScript.js` and the editor build. The host also logs document paths.
+Finished on 2026-12-23: [feature folder](<26-12-22 Clean base/spec.md>). What is still open moved to Milestones 0c and 1.
+
+- Decided 2026-12-22: the rest of Milestone 0 is split again. 0b changes everything except CKEditor, 0c upgrades CKEditor.
+- From the starting specification's section 0: rename, `.vsix` build, no document text in logs, optional editor for `.md` files.
+- Decided 2026-12-22: two data loss bugs are fixed here, see Issues: "A reopened formatted view can overwrite newer text with old text" and "An edit is lost when one keystroke changes the text twice".
+- (R) `.vscodeignore`: `!**/dist/**/*` pulls about 1,975 `node_modules` files into the package when the sub-package is installed, and also files from `test/node_modules`. Use anchored paths, drop the source maps, check the packaged file list.
+- (R) Document text is logged by the extension host and by `markdownEditorInitScript.js`. The host also logs document paths, and the script inside the page's HTML (`markdownEditor.ts`) logs the whole editor object. Our code in the editor build (`ckeditor5-build-markdown/src/ckeditor.js`) logs only command names, so it needs no rebuild for this.
 - (R) The scroll listener in `markdownEditor.ts` is never disposed, so closed editors leave listeners behind.
 - (R) The webview policy sets only `script-src`, and there are no `localResourceRoots`. Start from `default-src 'none'`. The nonce uses `Math.random`.
 - (R) Identity: extension ID, publisher, command and view IDs, starting version, README, minimum VS Code version. The licence is "version 3 or later" in `LICENSE.txt` but `GPL-3.0-only` in the starting specification's manifest: choose one.
-- (R) Open: is the stale text bug (see Issues) fixed here or in Milestone 1?
-- From Milestone 0a: `.vscodeignore` also lets `test/node_modules` into the `.vsix`.
 - From Milestone 0a: when the document text leaves the logs, keep a log line without it for `View.Opens`; the test knows the page is ready from the host's log line about `initialized`.
 - From Milestone 0a (review R3): nothing checks the types of the test code. Add TypeScript, a `tsconfig.json` and a `typecheck` script to `test/`, together with the repair of `npm run lint`.
-- From Milestone 0a (test review T2): the tests load the real page only in Chromium. Decide in Phase 1 how to check that the page inside VS Code shows the text and accepts an edit: a manual check, or Playwright attached to VS Code.
+- From Milestone 0a (test review T2): the tests load the real page only in Chromium. Decided 2026-12-22: Playwright drives the real VS Code to check that the page shows the text and accepts an edit.
 - From Milestone 0a (test review): add examples for scrolling without document text in the logs, for undo right after opening (before the editor upgrade), and a rule for the commands that switch the views and for the active view.
 - From Milestone 0a (test review), not checked by any test: pasting as plain text, the clean-up after closing a view, and that a posted text equal to the document changes nothing.
+
+### [ ] Milestone 0c: [CKEditor upgrade](project-starting-spec.md#0-clean-base)
+
+- Upgrade CKEditor from 35 to 49, protected by the tests of 0a. Needs Milestone 0b.
+- From Milestone 0b: delete the `@import` of a Google font in `ckeditor5-build-markdown/src/styles.css`. Browsers ignore it today only because of its place in the built style sheet; the page's policy would block it.
+- (R) Start with a short block-editing spike before the full migration, because Milestone 1 may still replace CKEditor.
+- (R) The failures of the old editor are recorded (0a). After the upgrade record a second baseline: the Markdown converter changed between the versions, so other samples will fail.
+- (R) `ckeditor5-build-markdown`: the committed build is 35.4.0, the lock file pins 35.1.0. Make the build reproducible or stop committing its output.
 
 ### [ ] Milestone 1: [Safe files](project-starting-spec.md#1-safe-files)
 
@@ -39,6 +47,11 @@ The notes under a milestone are input for its Phase 1. Those marked (R) come fro
 - (R) "Raw source card if not reproduced exactly" would make most blocks raw: 21 of the 25 samples fail exact reproduction today. Separate exact, style-only change and loss of meaning; only the last needs a raw card.
 - (R) Specify how blocks keep their identity through split, merge, paste and undo, and pass link definitions to the blocks that use them.
 - (R) Backups are built here but have no check.
+- Decided 2026-12-22: images from the web, blocked since Milestone 0b, load here after a click. Needs a check.
+- From Milestone 0b: no test checks pasting as plain text (`plainPaste`).
+- From Milestone 0b: `src/messages.ts` holds the types of the messages, but the build does not check the page's script against them; only the editor does.
+- From Milestone 0b, accepted: a save in the few milliseconds between the start of a page that is loaded again and its `initialized` message can still give it an older text. From reading the code.
+- From Milestone 0b: that images from `*.vscode-cdn.net` are blocked was seen in Chromium, not with a real image inside VS Code. Check it together with loading images after a click.
 - (R) The first keystroke is lost after any save where the text already matches, and every formatted view refreshes when any file is saved.
 
 ### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
@@ -77,18 +90,30 @@ Parked on 2026-12-22: Windows only for now. Take it up when the project has a re
 
 ## Issues
 
-### A reopened formatted view can overwrite newer text with old text (2026-12-22)
+### [Fixed in Milestone 0b] A reopened formatted view can overwrite newer text with old text (2026-12-22)
 
 Found in the review of the starting state. When VS Code restores the formatted view, `markdownEditorInitScript.js` loads the text saved in the webview state without suppressing the change event, so the view sends the old text to the host as if the user had typed it, and the host replaces the whole document. Changes made since then can be lost. The webview half was reproduced in a browser harness; the host half is from reading the code, not yet seen in VS Code.
 
-Fix idea: never restore document text from the webview state. Add a check that restarts VS Code with a file changed in the meantime. At the latest in Milestone 1.
+Fix idea: never restore document text from the webview state. Add a check that restarts VS Code with a file changed in the meantime. Planned for Milestone 0b.
 
-### Remote images load as soon as a document is opened (2026-12-22)
+### [Fixed in Milestone 0b] Remote images load as soon as a document is opened (2026-12-22)
 
-From reading the code, not run. The webview policy allows it, but the starting specification wants remote content only after a click. No milestone has a check for it; the policy change in Milestone 0 is the first step.
+From reading the code, not run. The webview policy allows it, but the starting specification wants remote content only after a click. Decided 2026-12-22: Milestone 0b blocks all images from the web, Milestone 1 adds loading after a click.
 
-### An edit is lost when one keystroke changes the text twice (2026-12-22)
+### [Fixed in Milestone 0b] An edit is lost when one keystroke changes the text twice (2026-12-22)
 
-Found in the test review of Milestone 0a. Typing the last `*` of `**b**` makes the editor post two texts directly after each other: first `\*\*b\*\*`, then `**b**`. The host starts the second change without waiting for its first one, and the second is lost. The document keeps `\*\*b\*\*` until the next edit. The two posts were seen in Chromium and the loss in VS Code, not yet together with a real keyboard. Known failure in `File.EditReachesFile` ("two texts posted together").
+Found in the test review of Milestone 0a. Typing the last `*` of `**b**` makes the editor post two texts directly after each other: first `\*\*b\*\*`, then `**b**`. The host starts the second change without waiting for its first one, and the second is lost. The document keeps `\*\*b\*\*` until the next edit. The two posts were seen in Chromium and the loss in VS Code. Seen with real key presses on 2026-12-22: of letters typed without a pause directly after opening, only the first reaches the file, and after a save the view loses the others too. Known failure in `File.EditReachesFile` ("two texts posted together").
 
-Fix idea: carry out the changes of a document one after the other. At the latest in Milestone 1.
+Fix idea: carry out the changes of a document one after the other. Planned for Milestone 0b.
+
+### An unsaved outside change does not reach the formatted view (2026-12-22)
+
+Found in the backlog review. When the document changes outside the formatted view, the host only writes a log line; the view gets the new text after the next save. Known failure in `View.OutsideChangeShown`. From reading the code, not run: the next keystroke in the view then replaces the whole document with the view's old text, so the outside change is lost.
+
+Planned for Milestone 1, which has a check for it ("typing afterwards keeps both changes").
+
+### The cursor can jump to the start after a save (2026-12-22)
+
+Seen in the spec review of Milestone 0b, in the test copy of VS Code driven by Playwright: in an empty document, `b`, save, `c` gave `cb` instead of `bc` in 1 of 2 trials. Cause not known.
+
+First step: repeat it often enough to see when it happens. Planned for Milestone 1.

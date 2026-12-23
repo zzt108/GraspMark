@@ -1,5 +1,5 @@
 /**
- * Builds the extension and the probe, then starts the pinned VS Code once. The `rules` project uses
+ * Builds the package and the probe, then starts the pinned VS Code once. The `rules` project uses
  * it as its global setup; `npm run probe` runs it alone.
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -22,8 +22,10 @@ import {
 	ROUND_TRIPS_FILE,
 	type RoundTripInputs,
 } from '../probe/observations.ts';
+import { buildPackage } from './buildPackage.ts';
+import { observeRealVsCode } from '../window/realVsCode.ts';
 import { collectEditorTexts } from './editorTexts.ts';
-import { OBSERVATIONS_PATH, OUT, ROOT } from './paths.ts';
+import { OBSERVATIONS_PATH, OUT, ROOT, WINDOW_OBSERVATIONS_PATH } from './paths.ts';
 import { type EditorTexts, writeCurrentEditorTexts } from './records.ts';
 import { contentBeforeWriteBack, openedFiles, sampleBytes, sampleNames } from './samples.ts';
 
@@ -47,8 +49,10 @@ function runRootTool(script: string, args: string[]): void {
 function build(): void {
 	// Old results must never pass for new ones.
 	rmSync(OBSERVATIONS_PATH, { force: true });
+	rmSync(WINDOW_OBSERVATIONS_PATH, { force: true });
 	rmSync(PROBE_OUT, { recursive: true, force: true });
-	runRootTool('webpack-cli/bin/cli.js', ['--mode', 'development']);
+	// Before the probe is compiled and VS Code starts: the probe uses the same files in `dist/`.
+	buildPackage();
 	runRootTool('typescript/bin/tsc', ['-p', join('test', 'probe', 'tsconfig.json')]);
 	// `test/package.json` says "module", but VS Code loads the probe as CommonJS.
 	mkdirSync(PROBE_OUT, { recursive: true });
@@ -178,6 +182,9 @@ export default async function runProbe(): Promise<void> {
 		if (!existsSync(OBSERVATIONS_PATH)) {
 			throw new Error('The probe wrote no observations.');
 		}
+		// The window half, with its own folders and time limit. It runs after the probe: side by
+		// side the results varied.
+		await observeRealVsCode(executable, temporary);
 	} finally {
 		try {
 			rmSync(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

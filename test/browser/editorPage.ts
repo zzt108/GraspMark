@@ -1,6 +1,6 @@
 /**
- * Loads the page that the extension builds (`getHtmlForWebview` in `src/markdownEditor.ts`, taken
- * from the probe) into Chromium, with its own policy and a stand-in for the VS Code side.
+ * Loads the page that the extension builds (`src/pageHtml.ts`) into Chromium, with its own policy
+ * and a stand-in for the VS Code side.
  */
 import { existsSync } from 'node:fs';
 import { isAbsolute, normalize, relative } from 'node:path';
@@ -11,17 +11,27 @@ import { ROOT } from '../support/paths.ts';
 export interface PostedMessage {
 	type: string;
 	text?: string;
+	edit?: number;
 }
 
 export interface EditorPage {
-	/** Sends the host's `documentChanged` message. The host sends no byte order mark, line ends as `\n`. */
-	receive(text: string): Promise<void>;
+	/**
+	 * Sends the host's `documentChanged` message. The host sends no byte order mark, line ends as `\n`.
+	 * `edit` is the number of the view's last edit that is written; by default all of them are.
+	 */
+	receive(text: string, edit?: number): Promise<void>;
 	editorText(): Promise<string>;
 	/** Types with the real keyboard, at the end of the last block when the editor has no focus yet. */
 	type(keys: string): Promise<void>;
+	/** Presses one key or key combination, with the cursor placed as for `type`. */
+	press(key: string): Promise<void>;
 	/** Puts the cursor behind the given number of characters. */
 	placeCursor(characters: number): Promise<void>;
 	postedMessages(): Promise<PostedMessage[]>;
+	/** The addresses outside the page that it asked for. None of them is ever loaded. */
+	outsideRequests(): string[];
+	/** How many images of the document are loaded and shown. */
+	shownImages(): Promise<number>;
 	/** Logs a line of its own, as the page's scripts do. */
 	log(line: string): Promise<void>;
 	/** Every `console` call of the page, with the full values of all arguments, separated by tabs. */
@@ -51,8 +61,8 @@ const isInside = (folder: string, file: string) => {
 	return !path.startsWith('..') && !isAbsolute(path);
 };
 
-/** `html` is `pageHtml` of the observations. */
-export async function openEditorPage(html: string): Promise<EditorPage> {
+/** `html` is the page from the source (`builtPageHtml`) or from the probe (`pageHtml` of the observations). */
+export async function openEditorPage(html: string, savedState?: unknown): Promise<EditorPage> {
 	const page = await (await (browser ??= chromium.launch())).newPage();
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
@@ -66,16 +76,20 @@ export async function openEditorPage(html: string): Promise<EditorPage> {
 		}
 	};
 
+	const outside: string[] = [];
 	await page.route('**/*', (route) => {
 		const url = new URL(route.request().url());
-		if (url.origin !== PAGE_ORIGIN) return route.abort();
+		if (url.origin !== PAGE_ORIGIN) {
+			outside.push(url.href);
+			return route.abort();
+		}
 		if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
 		const file = normalize(decodeURIComponent(url.pathname).slice(1));
 		return isInside(ROOT, file) && existsSync(file)
 			? route.fulfill({ path: file })
 			: route.fulfill({ status: 404 });
 	});
-	await page.addInitScript(installStandIns);
+	await page.addInitScript(installStandIns, savedState);
 	await page.goto(`${PAGE_ORIGIN}/`);
 	await failOnPageError();
 	if (!(await page.evaluate(() => (window as unknown as PageWindow).posted.length > 0))) {
@@ -83,15 +97,23 @@ export async function openEditorPage(html: string): Promise<EditorPage> {
 	}
 
 	const editable = page.locator('.ck-editor__editable:not(.ck-editor__nested-editable)');
-	return {
-		async receive(text) {
-			await page.evaluate(async (received) => {
+	const opened: EditorPage = {
+		async receive(text, edit) {
+			await page.evaluate(async ({ received, number }) => {
 				const handled = new Promise((resolve) =>
 					window.addEventListener('message', resolve, { once: true }),
 				);
-				window.postMessage({ type: 'documentChanged', text: received }, '*');
+				const { posted } = window as unknown as PageWindow;
+				window.postMessage(
+					{
+						type: 'documentChanged',
+						text: received,
+						edit: number ?? posted.findLast((message) => message.edit !== undefined)?.edit ?? 0,
+					},
+					'*',
+				);
 				await handled;
-			}, text);
+			}, { received: text, number: edit });
 			await failOnPageError();
 		},
 		async editorText() {
@@ -107,20 +129,31 @@ export async function openEditorPage(html: string): Promise<EditorPage> {
 			await page.keyboard.type(keys);
 			await failOnPageError();
 		},
+		async press(key) {
+			await opened.type('');
+			await page.keyboard.press(key);
+			await failOnPageError();
+		},
 		async placeCursor(characters) {
 			await editable.click();
 			await page.keyboard.press('Control+Home');
 			for (let i = 0; i < characters; i++) await page.keyboard.press('ArrowRight');
 		},
+		outsideRequests: () => [...outside],
 		postedMessages: () => page.evaluate(() => (window as unknown as PageWindow).posted),
+		shownImages: () =>
+			editable
+				.locator('img')
+				.evaluateAll((images) => images.filter((image) => (image as HTMLImageElement).naturalWidth > 0).length),
 		log: (line) => page.evaluate((text) => console.log(text), line),
 		logLines: () => page.evaluate(() => (window as unknown as PageWindow).logged),
 		close: () => page.close(),
 	};
+	return opened;
 }
 
 /** Runs inside the page, before the editor is loaded. */
-function installStandIns(): void {
+function installStandIns(savedState: unknown): void {
 	const w = window as unknown as PageWindow;
 
 	w.posted = [];
@@ -131,7 +164,7 @@ function installStandIns(): void {
 			w.blocked.push(`${effectiveDirective} ${blockedURI}`);
 		}
 	});
-	let state: unknown;
+	let state: unknown = savedState ?? undefined;
 	w.acquireVsCodeApi = () => ({
 		postMessage: (message: PostedMessage) => {
 			w.posted.push(message);

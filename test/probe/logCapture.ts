@@ -18,6 +18,6 @@ export function captureConsole(): void {
 		const capture = (...args: unknown[]) => {
 			logLines.push(args.map((arg) => formatWithOptions(options, arg)).join('\t'));
 		};
-		Object.defineProperty(console, name, { configurable: true, get: () => capture, set: () => {} });
+		Object.defineProperty(console, name, { configurable: true, get: () => capture, set: () => { /* a replaced console method stays captured */ } });
 	}
 }

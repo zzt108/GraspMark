@@ -3,12 +3,11 @@ import { expect } from 'vitest';
 import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
 import { CONTROL_LINE, type LoggedAction, type LoggedActions } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
-import { expectOrKnownFailure } from '../../support/knownFailures';
+import { builtPageHtml } from '../../support/builtPage';
 import { readObservations } from '../../support/observed';
 
 const feature = await loadFeature('features/Privacy.feature');
 
-const RULE_ID = 'Privacy.NoDocumentTextInLogs';
 const TYPED = 'x';
 
 /**
@@ -20,6 +19,8 @@ async function pageLinesOf(page: EditorPage, text: string, wanted: LoggedAction)
 		['open', () => page.receive(`${text}\n`)],
 		['edit', () => page.type(TYPED)],
 		['save', async () => page.receive(`${await page.editorText()}\n`)],
+		// The page gets nothing when the plain-text editor is scrolled.
+		['scroll', async () => { /* nothing happens in the page */ }],
 	];
 	let firstLine = 0;
 	for (const [action, perform] of actions) {
@@ -32,10 +33,8 @@ async function pageLinesOf(page: EditorPage, text: string, wanted: LoggedAction)
 	throw new Error(`Unknown action: ${wanted}`);
 }
 
-/** The fixed beginning of a log line: its first argument, up to the document's text. */
-const beginningOf = (line: string, text: string) => line.split('\t')[0]!.split(text)[0]!.trim();
-
 let observed: LoggedActions;
+let content: string;
 let page: EditorPage | undefined;
 let documentText: string;
 let action: LoggedAction;
@@ -50,6 +49,23 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 	AfterAllScenarios(closeBrowser);
 
 	defineSteps(({ Given, When, Then, And }) => {
+		Given('a document that holds {string}', (_ctx, text: string) => {
+			content = text;
+		});
+		When('it is shown in the formatted view', async () => {
+			page = await openEditorPage(builtPageHtml());
+			await page.receive(`${content}\n`);
+			// Time for an image or a font to be asked for.
+			await new Promise((resolve) => setTimeout(resolve, 500));
+		});
+		Then('no request left the page', () => {
+			expect(page!.outsideRequests()).toEqual([]);
+		});
+		And('the view posted no change', async () => {
+			const changes = (await page!.postedMessages()).filter(({ type }) => type === 'webviewChanged');
+			expect(changes).toEqual([]);
+		});
+
 		Given('a document with the text {string}', (_ctx, text: string) => {
 			documentText = text;
 			observed = readObservations().loggedActions!;
@@ -59,7 +75,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		When('the user does {string} in the formatted view', async (_ctx, name: LoggedAction) => {
 			action = name;
 			hostLines = observed.logLines[action];
-			page = await openEditorPage(readObservations().pageHtml);
+			page = await openEditorPage(builtPageHtml());
 			pageLines = await pageLinesOf(page, documentText, action);
 			expect(await page.editorText()).toContain(documentText);
 		});
@@ -69,11 +85,9 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(hostLines.includes(CONTROL_LINE), 'control line of VS Code').toBe(true);
 		});
 		And('no log line contains the text {string}', (_ctx, text: string) => {
-			const beginnings = [...pageLines, ...hostLines]
-				.filter((line) => line.includes(text))
-				.map((line) => beginningOf(line, text));
-			const result = [...new Set(beginnings)].sort().join(', ');
-			expectOrKnownFailure(RULE_ID, action, result || 'no log line', 'no log line');
+			// Counted, not printed: a failure must not show the captured lines.
+			const lines = [...pageLines, ...hostLines].filter((line) => line.includes(text));
+			expect(lines.length, `log lines with the text during ${action}`).toBe(0);
 		});
 	});
 

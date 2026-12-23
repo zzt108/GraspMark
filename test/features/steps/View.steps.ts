@@ -3,9 +3,11 @@ import { expect } from 'vitest';
 import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
 import type { ChangedOutside, OpenedAndClosed } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
+import { builtPageHtml } from '../../support/builtPage';
 import { expectOrKnownFailure } from '../../support/knownFailures';
-import { readObservations } from '../../support/observed';
+import { readObservations, readWindowObservations } from '../../support/observed';
 import { paragraphs } from '../../support/samples';
+import type { Switch } from '../../window/observations';
 
 const feature = await loadFeature('features/View.feature');
 
@@ -13,6 +15,8 @@ let fileName: string;
 let opened: OpenedAndClosed;
 let changed: ChangedOutside;
 let page: EditorPage | undefined;
+let typed: NonNullable<ReturnType<typeof readWindowObservations>['typed']>;
+let switched: Switch | undefined;
 
 describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
 	AfterEachScenario(async () => {
@@ -36,6 +40,44 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(opened.pageReady).toBe(true);
 		});
 
+		Given('a document with the line {string}, opened with the installed package', (_ctx, openedText: string) => {
+			typed = readWindowObservations().typed!;
+			expect(typed, 'observation of the typed edit').toMatchObject({ openedText });
+		});
+		When('{string} is typed at its end and saved', (_ctx, typedKeys: string) => {
+			expect(typed).toMatchObject({ typedKeys });
+		});
+		Then('the formatted view showed the text {string}', (_ctx, text: string) => {
+			expect(typed.shownText.trim()).toBe(text);
+		});
+		And('the toolbar had its styles', () => {
+			expect(typed.toolbarDisplay).toBe('flex');
+		});
+		And('the file holds the line {string}', (_ctx, line: string) => {
+			expect(Buffer.from(typed.bytesAfterSaving, 'base64').toString()).toBe(`${line}\n`);
+		});
+
+		let from: string;
+		Given('the active view of a document is {string}', (_ctx, view: string) => {
+			from = view;
+		});
+		When('the user switches with {string}', (_ctx, using: string) => {
+			switched = readWindowObservations().switches.find((s) => s.from === from && s.with === using);
+		});
+		Then('the active view of the same document is {string}', (_ctx, view: string) => {
+			expect(switched).toMatchObject({ to: view, activeFile: 'a.md' });
+		});
+
+		let openedView: string | undefined;
+		When('{string} is opened from the Explorer', (_ctx, file: string) => {
+			const seen = readWindowObservations().openedFromExplorer;
+			expect(seen).toMatchObject({ file });
+			openedView = seen!.view;
+		});
+		Then('it opens in the view {string}', (_ctx, view: string) => {
+			expect(openedView).toBe(view);
+		});
+
 		Given('a document with the line {string}, open in the formatted view', (_ctx, line: string) => {
 			changed = readObservations().changedOutside!;
 			expect(changed.textsWhenOpened).toEqual([`${line}\n`]);
@@ -55,7 +97,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 
 		Given('the formatted view shows the paragraphs {string}', async (_ctx, text: string) => {
-			page = await openEditorPage(readObservations().pageHtml);
+			page = await openEditorPage(builtPageHtml());
 			await page.receive(`${paragraphs(text)}\n`);
 			await page.placeCursor(paragraphs(text).length);
 			expect(await page.editorText()).toBe(paragraphs(text));

@@ -1,6 +1,8 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
 const META_STEPS = 'features/steps/Meta.steps.ts';
+/** Every rule in these is `@slow`. */
+const ONLY_SLOW_STEPS = ['features/steps/Package.steps.ts', 'features/steps/RoundTrip.steps.ts'];
 
 export default defineConfig({
 	test: {
@@ -14,7 +16,16 @@ export default defineConfig({
 				},
 			},
 			{
-				// The product rules; VS Code is started once before them.
+				// Fast: the product rules without the `@slow` ones. Needs a browser, but not VS Code.
+				test: {
+					name: 'page',
+					include: ['features/steps/**/*.steps.ts', 'support/pagePolicy.check.ts'],
+					exclude: [...configDefaults.exclude, META_STEPS, ...ONLY_SLOW_STEPS],
+					env: { VITEST_EXCLUDE_TAGS: 'slow' },
+				},
+			},
+			{
+				// Slow: all product rules; VS Code is started twice before them.
 				test: {
 					name: 'rules',
 					include: ['features/steps/**/*.steps.ts', 'support/**/*.check.ts'],

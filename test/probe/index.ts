@@ -1,18 +1,24 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import {
+	answerEdits,
 	changeOutside,
 	editThroughHost,
+	loadAgain,
 	logActions,
 	openThroughHost,
+	postEqual,
 	postTogether,
 } from './hostCode';
 import { captureConsole, logLines } from './logCapture';
 import {
+	EditTiming,
 	Observations,
 	OBSERVATIONS_PATH_VARIABLE,
 	PAGE_HTML_FILE,
+	answersKey,
 	ROUND_TRIPS_FILE,
+	SECRET,
 	RoundTripInputs,
 	WORK_FOLDER_VARIABLE,
 } from './observations';
@@ -87,15 +93,33 @@ async function act(workFolder: string, observations: Observations): Promise<void
 		'alpha\n',
 		['alphax', 'alphaxy'],
 	);
+	const answered: [string, EditTiming][] = [
+		['refused', 'one after the other'],
+		['refused, accepted', 'while the first one runs'],
+		['refused, refused, refused', 'one after the other'],
+		['refused, accepted, refused', 'one after the other'],
+		['accepted', 'one after the other'],
+		['accepted, accepted', 'one after the other'],
+		['accepted, refused', 'one after the other'],
+	];
+	for (const [i, [answers, timing]] of answered.entries()) {
+		observations.answeredEdits[answersKey(answers, timing)] = await answerEdits(
+			path.join(editedFolder, `answered-${SECRET}-${i}.md`),
+			answers.split(', '),
+			timing,
+		);
+	}
+	observations.loadedAgain = await loadAgain(path.join(editedFolder, 'again.md'), 'alpha\n', 'alphax');
+	observations.postedEqual = await postEqual(path.join(editedFolder, 'equal.md'), 'alpha\n');
 	observations.changedOutside = await changeOutside(
 		path.join(editedFolder, 'outside.md'),
 		'first\n',
 		'added outside\n',
 	);
 	observations.loggedActions = await logActions(
-		path.join(editedFolder, 'secret.md'),
-		'secret-4711\n',
-		'secret-4711x',
+		path.join(editedFolder, `${SECRET}.md`),
+		`${SECRET}\n`,
+		`${SECRET}x`,
 	);
 }
 
@@ -110,6 +134,7 @@ export async function run(): Promise<void> {
 		openedAndClosed: {},
 		editedThroughHost: {},
 		roundTrips: {},
+		answeredEdits: {},
 	};
 	try {
 		await act(requiredVariable(WORK_FOLDER_VARIABLE), observations);

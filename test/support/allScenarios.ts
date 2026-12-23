@@ -9,7 +9,9 @@ export function registerAllScenarios(feature: Feature, Rule: Rule): void {
 		Rule(rule.name, ({ RuleScenario, RuleScenarioOutline }) => {
 			for (const scenario of rule.scenarii) {
 				const register = 'examples' in scenario ? RuleScenarioOutline : RuleScenario;
-				register(scenario.description, () => {});
+				register(scenario.description, () => {
+					// no steps: only the rule and its scenarios matter here
+				});
 			}
 		});
 	}

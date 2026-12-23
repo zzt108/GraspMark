@@ -51,6 +51,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(posted, `${sample}: the page posts what the editor holds`).toEqual({
 				type: 'webviewChanged',
 				text: await page.editorText(),
+				edit: 1,
 			});
 
 			expect(observed.documentChanged, `${sample}: the document changed`).toBe(true);
