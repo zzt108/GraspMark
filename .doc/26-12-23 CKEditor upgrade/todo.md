@@ -28,11 +28,11 @@ Limits for every task:
   - **Verification:** `npm test -- -t FrontMatterClosed` passes; in the slow run the front matter of `front-matter` and `long-document` is closed with `---`.
 - [x] **8. Record the new results.** Review the difference sample by sample, then `npm --prefix test run known-failures:record`.
   - **Verification:** `git diff -- test/records` shows no new known failure except `bare-link`; at least 13 of the 36 old samples and the samples `line-breaks` and `italic-in-word` come back unchanged; `npm run test:all` is green.
-- [ ] **9. Documents.** `README.md`, `NOTES.md`, `CLAUDE.md` (layout, build notes, tests, limits on parallel runs), `npm --prefix test run rules:overview`.
+- [x] **9. Documents.** `README.md`, `NOTES.md`, `CLAUDE.md` (layout, build notes, tests, limits on parallel runs), `npm --prefix test run rules:overview`.
   - **Verification:** `Meta.OverviewCurrent` passes; no text tells the reader not to rebuild the editor.
-- [ ] **10. Clean install.** `npm ci` in the root, then `npm run webpack`, `npm run package`, `npm test`.
+- [x] **10. Clean install.** `npm ci` in the root, then `npm run webpack`, `npm run package`, `npm test`.
   - **Verification:** all succeed; the `.vsix` has the version of the PR and holds exactly the listed files.
-- [ ] **11. Whole check.** `npm run test:all`, `npm run lint`, `npm --prefix test run typecheck`.
-  - **Verification:** all green; the number of known failures is noted here.
+- [x] **11. Whole check.** `npm run test:all`, `npm run lint`, `npm --prefix test run typecheck`.
+  - **Verification:** all green; the number of known failures is noted here: 26 (2026-12-23, 555 tests passed).
 - [ ] **12. Look of the view (manual, with the user).** Write `manual-check.md`, prepare the generated document and the installed package, guide the user through a dark and a light theme. Fill in the **Manual check** slot in `CLAUDE.md`.
   - **Verification:** the user confirms that toolbar, menus, checkboxes, code labels and the logo are readable, nothing overlaps, and a long document scrolls; the outcome is in `manual-check.md`.

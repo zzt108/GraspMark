@@ -16,13 +16,15 @@ A Markdown file opens in the plain-text editor as usual. Switch with the button 
 ## Limits
 
 - Images from the web are not shown: opening a document sends nothing to the network. The file does not change.
-- Once you edit a file in the formatted view, it writes the whole file again. Some content is lost or changed: HTML comments and other HTML, the checkboxes of task lists, the language of code blocks, and parts of footnotes, tables and front matter. The style of the Markdown can change too. Keep a copy, for example in Git.
+- Once you edit a file in the formatted view, it writes the whole file again. Some content is lost or changed: HTML comments and other HTML, footnotes (they become plain links), underlined text, the language of some code blocks, and parts of tables and front matter. The style of the Markdown can change too. Keep a copy, for example in Git.
 - After a save, the first letter you type reaches the file only together with the next one.
 - Two formatted views of the same file do not show each other's unsaved changes, and one can replace what you typed in the other.
 
 ## Credit and licence
 
 Graspmark is based on [vscode-markdown-wysiwyg](https://github.com/adamerose/vscode-markdown-wysiwyg) by Adam Rose. Copyright 2022 Adam Rose. Licensed under the GNU General Public License, version 3 or later; see `LICENSE.txt`.
+
+The formatted view uses [CKEditor 5](https://github.com/ckeditor/ckeditor5), copyright CKSource Holding sp. z o.o., under the GNU General Public License, version 2 or later. Its "Powered by CKEditor" logo is part of that free use.
 
 ## Changes from the original
 
@@ -33,7 +35,8 @@ Changed since December 2026:
 - Edits reach the document one after the other, so typing fast directly after opening no longer loses text.
 - An edit that VS Code refuses is reported with an error message.
 - A reopened view never replaces newer text with older text.
-- No network requests: web images are blocked.
+- CKEditor 49 instead of 35. Task lists, the start number of a list, the language of common code blocks and line breaks are kept. The quote shortcut works.
+- No network requests: web images are blocked, and the web font is gone.
 - Document text and paths are not written to logs.
 - The package contains only the files the extension needs.
 - Automatic tests.
