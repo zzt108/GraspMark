@@ -10,11 +10,11 @@ Limits for every task:
 
 ## Tasks
 
-- [ ] **1. Marker file.** Add the empty file `.version/pr-<N>` with the number of the draft PR.
+- [x] **1. Marker file.** Add the empty file `.version/pr-<N>` with the number of the draft PR.
   - **Verification:** `Package.VersionFromPr` passes; the file name matches the PR.
-- [ ] **2. Shortcuts, tested on the old editor.** Rule `View.ShortcutsWork` in `test/features/View.feature` with its steps; `editorPage.ts` can select text. The quote example is run once to see it fail, and is added in task 5 with its repair.
+- [x] **2. Shortcuts, tested on the old editor.** Rule `View.ShortcutsWork` in `test/features/View.feature` with its steps; `editorPage.ts` can select text. The quote example is run once to see it fail, and is added in task 5 with its repair.
   - **Verification:** `npm test -- -t ShortcutsWork`: every example passes on CKEditor 35; the quote was seen failing there.
-- [ ] **3. Build of the editor.** Add the exact development dependencies, `scripts/editorBuild.ts` and `scripts/buildEditor.ts`. Rule `Package.EditorUpToDate` in `test/features/Package.feature`, in a temporary folder.
+- [x] **3. Build of the editor.** Add the exact development dependencies, `scripts/editorBuild.ts` and `scripts/buildEditor.ts`. Rule `Package.EditorUpToDate` in `test/features/Package.feature`, in a temporary folder.
   - **Verification:** `npm test -- -t EditorUpToDate` passes for all examples of the spec.
 - [ ] **4. Editor source.** Create `src/editor/` with `editor.js`, `shortcuts.js` and `styles.css` (no Google font), with `TodoList`, `ListProperties`, the code labels and the task list button, but without the line-break fix. The quote shortcut calls `blockQuote`.
   - **Verification:** `node scripts/buildEditor.ts` writes `dist/editor.js` and `dist/editor.css`; a second run with the check says that nothing is to do; `fonts.googleapis.com` is not in the source or in the output.

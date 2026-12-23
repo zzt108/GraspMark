@@ -61,3 +61,46 @@ Feature: View
         | before          | after           |
         | one, two        | one, new, two   |
         | one, two, three | one             |
+
+  Rule: View.ShortcutsWork
+    Each keyboard shortcut of the formatted view does what it is for.
+
+    # Texts are Markdown; how many spaces separate the words does not count. The cursor is at the end of the last line.
+    Scenario Outline: A shortcut changes the block at the cursor
+      Given the formatted view holds the Markdown "<before>"
+      When the shortcut "<key>" is pressed
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | key              | before           | after            |
+        | Ctrl+1           | ab               | # ab             |
+        | Ctrl+2           | ab               | ## ab            |
+        | Ctrl+3           | ab               | ### ab           |
+        | Ctrl+4           | ab               | #### ab          |
+        | Ctrl+5           | ab               | ##### ab         |
+        | Ctrl+6           | ab               | ###### ab        |
+        | Ctrl+Shift+1     | # ab             | ab               |
+        | Ctrl+Shift+Alt+C | ab               | ```\nab\n```     |
+        | Ctrl+Shift+B     | ab               | * ab             |
+        | Ctrl+Shift+N     | ab               | 1. ab            |
+        | Tab              | * one\n* two     | * one\n    * two |
+        | Shift+Tab        | * one\n    * two | * one\n* two     |
+
+    Scenario Outline: A shortcut formats the selected text
+      Given the formatted view holds the Markdown "ab"
+      And the text "ab" is selected
+      When the shortcut "<key>" is pressed
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | key          | after  |
+        | Ctrl+B       | **ab** |
+        | Ctrl+Q       | **ab** |
+        | Ctrl+I       | _ab_   |
+        | Ctrl+Shift+C | `ab`   |
+
+    Scenario: The shortcut for plain paste asks the host to paste
+      Given the formatted view holds the Markdown "ab"
+      When the shortcut "Ctrl+Shift+V" is pressed
+      Then the editor holds the Markdown "ab"
+      And the page has asked the host for a "plainPaste"

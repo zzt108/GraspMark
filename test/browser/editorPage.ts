@@ -27,6 +27,8 @@ export interface EditorPage {
 	press(key: string): Promise<void>;
 	/** Puts the cursor behind the given number of characters. */
 	placeCursor(characters: number): Promise<void>;
+	/** Selects the given number of characters from the start. */
+	selectText(characters: number): Promise<void>;
 	postedMessages(): Promise<PostedMessage[]>;
 	/** The addresses outside the page that it asked for. None of them is ever loaded. */
 	outsideRequests(): string[];
@@ -138,6 +140,11 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 			await editable.click();
 			await page.keyboard.press('Control+Home');
 			for (let i = 0; i < characters; i++) await page.keyboard.press('ArrowRight');
+		},
+		async selectText(characters) {
+			await opened.placeCursor(0);
+			for (let i = 0; i < characters; i++) await page.keyboard.press('Shift+ArrowRight');
+			await failOnPageError();
 		},
 		outsideRequests: () => [...outside],
 		postedMessages: () => page.evaluate(() => (window as unknown as PageWindow).posted),

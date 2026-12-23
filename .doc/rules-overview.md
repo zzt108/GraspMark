@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 20 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 4
+✅ 22 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 4
 
 ## File
 
@@ -31,6 +31,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Package.OnlyNeededFiles | The package contains exactly the files the extension needs. | ✅ | 1 | 1 |  | Package.feature |
 | Package.VersionFromPr | The last number of the package version is the highest pull request number in `.version/`. | ✅ | 2 | 14 |  | Package.feature |
 | Package.CarriesVersion | The built package carries that version, and building it does not change `package.json`. | ✅ | 1 | 1 |  | Package.feature |
+| Package.EditorUpToDate | The editor file is built from its source whenever it is missing or out of date. | ✅ | 2 | 7 |  | Package.feature |
 
 ## Privacy
 
@@ -54,3 +55,4 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | View.SwitchCommands | The switch opens the other view of the same document. | ✅ | 1 | 4 |  | View.feature |
 | View.PlainTextByDefault | A Markdown file opens in the plain-text editor unless the user chooses the formatted view. | ✅ | 1 | 1 |  | View.feature |
 | View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view. | ✅ 🐞 | 2 | 3 |  | View.feature |
+| View.ShortcutsWork | Each keyboard shortcut of the formatted view does what it is for. | ✅ | 3 | 17 |  | View.feature |

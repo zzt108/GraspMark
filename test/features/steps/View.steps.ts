@@ -18,6 +18,11 @@ let page: EditorPage | undefined;
 let typed: NonNullable<ReturnType<typeof readWindowObservations>['typed']>;
 let switched: Switch | undefined;
 
+/** A cell of an examples table holds `\n` as two characters. */
+const lines = (cell: string) => cell.replaceAll('\\n', '\n');
+/** The editors pad list markers and indents differently. */
+const oneSpaced = (text: string) => text.replace(/ +/g, ' ');
+
 describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
 	AfterEachScenario(async () => {
 		await page?.close();
@@ -107,6 +112,24 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 		Then('it shows the paragraphs {string}', async (_ctx, text: string) => {
 			expect(await page!.editorText()).toBe(paragraphs(text));
+		});
+
+		Given('the formatted view holds the Markdown {string}', async (_ctx, text: string) => {
+			page = await openEditorPage(builtPageHtml());
+			await page.receive(`${lines(text)}\n`);
+			expect(oneSpaced(await page.editorText())).toBe(oneSpaced(lines(text)));
+		});
+		And('the text {string} is selected', async (_ctx, text: string) => {
+			await page!.selectText(text.length);
+		});
+		When('the shortcut {string} is pressed', async (_ctx, key: string) => {
+			await page!.press(key.replace('Ctrl', 'Control'));
+		});
+		Then('the editor holds the Markdown {string}', async (_ctx, text: string) => {
+			expect(oneSpaced(await page!.editorText())).toBe(oneSpaced(lines(text)));
+		});
+		And('the page has asked the host for a {string}', async (_ctx, type: string) => {
+			expect(await page!.postedMessages()).toContainEqual({ type });
 		});
 	});
 

@@ -63,3 +63,28 @@ Feature: Package
       And ".version" holds at least one pull request
       Then both version numbers in the package are the one worked out from ".version"
       And building it did not change "package.json"
+
+  Rule: Package.EditorUpToDate
+    The editor file is built from its source whenever it is missing or out of date.
+
+    Scenario Outline: The editor is built only when it is needed
+      Given an editor that was built
+      And since then: "<change>"
+      When the editor is built if needed
+      Then it was built: "<built>"
+
+      Examples:
+        | change                                  | built |
+        | no editor file                          | yes   |
+        | a source file changed                   | yes   |
+        | package-lock.json changed               | yes   |
+        | node_modules/.package-lock.json changed | yes   |
+        | the last build was interrupted          | yes   |
+        | nothing changed                         | no    |
+
+    Scenario: A CKEditor that does not fit "package.json" stops the build
+      Given an editor that was built
+      And since then: "another CKEditor is installed"
+      When the editor is built if needed
+      Then it was built: "no"
+      And the build failed with an error that names "npm ci"
