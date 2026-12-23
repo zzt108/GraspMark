@@ -46,7 +46,7 @@ let answered: AnsweredEdits;
 const inLineEndings = (text: string, lineEndings: LineEndings) =>
 	lineEndings === 'LF' ? text : text.replaceAll('\n', '\r\n');
 
-/** The texts of `File.LineBreakKept` write a line end as `\n`, a space as `·` and a tab as `→`. */
+/** The texts of `File.LineBreakKept` and `File.FrontMatterClosed` write a line end as `\n`, a space as `·` and a tab as `→`. */
 const shownLines = (text: string) =>
 	text.replaceAll('\\n', '\n').replaceAll('·', ' ').replaceAll('→', '\t');
 
@@ -154,6 +154,10 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(await page!.editorText()).toBe(text);
 		});
 
+		Given('the formatted view has received the lines {string}', async (_ctx, text: string) => {
+			page = await openEditorPage(builtPageHtml());
+			await page.receive(`${shownLines(text)}\n`);
+		});
 		Given('the formatted view holds the lines {string}', async (_ctx, text: string) => {
 			page = await openEditorPage(builtPageHtml());
 			await page.receive(`${shownLines(text)}\n`);

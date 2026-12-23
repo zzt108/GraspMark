@@ -30,7 +30,7 @@ Create:
 
 Modify:
 
-- `package.json`, `package-lock.json`: exact versions of `ckeditor5` 49.3.2, `esbuild`, `unist-util-visit`, `unified`, `remark-gfm`, `rehype-remark`, `remark-stringify` and `hast-util-from-dom` as development dependencies; the scripts
+- `package.json`, `package-lock.json`: exact versions of `ckeditor5` 49.3.2, `esbuild`, `unist-util-visit`, `unified`, `remark-gfm`, `rehype-remark`, `remark-stringify`, `mdast-util-to-markdown` and `hast-util-from-dom` as development dependencies; the scripts
 - `src/pageHtml.ts`: a `<link>` for the style sheet
 - `src/markdownEditor.ts`: paths of the editor files, `localResourceRoots`
 - `src/markdownEditorInitScript.js`: only if version 49 needs it
@@ -68,7 +68,9 @@ A hard break written as `\` at the end of a line comes back as two spaces, as to
 
 CKEditor's own writer (`MarkdownGfmHtmlToMd`) always marks italics with `_`. Inside a word that sign does not count as italics, so the writer replaces the letters around it with character codes: `foo*bar*baz` becomes `fo&#x6F;_&#x62;a&#x72;_&#x62;az`. The sign cannot be configured.
 
-Our writer is the same chain of published packages with two differences: italics are marked with `*`, and it writes the two kinds of line break. Afterwards Prettier turns `*` into `_` wherever that is safe, so other italics look as before. When CKEditor is upgraded, compare this file with CKEditor's writer and set the package versions to the ones it uses.
+Our writer is the same chain of published packages with three differences: italics are marked with `*`, it writes the two kinds of line break, and a level 2 heading of several lines is underlined with exactly `---`. The editor takes front matter for such a heading, and the published writer makes the underline as long as the text. The block was then no longer closed, and Prettier took everything up to the next `---` for front matter and left it unformatted.
+
+Afterwards Prettier turns `*` into `_` wherever that is safe, so other italics look as before. When CKEditor is upgraded, compare this file with CKEditor's writer and set the package versions to the ones it uses.
 
 ### Build (`scripts/`)
 
@@ -102,7 +104,7 @@ esbuild and not the project's webpack: it needs no loaders for the styles and to
 - **Accepted, as in the old editor:** pasted plain text gets hard breaks, Shift+Enter in a table cell breaks the table, Shift+Enter in a heading splits it.
 - **Accepted, no worse than the old editor:** in bold and italic together inside a word (`***a***b`), one letter is still written as a character code, but the formatting stays. Shift+Enter pressed twice becomes two paragraphs after a save.
 - **Licence notices** of the bundled libraries: backlog, before the `.vsix` is given to anyone.
-- **Footnotes** get an extra "Footnotes" heading. Known failure, with a new recorded result.
+- **Footnotes** become plain links and get an extra "Footnotes" heading; accepted until Milestone 1. Known failure, with a new recorded result.
 - **Prettier** still reformats JSON and JavaScript code blocks. Known failures until Milestone 1.
 - **Unlisted code labels** are still lost until Milestone 1.
 - **Privacy:** the new editor must log no document text and ask for nothing on the network. The rules of `Privacy` check both.
@@ -114,6 +116,7 @@ esbuild and not the project's webpack: it needs no loaders for the styles and to
 | Rule ID | New / Changed | Examples (input → expected) | Open questions | Feature file |
 | --- | --- | --- | --- | --- |
 | `File.LineBreakKept` | New | "ab", Shift+Enter, "c" → `ab··⏎c`; a wrap and a hard break in one block, then a letter typed into the same block → both breaks as before; once in a paragraph, a list item and a quote (`··` = two spaces); a paragraph with a wrap and a hard break turned into a code block → Tab and Shift+Tab move its lines in and out | none | `File.feature` |
+| `File.FrontMatterClosed` | New | front matter with two keys, text, a line `---`, text; a letter typed at the end → the block still ends with `---` | none | `File.feature` |
 | `RoundTrip.MeaningKept` | Changed | sample `line-breaks`: a wrap and a hard break in a paragraph, a list item and a quote → same bytes; sample `italic-in-word`: italics at the start, in the middle and at the end of a word, with and without accented letters → same bytes | none | `RoundTrip.feature` |
 | `RoundTrip.StyleKept` | Changed | sample `bare-link` → same bytes; known failure `[address](address)` | none | `RoundTrip.feature` |
 | `View.ShortcutsWork` | New | table below | none | `View.feature` |
@@ -122,6 +125,7 @@ esbuild and not the project's webpack: it needs no loaders for the styles and to
 Descriptions:
 
 - `File.LineBreakKept`: A line break that the user typed and a line wrap in the file stay what they are.
+- `File.FrontMatterClosed`: A front matter block stays closed when the formatted view writes the document.
 - `View.ShortcutsWork`: Each keyboard shortcut of the formatted view does what it is for.
 - `Package.EditorUpToDate`: The editor file is built from its source whenever it is missing or out of date.
 

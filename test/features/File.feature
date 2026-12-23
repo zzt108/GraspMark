@@ -188,6 +188,15 @@ Feature: File
       When "Shift+Tab" is pressed
       Then the editor holds the lines "```\na\nb\nc\n```"
 
+  Rule: File.FrontMatterClosed
+    A front matter block stays closed when the formatted view writes the document.
+
+    # The second "---" matters: up to there, Prettier would take the text for front matter.
+    Scenario: The line that closes the front matter keeps its three dashes
+      Given the formatted view has received the lines "---\ntitle:·Garden·guide\nstatus:·draft\n---\n\na\n\n---\n\nb"
+      When "x" is pressed at the end of the text
+      Then the editor holds the lines "---\n\ntitle:·Garden·guide\nstatus:·draft\n---\n\na\n\n---\n\nbx"
+
   @slow
   Rule: File.LineEndingsKept
     An edit in the formatted view keeps the line endings of the document.

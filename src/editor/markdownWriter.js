@@ -6,12 +6,13 @@
  * Copyright (c) 2003-2026, CKSource Holding sp. z o.o. All rights reserved.
  * Licensed under the GNU General Public License, version 2 or later.
  *
- * It differs in two points: italics are marked with `*`, because `_` does not work inside a word, and
- * a line wrap and a hard line break are written differently. After an upgrade of CKEditor, compare this
+ * It differs in three points: italics are marked with `*`, because `_` does not work inside a word; a line
+ * wrap and a hard line break are written differently; front matter stays closed. After an upgrade of CKEditor, compare this
  * file with its writer and use the package versions that it uses.
  */
 import { trustedHtml } from 'ckeditor5';
 import { fromDom } from 'hast-util-from-dom';
+import { defaultHandlers } from 'mdast-util-to-markdown';
 import rehypeRemark from 'rehype-remark';
 import remarkGfm from 'remark-gfm';
 import remarkStringify from 'remark-stringify';
@@ -40,6 +41,15 @@ function removeTaskLabels() {
 		});
 }
 
+/**
+ * Underlines a level 2 heading of several lines with exactly `---`. The editor takes front matter for such
+ * a heading, and a longer line would not close it.
+ */
+function writeHeading(node, ...rest) {
+	const text = defaultHandlers.heading(node, ...rest);
+	return node.depth === 2 ? text.replace(/\n-+$/, '\n---') : text;
+}
+
 const processor = unified()
 	.use(parseWithBrowser)
 	.use(removeTaskLabels)
@@ -52,7 +62,7 @@ const processor = unified()
 		resourceLink: true,
 		emphasis: '*',
 		rule: '-',
-		handlers: { break: (node) => (node.isWrap ? '\n' : '  \n') },
+		handlers: { break: (node) => (node.isWrap ? '\n' : '  \n'), heading: writeHeading },
 		unsafe: [{ character: '<' }],
 	});
 

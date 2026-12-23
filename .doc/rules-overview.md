@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 23 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 4
+✅ 24 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 4
 
 ## File
 
@@ -14,6 +14,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | File.NewerTextKept | A formatted view that is opened again never replaces newer text with an older one. | ✅ | 1 | 1 |  | File.feature |
 | File.NothingWrittenBeforeLoading | The formatted view does not change the document before the document's text has arrived. | ✅ | 1 | 1 |  | File.feature |
 | File.LineBreakKept | A line break that the user typed and a line wrap in the file stay what they are. | ✅ | 3 | 5 |  | File.feature |
+| File.FrontMatterClosed | A front matter block stays closed when the formatted view writes the document. | ✅ | 1 | 1 |  | File.feature |
 | File.LineEndingsKept | An edit in the formatted view keeps the line endings of the document. | ✅ | 1 | 2 |  | File.feature |
 
 ## Meta
@@ -45,8 +46,8 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| RoundTrip.MeaningKept | Everything the user did not touch keeps its content and meaning when the formatted view writes a document back. Checked by exact bytes. | ✅ 🐞 | 1 | 31 |  | RoundTrip.feature |
-| RoundTrip.StyleKept | Everything the user did not touch keeps its way of writing when the formatted view writes a document back. | ✅ 🐞 | 1 | 5 |  | RoundTrip.feature |
+| RoundTrip.MeaningKept | Everything the user did not touch keeps its content and meaning when the formatted view writes a document back. Checked by exact bytes. | ✅ 🐞 | 1 | 33 |  | RoundTrip.feature |
+| RoundTrip.StyleKept | Everything the user did not touch keeps its way of writing when the formatted view writes a document back. | ✅ 🐞 | 1 | 6 |  | RoundTrip.feature |
 
 ## View
 

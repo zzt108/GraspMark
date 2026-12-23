@@ -20,3 +20,4 @@ Input:
 - 2026-12-23, user: spec and brief approved. Spec review by a sub-agent, and a test reader for the brief.
 - 2026-12-23, user: all findings of the spec review (F1 to F7) and the new examples of the two rules are accepted. The licence notices of the bundled libraries go to the backlog.
 - 2026-12-23, user: italics inside a word are kept, with our own Markdown writer instead of CKEditor's. New sample `italic-in-word` in `RoundTrip.MeaningKept`.
+- 2026-12-23, user: front matter must stay closed; repaired now, with the new rule `File.FrontMatterClosed`. Footnotes stay a known failure until Milestone 1.

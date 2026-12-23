@@ -22,9 +22,11 @@ Limits for every task:
   - **Verification:** `npm test` passes, the quote included; no reference to `ckeditor5-build-markdown` is left outside `.doc/`; `npm test` builds the editor when `dist/` is missing and does not build it the second time.
 - [x] **6. Line breaks and italics inside a word.** Rule `File.LineBreakKept` in `test/features/File.feature` first, seen failing; then `src/editor/markdownWriter.js` (own writer, the five packages at the exact versions that are installed) and `src/editor/lineBreaks.js`, with `lineWrap` turned into `softBreak` in code blocks.
   - **Verification:** `npm test -- -t LineBreakKept` passes for the paragraph, the list item, the quote and Shift+Enter; a check moves a line of such a code block in and out; `foo*bar*baz` comes back unchanged.
-- [ ] **7. New samples.** `line-breaks.md` and `italic-in-word.md` in `RoundTrip.MeaningKept`, `bare-link.md` in `RoundTrip.StyleKept`.
+- [x] **7. New samples.** `line-breaks.md` and `italic-in-word.md` in `RoundTrip.MeaningKept`, `bare-link.md` in `RoundTrip.StyleKept`.
   - **Verification:** `npm run test:all`: the only failures are round trip results that differ from the records, and none of them is a sample that passed before.
-- [ ] **8. Record the new results.** Review the difference sample by sample, then `npm --prefix test run known-failures:record`.
+- [x] **7b. Front matter stays closed.** Rule `File.FrontMatterClosed` in `test/features/File.feature` first, seen failing; then `src/editor/markdownWriter.js` underlines a level 2 heading of several lines with `---`.
+  - **Verification:** `npm test -- -t FrontMatterClosed` passes; in the slow run the front matter of `front-matter` and `long-document` is closed with `---`.
+- [x] **8. Record the new results.** Review the difference sample by sample, then `npm --prefix test run known-failures:record`.
   - **Verification:** `git diff -- test/records` shows no new known failure except `bare-link`; at least 13 of the 36 old samples and the samples `line-breaks` and `italic-in-word` come back unchanged; `npm run test:all` is green.
 - [ ] **9. Documents.** `README.md`, `NOTES.md`, `CLAUDE.md` (layout, build notes, tests, limits on parallel runs), `npm --prefix test run rules:overview`.
   - **Verification:** `Meta.OverviewCurrent` passes; no text tells the reader not to rebuild the editor.
