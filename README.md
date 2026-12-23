@@ -2,7 +2,7 @@
 
 Review Markdown together with Claude. Graspmark is a VS Code extension that shows a Markdown file as a formatted view you can edit, next to VS Code's own plain-text editor. Its goal is to make it easier for people and AI to communicate, and to reduce cognitive debt.
 
-This is an early version (0.1.0). The review features are not built yet.
+This is an early version. The review features are not built yet.
 
 ## Use
 

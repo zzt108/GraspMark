@@ -15,8 +15,10 @@ npm run test:all                    # all tests, starts VS Code twice (about 1.5
 npm run lint
 npm --prefix test run typecheck
 
-code --install-extension graspmark-0.1.0.vsix
+code --install-extension graspmark-<version>.vsix
 ```
+
+The version of the package is `0.1.<N>`: the first two numbers come from `package.json`, and `<N>` is the highest pull request number among the empty files `.version/pr-<N>`. Each pull request adds its own file.
 
 Do not rebuild `ckeditor5-build-markdown` before the CKEditor upgrade: it replaces the committed editor build with an older version.
 

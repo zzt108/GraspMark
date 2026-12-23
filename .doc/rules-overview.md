@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 18 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 4
+✅ 20 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 4
 
 ## File
 
@@ -29,6 +29,8 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
 | Package.OnlyNeededFiles | The package contains exactly the files the extension needs. | ✅ | 1 | 1 |  | Package.feature |
+| Package.VersionFromPr | The last number of the package version is the highest pull request number in `.version/`. | ✅ | 2 | 14 |  | Package.feature |
+| Package.CarriesVersion | The built package carries that version, and building it does not change `package.json`. | ✅ | 1 | 1 |  | Package.feature |
 
 ## Privacy
 

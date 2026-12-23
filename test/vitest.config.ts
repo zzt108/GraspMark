@@ -2,7 +2,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 
 const META_STEPS = 'features/steps/Meta.steps.ts';
 /** Every rule in these is `@slow`. */
-const ONLY_SLOW_STEPS = ['features/steps/Package.steps.ts', 'features/steps/RoundTrip.steps.ts'];
+const ONLY_SLOW_STEPS = ['features/steps/RoundTrip.steps.ts'];
 
 export default defineConfig({
 	test: {
