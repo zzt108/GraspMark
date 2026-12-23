@@ -23,3 +23,12 @@ Run on 2026-12-23 by Claude instead of the user, at the user's request. Playwrig
 **Left as it is:** the small arrows of the number field are white in the dark theme.
 
 **Not checked:** high contrast themes, narrow windows, other operating systems.
+
+## Second look, after the review
+
+The logo was a white patch in the dark theme, and while typing at the end of a document the last line could end up behind it. Checked again on 2026-12-23 in the same way, with a last line that fills the width:
+
+- The logo has the colours of the theme and is readable in both.
+- The typed last line stays above the logo.
+- The logo disappears when the focus leaves the editor.
+- In the middle of a document the logo can still lie over the end of a long line. Scrolling uncovers it.

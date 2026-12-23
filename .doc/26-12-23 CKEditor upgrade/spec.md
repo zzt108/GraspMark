@@ -120,12 +120,14 @@ esbuild and not the project's webpack: it needs no loaders for the styles and to
 | `RoundTrip.MeaningKept` | Changed | sample `line-breaks`: a wrap and a hard break in a paragraph, a list item and a quote → same bytes; sample `italic-in-word`: italics at the start, in the middle and at the end of a word, with and without accented letters → same bytes | none | `RoundTrip.feature` |
 | `RoundTrip.StyleKept` | Changed | sample `bare-link` → same bytes; known failure `[address](address)` | none | `RoundTrip.feature` |
 | `View.ShortcutsWork` | New | table below | none | `View.feature` |
+| `View.LogoVisible` | New | cursor in the text → logo visible; 100 paragraphs, end reached by scrolling, typing or Enter → logo below the last line | none | `View.feature` |
 | `Package.EditorUpToDate` | New | table below | none | `Package.feature` |
 
 Descriptions:
 
 - `File.LineBreakKept`: A line break that the user typed and a line wrap in the file stay what they are.
 - `File.FrontMatterClosed`: A front matter block stays closed when the formatted view writes the document.
+- `View.LogoVisible`: CKEditor's logo, which its free licence key asks for, is visible while the user writes and does not cover the end of the document.
 - `View.ShortcutsWork`: Each keyboard shortcut of the formatted view does what it is for.
 - `Package.EditorUpToDate`: The editor file is built from its source whenever it is missing or out of date.
 

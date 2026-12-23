@@ -29,6 +29,12 @@ export interface EditorPage {
 	placeCursor(characters: number): Promise<void>;
 	/** Selects the given number of characters from the start. */
 	selectText(characters: number): Promise<void>;
+	/** Puts the cursor behind the last character. */
+	placeCursorAtEnd(): Promise<void>;
+	/** Scrolls with the mouse wheel. */
+	scrollToEnd(): Promise<void>;
+	/** Where CKEditor's logo is; waits until it is shown. Pixels from the top of the page. */
+	logoAndLastLine(): Promise<{ logoTop: number; logoBottom: number; lastLineBottom: number; pageHeight: number }>;
 	postedMessages(): Promise<PostedMessage[]>;
 	/** The addresses outside the page that it asked for. None of them is ever loaded. */
 	outsideRequests(): string[];
@@ -47,7 +53,11 @@ interface PageWindow extends Window {
 		getData(): string;
 		model: {
 			document: {
-				selection: { getFirstRange(): { start: { offset: number }; end: { offset: number } } };
+				getRoot(): { childCount: number };
+				selection: {
+					getFirstRange(): { start: { offset: number }; end: { offset: number } };
+					getFirstPosition(): { path: number[] };
+				};
 			};
 		};
 	};
@@ -157,6 +167,36 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 				return end.offset - start.offset === wanted;
 			}, characters);
 			await failOnPageError();
+		},
+		async placeCursorAtEnd() {
+			await opened.press('Control+End');
+			// As in `selectText`: the editor learns of the new place a moment later.
+			await page.waitForFunction(() => {
+				const { document } = (window as unknown as PageWindow).editor.model;
+				return document.selection.getFirstPosition().path[0] === document.getRoot().childCount - 1;
+			});
+		},
+		async scrollToEnd() {
+			await editable.hover();
+			await page.mouse.wheel(0, 1_000_000);
+			await page.waitForFunction(() => {
+				const area = document.querySelector('.ck-editor__editable')!;
+				return area.scrollTop + area.clientHeight >= area.scrollHeight - 1;
+			});
+		},
+		async logoAndLastLine() {
+			const logo = page.locator('.ck-powered-by-balloon');
+			await logo.waitFor({ state: 'visible', timeout: 5000 });
+			// CKEditor moves the logo a moment after the text.
+			await page.waitForTimeout(300);
+			const box = (await logo.boundingBox())!;
+			const last = (await editable.locator(':scope > *').last().boundingBox())!;
+			return {
+				logoTop: box.y,
+				logoBottom: box.y + box.height,
+				lastLineBottom: last.y + last.height,
+				pageHeight: page.viewportSize()!.height,
+			};
 		},
 		outsideRequests: () => [...outside],
 		postedMessages: () => page.evaluate(() => (window as unknown as PageWindow).posted),

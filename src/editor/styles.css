@@ -152,7 +152,15 @@ Editor body in Source mode:
 	flex-grow: 1;
 	overflow-y: scroll;
 	padding: 0 42px;
-	padding-bottom: 20px;
+	/* Room for CKEditor's logo: below the last line, and below the line with the cursor while typing. */
+	padding-bottom: 32px;
+	scroll-padding-bottom: 32px;
+}
+
+/* CKEditor's logo has dark letters; its background is a variable, see below. */
+body.vscode-dark .ck-powered-by-balloon .ck-icon,
+body.vscode-high-contrast:not(.vscode-high-contrast-light) .ck-powered-by-balloon .ck-icon {
+	filter: brightness(10);
 }
 
 /* Make source editor fullscreen scrollable */
@@ -319,6 +327,11 @@ Editor body in Source mode:
 
 	--ck-color-tooltip-background: var(--ck-color-base-text);
 	--ck-color-tooltip-text: var(--background-1);
+
+	/* -- Logo ---------------------------------------------------------------------------------- */
+
+	--ck-powered-by-background: var(--background-1);
+	--ck-powered-by-text-color: var(--foreground-1);
 
 	/* -- Engine -------------------------------------------------------------------------------- */
 

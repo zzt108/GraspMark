@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 24 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 4
+✅ 25 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 4
 
 ## File
 
@@ -58,3 +58,4 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | View.PlainTextByDefault | A Markdown file opens in the plain-text editor unless the user chooses the formatted view. | ✅ | 1 | 1 |  | View.feature |
 | View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view. | ✅ 🐞 | 2 | 3 |  | View.feature |
 | View.ShortcutsWork | Each keyboard shortcut of the formatted view does what it is for. | ✅ | 3 | 18 |  | View.feature |
+| View.LogoVisible | CKEditor's logo, which its free licence key asks for, is visible while the user writes and does not cover the end of the document. | ✅ | 2 | 4 |  | View.feature |

@@ -105,3 +105,23 @@ Feature: View
       When the shortcut "Ctrl+Shift+V" is pressed
       Then the editor holds the Markdown "ab"
       And the page has asked the host for a "plainPaste"
+
+  Rule: View.LogoVisible
+    CKEditor's logo, which its free licence key asks for, is visible while the user writes and does not cover the end of the document.
+
+    Scenario: The logo is visible while the cursor is in the text
+      Given the formatted view holds the Markdown "ab"
+      When the cursor is placed in the text
+      Then the logo is visible
+
+    Scenario Outline: The logo does not cover the last line of a long document
+      Given the formatted view holds 100 paragraphs
+      When the user goes to the end of the document by "<way>"
+      Then the logo is visible
+      And the logo is below the last line
+
+      Examples:
+        | way       |
+        | scrolling |
+        | typing    |
+        | Enter     |

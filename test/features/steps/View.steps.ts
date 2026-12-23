@@ -131,6 +131,33 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		And('the page has asked the host for a {string}', async (_ctx, type: string) => {
 			expect(await page!.postedMessages()).toContainEqual({ type });
 		});
+
+		Given('the formatted view holds {number} paragraphs', async (_ctx, count: number) => {
+			page = await openEditorPage(builtPageHtml());
+			await page.receive('ab\n\n'.repeat(count));
+		});
+		When('the cursor is placed in the text', async () => {
+			await page!.placeCursor(1);
+		});
+		When('the user goes to the end of the document by {string}', async (_ctx, way: string) => {
+			await page!.placeCursor(0);
+			if (way === 'scrolling') {
+				await page!.scrollToEnd();
+			} else {
+				await page!.placeCursorAtEnd();
+				if (way === 'Enter') await page!.press('Enter');
+				await page!.type('c');
+			}
+		});
+		Then('the logo is visible', async () => {
+			const { logoTop, logoBottom, pageHeight } = await page!.logoAndLastLine();
+			expect(logoTop).toBeGreaterThan(0);
+			expect(logoBottom).toBeLessThanOrEqual(pageHeight);
+		});
+		And('the logo is below the last line', async () => {
+			const { logoTop, lastLineBottom } = await page!.logoAndLastLine();
+			expect(logoTop).toBeGreaterThanOrEqual(lastLineBottom);
+		});
 	});
 
 	registerAllScenarios(feature, Rule);

@@ -36,3 +36,10 @@ Limits for every task:
   - **Verification:** all green; the number of known failures is noted here: 26 (2026-12-23, 555 tests passed).
 - [x] **12. Look of the view (manual; done by Claude with screenshots at the user's request).** Write `manual-check.md`, prepare the generated document and the installed package, guide the user through a dark and a light theme. Fill in the **Manual check** slot in `CLAUDE.md`.
   - **Verification:** the user confirms that toolbar, menus, checkboxes, code labels and the logo are readable, nothing overlaps, and a long document scrolls; the outcome is in `manual-check.md`.
+
+## Follow-ups of the review
+
+- [x] **13. Logo (R1, R2, R3).** Rule `View.LogoVisible` in `test/features/View.feature` first, seen failing; then room for the logo below the text and below the cursor, and the theme's colours for the logo.
+  - **Verification:** `npm test -- -t LogoVisible` passes; screenshots of the installed package in a dark and a light theme; `npm run test:all` is green.
+- [x] **14. Backlog (R4, R5).** Both findings are in `.doc/plans-issues.md`.
+  - **Verification:** each has an entry of its own.

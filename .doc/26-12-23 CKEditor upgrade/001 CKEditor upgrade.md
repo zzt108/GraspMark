@@ -22,3 +22,4 @@ Input:
 - 2026-12-23, user: italics inside a word are kept, with our own Markdown writer instead of CKEditor's. New sample `italic-in-word` in `RoundTrip.MeaningKept`.
 - 2026-12-23, user: front matter must stay closed; repaired now, with the new rule `File.FrontMatterClosed`. Footnotes stay a known failure until Milestone 1.
 - 2026-12-23, user: has no time for the manual check; Claude does it.
+- 2026-12-23, user: the logo stays at the bottom right, with a dark background in dark themes and room for it below the text; a rule checks that it is visible. The two small findings of the review (R4, R5) go to the backlog. No Phase 5 and 6.
