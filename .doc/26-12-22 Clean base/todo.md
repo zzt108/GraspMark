@@ -81,4 +81,34 @@ Findings F1 to F6 of `review.md`, accepted by the user on 2026-12-23.
 - [x] **20. Fast and slow tests apart (user, 2026-12-23).** `npm test` without VS Code, `npm run test:all` with everything; `@slow` marks what needs VS Code.
   **Verification:** `npm test` starts no VS Code and takes seconds; a defect in the page turns it red; `npm run test:all` runs every example.
 
+## Batch F: follow-ups of the test review
+
+Findings T1 to T6 of `test-quality.md`, accepted by the user on 2026-12-23.
+
+- [x] **21. No old results in the fast tests (T1).** `@slow` on "Opening and closing leaves the file alone"; reading the results of a VS Code run throws in the fast tests.
+  Rule: `File.OpenCloseUnchanged` (`File.feature`).
+  **Verification:** `npm test` is green without `test/out/`; with the tag removed it is red and the message names `@slow`.
+- [x] **22. The letter after an ignored old text (T2).** One new example, with the step phrases that exist.
+  Rule: `File.EditReachesFile` (`File.feature`).
+  **Verification:** red when the page sets its flag before it compares the edit numbers.
+- [x] **23. The font that is never requested (T3).** Correct `facts.md`, `spec.md`, `brief.md`, `README.md`; remove the exception in `test/browser/editorPage.ts`.
+  **Verification:** the fast tests are green without the exception.
+- [x] **24. The page's policy (T4).** `test/support/pagePolicy.check.ts`: no script without the nonce, no style sheet from another address, `data:` images are shown.
+  **Verification:** each of the three policy trials of `test-quality.md` turns it red.
+- [x] **25. Texts of the window run (T5).** The window run records which file and text it opened and what it typed; the steps compare.
+  Rules: `File.EditReachesFile` (`File.feature`), `View.Opens`, `View.PlainTextByDefault` (`View.feature`).
+  **Verification:** a changed text in the feature file turns the example red.
+- [x] **26. The real types for the tabs (T6).** `test/probe/realWindow.ts` without its own interface and cast.
+  **Verification:** type check green; the slow tests before the merge.
+
+## Batch G: follow-ups of the DRY and SOLID analysis
+
+Findings S1 to S6 of `dry-solid.md`, accepted by the user on 2026-12-23. No change in behaviour, except one error message that should never appear.
+
+- [x] **27. One job per file (S1, S2, S3).** `src/pageSync.ts` without VS Code imports, `src/activeView.ts`, `src/messages.ts`; `test/support/pageSync.test.ts`.
+  Rules: none new; `File.EditReachesFile`, `View.SwitchCommands`.
+  **Verification:** each mistake in the exchange (F1, F6 of `review.md`, and a closed view) turns a unit test red; the slow tests are green.
+- [x] **28. Small repetitions (S4, S5, S6).** One function for line endings, the scripts of the page named once, three unused values deleted.
+  **Verification:** the slow tests are green.
+
 No manual check: the user chose the automatic check in the real VS Code (spec section 5).

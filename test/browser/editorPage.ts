@@ -1,6 +1,6 @@
 /**
- * Loads the page that the extension builds (`getHtmlForWebview` in `src/markdownEditor.ts`, taken
- * from the probe) into Chromium, with its own policy and a stand-in for the VS Code side.
+ * Loads the page that the extension builds (`src/pageHtml.ts`) into Chromium, with its own policy
+ * and a stand-in for the VS Code side.
  */
 import { existsSync } from 'node:fs';
 import { isAbsolute, normalize, relative } from 'node:path';
@@ -30,6 +30,8 @@ export interface EditorPage {
 	postedMessages(): Promise<PostedMessage[]>;
 	/** The addresses outside the page that it asked for. None of them is ever loaded. */
 	outsideRequests(): string[];
+	/** How many images of the document are loaded and shown. */
+	shownImages(): Promise<number>;
 	/** Logs a line of its own, as the page's scripts do. */
 	log(line: string): Promise<void>;
 	/** Every `console` call of the page, with the full values of all arguments, separated by tabs. */
@@ -54,15 +56,12 @@ export async function closeBrowser(): Promise<void> {
 	browser = undefined;
 }
 
-/** The editor's build asks for this font; the policy of the page is meant to block exactly it. */
-const WEB_FONT = 'https://fonts.googleapis.com/css2?family=Open+Sans';
-
 const isInside = (folder: string, file: string) => {
 	const path = relative(folder, file);
 	return !path.startsWith('..') && !isAbsolute(path);
 };
 
-/** `html` is `pageHtml` of the observations. */
+/** `html` is the page from the source (`builtPageHtml`) or from the probe (`pageHtml` of the observations). */
 export async function openEditorPage(html: string, savedState?: unknown): Promise<EditorPage> {
 	const page = await (await (browser ??= chromium.launch())).newPage();
 	const errors: string[] = [];
@@ -90,7 +89,7 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 			? route.fulfill({ path: file })
 			: route.fulfill({ status: 404 });
 	});
-	await page.addInitScript(installStandIns, { savedState, webFont: WEB_FONT });
+	await page.addInitScript(installStandIns, savedState);
 	await page.goto(`${PAGE_ORIGIN}/`);
 	await failOnPageError();
 	if (!(await page.evaluate(() => (window as unknown as PageWindow).posted.length > 0))) {
@@ -142,6 +141,10 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 		},
 		outsideRequests: () => [...outside],
 		postedMessages: () => page.evaluate(() => (window as unknown as PageWindow).posted),
+		shownImages: () =>
+			editable
+				.locator('img')
+				.evaluateAll((images) => images.filter((image) => (image as HTMLImageElement).naturalWidth > 0).length),
 		log: (line) => page.evaluate((text) => console.log(text), line),
 		logLines: () => page.evaluate(() => (window as unknown as PageWindow).logged),
 		close: () => page.close(),
@@ -150,14 +153,14 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 }
 
 /** Runs inside the page, before the editor is loaded. */
-function installStandIns({ savedState, webFont }: { savedState: unknown; webFont: string }): void {
+function installStandIns(savedState: unknown): void {
 	const w = window as unknown as PageWindow;
 
 	w.posted = [];
 	// Images may be blocked on purpose; without scripts, styles and fonts the editor is broken.
 	w.blocked = [];
 	window.addEventListener('securitypolicyviolation', ({ effectiveDirective, blockedURI }) => {
-		if (/^(script|style|font)-src/.test(effectiveDirective) && blockedURI !== webFont) {
+		if (/^(script|style|font)-src/.test(effectiveDirective)) {
 			w.blocked.push(`${effectiveDirective} ${blockedURI}`);
 		}
 	});

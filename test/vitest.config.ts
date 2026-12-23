@@ -19,7 +19,7 @@ export default defineConfig({
 				// Fast: the product rules without the `@slow` ones. Needs a browser, but not VS Code.
 				test: {
 					name: 'page',
-					include: ['features/steps/**/*.steps.ts'],
+					include: ['features/steps/**/*.steps.ts', 'support/pagePolicy.check.ts'],
 					exclude: [...configDefaults.exclude, META_STEPS, ...ONLY_SLOW_STEPS],
 					env: { VITEST_EXCLUDE_TAGS: 'slow' },
 				},

@@ -39,7 +39,6 @@ export function pageHtml({ cspSource, ckeditorUri, initScriptUri, nonce }: PageS
 					MarkdownEditor.create(document.querySelector('#editor'))
 						.then((editor) => {
 							window.editor = editor;
-							editor.timeLastModified = new Date();
 						})
 						.catch(() => {
 							// Without the error object: it can hold document text.

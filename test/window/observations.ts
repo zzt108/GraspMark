@@ -10,21 +10,27 @@ export interface Switch {
 	activeFile: string;
 }
 
+/** What was typed into which text, so that the examples can compare both with their own. */
+export interface Typed {
+	openedText: string;
+	typedKeys: string;
+}
+
 export interface WindowObservations {
-	/** The view that opened when `a.md` was clicked in the Explorer. */
-	openedFromExplorer?: View;
+	/** The view that opened when the file was clicked in the Explorer. */
+	openedFromExplorer?: { file: string; view: View };
 	switches: Switch[];
-	/** `alpha` opened in the formatted view, `x` typed at its end and saved. */
-	typed?: {
+	/** Typed at the end of a text in the formatted view and saved. */
+	typed?: Typed & {
 		shownText: string;
 		/** The CSS `display` of the toolbar; `flex` only with the editor's styles. */
 		toolbarDisplay: string;
 		bytesAfterSaving: string;
 	};
-	/** `xyz` typed without a pause directly after opening `alpha`, saved a second later. */
-	typedFast?: { bytesAfterSaving: string };
-	/** `xyz` typed and saved at once, then saved a second time. */
-	savedAtOnce?: { shownText: string; bytesAfterSecondSave: string };
+	/** Typed without a pause directly after opening, saved a second later. */
+	typedFast?: Typed & { bytesAfterSaving: string };
+	/** Typed and saved at once, then saved a second time. */
+	savedAtOnce?: Typed & { shownText: string; bytesAfterSecondSave: string };
 	/** Set when the harness failed; never a result of the code under test. */
 	harnessError?: string;
 }

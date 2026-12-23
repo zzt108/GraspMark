@@ -4,6 +4,7 @@ Feature: File
     Opening a document in the formatted view and closing it without editing leaves the file byte for byte the same.
 
     # A write-back would damage "html-comment".
+    @slow
     Scenario Outline: Opening and closing leaves the file alone
       Given the sample "<sample>" with "<line endings>" line endings
       When it is opened in the formatted view and closed without editing
@@ -75,6 +76,14 @@ Feature: File
       And "xy" was typed
       When it receives the text "alpha" of edit 1
       Then the view still shows "alphaxy"
+
+    # Ignoring the old text must not swallow the next change.
+    Scenario: Typing goes on after a text from before the last edit
+      Given the formatted view shows "alpha" with final newline
+      And "xy" was typed
+      When it receives the text "alpha" of edit 1
+      And "z" is typed in the formatted view
+      Then the page posts the text "alphaxyz" with this keystroke
 
     Scenario: A view that was loaded again goes on from the number of its first text
       Given the formatted view was loaded again and received "alpha" of edit 5

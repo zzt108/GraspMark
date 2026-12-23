@@ -14,6 +14,11 @@ const STEP_LIMIT_MS = 20000;
 /** For the answer to one key event; normally a few milliseconds. */
 const KEY_LIMIT_MS = 2000;
 
+const EXPLORER_FILE = 'a.md';
+/** The text of the files that are typed into. */
+const OPENED_TEXT = 'alpha';
+const FAST_KEYS = 'xyz';
+
 const SETTINGS = {
 	'chat.disableAIFeatures': true,
 	'extensions.autoCheckUpdates': false,
@@ -110,26 +115,27 @@ function openFromExplorer(page: Page, name: string): Promise<void> {
 /** Waits until the active tab has no unsaved changes. */
 const saved = (page: Page) => page.locator('.tabs-container .tab.active:not(.dirty)').waitFor();
 
-/** Opens a new file in the formatted view and types `xyz` at its end without a pause. */
+/** Opens a new file in the formatted view and types `FAST_KEYS` at its end without a pause. */
 async function openAndType(page: Page, name: string) {
 	await openFromExplorer(page, name);
 	await viewAfterWaiting(page, 'plain text');
 	await page.getByRole('button', { name: /^Open formatted view/ }).click();
 	const content = formatted(page).locator('.ck-content');
-	await content.getByText('alpha').click();
+	await content.getByText(OPENED_TEXT).click();
 	await page.keyboard.press('Control+End');
-	await page.keyboard.type('xyz');
+	await page.keyboard.type(FAST_KEYS);
 	return content;
 }
 
 async function typeFast(page: Page, work: string, seen: WindowObservations): Promise<void> {
 	const read = (name: string) => readFileSync(join(work, name)).toString('base64');
+	const typed = { openedText: OPENED_TEXT, typedKeys: FAST_KEYS };
 
 	await openAndType(page, 'fast.md');
 	await page.waitForTimeout(1000);
 	await page.keyboard.press('Control+S');
 	await saved(page);
-	seen.typedFast = { bytesAfterSaving: read('fast.md') };
+	seen.typedFast = { ...typed, bytesAfterSaving: read('fast.md') };
 
 	const content = await openAndType(page, 'at-once.md');
 	await page.keyboard.press('Control+S');
@@ -137,17 +143,18 @@ async function typeFast(page: Page, work: string, seen: WindowObservations): Pro
 	const shownText = await content.innerText();
 	await page.keyboard.press('Control+S');
 	await saved(page);
-	seen.savedAtOnce = { shownText, bytesAfterSecondSave: read('at-once.md') };
+	seen.savedAtOnce = { ...typed, shownText, bytesAfterSecondSave: read('at-once.md') };
 }
 
 async function use(page: Page, work: string, seen: WindowObservations): Promise<void> {
-	await openFromExplorer(page, 'a.md');
+	await openFromExplorer(page, EXPLORER_FILE);
 	// The first view that appears counts: a formatted view may take longer than a plain one.
 	await page.locator('.tabs-container .tab.active').waitFor();
 	await page.waitForTimeout(2000);
-	seen.openedFromExplorer = await currentView(page);
+	const firstView = await currentView(page);
+	seen.openedFromExplorer = { file: EXPLORER_FILE, view: firstView };
 
-	let view = seen.openedFromExplorer;
+	let view = firstView;
 	for (const using of ['button', 'button', 'Ctrl+Shift+E', 'Ctrl+Shift+E'] as const) {
 		const to: View = view === 'plain text' ? 'formatted view' : 'plain text';
 		const switched = await switchView(page, view, using, to);
@@ -158,12 +165,12 @@ async function use(page: Page, work: string, seen: WindowObservations): Promise<
 	const file = join(work, 'alpha.md');
 	await openFromExplorer(page, 'alpha.md');
 	// With the wrong priority the formatted view is already there.
-	if (seen.openedFromExplorer === 'plain text') {
+	if (firstView === 'plain text') {
 		await viewAfterWaiting(page, 'plain text');
 		await page.getByRole('button', { name: /^Open formatted view/ }).click();
 	}
 	const content = formatted(page).locator('.ck-content');
-	await content.getByText('alpha').waitFor();
+	await content.getByText(OPENED_TEXT).waitFor();
 	const shownText = await content.innerText();
 	const toolbarDisplay = await formatted(page)
 		.locator('.ck-toolbar')
@@ -171,18 +178,21 @@ async function use(page: Page, work: string, seen: WindowObservations): Promise<
 		.evaluate((toolbar) => getComputedStyle(toolbar).display);
 	await content.click();
 	await page.keyboard.press('Control+End');
-	await page.keyboard.type('x');
+	const typedKeys = 'x';
+	await page.keyboard.type(typedKeys);
 	await page.locator('.tabs-container .tab.active.dirty').waitFor();
 	await page.keyboard.press('Control+S');
 	await page.locator('.tabs-container .tab.active:not(.dirty)').waitFor();
 	seen.typed = {
+		openedText: OPENED_TEXT,
+		typedKeys,
 		shownText,
 		toolbarDisplay,
 		bytesAfterSaving: readFileSync(file).toString('base64'),
 	};
 
 	// Only in a file that was opened from the plain-text editor, as above.
-	if (seen.openedFromExplorer === 'plain text') {
+	if (firstView === 'plain text') {
 		await typeFast(page, work, seen);
 	}
 }
@@ -203,9 +213,9 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 		mkdirSync(work);
 		mkdirSync(join(userData, 'User'), { recursive: true });
 		writeFileSync(join(userData, 'User', 'settings.json'), JSON.stringify(SETTINGS));
-		writeFileSync(join(work, 'a.md'), 'first\n');
+		writeFileSync(join(work, EXPLORER_FILE), 'first\n');
 		for (const name of ['alpha.md', 'fast.md', 'at-once.md']) {
-			writeFileSync(join(work, name), 'alpha\n');
+			writeFileSync(join(work, name), `${OPENED_TEXT}\n`);
 		}
 		install(executable, folders);
 		const env = { ...process.env } as Record<string, string>;

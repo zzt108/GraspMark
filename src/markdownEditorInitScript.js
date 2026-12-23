@@ -3,11 +3,8 @@
 // Get a reference to the VS Code webview api.
 // We use this API to post messages back to our extension.
 
-// This was defined in markdownEditor.ts in the HTML snippet initializing CKEditor5. This line just stops IDE complaining.
+// This was defined in pageHtml.ts in the HTML snippet initializing CKEditor5. This line just stops IDE complaining.
 const editor = window.editor;
-
-// This will store the latest saved data from VS Code
-editor.savedData = null;
 
 editor.suppressNextDataChangeEvent = false;
 
@@ -18,6 +15,8 @@ editor.enableReadOnlyMode(LOADING);
 // eslint-disable-next-line no-undef
 const vscode = acquireVsCodeApi();
 window.vscode = vscode;
+
+const post = (/** @type {import('./messages').MessageFromPage} */ message) => vscode.postMessage(message);
 
 // We use this to track whether the document's initial content has been set yet
 var initializedFlag = false;
@@ -63,9 +62,6 @@ function setEditorContent(/** @type {string} */ text) {
 			}
 		});
 	}
-
-	// Keep track of this to check if document is really dirty in change:data event
-	editor.savedData = editor.getData();
 }
 
 // Add listener for user modifying text in the editor
@@ -76,19 +72,13 @@ editor.model.document.on('change:data', (e) => {
 		return;
 	}
 
-	const data = editor.getData();
-	vscode.postMessage({
-		type: 'webviewChanged',
-		text: data,
-		edit: ++editCount,
-	});
-
-	editor.dirty = true;
+	post({ type: 'webviewChanged', text: editor.getData(), edit: ++editCount });
 });
 
 // Handle messages sent from the extension to the webview
 window.addEventListener('message', (event) => {
-	const message = event.data; // The data that the extension sent
+	/** @type {import('./messages').MessageToPage} */
+	const message = event.data;
 	switch (message.type) {
 		case 'documentChanged': {
 			// A text from before the last edit would undo it. Checked before the flag below is set.
@@ -106,6 +96,4 @@ window.addEventListener('message', (event) => {
 	}
 });
 
-vscode.postMessage({
-	type: 'initialized',
-});
+post({ type: 'initialized' });

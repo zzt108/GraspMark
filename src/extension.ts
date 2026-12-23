@@ -1,16 +1,6 @@
 import * as vscode from 'vscode';
+import { lastActiveDocument } from './activeView';
 import { MarkdownEditorProvider } from './markdownEditor';
-
-export const extensionState: {
-	activeDocument: vscode.TextDocument | undefined;
-	activeWebviewPanel: vscode.WebviewPanel | undefined;
-} = {
-	// Need to manually track the current webview & document, since with a
-	// CustomTextEditor, vscode.window.activeTextEditor is always undefined
-	// https://github.com/microsoft/vscode/issues/102110#issuecomment-656868579
-	activeDocument: undefined,
-	activeWebviewPanel: undefined,
-};
 
 export function activate(context: vscode.ExtensionContext) {
 	// Register our custom editor providers
@@ -42,12 +32,13 @@ export function activate(context: vscode.ExtensionContext) {
 
 	registerCommand('graspmark.openPlainText', async (uri: vscode.Uri) => {
 		// Sanity check. These cases shouldn't happen
-		if (extensionState?.activeDocument?.uri === undefined) {
-			vscode.window.showErrorMessage('extensionState?.activeDocument?.uri is undefined.');
+		const document = lastActiveDocument();
+		if (document === undefined) {
+			vscode.window.showErrorMessage('No active formatted view.');
 			return;
 		}
 
-		uri = uri ?? extensionState?.activeDocument?.uri;
+		uri = uri ?? document.uri;
 		vscode.commands.executeCommand('workbench.action.closeActiveEditor').then(() => {
 			vscode.commands.executeCommand('vscode.openWith', uri, 'default');
 		});

@@ -1,8 +1,11 @@
 import { randomBytes } from 'crypto';
+import { posix } from 'path';
 import * as vscode from 'vscode';
+import { viewLeft, viewStateChanged } from './activeView';
 import { EditQueue } from './editQueue';
-import { extensionState } from './extension';
+import type { MessageFromPage } from './messages';
 import { pageHtml } from './pageHtml';
+import { PageSync } from './pageSync';
 
 // prettier 2 has no type declarations of its own
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -14,6 +17,13 @@ const PAGE_READY_LINE = 'Graspmark: the page is ready';
 // Names neither the text nor the path of the document.
 const REFUSED_MESSAGE =
 	'Graspmark: the last changes are not in the document. Copy the text from the formatted view and open the view again.';
+
+// The scripts of the page. The package has to hold them too, see `.vscodeignore`.
+const CKEDITOR_SCRIPT = 'ckeditor5-build-markdown/build/ckeditor.js';
+const INIT_SCRIPT = 'src/markdownEditorInitScript.js';
+
+const withLineEndings = (text: string, lineEnding: '\n' | '\r\n') =>
+	text.replace(/\r\n|\r|\n/g, lineEnding);
 
 export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 	public static register(context: vscode.ExtensionContext): vscode.Disposable {
@@ -52,94 +62,38 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		webviewPanel.webview.options = {
 			enableScripts: true,
 			// The page may read only the folders of its two scripts.
-			localResourceRoots: ['src', 'ckeditor5-build-markdown/build'].map((folder) =>
-				vscode.Uri.joinPath(this.context.extensionUri, ...folder.split('/'))
+			localResourceRoots: [CKEDITOR_SCRIPT, INIT_SCRIPT].map((script) =>
+				vscode.Uri.joinPath(this.context.extensionUri, posix.dirname(script))
 			),
 		};
 		webviewPanel.webview.html = this.getHtmlForWebview(webviewPanel.webview);
 
-		// Update global state when a webview is focused.
-		function handleFocusChange(panel: vscode.WebviewPanel) {
-			if (panel.active) {
-				extensionState.activeDocument = document;
-				extensionState.activeWebviewPanel = panel;
-				// This is used in the contibution point "when" clauses indicating which icons and hotkeys to activate
-				vscode.commands.executeCommand('setContext', 'graspmark.formattedViewActive', true);
-			} else if (panel === extensionState.activeWebviewPanel) {
-				vscode.commands.executeCommand('setContext', 'graspmark.formattedViewActive', false);
-			}
-		}
+		// Once here, because onDidChangeViewState does not run on initial load.
+		viewStateChanged(document, webviewPanel);
+		webviewPanel.onDidChangeViewState((e) => viewStateChanged(document, e.webviewPanel));
 
-		// We need to manually trigger this once inside of resolveCustomTextEditor since onDidChangeViewState does not run on initial load.
-		handleFocusChange(webviewPanel);
+		const sync = new PageSync(
+			this.queueFor(document),
+			// CKEditor uses \n internally.
+			() => withLineEndings(document.getText(), '\n'),
+			(message) => void webviewPanel.webview.postMessage(message)
+		);
+		const saveDocumentSubscription = vscode.workspace.onDidSaveTextDocument(() => sync.documentSaved());
 
-		webviewPanel.onDidChangeViewState((e) => {
-			handleFocusChange(e.webviewPanel);
-		});
-
-		////////////////////////////////////////////////////////////////////////////////////////
-		// Hook up event handlers so that we can synchronize the webview with the text document.
-		//
-		// The text document acts as our model, so we have to sync changes in the document to our
-		// editor and sync changes in the editor back to the document.
-		//
-		// Remember that a single text document can also be shared between multiple custom
-		// editors (this happens for example when you split a custom editor)
-
-		// The number of the last edit of this view that is in the document.
-		let lastWritten = 0;
-		// Until its first text is sent, a page gets nothing else: a save could give it an older one.
-		let pageLoading = true;
-		let disposed = false;
-
-		function updateWebview() {
-			let text = document.getText();
-
-			// Change EOL to \n because that's what CKEditor5 uses internally
-			text = text.replace(/(?:\r\n|\r|\n)/g, '\n');
-
-			webviewPanel.webview.postMessage({ type: 'documentChanged', text: text, edit: lastWritten });
-		}
-
-		const saveDocumentSubscription = vscode.workspace.onDidSaveTextDocument(() => {
-			if (!pageLoading) {
-				updateWebview();
-			}
-		});
-
-		// Make sure we get rid of the listener when our editor is closed.
 		webviewPanel.onDidDispose(() => {
-			disposed = true;
-			if (extensionState.activeWebviewPanel === webviewPanel) {
-				vscode.commands.executeCommand('setContext', 'graspmark.formattedViewActive', false);
-			}
+			sync.viewClosed();
+			viewLeft(webviewPanel);
 			saveDocumentSubscription.dispose();
 		});
 
-		// Receive message from the webview.
-		webviewPanel.webview.onDidReceiveMessage((e) => {
-			switch (e.type) {
+		webviewPanel.webview.onDidReceiveMessage((message: MessageFromPage) => {
+			switch (message.type) {
 				case 'webviewChanged':
-					void this.queueFor(document)
-						.write(e.text)
-						.then((written) => {
-							if (written) {
-								lastWritten = Math.max(lastWritten, e.edit);
-							}
-						});
+					void sync.pageEdited(message.text, message.edit);
 					return;
 				case 'initialized':
 					console.log(PAGE_READY_LINE);
-					pageLoading = true;
-					// A page that was loaded again must not get a text that an edit is about to replace.
-					void this.queueFor(document)
-						.whenEmpty()
-						.then(() => {
-							if (!disposed) {
-								pageLoading = false;
-								updateWebview();
-							}
-						});
+					void sync.pageLoaded();
 					return;
 				case 'plainPaste':
 					vscode.commands.executeCommand('editor.action.clipboardPasteAction');
@@ -149,21 +103,13 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 
 	// Get the static html used for the editor webviews.
 	private getHtmlForWebview(webview: vscode.Webview): string {
-		// Local path to script and css for the webview
-		const initScriptUri = webview.asWebviewUri(
-			vscode.Uri.joinPath(this.context.extensionUri, 'src', 'markdownEditorInitScript.js')
-		);
-		const ckeditorUri = webview.asWebviewUri(
-			vscode.Uri.joinPath(
-				this.context.extensionUri,
-				...'ckeditor5-build-markdown/build/ckeditor.js'.split('/')
-			)
-		);
+		const addressOf = (script: string) =>
+			webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, script)).toString();
 
 		return pageHtml({
 			cspSource: webview.cspSource,
-			ckeditorUri: ckeditorUri.toString(),
-			initScriptUri: initScriptUri.toString(),
+			ckeditorUri: addressOf(CKEDITOR_SCRIPT),
+			initScriptUri: addressOf(INIT_SCRIPT),
 			nonce: randomBytes(16).toString('base64'),
 		});
 	}
@@ -189,8 +135,8 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 
 		// Standardize text EOL character to match document
 		// https://code.visualstudio.com/api/references/vscode-api#EndOfLine
-		const eol_chars = document.eol == 2 ? '\r\n' : '\n';
-		const finalText = formatted.replace(/(?:\r\n|\r|\n)/g, eol_chars);
+		const lineEnding = document.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
+		const finalText = withLineEndings(formatted, lineEnding);
 
 		if (finalText === document.getText()) {
 			return true;

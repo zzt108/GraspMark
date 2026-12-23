@@ -14,7 +14,7 @@ You open a file in the formatted view and start typing very fast, before a secon
 | When VS Code opens a view again after a restart, old text can replace newer text in your file | The view starts with the text that is in the file |
 | Sometimes VS Code cannot accept what you typed, and nobody tells you | You see an error message, and your text stays on the screen. You copy it, close the file and open it again |
 | Your text and the names of your files are in the technical logs | Neither is |
-| Opening a file fetches a font from Google, and pictures in your text from their websites | Opening a file fetches nothing from the internet |
+| Opening a file fetches the pictures in your text from their websites | Opening a file fetches nothing from the internet |
 | Every Markdown file opens in the formatted view | It opens as plain text; you switch with a button above the text, at the right, or with Ctrl+Shift+E |
 | The program carries the name of the extension it is based on | It is called Graspmark and you install it in VS Code from one file |
 

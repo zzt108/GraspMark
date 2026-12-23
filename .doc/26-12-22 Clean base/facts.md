@@ -19,8 +19,8 @@ Collected on 2026-12-22 at commit c430b77. "Read" means from the code, not seen 
 ## Page
 
 - The policy sets only `script-src`, so images, styles and fonts are free, and there is no `localResourceRoots`.
-- The committed editor build imports a font from `fonts.googleapis.com` (`ckeditor5-build-markdown/src/styles.css:1`). Read: every opened formatted view asks Google for it. A stricter policy can block it without a rebuild.
-- `test/browser/editorPage.ts` treats a blocked style or font as an error, so it needs an exception for that address.
+- The committed editor build imports a font from `fonts.googleapis.com` (`ckeditor5-build-markdown/src/styles.css:1`). Corrected on 2026-12-23 (first only read, now tried in Chromium): the import is not at the beginning of its style sheet, so the browser ignores it and never asks Google for the font, also without any policy.
+- `test/browser/editorPage.ts` treats a blocked style or font as an error.
 - Remote images load when a document is opened. Read.
 
 ## Data loss

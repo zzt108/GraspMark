@@ -40,12 +40,12 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(opened.pageReady).toBe(true);
 		});
 
-		Given('a document with the line {string}, opened with the installed package', () => {
+		Given('a document with the line {string}, opened with the installed package', (_ctx, openedText: string) => {
 			typed = readWindowObservations().typed!;
-			expect(typed, 'observation of the typed edit').toBeDefined();
+			expect(typed, 'observation of the typed edit').toMatchObject({ openedText });
 		});
-		When('{string} is typed at its end and saved', () => {
-			// Done in the window run; its result is judged below.
+		When('{string} is typed at its end and saved', (_ctx, typedKeys: string) => {
+			expect(typed).toMatchObject({ typedKeys });
 		});
 		Then('the formatted view showed the text {string}', (_ctx, text: string) => {
 			expect(typed.shownText.trim()).toBe(text);
@@ -69,8 +69,10 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 
 		let openedView: string | undefined;
-		When('{string} is opened from the Explorer', () => {
-			openedView = readWindowObservations().openedFromExplorer;
+		When('{string} is opened from the Explorer', (_ctx, file: string) => {
+			const seen = readWindowObservations().openedFromExplorer;
+			expect(seen).toMatchObject({ file });
+			openedView = seen!.view;
 		});
 		Then('it opens in the view {string}', (_ctx, view: string) => {
 			expect(openedView).toBe(view);

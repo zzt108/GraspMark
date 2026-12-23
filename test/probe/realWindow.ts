@@ -10,16 +10,13 @@ const READY_LIMIT_MS = 30000;
 /** The host logs that the page is ready before it sends the text to the page, so wait before closing. */
 const SETTLE_MS = 1000;
 
-/** The members of the open tabs used here; the installed `@types/vscode` 1.63.1 lacks them. */
-interface Tab {
-	input: { viewType?: string; uri?: vscode.Uri } | undefined;
-}
-const tabGroups = (vscode.window as unknown as { tabGroups: { all: { tabs: Tab[] }[] } }).tabGroups;
-
 function hasFormattedView(uri: vscode.Uri): boolean {
-	return tabGroups.all.some((group) =>
+	return vscode.window.tabGroups.all.some((group) =>
 		group.tabs.some(
-			({ input }) => input?.viewType === VIEW_TYPE && input.uri?.toString() === uri.toString(),
+			({ input }) =>
+				input instanceof vscode.TabInputCustom &&
+				input.viewType === VIEW_TYPE &&
+				input.uri.toString() === uri.toString(),
 		),
 	);
 }

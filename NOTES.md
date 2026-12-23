@@ -24,5 +24,7 @@ Do not rebuild `ckeditor5-build-markdown` before the CKEditor upgrade: it replac
 
 - `src/extension.ts` registers the custom editor and the two commands.
 - `src/markdownEditor.ts` (`MarkdownEditorProvider`) is the host side: it shows the webview and writes its text into the document.
+- `src/pageSync.ts` decides which text the page gets and when; `src/messages.ts` lists the messages between page and host.
+- `src/activeView.ts` knows which formatted view is active.
 - `src/markdownEditorInitScript.js` runs inside the webview, together with the CKEditor build in `ckeditor5-build-markdown/build/`.
 - Host and webview talk with [`postMessage`](https://code.visualstudio.com/api/extension-guides/custom-editors#custom-text-editor).

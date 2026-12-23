@@ -33,7 +33,7 @@ Changed since December 2026:
 - Edits reach the document one after the other, so typing fast directly after opening no longer loses text.
 - An edit that VS Code refuses is reported with an error message.
 - A reopened view never replaces newer text with older text.
-- No network requests: web images and the web font are blocked.
+- No network requests: web images are blocked.
 - Document text and paths are not written to logs.
 - The package contains only the files the extension needs.
 - Automatic tests.

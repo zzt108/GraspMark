@@ -37,6 +37,7 @@ let page: EditorPage | undefined;
 let shownText: string;
 let example: string;
 let postedBefore: number;
+let openedText: string;
 let shownInWindow: string | undefined;
 let savedBytes: string;
 let answers: string;
@@ -132,6 +133,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		Given(
 			'the formatted view was loaded again and received {string} of edit {any}',
 			async (_ctx, text: string, number: string) => {
+				example = `${text} loaded again`;
 				page = await openEditorPage(builtPageHtml());
 				await page.receive(`${text}\n`, Number(number));
 			},
@@ -141,6 +143,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(await page!.editorText()).toContain(keys);
 		});
 		When('it receives the text {string} of edit {any}', async (_ctx, text: string, number: string) => {
+			example += `, "${text}" of edit ${number} received`;
 			await page!.receive(`${text}\n`, Number(number));
 		});
 		Then('the view still shows {string}', async (_ctx, text: string) => {
@@ -184,18 +187,22 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		);
 
 		const fileText = () => Buffer.from(savedBytes, 'base64').toString();
-		Given('{string} was opened with the installed package', () => {
-			// Done in the window run, which writes this text into the files.
-			expect(readWindowObservations().openedFromExplorer).toBe('plain text');
+		Given('{string} was opened with the installed package', (_ctx, text: string) => {
+			openedText = text;
+			// Otherwise the window run does not type.
+			expect(readWindowObservations().openedFromExplorer?.view).toBe('plain text');
 		});
-		When('{string} was typed at once and saved after a second', () => {
-			savedBytes = readWindowObservations().typedFast!.bytesAfterSaving;
+		When('{string} was typed at once and saved after a second', (_ctx, typedKeys: string) => {
+			const seen = readWindowObservations().typedFast!;
+			expect(seen).toMatchObject({ openedText, typedKeys });
+			savedBytes = seen.bytesAfterSaving;
 		});
 		Then('the saved file holds {string}', (_ctx, wanted: string) => {
 			expect(fileText()).toBe(`${wanted}\n`);
 		});
-		When('{string} was typed and saved at once', () => {
+		When('{string} was typed and saved at once', (_ctx, typedKeys: string) => {
 			const seen = readWindowObservations().savedAtOnce!;
+			expect(seen).toMatchObject({ openedText, typedKeys });
 			shownInWindow = seen.shownText;
 			savedBytes = seen.bytesAfterSecondSave;
 		});
@@ -206,12 +213,14 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(fileText()).toBe(`${wanted}\n`);
 		});
 
-		When('{string} is typed in the formatted view', async (_ctx, keys: string) => {
+		const typeInView = async (_ctx: unknown, keys: string) => {
 			postedBefore = (await page!.postedMessages()).length;
 			await page!.type(keys);
 			// Without this, a keystroke that never reached the editor would look like a lost edit.
 			expect(await page!.editorText()).toContain(keys);
-		});
+		};
+		When('{string} is typed in the formatted view', typeInView);
+		And('{string} is typed in the formatted view', typeInView);
 		Then('the page posts the text {string} with this keystroke', async (_ctx, wanted: string) => {
 			let result = await firstPostedText();
 			if (result === NO_MESSAGE) {

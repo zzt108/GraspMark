@@ -28,7 +28,10 @@ Facts and trials behind this spec: `facts.md`.
 | `webpack.config.js` | No source map in the production build |
 | `src/editQueue.ts` | New: carries out the edits of one document one after the other. No VS Code imports |
 | `src/pageHtml.ts` | New: the page's HTML and its policy, moved out of `markdownEditor.ts` |
-| `src/markdownEditor.ts` | Uses the two new files; logs, scroll listener and unused code removed |
+| `src/pageSync.ts` | New on 2026-12-23: which text and which number the page gets, and when. No VS Code imports |
+| `src/messages.ts` | New on 2026-12-23: the types of the messages between page and host |
+| `src/activeView.ts` | New on 2026-12-23: which formatted view is active, moved out of `extension.ts` and `markdownEditor.ts` |
+| `src/markdownEditor.ts` | Connects the new files to VS Code; logs, scroll listener and unused code removed |
 | `src/extension.ts` | New IDs, unused import removed |
 | `src/util.ts`, `src/dispose.ts` | Deleted: nothing imports them (user, 2026-12-22) |
 | `src/markdownEditorInitScript.js` | No text from the saved state, no edits before loading, edit numbers, no logs |
@@ -36,7 +39,8 @@ Facts and trials behind this spec: `facts.md`.
 | `test/package.json`, `test/package-lock.json`, `test/tsconfig.json` | TypeScript and a `typecheck` script |
 | `test/features/File.feature`, `View.feature`, `Privacy.feature` and their steps | Changed and new rules |
 | `test/features/Package.feature`, `test/features/steps/Package.steps.ts` | New |
-| `test/support/editQueue.test.ts` | New: unit tests of the queue |
+| `test/support/editQueue.test.ts`, `pageSync.test.ts` | New: unit tests without VS Code |
+| `test/support/pagePolicy.check.ts` | New on 2026-12-23: what the page's policy blocks and allows |
 | `test/support/closedView.check.ts` | New: a closed view gets nothing after a save |
 | `test/support/builtPage.ts`, `builtPage.check.ts`, `test/vitest.config.ts` | New on 2026-12-23: the fast tests without VS Code |
 | `test/support/buildPackage.ts` | New: builds the `.vsix` once per run and lists its files |
@@ -110,7 +114,7 @@ font-src <webview source>; img-src data:
 - CKEditor puts its styles into the page while it runs, so `'unsafe-inline'` is needed for styles. Scripts stay limited to the nonce, which now comes from `crypto.randomBytes`.
 - `<webview source>` is `'self' https://*.vscode-cdn.net` in VS Code 1.151.1. That is also a public domain, so it does not belong in `img-src`. The test's stand-in for the page's panel gives the same value.
 - `localResourceRoots` allows only `src` and `ckeditor5-build-markdown/build`.
-- The policy also blocks the font that the editor build requests from Google. The page uses VS Code's own font.
+- The editor build names a font from Google, but browsers ignore that line because it is not at the beginning of the style sheet. The policy would block the font if a later build changed the order. The page uses VS Code's own font.
 
 ### Logs
 
@@ -132,6 +136,7 @@ The scroll listener goes completely: the page never used its messages, it was ne
 
 ### SOLID considerations
 
+- `pageSync.ts` knows no VS Code either: `markdownEditor.ts` gives it functions to read the document and to send a message. Milestone 1 adds changes from outside here.
 - `editQueue.ts` knows neither VS Code nor Prettier and can be tested alone. Milestone 1 replaces what a change does (blocks instead of the whole text), not the order.
 - `pageHtml.ts` is the only place that knows the policy.
 
@@ -149,7 +154,7 @@ The scroll listener goes completely: the page never used its messages, it was ne
 | Installing the `.vsix` into the test copy does not work | Not tried yet. Fallback: start VS Code with the unpacked package |
 | The window half depends on VS Code's own page structure | VS Code is pinned to 1.151.1. Buttons are found by their names, not by position |
 | The window half and the probe slow each other down | Each has its own time limit; they run one after the other, because results varied side by side |
-| The harness treats blocked styles as an error | One exception, for exactly the address of the Google font |
+| The harness treats blocked styles as an error | Intended: without them the page is broken. No exception is needed |
 | A stricter policy breaks something not seen in the trial | The page showed toolbar, icons and text with this policy in the test copy; the window half repeats this |
 
 ## 5. Verification Strategy — Rules & Examples
@@ -180,6 +185,7 @@ Every edit made in the formatted view reaches the document. The rule keeps `@def
 | `xyz` typed, then Ctrl+S at once (window half) | the view still shows every letter; after a second save the file holds them all | not measured |
 | the page posts two texts directly after each other (exists) | the document holds the last text | fails |
 | the view has sent edit 2 and receives the text of edit 1 | the view keeps its text | fails |
+| the view has sent edit 2 and receives the text of edit 1, then `z` is typed | the `z` reaches the document with this keystroke | not checked |
 | the page is loaded again and its first text comes with number 5; `x` is typed, then a text with number 5 arrives | the view keeps the `x` | fails |
 | edits accepted; accepted, accepted; accepted, refused; then a save | the host sends the text of edit 1; 2; 1 with this number | no number |
 | the page is loaded again while its edit 1 is on the way, and another document is saved meanwhile | the view gets only the text of edit 1, with number 1 | no number |
@@ -236,7 +242,7 @@ Opening a document sends no request to the network.
 
 | Document | Expected |
 | --- | --- |
-| plain text | no request leaves the page, also not for a font |
+| plain text | no request leaves the page |
 | with an image from the web | no request leaves the page; the document does not change |
 | with an image from `main.vscode-cdn.net` | the same |
 
@@ -278,6 +284,7 @@ The package contains exactly the files the extension needs.
 ### Other checks
 
 - Unit tests of `EditQueue`: order, only the newest text waits, refusal, exception, one message.
+- Unit tests of `PageSync`: the first text, a save before it, the numbers after a written and a refused edit, a page loaded again, a closed view.
 - `npm run lint` and the type check of the tests are green.
 - The round trip results of all samples stay exactly as recorded.
 - After closing a view, a save sends nothing to it any more.
