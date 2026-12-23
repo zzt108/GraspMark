@@ -117,3 +117,15 @@ Planned for Milestone 1, which has a check for it ("typing afterwards keeps both
 Seen in the spec review of Milestone 0b, in the test copy of VS Code driven by Playwright: in an empty document, `b`, save, `c` gave `cb` instead of `bc` in 1 of 2 trials. Cause not known.
 
 First step: repeat it often enough to see when it happens. Planned for Milestone 1.
+
+### Underlined text loses its underline when it is saved (2026-12-23)
+
+Found while preparing Milestone 0c, seen in Chromium with the old editor. Ctrl+U and the toolbar button show the text underlined in the formatted view, but nothing is written into the file, because Markdown has no sign for it. After the file is opened again the underline is gone.
+
+Fix idea: remove the button and the shortcut, or write `<u>` once Milestone 1 keeps HTML.
+
+### The package lacks the licence notices of the bundled libraries (2026-12-23)
+
+Found in the spec review of Milestone 0c. CKEditor brings many small libraries under licences such as MIT, whose text has to go with every copy that is given to others. The bundled file keeps only the notices that stand in the code.
+
+Must be done before the `.vsix` is given to anyone. Fix idea: the editor build writes a file with the notices from the list of bundled packages. Settle it together with the licence question of Milestone 2.
