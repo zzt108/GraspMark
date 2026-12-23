@@ -1,6 +1,6 @@
 # Spec: Clean base (Milestone 0b)
 
-Status: approved by the user on 2026-12-22, with the changes from `spec-review.md` (F1 to F10). Changed on 2026-12-23 by the accepted findings F1 to F6 of the QA review.
+Status: approved by the user on 2026-12-22, with the changes from `spec-review.md` (F1 to F10). Changed on 2026-12-23 by the accepted findings of the QA review, the test review and the DRY and SOLID analysis. Finished on 2026-12-23.
 
 ## 1. Context & Goal
 
