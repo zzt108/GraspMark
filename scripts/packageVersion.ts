@@ -25,7 +25,7 @@ export function packageVersion(baseVersion: string, markerNames: string[]): stri
 	const wrong = markerNames.filter((name) => !/^pr-[1-9]\d*$/.test(name));
 	if (wrong.length > 0) {
 		const names = wrong.map((name) => `"${name}"`).join(', ');
-		throw new Error(`Only empty files named pr-<number> belong in .version, but it has ${names}.`);
+		throw new Error(`Only files named pr-<number> belong in .version, but it has ${names}.`);
 	}
 	if (markerNames.length === 0) return baseVersion;
 	const numbers = markerNames.map((name) => Number(name.slice('pr-'.length)));

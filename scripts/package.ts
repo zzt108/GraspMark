@@ -29,6 +29,11 @@ function buildPackage(vsceArguments: string[]): number {
 		{ cwd: ROOT, stdio: 'inherit' },
 	);
 	if (result.error) throw result.error;
+	if (result.status !== 0) {
+		// On Windows a stopped `vsce` looks like a failed one: exit code 1 and no message of its own.
+		const reason = result.signal ?? `exit code ${result.status}`;
+		console.error(`No package was built. vsce ended with ${reason}.`);
+	}
 	// No exit code means that it was stopped, which must not count as success.
 	return result.status ?? 1;
 }

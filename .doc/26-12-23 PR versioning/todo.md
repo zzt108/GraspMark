@@ -29,4 +29,15 @@ After each change of a feature file: `npm --prefix test run rules:overview`, els
 - [x] **T6. All tests.** `npm run test:all`, about 90 seconds. Say so before starting it.
   - **Verification:** everything passes, including `Package.CarriesVersion` and `Package.OnlyNeededFiles`; the number of known failures has not changed.
 
+## Follow-ups of the QA review
+
+- [x] **T7. Message of a stopped `vsce`.** `scripts/package.ts` prints a message whenever `vsce` does not succeed (on Windows a stopped `vsce` cannot be told from a failed one); the message about wrong entries no longer says "empty".
+  - **Verification:** a stand-in for `vsce` that stops itself gives the message and exit code 1.
+
+- [x] **T8. Three more wrong entries.** `Package.VersionFromPr`: `PR-7`, `xpr-7`, and two wrong entries that are both named.
+  - **Verification:** each example turns red when the check it covers is loosened for a trial.
+
+- [x] **T9. All tests again.** `npm run test:all`, about 90 seconds, because `scripts/` changed.
+  - **Verification:** everything passes, the number of known failures is still 32.
+
 Manual check: none, see spec section 5.

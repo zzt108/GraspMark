@@ -40,16 +40,19 @@ Feature: Package
       Given "package.json" says version "<base version>"
       And ".version" is "<entries>"
       When the package version is worked out
-      Then there is no version, and the error names "<named>"
+      Then there is no version, and the error names each of "<named>"
 
       Examples:
-        | base version | entries   | named      |
-        | 0.1.0        | pr-7, pr7 | pr7        |
-        | 0.1.0        | pr-07     | pr-07      |
-        | 0.1.0        | pr-0      | pr-0       |
-        | 0.1.0        | pr-9/     | pr-9/      |
-        | 0.1.0-beta   | pr-7      | 0.1.0-beta |
-        | 0.1.0        | a file    | .version   |
+        | base version | entries    | named      |
+        | 0.1.0        | pr-7, pr7  | pr7        |
+        | 0.1.0        | pr7, pr-07 | pr7, pr-07 |
+        | 0.1.0        | PR-7       | PR-7       |
+        | 0.1.0        | xpr-7      | xpr-7      |
+        | 0.1.0        | pr-07      | pr-07      |
+        | 0.1.0        | pr-0       | pr-0       |
+        | 0.1.0        | pr-9/      | pr-9/      |
+        | 0.1.0-beta   | pr-7       | 0.1.0-beta |
+        | 0.1.0        | a file     | .version   |
 
   @slow
   Rule: Package.CarriesVersion

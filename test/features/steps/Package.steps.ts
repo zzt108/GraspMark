@@ -88,10 +88,12 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			expect(error).toBeUndefined();
 			expect(version).toBe(expected);
 		});
-		Then('there is no version, and the error names {string}', (_ctx, named: string) => {
+		Then('there is no version, and the error names each of {string}', (_ctx, named: string) => {
 			expect(version).toBeUndefined();
-			// Quoted, so that "pr7" is not found inside another name.
-			expect(error).toMatch(new RegExp(`['"\\\\/]${named.replaceAll('.', '\\.')}['"]`));
+			for (const name of named.split(', ')) {
+				// Quoted, so that "pr7" is not found inside another name.
+				expect(error).toMatch(new RegExp(`['"\\\\/]${name.replaceAll('.', '\\.')}['"]`));
+			}
 		});
 	});
 

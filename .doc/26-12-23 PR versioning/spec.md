@@ -1,6 +1,6 @@
 # Spec: PR versioning
 
-Status: approved by the user on 2026-12-23, with the changes from `spec-review.md` (F1 to F8).
+Status: approved by the user on 2026-12-23, with the changes from `spec-review.md` (F1 to F8). Three examples added on 2026-12-23 by the QA review. Finished on 2026-12-23.
 
 ## 1. Context & Goal
 
@@ -99,6 +99,9 @@ The last number of the package version is the highest pull request number in `.v
 | Entries in `.version/` | The error names |
 | --- | --- |
 | `pr-7`, `pr7` | `pr7` |
+| `pr7`, `pr-07` | `pr7` and `pr-07` |
+| `PR-7` | `PR-7` |
+| `xpr-7` | `xpr-7` |
 | `pr-07` | `pr-07` |
 | `pr-0` | `pr-0` |
 | `pr-9` (a folder) | `pr-9/` |
