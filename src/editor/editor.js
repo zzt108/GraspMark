@@ -87,6 +87,9 @@ MarkdownEditor.builtinPlugins = [
 MarkdownEditor.defaultConfig = {
 	// The open source licence, GPL 2 or later.
 	licenseKey: 'GPL',
+	// The licence wants CKEditor's logo to be visible. On the border, its default place, there is no room
+	// for it below our full-height editor, and CKEditor hides it. The offset leaves the scroll bar free.
+	ui: { poweredBy: { position: 'inside', side: 'right', horizontalOffset: 24 } },
 	toolbar: {
 		items: [
 			'heading',

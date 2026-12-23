@@ -50,7 +50,7 @@ Unchanged: the existing samples and `test/samples/roundtrip-baseline.json`, whic
 
 One file for each job, so that Milestone 1 can replace one without the others. The files are JavaScript, like the page's init script: the root project's TypeScript 4 is not checked against the type declarations of version 49.
 
-- `editor.js` imports from `ckeditor5` and our own files only, lists the plugins of today plus `TodoList`, `ListProperties`, `KeepLineBreaks` and `Shortcuts`, and sets `window.MarkdownEditor`. The page still calls `MarkdownEditor.create(element)`. The toolbar gets a button for task lists. The invalid toolbar entry `imageStyle:full` goes.
+- `editor.js` imports from `ckeditor5` and our own files only, lists the plugins of today plus `TodoList`, `ListProperties`, `KeepLineBreaks` and `Shortcuts`, and sets `window.MarkdownEditor`. The page still calls `MarkdownEditor.create(element)`. The toolbar gets a button for task lists. The invalid toolbar entry `imageStyle:full` goes. The CKEditor logo is placed inside the editor, because at its default place there is no room and CKEditor hides it.
 - `shortcuts.js` keeps today's keys. The quote shortcut calls `blockQuote`. The debug lines in the console go.
 
 ### Line breaks (`lineBreaks.js`)

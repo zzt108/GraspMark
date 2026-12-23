@@ -253,6 +253,7 @@ Editor body in Source mode:
 	--ck-color-button-default-active-shadow: var(--shadow-3);
 	--ck-color-button-default-disabled-background: transparent;
 
+	--ck-color-button-on-color: var(--foreground-1);
 	--ck-color-button-on-background: var(--background-4);
 	--ck-color-button-on-hover-background: var(--background-3);
 	--ck-color-button-on-active-background: var(--background-3);
@@ -292,7 +293,8 @@ Editor body in Source mode:
 	--ck-color-input-text: var(--ck-color-base-text);
 	--ck-color-input-disabled-background: var(--background-1);
 	--ck-color-input-disabled-border: var(--background-2);
-	--ck-color-input-disabled-text: var(--background-3);
+	/* Also the label of an empty field. */
+	--ck-color-input-disabled-text: var(--vscode-disabledForeground);
 
 	/* -- List ---------------------------------------------------------------------------------- */
 

@@ -34,5 +34,5 @@ Limits for every task:
   - **Verification:** all succeed; the `.vsix` has the version of the PR and holds exactly the listed files.
 - [x] **11. Whole check.** `npm run test:all`, `npm run lint`, `npm --prefix test run typecheck`.
   - **Verification:** all green; the number of known failures is noted here: 26 (2026-12-23, 555 tests passed).
-- [ ] **12. Look of the view (manual, with the user).** Write `manual-check.md`, prepare the generated document and the installed package, guide the user through a dark and a light theme. Fill in the **Manual check** slot in `CLAUDE.md`.
+- [x] **12. Look of the view (manual; done by Claude with screenshots at the user's request).** Write `manual-check.md`, prepare the generated document and the installed package, guide the user through a dark and a light theme. Fill in the **Manual check** slot in `CLAUDE.md`.
   - **Verification:** the user confirms that toolbar, menus, checkboxes, code labels and the logo are readable, nothing overlaps, and a long document scrolls; the outcome is in `manual-check.md`.
