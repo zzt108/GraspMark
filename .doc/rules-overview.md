@@ -2,19 +2,20 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 25 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 4
+✅ 29 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 1
 
 ## File
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
 | File.OpenCloseUnchanged | Opening a document in the formatted view and closing it without editing leaves the file byte for byte the same. | ✅ | 3 | 5 |  | File.feature |
-| File.EditReachesFile | Every edit made in the formatted view reaches the document. | ✅ 🐞 | 11 | 15 |  | File.feature |
+| File.EditReachesFile | Every edit made in the formatted view reaches the document. | ✅ | 12 | 16 |  | File.feature |
+| File.OnlyEditChanged | An edit in the formatted view changes only the text the user edited. | ✅ | 6 | 7 |  | File.feature |
+| File.UndoRestores | Undo takes back the user's last step and restores the exact text. | ✅ | 5 | 5 |  | File.feature |
 | File.RefusedEditReported | If an edit cannot be written into the document, the user sees an error message and the text stays in the view. | ✅ | 2 | 5 |  | File.feature |
 | File.NewerTextKept | A formatted view that is opened again never replaces newer text with an older one. | ✅ | 1 | 1 |  | File.feature |
 | File.NothingWrittenBeforeLoading | The formatted view does not change the document before the document's text has arrived. | ✅ | 1 | 1 |  | File.feature |
 | File.LineBreakKept | A line break that the user typed and a line wrap in the file stay what they are. | ✅ | 3 | 5 |  | File.feature |
-| File.FrontMatterClosed | A front matter block stays closed when the formatted view writes the document. | ✅ | 1 | 1 |  | File.feature |
 | File.LineEndingsKept | An edit in the formatted view keeps the line endings of the document. | ✅ | 1 | 2 |  | File.feature |
 
 ## Meta
@@ -33,21 +34,20 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Package.OnlyNeededFiles | The package contains exactly the files the extension needs. | ✅ | 1 | 1 |  | Package.feature |
 | Package.VersionFromPr | The last number of the package version is the highest pull request number in `.version/`. | ✅ | 2 | 14 |  | Package.feature |
 | Package.CarriesVersion | The built package carries that version, and building it does not change `package.json`. | ✅ | 1 | 1 |  | Package.feature |
-| Package.EditorUpToDate | The editor file is built from its source whenever it is missing or out of date. | ✅ | 2 | 7 |  | Package.feature |
+| Package.EditorUpToDate | The editor file is built from its source whenever it is missing or out of date. | ✅ | 2 | 8 |  | Package.feature |
 
 ## Privacy
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| Privacy.NoDocumentTextInLogs | Neither the text nor the path of a document appears in a log. | ✅ | 1 | 4 |  | Privacy.feature |
+| Privacy.NoDocumentTextInLogs | Neither the text nor the path of a document appears in a log. | ✅ | 2 | 9 |  | Privacy.feature |
 | Privacy.NoNetworkRequests | Opening a document sends no request to the network. | ✅ | 1 | 3 |  | Privacy.feature |
 
 ## RoundTrip
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| RoundTrip.MeaningKept | Everything the user did not touch keeps its content and meaning when the formatted view writes a document back. Checked by exact bytes. | ✅ 🐞 | 1 | 33 |  | RoundTrip.feature |
-| RoundTrip.StyleKept | Everything the user did not touch keeps its way of writing when the formatted view writes a document back. | ✅ 🐞 | 1 | 6 |  | RoundTrip.feature |
+| RoundTrip.BytesKept | A document that went through the formatted view has the same bytes, apart from the user's edit. | ✅ | 2 | 42 |  | RoundTrip.feature |
 
 ## View
 
@@ -56,6 +56,10 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | View.Opens | A Markdown file can be opened in the formatted view in a real VS Code. | ✅ | 2 | 2 |  | View.feature |
 | View.SwitchCommands | The switch opens the other view of the same document. | ✅ | 1 | 4 |  | View.feature |
 | View.PlainTextByDefault | A Markdown file opens in the plain-text editor unless the user chooses the formatted view. | ✅ | 1 | 1 |  | View.feature |
-| View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view. | ✅ 🐞 | 2 | 3 |  | View.feature |
-| View.ShortcutsWork | Each keyboard shortcut of the formatted view does what it is for. | ✅ | 3 | 18 |  | View.feature |
-| View.LogoVisible | CKEditor's logo, which its free licence key asks for, is visible while the user writes and does not cover the end of the document. | ✅ | 2 | 4 |  | View.feature |
+| View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view. | ✅ 🐞 | 3 | 4 |  | View.feature |
+| View.MarksAtCursor | The signs of a formatting are visible only where the cursor is. | ✅ | 6 | 25 |  | View.feature |
+| View.TableDrawn | A table shows as a table, as source while it is edited, and as a table again afterwards. | ✅ | 13 | 17 |  | View.feature |
+| View.EnterWorks | Enter and Shift+Enter write what fits the place of the cursor. | ✅ | 4 | 49 |  | View.feature |
+| View.ToolbarWorks | Every button of the toolbar writes its Markdown, and the formatting buttons take it away again. | ✅ | 11 | 63 |  | View.feature |
+| View.ShortcutsWork | Each keyboard shortcut of the formatted view does what it is for. | ✅ | 5 | 25 |  | View.feature |
+| View.ThemeColours | The formatted view takes its colours from VS Code's theme. | ✅ | 1 | 3 |  | View.feature |

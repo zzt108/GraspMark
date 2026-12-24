@@ -78,14 +78,15 @@ Feature: Package
         | change                                  | built |
         | no editor file                          | yes   |
         | a source file changed                   | yes   |
+        | src/textChange.ts changed               | yes   |
         | package-lock.json changed               | yes   |
         | node_modules/.package-lock.json changed | yes   |
         | the last build was interrupted          | yes   |
         | nothing changed                         | no    |
 
-    Scenario: A CKEditor that does not fit "package.json" stops the build
+    Scenario: An editor package that does not fit "package.json" stops the build
       Given an editor that was built
-      And since then: "another CKEditor is installed"
+      And since then: "another version of an editor package is installed"
       When the editor is built if needed
       Then it was built: "no"
       And the build failed with an error that names "npm ci"

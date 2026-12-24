@@ -17,7 +17,7 @@ export function pageHtml({
 	initScriptUri,
 	nonce,
 }: PageSources): string {
-	// Nothing from the network. CKEditor sets inline styles while it runs, so they are allowed.
+	// Nothing from the network. The editor sets inline styles while it runs, so they are allowed.
 	const policy = [
 		"default-src 'none'",
 		`script-src 'nonce-${nonce}'`,
@@ -42,16 +42,6 @@ export function pageHtml({
 				<div id="editor"></div>
 
 				<script nonce="${nonce}" src="${editorScriptUri}"></script>
-				<script nonce="${nonce}">
-					MarkdownEditor.create(document.querySelector('#editor'))
-						.then((editor) => {
-							window.editor = editor;
-						})
-						.catch(() => {
-							// Without the error object: it can hold document text.
-							console.error('Graspmark: the editor failed to start');
-						});
-				</script>
 				<script nonce="${nonce}" src="${initScriptUri}"></script>
 			</body>
 		</html> `;

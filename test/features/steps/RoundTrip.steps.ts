@@ -1,66 +1,76 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
-import { expect, type TestContext } from 'vitest';
-import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
+import { expect, vi } from 'vitest';
+import { closeBrowser, openEditorPage } from '../../browser/editorPage';
 import { registerAllScenarios } from '../../support/allScenarios';
-import { expectOrKnownFailure } from '../../support/knownFailures';
+import { builtPageHtml } from '../../support/builtPage';
 import { readObservations } from '../../support/observed';
-import { exactText, pageTextOf, PLACEHOLDER, sampleBytes } from '../../support/samples';
+import { ROOT } from '../../support/paths';
+import { exactText, type LineEndings, pageTextOf, roundTripCases, sampleBytes } from '../../support/samples';
 
 const feature = await loadFeature('features/RoundTrip.feature');
 
-/** The rule that the running step belongs to; both rules use the same steps. */
-function ruleIdOf(ctx: TestContext): string {
-	for (let suite = ctx.task.suite; suite; suite = suite.suite) {
-		const rule = feature.rules.find(({ name }) => suite!.name === `Rule: ${name}`);
-		if (rule) return rule.name;
-	}
-	throw new Error('The step is not inside a rule.');
-}
+// One step opens a page for every document, which takes a few seconds under load.
+vi.setConfig({ testTimeout: 30_000 });
 
-let sample: string;
-let page: EditorPage | undefined;
-let writtenBack: string | undefined;
+const TYPED = 'x';
 
-describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
-	AfterEachScenario(async () => {
-		await page?.close();
-		page = undefined;
-		// A failed step must not leave the result of its sample to the next one.
-		writtenBack = undefined;
-	});
+let sample: { name: string; lineEndings: LineEndings };
+let saved: string;
+let documents: number;
+let changedDocuments: string[];
+
+/** As the host would send it: no byte order mark, line ends as `\n`. */
+const asPageText = (text: string) => text.replace(/^\uFEFF/, '').replace(/\r\n|\r/g, '\n');
+
+describeFeature(feature, ({ Rule, defineSteps, AfterAllScenarios }) => {
 	AfterAllScenarios(closeBrowser);
 
-	defineSteps(({ Given, When, Then }) => {
-		Given('the sample {string}', (_ctx, name: string) => {
-			sample = name;
+	defineSteps(({ Given, When, Then, And }) => {
+		Given('the sample {string} with {string} line endings', (_ctx, name: string, lineEndings: LineEndings) => {
+			sample = { name, lineEndings };
 		});
-		When('the formatted view writes it back', async () => {
-			const { pageHtml, roundTrips, textsWhenOpened } = readObservations();
-			const observed = roundTrips[sample]!;
-			expect(observed, `observation of ${sample}`).toBeDefined();
-			expect(textsWhenOpened[sample], `${sample}: texts the host sends to the page`).toEqual([
-				pageTextOf(sample),
+		When('a letter is typed at its end in the formatted view and saved', () => {
+			const { roundTrips, textsWhenOpened } = readObservations();
+			const { key } = roundTripCases().find(
+				({ name, lineEndings }) => name === sample.name && lineEndings === sample.lineEndings,
+			)!;
+			const observed = roundTrips[key]!;
+			expect(observed, `observation of ${key}`).toBeDefined();
+			expect(textsWhenOpened[sample.name], `${key}: texts the host sends to the page`).toEqual([
+				pageTextOf(sample.name),
 			]);
-
-			page = await openEditorPage(pageHtml);
-			await page.receive(pageTextOf(sample));
-			// VS Code was given the text collected before, so its result counts only for the same text.
-			expect(await page.editorText(), `${sample}: the editor's text`).toBe(observed.postedText);
-			await page.type('x');
-			const posted = (await page.postedMessages()).at(-1);
-			expect(posted, `${sample}: the page posts what the editor holds`).toEqual({
-				type: 'webviewChanged',
-				text: await page.editorText(),
-				edit: 1,
-			});
-
-			expect(observed.documentChanged, `${sample}: the document changed`).toBe(true);
-			const saved = exactText(Buffer.from(observed.bytesAfterSaving, 'base64'));
-			expect(saved, sample).not.toContain(PLACEHOLDER);
-			writtenBack = saved;
+			expect(observed.postedText, `${key}: what the page posted`).toBe(pageTextOf(sample.name) + TYPED);
+			expect(observed.documentChanged, `${key}: the document changed`).toBe(true);
+			saved = exactText(Buffer.from(observed.bytesAfterSaving, 'base64'));
 		});
-		Then('the file has the same bytes as the sample', (ctx: TestContext) => {
-			expectOrKnownFailure(ruleIdOf(ctx), sample, writtenBack!, exactText(sampleBytes(sample, 'LF')));
+		Then("the file holds the sample's bytes and that letter", () => {
+			expect(saved, sample.name).toBe(exactText(sampleBytes(sample.name, sample.lineEndings)) + TYPED);
+		});
+
+		When('every Markdown file under {string} goes into the formatted view', async (_ctx, folder: string) => {
+			const files = readdirSync(join(ROOT, folder), { recursive: true, withFileTypes: true })
+				.filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
+				.map((entry) => join(entry.parentPath, entry.name));
+			documents = files.length;
+			changedDocuments = [];
+			for (const file of files) {
+				const text = asPageText(readFileSync(file, 'utf8'));
+				const page = await openEditorPage(builtPageHtml());
+				await page.receive(text);
+				// The very end of the document, behind its last line end.
+				await page.press('Control+End');
+				await page.type(TYPED);
+				if ((await page.editorText()) !== text + TYPED) changedDocuments.push(relative(ROOT, file));
+				await page.close();
+			}
+		});
+		Then('at least {number} documents went through it', (_ctx, count: number) => {
+			expect(documents).toBeGreaterThanOrEqual(count);
+		});
+		And('every one came out with only a letter typed at its end', () => {
+			expect(changedDocuments).toEqual([]);
 		});
 	});
 

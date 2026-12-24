@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { _electron, type ElectronApplication, type FrameLocator, type Page } from 'playwright';
+import { _electron, type ElectronApplication, type FrameLocator, type Locator, type Page } from 'playwright';
 import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
 import type { SwitchWith, View, WindowObservations } from './observations.ts';
 
@@ -49,7 +49,7 @@ async function currentView(page: Page): Promise<View> {
 	// A view that was left behind may still have its frame, hidden.
 	if (await page.locator('iframe.webview:visible').count()) {
 		try {
-			return (await formatted(page).locator('.ck-content').isVisible()) ? 'formatted view' : 'neither';
+			return (await formatted(page).locator('.cm-content').isVisible()) ? 'formatted view' : 'neither';
 		} catch (error) {
 			// The view can close between the two questions; only a closed window is a failure.
 			if (page.isClosed()) throw error;
@@ -94,7 +94,7 @@ async function switchView(page: Page, from: View, using: SwitchWith, to: View) {
 	// The key goes to the view that has the focus.
 	const editor =
 		from === 'formatted view'
-			? formatted(page).locator('.ck-content')
+			? formatted(page).locator('.cm-content')
 			: page.locator('.editor-instance .monaco-editor .view-lines').first();
 	await editor.click();
 	if (using === 'button') {
@@ -115,16 +115,77 @@ function openFromExplorer(page: Page, name: string): Promise<void> {
 /** Waits until the active tab has no unsaved changes. */
 const saved = (page: Page) => page.locator('.tabs-container .tab.active:not(.dirty)').waitFor();
 
-/** Opens a new file in the formatted view and types `FAST_KEYS` at its end without a pause. */
-async function openAndType(page: Page, name: string) {
+/** The end of the last line with text; the final newline is a line of its own in the editor. */
+async function goToEndOfText(page: Page, content: Locator) {
+	await content.getByText(OPENED_TEXT).click();
+	await page.keyboard.press('End');
+}
+
+/** Opens a new file in the formatted view, with the cursor at the end of its text. */
+async function openAtEndOfText(page: Page, name: string): Promise<Locator> {
 	await openFromExplorer(page, name);
 	await viewAfterWaiting(page, 'plain text');
 	await page.getByRole('button', { name: /^Open formatted view/ }).click();
-	const content = formatted(page).locator('.ck-content');
-	await content.getByText(OPENED_TEXT).click();
-	await page.keyboard.press('Control+End');
+	const content = formatted(page).locator('.cm-content');
+	await goToEndOfText(page, content);
+	return content;
+}
+
+/** Opens a new file in the formatted view and types `FAST_KEYS` at its end without a pause. */
+async function openAndType(page: Page, name: string) {
+	const content = await openAtEndOfText(page, name);
 	await page.keyboard.type(FAST_KEYS);
 	return content;
+}
+
+/** The text of the view, line by line, exactly as the editor shows it. */
+const viewText = async (content: Locator) =>
+	(await content.locator('.cm-line').allTextContents()).join('\n');
+
+/** The error messages of Graspmark that the window shows. */
+const errorMessages = (page: Page) =>
+	page.locator('.notifications-toasts .notification-list-item', { hasText: 'Graspmark' }).allInnerTexts();
+
+/** Waits until the last edit had time to reach the document, then saves. */
+async function save(page: Page) {
+	await page.waitForTimeout(1000);
+	await page.keyboard.press('Control+S');
+	await saved(page);
+}
+
+async function undoAndRedo(page: Page, work: string, seen: WindowObservations): Promise<void> {
+	const read = (name: string) => readFileSync(join(work, name)).toString('base64');
+
+	await openAndType(page, 'undo-at-once.md');
+	await page.keyboard.press('Control+Z');
+	await save(page);
+	seen.undoneAtOnce = {
+		openedText: OPENED_TEXT,
+		typedKeys: FAST_KEYS,
+		bytesAfterSaving: read('undo-at-once.md'),
+		errorMessages: await errorMessages(page),
+	};
+
+	const content = await openAtEndOfText(page, 'undo-after-pause.md');
+	const [firstKeys, laterKeys] = [FAST_KEYS.slice(0, 1), FAST_KEYS.slice(1)];
+	await page.keyboard.type(firstKeys);
+	// Longer than the time within which the editor joins typing into one step.
+	await page.waitForTimeout(1500);
+	await page.keyboard.type(laterKeys);
+	const afterStep = async (key: string) => {
+		await page.keyboard.press(key);
+		await save(page);
+		return {
+			openedText: OPENED_TEXT,
+			firstKeys,
+			laterKeys,
+			shownText: await viewText(content),
+			bytesAfterSaving: read('undo-after-pause.md'),
+			errorMessages: await errorMessages(page),
+		};
+	};
+	seen.undoneAfterPause = await afterStep('Control+Z');
+	seen.redone = await afterStep('Control+Y');
 }
 
 async function typeFast(page: Page, work: string, seen: WindowObservations): Promise<void> {
@@ -144,6 +205,20 @@ async function typeFast(page: Page, work: string, seen: WindowObservations): Pro
 	await page.keyboard.press('Control+S');
 	await saved(page);
 	seen.savedAtOnce = { ...typed, shownText, bytesAfterSecondSave: read('at-once.md') };
+}
+
+/** VS Code has its own Ctrl+B, which would hide the side bar. */
+async function pressBold(page: Page, work: string, seen: WindowObservations): Promise<void> {
+	await openAtEndOfText(page, 'bold.md');
+	await page.keyboard.press('Shift+Home');
+	await page.keyboard.press('Control+B');
+	await save(page);
+	seen.bold = {
+		openedText: OPENED_TEXT,
+		key: 'Ctrl+B',
+		bytesAfterSaving: readFileSync(join(work, 'bold.md')).toString('base64'),
+		sideBarVisible: await page.locator('.part.sidebar').isVisible(),
+	};
 }
 
 async function use(page: Page, work: string, seen: WindowObservations): Promise<void> {
@@ -169,15 +244,14 @@ async function use(page: Page, work: string, seen: WindowObservations): Promise<
 		await viewAfterWaiting(page, 'plain text');
 		await page.getByRole('button', { name: /^Open formatted view/ }).click();
 	}
-	const content = formatted(page).locator('.ck-content');
+	const content = formatted(page).locator('.cm-content');
 	await content.getByText(OPENED_TEXT).waitFor();
 	const shownText = await content.innerText();
-	const toolbarDisplay = await formatted(page)
-		.locator('.ck-toolbar')
-		.first()
-		.evaluate((toolbar) => getComputedStyle(toolbar).display);
-	await content.click();
-	await page.keyboard.press('Control+End');
+	const toolbar = formatted(page).locator('.graspmark-toolbar');
+	const toolbarDisplay = (await toolbar.count())
+		? await toolbar.evaluate((element) => getComputedStyle(element).display)
+		: 'no toolbar';
+	await goToEndOfText(page, content);
 	const typedKeys = 'x';
 	await page.keyboard.type(typedKeys);
 	await page.locator('.tabs-container .tab.active.dirty').waitFor();
@@ -194,6 +268,8 @@ async function use(page: Page, work: string, seen: WindowObservations): Promise<
 	// Only in a file that was opened from the plain-text editor, as above.
 	if (firstView === 'plain text') {
 		await typeFast(page, work, seen);
+		await undoAndRedo(page, work, seen);
+		await pressBold(page, work, seen);
 	}
 }
 
@@ -214,7 +290,7 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 		mkdirSync(join(userData, 'User'), { recursive: true });
 		writeFileSync(join(userData, 'User', 'settings.json'), JSON.stringify(SETTINGS));
 		writeFileSync(join(work, EXPLORER_FILE), 'first\n');
-		for (const name of ['alpha.md', 'fast.md', 'at-once.md']) {
+		for (const name of ['alpha.md', 'fast.md', 'at-once.md', 'undo-at-once.md', 'undo-after-pause.md', 'bold.md']) {
 			writeFileSync(join(work, name), `${OPENED_TEXT}\n`);
 		}
 		install(executable, folders);

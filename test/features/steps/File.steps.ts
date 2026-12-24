@@ -1,5 +1,5 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
 import {
 	type EditedThroughHost,
@@ -11,9 +11,11 @@ import {
 } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
+import { MIXED_DOCUMENT } from '../../support/mixedDocument';
+import { ACTIONS, damageOf, placesOfLines, type Damage } from '../../support/sweep';
 import { expectOrKnownFailure } from '../../support/knownFailures';
 import { readObservations, readWindowObservations } from '../../support/observed';
-import { type LineEndings, paragraphs, sampleBytes } from '../../support/samples';
+import { type LineEndings, pageTextOf, paragraphs, sampleBytes } from '../../support/samples';
 
 const feature = await loadFeature('features/File.feature');
 
@@ -35,6 +37,8 @@ let edited: EditedThroughHost;
 let together: PostedTogether;
 let page: EditorPage | undefined;
 let shownText: string;
+/** What the texts of the current page end with. */
+let finalNewline: string;
 let example: string;
 let postedBefore: number;
 let openedText: string;
@@ -42,11 +46,14 @@ let shownInWindow: string | undefined;
 let savedBytes: string;
 let answers: string;
 let answered: AnsweredEdits;
+let shownErrors: string[];
+let list: { items: string[]; sign: string; lineEndings: LineEndings };
+let sampleText: string;
 
 const inLineEndings = (text: string, lineEndings: LineEndings) =>
 	lineEndings === 'LF' ? text : text.replaceAll('\n', '\r\n');
 
-/** The texts of `File.LineBreakKept` and `File.FrontMatterClosed` write a line end as `\n`, a space as `·` and a tab as `→`. */
+/** The texts of `File.LineBreakKept` write a line end as `\n`, a space as `·` and a tab as `→`. */
 const shownLines = (text: string) =>
 	text.replaceAll('\\n', '\n').replaceAll('·', ' ').replaceAll('→', '\t');
 
@@ -71,6 +78,9 @@ async function firstPostedText(): Promise<string> {
 	} while (Date.now() < end);
 	return NO_MESSAGE;
 }
+
+// A sweep goes over every place of a document, which takes a while.
+vi.setConfig({ testTimeout: 90_000 });
 
 describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
 	AfterEachScenario(async () => {
@@ -108,11 +118,12 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 				if (!['with', 'without'].includes(withOrWithout)) {
 					throw new Error(`Neither with nor without: ${withOrWithout}`);
 				}
-				shownText = withOrWithout === 'with' ? `${text}\n` : text;
+				finalNewline = withOrWithout === 'with' ? '\n' : '';
+				shownText = text + finalNewline;
 				example = `${text} ${withOrWithout} final newline`;
 				page = await openEditorPage(builtPageHtml());
 				await page.receive(shownText);
-				expect(await page.editorText()).toBe(text);
+				expect(await page.editorText()).toBe(shownText);
 			},
 		);
 		And(
@@ -130,7 +141,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 				await page!.placeCursor(before.length);
 				await page!.type(keys);
 				const typed = shownText.replace(before, before + keys);
-				expect(`${await page!.editorText()}\n`).toBe(typed);
+				expect(await page!.editorText()).toBe(typed);
 				await page!.receive(typed);
 			},
 		);
@@ -138,6 +149,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			'the formatted view was loaded again and received {string} of edit {any}',
 			async (_ctx, text: string, number: string) => {
 				example = `${text} loaded again`;
+				finalNewline = '\n';
 				page = await openEditorPage(builtPageHtml());
 				await page.receive(`${text}\n`, Number(number));
 			},
@@ -151,30 +163,30 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await page!.receive(`${text}\n`, Number(number));
 		});
 		Then('the view still shows {string}', async (_ctx, text: string) => {
-			expect(await page!.editorText()).toBe(text);
+			expect(await page!.editorText()).toBe(`${text}\n`);
 		});
 
-		Given('the formatted view has received the lines {string}', async (_ctx, text: string) => {
-			page = await openEditorPage(builtPageHtml());
-			await page.receive(`${shownLines(text)}\n`);
-		});
 		Given('the formatted view holds the lines {string}', async (_ctx, text: string) => {
 			page = await openEditorPage(builtPageHtml());
+			finalNewline = '\n';
 			await page.receive(`${shownLines(text)}\n`);
-			expect(await page.editorText()).toBe(shownLines(text));
+			expect(await page.editorText()).toBe(`${shownLines(text)}\n`);
 		});
 		And('its first {number} characters are selected', async (_ctx, count: number) => {
 			await page!.selectText(count);
 		});
 		const press = (key: string) => page!.press(key.replace('Ctrl', 'Control'));
 		When('{string} is pressed at the end of the text', async (_ctx, key: string) => {
-			await page!.press('Control+End');
+			await page!.placeCursorAtEnd();
 			await press(key);
 		});
 		When('{string} is pressed', (_ctx, key: string) => press(key));
 		And('{string} is pressed', (_ctx, key: string) => press(key));
 		Then('the editor holds the lines {string}', async (_ctx, text: string) => {
-			expect(await page!.editorText()).toBe(shownLines(text));
+			expect(await page!.editorText()).toBe(`${shownLines(text)}\n`);
+		});
+		And('the saved text arrives with the added line {string}', async (_ctx, line: string) => {
+			await page!.receive(`${await page!.editorText()}${line}\n`);
 		});
 
 		When('undo is pressed', async () => {
@@ -209,7 +221,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 				await page!.receive(`${text}\n`);
 				postedBefore = (await page!.postedMessages()).length;
 				await page!.type(keys);
-				expect(await firstPostedText()).toBe(wanted);
+				expect(await firstPostedText()).toBe(`${wanted}\n`);
 			},
 		);
 
@@ -224,9 +236,11 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(seen).toMatchObject({ openedText, typedKeys });
 			savedBytes = seen.bytesAfterSaving;
 		});
-		Then('the saved file holds {string}', (_ctx, wanted: string) => {
+		const savedFileHolds = (_ctx: unknown, wanted: string) => {
 			expect(fileText()).toBe(`${wanted}\n`);
-		});
+		};
+		Then('the saved file holds {string}', savedFileHolds);
+		And('the saved file holds {string}', savedFileHolds);
 		When('{string} was typed and saved at once', (_ctx, typedKeys: string) => {
 			const seen = readWindowObservations().savedAtOnce!;
 			expect(seen).toMatchObject({ openedText, typedKeys });
@@ -240,25 +254,73 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(fileText()).toBe(`${wanted}\n`);
 		});
 
+		const bursts = (step: 'undoneAfterPause' | 'redone') => (_ctx: unknown, first: string, later: string) => {
+			const seen = readWindowObservations()[step]!;
+			expect(seen).toMatchObject({ openedText, firstKeys: first, laterKeys: later });
+			[shownInWindow, savedBytes, shownErrors] = [seen.shownText, seen.bytesAfterSaving, seen.errorMessages];
+		};
+		When('{string} was typed at once, undone and saved', (_ctx, typedKeys: string) => {
+			const seen = readWindowObservations().undoneAtOnce!;
+			expect(seen).toMatchObject({ openedText, typedKeys });
+			[savedBytes, shownErrors] = [seen.bytesAfterSaving, seen.errorMessages];
+		});
+		When('{string} and after a pause {string} were typed, undone and saved', bursts('undoneAfterPause'));
+		When('{string} and after a pause {string} were typed, undone, redone and saved', bursts('redone'));
+		And('no error message was shown in the window', () => {
+			expect(shownErrors).toEqual([]);
+		});
+
 		const typeInView = async (_ctx: unknown, keys: string) => {
 			postedBefore = (await page!.postedMessages()).length;
 			await page!.type(keys);
 			// Without this, a keystroke that never reached the editor would look like a lost edit.
 			expect(await page!.editorText()).toContain(keys);
 		};
+		Given('the mixed document', async () => {
+			page = await openEditorPage(builtPageHtml());
+		});
+		let damage: Damage;
+		When('every button and key is used at every line', async () => {
+			const tried = await page!.tryEach(MIXED_DOCUMENT, placesOfLines(MIXED_DOCUMENT), ACTIONS);
+			// An action that changed nothing anywhere was not really done.
+			const idle = ACTIONS.filter(({ name }) => !tried.some(({ action }) => action === name));
+			expect(idle.map(({ name }) => name), "actions that never changed the text").toEqual([]);
+			damage = damageOf(MIXED_DOCUMENT, tried);
+		});
+		Then('no letter or digit is lost', () => {
+			expect(damage.lost).toEqual([]);
+		});
+		And('every other block of the document stays what it was', () => {
+			expect(damage.changedElsewhere).toEqual([]);
+		});
+		And('one undo gives the old text back', () => {
+			expect(damage.notUndone).toEqual([]);
+		});
+		let misplaced: string[];
+		When('two letters are typed at each of its places', async () => {
+			misplaced = [];
+			for (let at = 0; at <= MIXED_DOCUMENT.length; at++) {
+				await page!.receive(MIXED_DOCUMENT);
+				await page!.setCursor(at);
+				await page!.type('qz');
+				const wanted = `${MIXED_DOCUMENT.slice(0, at)}qz${MIXED_DOCUMENT.slice(at)}`;
+				const posted = (await page!.postedMessages()).at(-1)?.text;
+				const got = await page!.editorText();
+				if (got === wanted && posted === wanted) continue;
+				const near = (text: string) => JSON.stringify(text.slice(Math.max(0, at - 8), at + 10));
+				misplaced.push(`${at}: ${near(MIXED_DOCUMENT)} became ${near(got)}`);
+			}
+		});
+		Then('each time the text and the post hold them at that place, in this order', () => {
+			expect(misplaced).toEqual([]);
+		});
 		When('{string} is typed in the formatted view', typeInView);
 		And('{string} is typed in the formatted view', typeInView);
 		Then('the page posts the text {string} with this keystroke', async (_ctx, wanted: string) => {
-			let result = await firstPostedText();
-			if (result === NO_MESSAGE) {
-				// Today the lost edit arrives with the next one; it must not get worse unnoticed.
-				await page!.type('+');
-				result += `, after one more keystroke: ${await firstPostedText()}`;
-			}
-			expectOrKnownFailure('File.EditReachesFile', example, result, wanted);
+			expect(await firstPostedText(), example).toBe(wanted + finalNewline);
 		});
 		When('the page posts the text {string}', (_ctx, posted: string) => {
-			edited = readEdited((text) => text === posted);
+			edited = readEdited((text) => text === `${posted}\n`);
 		});
 		Then('the document has the line {string}', (_ctx, line: string) => {
 			expect(edited.documentText.split('\n')).toContain(line);
@@ -297,7 +359,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 
 		Given('the page posted {string} as edit 1 and was loaded again at once', (_ctx, text: string) => {
-			expect(readObservations().loadedAgain?.postedText).toBe(text);
+			expect(readObservations().loadedAgain?.postedText).toBe(`${text}\n`);
 		});
 		When('another document is saved before the edit is in the document', () => {
 			// The probe checks the order and reports a failure of its own otherwise.
@@ -311,7 +373,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			(_ctx, first: string, second: string) => {
 				together = readObservations().postedTogether!;
 				expect(together.contentBefore).toBe(documentText);
-				expect(together.postedTexts).toEqual([first, second]);
+				expect(together.postedTexts).toEqual([`${first}\n`, `${second}\n`]);
 			},
 		);
 		Then('the document holds the last text {string}', (_ctx, wanted: string) => {
@@ -341,6 +403,57 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		);
 		And('the page received only {string} line endings', (_ctx, lineEndings: LineEndings) => {
 			expect(lineEndingsIn(edited.textsSentToPage.join(''))).toEqual([lineEndings]);
+		});
+
+		const listText = (items: string[]) =>
+			inLineEndings(items.map((item) => `${list.sign} ${item}\n`).join(''), list.lineEndings);
+		const withTyped = (keys: string, behind: string) =>
+			listText(list.items.map((item) => (item === behind ? item + keys : item)));
+		Given(
+			'the list {string} with {string} signs and {string} line endings',
+			(_ctx, items: string, sign: string, lineEndings: LineEndings) => {
+				list = { items: items.split(', '), sign, lineEndings };
+				documentText = listText(list.items);
+			},
+		);
+		When(
+			'the page posts its text with {string} behind {string} and the document is saved',
+			(_ctx, keys: string, behind: string) => {
+				const posted = withTyped(keys, behind).replaceAll('\r\n', '\n');
+				edited = readEdited((text) => text === posted);
+			},
+		);
+		Then('the file holds the same list with {string} behind {string}', (_ctx, keys: string, behind: string) => {
+			expect(exact(Buffer.from(edited.bytesAfterSaving, 'base64'))).toBe(withTyped(keys, behind));
+		});
+		And('VS Code reported a change of only {string}', (_ctx, keys: string) => {
+			expect(edited.changes).toEqual([{ replacedLength: 0, text: keys }]);
+		});
+
+		When('the cell {string} is clicked', async (_ctx, text: string) => {
+			await page!.clickCell(text);
+		});
+		When('the button {string} is clicked', async (_ctx, name: string) => {
+			await page!.clickButton(name);
+		});
+		When('the first checkbox is clicked', async () => {
+			await page!.clickFirstCheckbox();
+		});
+
+		Given('the formatted view shows the sample {string}', async (_ctx, name: string) => {
+			sampleText = pageTextOf(name);
+			page = await openEditorPage(builtPageHtml());
+			await page.receive(sampleText);
+		});
+		When('{string} is typed behind {string}', async (_ctx, keys: string, behind: string) => {
+			expect(sampleText).toContain(behind);
+			await page!.placeCursor(sampleText.indexOf(behind) + behind.length);
+			await page!.type(keys);
+		});
+		Then('exactly {number} line differs from the sample', async (_ctx, count: number) => {
+			const [before, after] = [sampleText.split('\n'), (await page!.editorText()).split('\n')];
+			expect(after).toHaveLength(before.length);
+			expect(after.filter((line, i) => line !== before[i])).toHaveLength(count);
 		});
 	});
 

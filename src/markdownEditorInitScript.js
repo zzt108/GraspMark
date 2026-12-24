@@ -1,99 +1,46 @@
 //@ts-check
 
-// Get a reference to the VS Code webview api.
-// We use this API to post messages back to our extension.
-
-// This was defined in pageHtml.ts in the HTML snippet initializing CKEditor5. This line just stops IDE complaining.
-const editor = window.editor;
-
-editor.suppressNextDataChangeEvent = false;
-
-// The document is the only source of the text: until it arrives, nothing can be typed or posted.
-const LOADING = 'graspmark-loading';
-editor.enableReadOnlyMode(LOADING);
+// Connects the editor of the formatted view to the host. It does not know which editor that is.
 
 // eslint-disable-next-line no-undef
 const vscode = acquireVsCodeApi();
-window.vscode = vscode;
+// The editor asks the host to paste.
+/** @type {any} */ (window).vscode = vscode;
 
 const post = (/** @type {import('./messages').MessageFromPage} */ message) => vscode.postMessage(message);
 
-// We use this to track whether the document's initial content has been set yet
-var initializedFlag = false;
-
 // The number of the last edit made in this view. The host sends it back once that edit is written.
 let editCount = 0;
+// The document is the only source of the text: until it arrives, nothing can be typed or posted.
+let loaded = false;
 
-/**
- * Render the document in the webview.
- */
-function setEditorContent(/** @type {string} */ text) {
-	// We use setData instead of editor.model.change for initial content otherwise undo history starts with empty content
-	if (!initializedFlag) {
-		editor.setData(text);
-		initializedFlag = true;
-		return;
-	}
-
-	// If the new text doesn't match the editor's current text, we need to update it but preserve the selection.
-	if (editor.getData() != text) {
-		// Save selection so we can restore it after replacing the content
-		const userSelection = editor.model.document.selection.getFirstRange();
-
-		// Replace all content but calling insertContent with the whole document range as a selection
-		const selectionRange = editor.model.createRangeIn(editor.model.document.getRoot());
-		const viewFragment = editor.data.processor.toView(text);
-		const modelFragment = editor.data.toModel(viewFragment);
-		editor.model.insertContent(modelFragment, selectionRange);
-
-		editor.model.change((writer) => {
-			try {
-				writer.setSelection(userSelection);
-			} catch {
-				// Backup selection to use if userSelection became invalid after replacing content
-				// Usually userSelection should only become invalid if the document got shorter (its now out of bounds)
-				// so in that case we should put the cursor at the end of the last line in the document
-				let lastElement = editor.model.document
-					.getRoot()
-					.getChild(editor.model.document.getRoot().childCount - 1);
-				editor.model.change((writer) => {
-					writer.setSelection(lastElement, 'after');
-				});
-			}
-		});
-	}
+/** @type {{ load(text: string): void, receive(text: string): void, text(): string } | undefined} */
+let editor;
+try {
+	// The editor's script sets it.
+	editor = /** @type {any} */ (window).createMarkdownEditor(document.querySelector('#editor'), (/** @type {string} */ text) =>
+		post({ type: 'webviewChanged', text, edit: ++editCount })
+	);
+} catch {
+	// Without the error object: it can hold document text.
+	console.error('Graspmark: the editor failed to start');
 }
-
-// Add listener for user modifying text in the editor
-editor.model.document.on('change:data', (e) => {
-	// This happens when the even was triggered by documentChanged event rather than user input
-	if (editor.suppressNextDataChangeEvent) {
-		editor.suppressNextDataChangeEvent = false;
-		return;
-	}
-
-	post({ type: 'webviewChanged', text: editor.getData(), edit: ++editCount });
-});
 
 // Handle messages sent from the extension to the webview
 window.addEventListener('message', (event) => {
 	/** @type {import('./messages').MessageToPage} */
 	const message = event.data;
-	switch (message.type) {
-		case 'documentChanged': {
-			// A text from before the last edit would undo it. Checked before the flag below is set.
-			if (message.edit < editCount) {
-				break;
-			}
-			// A reloaded page goes on from the number of its first text.
-			editCount = message.edit;
-			const text = message.text;
-			editor.suppressNextDataChangeEvent = true;
-			setEditorContent(text);
-			editor.disableReadOnlyMode(LOADING);
-			break;
-		}
+	if (!editor || message.type !== 'documentChanged') return;
+	// A text from before the last edit would undo it.
+	if (message.edit < editCount) return;
+	// A reloaded page goes on from the number of its first text.
+	editCount = message.edit;
+	if (loaded) {
+		editor.receive(message.text);
+	} else {
+		editor.load(message.text);
+		loaded = true;
 	}
 });
 
-post({ type: 'initialized' });
+if (editor) post({ type: 'initialized' });

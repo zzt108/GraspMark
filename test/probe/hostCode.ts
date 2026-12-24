@@ -125,7 +125,7 @@ export async function postTogether(
 			page.post({ type: 'webviewChanged', text });
 		}
 		const last = postedTexts[postedTexts.length - 1];
-		await waitUntil(() => document.getText().trimEnd() === last, CHANGE_LIMIT_MS);
+		await waitUntil(() => document.getText() === last, CHANGE_LIMIT_MS);
 		return { contentBefore, postedTexts, documentText: document.getText() };
 	} finally {
 		page.dispose();
@@ -155,7 +155,7 @@ export async function answerEdits(
 	);
 	try {
 		for (let i = 0; i < answers.length; i++) {
-			page.post({ type: 'webviewChanged', text: `${SECRET} ${i}` });
+			page.post({ type: 'webviewChanged', text: `${SECRET} ${i}\n` });
 			if (timing === 'one after the other') {
 				await waitUntil(() => seen.changesAsked > i, CHANGE_LIMIT_MS);
 				await sleep(SETTLE_MS);
@@ -239,8 +239,11 @@ export async function editThroughHost(
 	const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
 	const page = await openStandInPage(document);
 	let documentChanged = false;
+	const changes: EditedThroughHost['changes'] = [];
 	const subscription = vscode.workspace.onDidChangeTextDocument((e) => {
-		documentChanged = documentChanged || (e.document === document && e.contentChanges.length > 0);
+		if (e.document !== document) return;
+		changes.push(...e.contentChanges.map(({ rangeLength, text }) => ({ replacedLength: rangeLength, text })));
+		documentChanged = documentChanged || e.contentChanges.length > 0;
 	});
 	try {
 		page.post({ type: 'webviewChanged', text: postedText });
@@ -257,6 +260,7 @@ export async function editThroughHost(
 			documentText,
 			textsSentToPage: page.receivedTexts,
 			bytesAfterSaving: fs.readFileSync(file).toString('base64'),
+			changes,
 		};
 	} finally {
 		subscription.dispose();

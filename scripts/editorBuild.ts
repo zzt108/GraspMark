@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { build } from 'esbuild';
+import { build, type Plugin } from 'esbuild';
 
 export interface EditorBuildOptions {
 	/** The folder with `package.json`, `src/editor/`, `scripts/` and `node_modules/`. */
@@ -14,6 +14,23 @@ export interface EditorBuildOptions {
 const OUTPUTS = ['dist/editor.js', 'dist/editor.css'];
 const STAMP = 'dist/editor.stamp';
 
+/**
+ * A repair of `@codemirror/view`: its `isAtDocEnd` never leaves a drawn block that follows a line, so
+ * what is typed in the line above a drawn table is lost. The build stops when the code is not there
+ * any more: then check whether the new version still needs this.
+ */
+const repairedView: Plugin = {
+	name: 'repaired-view',
+	setup(bundler) {
+		bundler.onLoad({ filter: /@codemirror[\\/]view[\\/]dist[\\/]index\.js$/ }, ({ path }) => {
+			const source = readFileSync(path, 'utf8');
+			const broken = '(widgets || (widgets = [])).push(tile);';
+			if (source.split(broken).length !== 2) throw new Error(`The repair of @codemirror/view finds no place in ${path}.`);
+			return { contents: source.replace(broken, `${broken} cur = next;`), loader: 'js' };
+		});
+	},
+};
+
 async function bundleWithEsbuild(root: string): Promise<void> {
 	// The style sheet is written next to the script, in the order of the imports.
 	await build({
@@ -24,6 +41,7 @@ async function bundleWithEsbuild(root: string): Promise<void> {
 		sourcemap: false,
 		legalComments: 'eof',
 		logLevel: 'warning',
+		plugins: [repairedView],
 	});
 }
 
@@ -39,6 +57,8 @@ function hashInputs(root: string): string {
 		.sort();
 	const inputs = [
 		...sources,
+		// The editor takes the smallest change from the host's folder.
+		'src/textChange.ts',
 		'scripts/buildEditor.ts',
 		'scripts/editorBuild.ts',
 		'package-lock.json',
@@ -54,13 +74,15 @@ function checkInstalledEditor(root: string): void {
 	const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
 		devDependencies: Record<string, string>;
 	};
-	const wanted = manifest.devDependencies.ckeditor5;
-	const installedManifest = readInput(join(root, 'node_modules/ckeditor5/package.json'));
-	const installed = installedManifest
-		? (JSON.parse(installedManifest) as { version: string }).version
-		: 'none';
-	if (installed !== wanted) {
-		throw new Error(`package.json asks for ckeditor5 ${wanted}, but installed is ${installed}. Run "npm ci".`);
+	const editorPackages = Object.entries(manifest.devDependencies).filter(([name]) => /^@(codemirror|lezer)\//.test(name));
+	for (const [name, wanted] of editorPackages) {
+		const installedManifest = readInput(join(root, 'node_modules', name, 'package.json'));
+		const installed = installedManifest
+			? (JSON.parse(installedManifest) as { version: string }).version
+			: 'none';
+		if (installed !== wanted) {
+			throw new Error(`package.json asks for ${name} ${wanted}, but installed is ${installed}. Run "npm ci".`);
+		}
 	}
 }
 

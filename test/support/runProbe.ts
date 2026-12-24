@@ -26,8 +26,7 @@ import { buildPackage } from './buildPackage.ts';
 import { observeRealVsCode } from '../window/realVsCode.ts';
 import { collectEditorTexts } from './editorTexts.ts';
 import { OBSERVATIONS_PATH, OUT, ROOT, WINDOW_OBSERVATIONS_PATH } from './paths.ts';
-import { type EditorTexts, writeCurrentEditorTexts } from './records.ts';
-import { contentBeforeWriteBack, openedFiles, sampleBytes, sampleNames } from './samples.ts';
+import { exactText, openedFiles, roundTripCases, sampleBytes, sampleNames } from './samples.ts';
 
 const VSCODE_VERSION = '1.151.1';
 const RUN_LIMIT_MS = 180000;
@@ -97,12 +96,12 @@ function startVsCode(
 	});
 }
 
-/** What the probe posts to the host code for each sample: the editor's text from the browser half. */
-function roundTripInputs(editorTexts: EditorTexts): RoundTripInputs {
+/** What the probe posts to the host code: the sample is the document, the browser half gives the text. */
+function roundTripInputs(editorTexts: Record<string, string>): RoundTripInputs {
 	return Object.fromEntries(
-		Object.entries(editorTexts).map(([name, postedText]) => [
-			name,
-			{ contentBefore: contentBeforeWriteBack(name), postedText },
+		roundTripCases().map(({ key, name, lineEndings }) => [
+			key,
+			{ contentBefore: exactText(sampleBytes(name, lineEndings)), postedText: editorTexts[name]! },
 		]),
 	);
 }
@@ -119,7 +118,6 @@ async function supplyRoundTrips(work: string, hasEnded: () => boolean): Promise<
 		await new Promise((resolve) => setTimeout(resolve, 50));
 	}
 	const texts = await collectEditorTexts(readFileSync(htmlFile, 'utf8'));
-	writeCurrentEditorTexts(texts);
 	const inputsFile = join(work, ROUND_TRIPS_FILE);
 	// Under its final name the probe never sees it half written.
 	writeFileSync(`${inputsFile}.part`, JSON.stringify(roundTripInputs(texts)));

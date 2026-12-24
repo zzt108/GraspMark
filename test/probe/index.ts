@@ -60,11 +60,14 @@ async function act(workFolder: string, observations: Observations): Promise<void
 
 	const editedFolder = path.join(workFolder, 'edited');
 	fs.mkdirSync(editedFolder);
-	const withAddedLine = 'first\n\nsecond\n\nadded line';
+	// Like the page, every posted text ends with the document's final newline.
+	const withAddedLine = 'first\n\nsecond\n\nadded line\n';
 	for (const [name, contentBefore, postedText] of [
 		['two-lines-LF.md', 'first\n\nsecond\n', withAddedLine],
 		['two-lines-CRLF.md', 'first\r\n\r\nsecond\r\n', withAddedLine],
-		['alpha-LF.md', 'alpha\n', 'alphax'],
+		['alpha-LF.md', 'alpha\n', 'alphax\n'],
+		['list-LF.md', '* a\n* b\n* c\n', '* a\n* bx\n* c\n'],
+		['list-CRLF.md', '* a\r\n* b\r\n* c\r\n', '* a\n* bx\n* c\n'],
 	]) {
 		observations.editedThroughHost[name] = await editThroughHost(
 			path.join(editedFolder, name),
@@ -91,7 +94,7 @@ async function act(workFolder: string, observations: Observations): Promise<void
 	observations.postedTogether = await postTogether(
 		path.join(editedFolder, 'together.md'),
 		'alpha\n',
-		['alphax', 'alphaxy'],
+		['alphax\n', 'alphaxy\n'],
 	);
 	const answered: [string, EditTiming][] = [
 		['refused', 'one after the other'],
@@ -109,7 +112,7 @@ async function act(workFolder: string, observations: Observations): Promise<void
 			timing,
 		);
 	}
-	observations.loadedAgain = await loadAgain(path.join(editedFolder, 'again.md'), 'alpha\n', 'alphax');
+	observations.loadedAgain = await loadAgain(path.join(editedFolder, 'again.md'), 'alpha\n', 'alphax\n');
 	observations.postedEqual = await postEqual(path.join(editedFolder, 'equal.md'), 'alpha\n');
 	observations.changedOutside = await changeOutside(
 		path.join(editedFolder, 'outside.md'),
@@ -119,7 +122,7 @@ async function act(workFolder: string, observations: Observations): Promise<void
 	observations.loggedActions = await logActions(
 		path.join(editedFolder, `${SECRET}.md`),
 		`${SECRET}\n`,
-		`${SECRET}x`,
+		`${SECRET}x\n`,
 	);
 }
 

@@ -23,8 +23,10 @@ test('a style sheet from another address is not loaded', async () => {
 	);
 });
 
-test('an image inside the document text is shown', async () => {
+test('an image inside the document text shows as source and is not loaded', async () => {
 	const page = await openEditorPage(builtPageHtml());
 	await page.receive(`![dot](${ONE_PIXEL})\n`);
-	await expect.poll(() => page.shownImages()).toBe(1);
+	expect(await page.shownText()).toContain(`![dot](${ONE_PIXEL})`);
+	expect(await page.shownImages()).toBe(0);
+	expect(page.outsideRequests()).toEqual([]);
 });

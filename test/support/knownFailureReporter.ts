@@ -34,7 +34,7 @@ export default class KnownFailureReporter implements Reporter {
 				console.log('Recorded. Review the change with: git diff -- test/records');
 			} else {
 				process.exitCode = 1;
-				console.error('Nothing recorded: the run had errors. Both record files stay as they were.');
+				console.error('Nothing recorded: the run had errors. The record file stays as it was.');
 			}
 		} else if (everythingPassed) {
 			// After a failed or filtered run a missing example says nothing.

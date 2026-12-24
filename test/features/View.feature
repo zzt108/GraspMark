@@ -51,6 +51,17 @@ Feature: View
       When the line "added outside" is added to the document without saving
       Then the page receives the new text within one second
 
+    # A save that trims spaces changes several places at once. "\n" is a line end, "·" a space.
+    Scenario: A text that changes above and below the cursor leaves it in its place
+      Given the formatted view holds the Markdown "a··\nmiddle\nb··"
+      When the cursor is placed at "middle^"
+      And "XY" is typed
+      And the view receives the Markdown "a\nmiddleXY\nb"
+      And "Q" is typed
+      Then the editor holds the Markdown "a\nmiddleXYQ\nb"
+      When "Control+z" is pressed twice
+      Then the editor holds the Markdown "a\nmiddle\nb"
+
     # Quoted texts are paragraphs, separated by commas. The cursor is at the end before the change.
     Scenario Outline: The page shows a changed text
       Given the formatted view shows the paragraphs "<before>"
@@ -62,10 +73,426 @@ Feature: View
         | one, two        | one, new, two   |
         | one, two, three | one             |
 
+  Rule: View.MarksAtCursor
+    The signs of a formatting are visible only where the cursor is.
+
+    # In the texts "\n" is a line end. "^" in "at" marks the place of the cursor.
+    Scenario Outline: The signs show where the cursor is
+      Given the formatted view holds the Markdown "<text>"
+      When the cursor is placed at "<at>"
+      Then the view shows "<shown>"
+
+      Examples:
+        | text                  | at      | shown                 |
+        | a **b** c             | ^a     | a b c                 |
+        | a **b** c             | **^b   | a **b** c             |
+        | a *b* c               | ^a     | a b c                 |
+        | a *b* c               | *^b    | a *b* c               |
+        | a `b` c               | ^a     | a b c                 |
+        | a `b` c               | `^b    | a `b` c               |
+        | a ~~b~~ c             | ^a     | a b c                 |
+        | a ~~b~~ c             | ~~^b   | a ~~b~~ c             |
+        | a [b](u) c            | ^a     | a b c                 |
+        | a [b](u) c            | [^b    | a [b](u) c            |
+        | # h\n\ntext           | ^text   | h\n\ntext             |
+        | # h\n\ntext           | # ^h    | # h\n\ntext           |
+        | > q\n\ntext           | ^text   | q\n\ntext             |
+        | > q\n\ntext           | > ^q    | > q\n\ntext           |
+        | ```\ncode\n```\n\ntext | ^text   | \ncode\n\n\ntext       |
+        | ```\ncode\n```\n\ntext | ^code   | ```\ncode\n```\n\ntext |
+
+    # The hidden signs of a list show while the cursor is inside them. "·" is a space.
+    Scenario Outline: Text typed inside a hidden list sign keeps its order
+      Given the formatted view holds the Markdown "<before>"
+      When the cursor is placed at "<at>"
+      And "ArrowLeft" is pressed once
+      And "Quick" is typed
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | before | at | after |
+        | -·item | ^item | -Quick·item |
+        | 1.·item | ^item | 1.Quick·item |
+        | -·[·]·item | ^item | -·[·]Quick·item |
+        | -·a\n··b | ^b | -·a\n·Quick·b |
+
+    Scenario: Text typed over a selection that ends inside a hidden list sign keeps its order
+      Given the formatted view holds the Markdown "-·item"
+      When the cursor is placed at "^item"
+      And "ArrowLeft" is pressed once
+      And "Shift+Home" is pressed once
+      And "Quick" is typed
+      Then the editor holds the Markdown "Quick·item"
+
+    Scenario: A view without the focus shows no signs
+      Given the formatted view holds the Markdown "**b** and `c`"
+      Then the view shows "b and c"
+
+    Scenario: A click that moves the mouse by one pixel selects nothing
+      Given the formatted view holds the Markdown "a **bold** c"
+      When "bold" is clicked while the mouse moves one pixel
+      Then nothing is selected
+      And the view shows "a **bold** c"
+
+    Scenario Outline: Text in square brackets without an address is no link
+      Given the formatted view holds the Markdown "<text>"
+      Then the view shows no link
+
+      Examples:
+        | text      |
+        | > [!NOTE] |
+        | [[page]]  |
+
+  Rule: View.TableDrawn
+    A table shows as a table, as source while it is edited, and as a table again afterwards.
+
+    Scenario: An opened document shows its table as a table
+      Given the formatted view holds the Markdown "before\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter"
+      Then the view shows a table with the cells "a, b, 1, 2"
+
+    Scenario: A click on a cell shows the source with the cursor in that cell
+      Given the formatted view holds the Markdown "before\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter"
+      When the cell "2" is clicked
+      Then the view shows no table
+      When "0" is typed
+      Then the editor holds the Markdown "before\n\n| a | b |\n| --- | --- |\n| 1 | 20 |\n\nafter"
+
+    Scenario Outline: A table that is left shows the new value
+      Given the formatted view holds the Markdown "before\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter"
+      When the cell "2" is clicked
+      And "0" is typed
+      And the table is left by "<way>"
+      Then the view shows a table with the cells "a, b, 1, 20"
+
+      Examples:
+        | way        |
+        | click      |
+        | arrow down |
+        | arrow up   |
+
+    Scenario: Undo of a change in a table shows its source with the cursor in it
+      Given the formatted view holds the Markdown "before\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter"
+      When the cell "2" is clicked
+      And "0" is typed
+      And the table is left by "click"
+      And the shortcut "Ctrl+Z" is pressed
+      Then the view shows no table
+      And the editor holds the Markdown "before\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter"
+      When the table is left by "click"
+      Then the view shows a table with the cells "a, b, 1, 2"
+
+    # Drawn again on the press, the table would move the text away under the mouse.
+    Scenario: A click that leaves a table selects nothing, also when the mouse moves
+      Given the formatted view holds the Markdown "| a | b |\n| --- | --- |\n| 1 | 2 |\n| r0 | s0 |\n| r1 | s1 |\n| r2 | s2 |\n| r3 | s3 |\n| r4 | s4 |\n| r5 | s5 |\n| r6 | s6 |\n| r7 | s7 |\n| r8 | s8 |\n| r9 | s9 |\n| r10 | s10 |\n\none\n\ntwo\n\nthree\n\nfour"
+      When the cell "2" is clicked
+      And "two" is clicked while the mouse moves one pixel
+      Then nothing is selected
+      And the view shows a table with the cells "a, b, 1, 2, r0, s0, r1, s1, r2, s2, r3, s3, r4, s4, r5, s5, r6, s6, r7, s7, r8, s8, r9, s9, r10, s10"
+
+    Scenario: The view draws again after text was dragged
+      Given the formatted view holds the Markdown "ab cd"
+      And the text "ab" is selected
+      When the selected text "ab" is dragged behind "cd"
+      And the cursor is placed at the end and " **new** z" is typed
+      Then the view shows " cdab new z"
+
+    Scenario Outline: Text typed directly above a table stays
+      Given the formatted view holds the Markdown "<before>"
+      When the cursor is placed at "<at>"
+      And "QRS" is typed
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | before | at | after |
+        | \n¦·a·¦\n¦·-·¦ | ^ | QRS\n¦·a·¦\n¦·-·¦ |
+        | x\n\n¦·a·¦\n¦·-·¦ | x\n^ | x\nQRS\n¦·a·¦\n¦·-·¦ |
+        | #·h\n¦·a·¦\n¦·-·¦ | h^ | #·hQRS\n¦·a·¦\n¦·-·¦ |
+
+    Scenario: The view draws again after text was dropped on another line
+      Given the formatted view holds the Markdown "moved\nmiddle\nlast"
+      And the text "moved" is selected
+      When the selected text "moved" is dragged behind "middle"
+      And the cursor is placed at the end and " **new** z" is typed
+      Then the view shows "\nmiddlemoved\nlast new z"
+
+    Scenario: An arrow key goes into a table instead of over it
+      Given the formatted view holds the Markdown "before\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter"
+      When the cursor is placed at "before^"
+      And "ArrowDown" is pressed twice
+      Then the view shows no table
+
+    Scenario: A table that is typed new shows once it is left
+      Given the formatted view holds the Markdown "after"
+      When the cursor is placed at "after^"
+      And the lines "\n\n| c |\n| - |\n| 3 |" are inserted
+      And the table is left by "arrow up"
+      Then the view shows a table with the cells "c, 3"
+
+    Scenario: A table that cannot be drawn stays source and keeps what was typed
+      Given the formatted view holds the Markdown "before\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter"
+      And tables cannot be drawn
+      When the cursor is placed at "| 2^"
+      And "0" is typed
+      And the table is left by "click"
+      Then the view shows no table
+      And the editor holds the Markdown "before\n\n| a | b |\n| --- | --- |\n| 1 | 20 |\n\nafter"
+
+    Scenario: The columns are aligned as the line under the header says
+      Given the formatted view holds the Markdown "| a | b |\n| :-- | --: |\n| 1 | 2 |"
+      Then the columns of the table are aligned "left, right"
+
+    Scenario: HTML in a cell shows as text
+      Given the formatted view holds the Markdown "| <b>x</b> |\n| --- |"
+      Then the view shows a table with the cells "<b>x</b>"
+
+  Rule: View.EnterWorks
+    Enter and Shift+Enter write what fits the place of the cursor.
+
+    # In the texts "\n" is a line end, "·" a space and "^" the place of the cursor. "b" is typed after the key.
+    Scenario Outline: A new line fits the place of the cursor
+      Given the formatted view holds the Markdown "<before>"
+      When the cursor is placed at "<at>"
+      And the key "<key>" is pressed and undone
+      Then the editor holds the Markdown "<before>"
+      When "<key>" is pressed and "b" is typed
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | before | at | key | after |
+        | a | a^ | Enter | a\n\nb |
+        | a | a^ | Shift+Enter | a··\nb |
+        | #·h | h^ | Enter | #·h\n\nb |
+        | #·h | h^ | Shift+Enter | #·h\nb |
+        | Title\n=== | Title^ | Enter | Title\n===\n\nb |
+        | Title\n=== | Title^ | Shift+Enter | Title\n===\n\nb |
+        | a\n\nc | a\n^ | Enter | a\n\nb\nc |
+        | a\n\nc | a\n^ | Shift+Enter | a\n\nb\nc |
+        | -·a | a^ | Enter | -·a\n-·b |
+        | -·a | a^ | Shift+Enter | -·a··\n··b |
+        | *·[x]·a | a^ | Enter | *·[x]·a\n*·[·]·b |
+        | -·[x]·a | a^ | Shift+Enter | -·[x]·a··\n··b |
+        | -·a\n\n-·c | a^ | Enter | -·a\n\n-·b\n\n-·c |
+        | -·a\n··-· | ··-·^ | Enter | -·a\n-·b |
+        | -·a\n··-· | ··-·^ | Shift+Enter | -·a\n··-·\nb |
+        | -·a\n-· | a\n-·^ | Enter | -·a\n\nb |
+        | >·a | a^ | Enter | >·a\n>\n>·b |
+        | >·a | a^ | Shift+Enter | >·a··\n>·b |
+        | >·a\n>\n>· | \n>\n>·^ | Enter | >·a\n>\nb |
+        | >·a\n>\n>· | \n>\n>·^ | Shift+Enter | >·a\n>\n>·\n>·b |
+        | 1.·a\n2.·b\n3.·c | a^ | Enter | 1.·a\n2.·b\n3.·b\n4.·c |
+        | 1.·a\n1.·c | a^ | Enter | 1.·a\n1.·b\n1.·c |
+        | 1.·a\n2.·c | a^ | Shift+Enter | 1.·a··\n···b\n2.·c |
+        | ```\n··x\n``` | x^ | Enter | ```\n··x\n··b\n``` |
+        | -·a\n\n··```\n··x\n··``` | x^ | Shift+Enter | -·a\n\n··```\n··x\n··b\n··``` |
+        | 8.·a\n9.·x\n···-·child | a^ | Enter | 8.·a\n9.·b\n10.·x\n····-·child |
+        | 8.·a\n9.·x\n···-·child | x^ | Enter | 8.·a\n9.·x\n10.·b\n····-·child |
+        | >·3.·a\n>·4.·b\n\n>·1.·c | b^ | Enter | >·3.·a\n>·4.·b\n>·5.·b\n\n>·1.·c |
+        | -·two | ^-·two | Enter | -·\n-·btwo |
+        | 1.·two | ^1.·two | Enter | 1.·\n2.·btwo |
+        | -·[x]·two | ^-·[x] | Enter | -·[·]·\n-·[x]·btwo |
+        | >·one | ^>·one | Enter | >·\n>\n>·bone |
+        | 8.·a\n9.·x\n···>·q | a^ | Enter | 8.·a\n9.·b\n10.·x\n····>·q |
+        | 8.·a\n9.·x\n···>·q\n10.·y | x^ | Enter | 8.·a\n9.·x\n10.·b\n····>·q\n11.·y |
+        | ¦·a·¦\n¦·-·¦\n¦·1·¦ | 1^ | Enter | ¦·a·¦\n¦·-·¦\n¦·1\nb·¦ |
+        | ---\nt:·a\n--- | a^ | Enter | ---\nt:·a\nb\n--- |
+        | <div>\n··x\n</div> | x^ | Enter | <div>\n··x\n··b\n</div> |
+        | ¦·a·¦\n¦·-·¦\n¦·1·¦ | 1^ | Shift+Enter | ¦·a·¦\n¦·-·¦\n¦·1\nb·¦ |
+        | ---\nt:·a\n--- | a^ | Shift+Enter | ---\nt:·a\nb\n--- |
+        | <div>\n··x\n</div> | x^ | Shift+Enter | <div>\n··x\n··b\n</div> |
+
+    Scenario Outline: Backspace behind a sign removes the sign
+      Given the formatted view holds the Markdown "<before>"
+      When the cursor is placed at "<at>"
+      And "Backspace" is pressed once
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | before | at | after |
+        | -·a    | -·^ | a    |
+        | -·[·]·a | ]·^ | a   |
+        | >·a    | >·^ | a    |
+        | 8.·a\n9.·b\n10.·c\n\t-·child | 9.·^ | 8.·a\nb\n9.·c\n\t-·child |
+
+    # Inside these blocks a sign is text like any other.
+    Scenario Outline: Backspace removes one character in code and front matter
+      Given the formatted view holds the Markdown "<before>"
+      When the cursor is placed at "-·^"
+      And "Backspace" is pressed once
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | before | after |
+        | ```\n-·x\n``` | ```\n-x\n``` |
+        | ---\n-·x\n--- | ---\n-x\n--- |
+
+    Scenario Outline: Tab indents under the item above, and Shift+Tab takes it back
+      Given the formatted view holds the Markdown "<before>"
+      When the cursor is placed at "<at>"
+      And "Tab" is pressed once
+      Then the editor holds the Markdown "<after>"
+      When "Shift+Tab" is pressed once
+      Then the editor holds the Markdown "<before>"
+
+      Examples:
+        | before | at | after |
+        | -·a\n-·b | b^ | -·a\n··-·b |
+        | 1.·a\n2.·b\n3.·c | b^ | 1.·a\n···1.·b\n2.·c |
+        | ab | a^ | ab |
+
+  Rule: View.ToolbarWorks
+    Every button of the toolbar writes its Markdown, and the formatting buttons take it away again.
+
+    # In the texts "\n" is a line end, "·" a space and "^" the place of the cursor.
+    Scenario Outline: A button writes its Markdown and takes it away again
+      Given the formatted view holds the Markdown "<before>"
+      And the text "<selected>" is selected
+      When the button "<button>" is clicked
+      Then the editor holds the Markdown "<after>"
+      When the button "<button>" is clicked again
+      Then the editor holds the Markdown "<before>"
+
+      Examples:
+        | button | before | selected | after |
+        | Bold | ab | ab | **ab** |
+        | Italic | ab | ab | *ab* |
+        | Struck | ab | ab | ~~ab~~ |
+        | Code | ab | ab | `ab` |
+        | Link | ab | ab | [ab]() |
+        | Bullet·list | a\nb | a | -·a\n··b |
+        | Numbered·list | a | a | 1.·a |
+        | Task·list | a | a | -·[·]·a |
+        | Quote | a | a | >·a |
+        | Code·block | ab | ab | ```\nab\n``` |
+
+    Scenario Outline: A button changes the text at the cursor
+      Given the formatted view holds the Markdown "<before>"
+      When the cursor is placed at "<at>"
+      And the button "<button>" is clicked
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | button | before | at | after |
+        | Heading·2 | a\nb | b^ | a\n##·b |
+        | Paragraph | #·ab | ab^ | ab |
+        | Image | ab | ab^ | ab![]() |
+        | Line | ab | ab^ | ab\n\n--- |
+        | Bold | a | a^ | a**** |
+        | Bold | `ab` | a^ | `ab` |
+        | Numbered·list | 1.·a\n\nb | b^ | 1.·a\n\n2.·b |
+        | Numbered·list | -·a\n··```\n··x\n··```\n-·b | a^ | 1.·a\n···```\n···x\n···```\n-·b |
+        | Numbered·list | -·a\n\n··¦·t·¦\n··¦·-·¦ | a^ | 1.·a\n\n···¦·t·¦\n···¦·-·¦ |
+        | Bullet·list | 1.·a\n\n···```\n···x\n···``` | a^ | -·a\n\n··```\n··x\n··``` |
+
+    Scenario Outline: A button works in an empty document
+      Given the formatted view holds the Markdown ""
+      When the button "<button>" is clicked
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | button | after |
+        | Bold | **** |
+        | Bullet·list | -· |
+        | Quote | >· |
+        | Code·block | ```\n\n``` |
+
+    # The selection starts in the first paragraph and ends behind the last one.
+    Scenario Outline: A button leaves the code and the table of a selection alone
+      Given the formatted view holds the Markdown "a\n\n```\n··x\n```\n\n|·t·|\n|·-·|\n\nb"
+      And all of the text is selected
+      When the button "<button>" is clicked
+      Then the editor holds the Markdown "<first>\n\n```\n··x\n```\n\n|·t·|\n|·-·|\n\n<last>"
+
+      Examples:
+        | button | first | last |
+        | Bold | **a** | **b** |
+        | Bullet·list | -·a | -·b |
+        | Heading·2 | ##·a | ##·b |
+        | Quote | >·a | >·b |
+        | Code·block | a | b |
+        | Link | a | b |
+        | Table | a | b |
+
+    Scenario Outline: A button does nothing in front matter, HTML or code
+      Given the formatted view holds the Markdown "<text>"
+      When the cursor is placed at "x^"
+      And the button "<button>" is clicked
+      Then the editor holds the Markdown "<text>"
+
+      Examples:
+        | text | button |
+        | ---\nt:·x\n--- | Bold |
+        | ---\nt:·x\n--- | Bullet·list |
+        | ---\nt:·x\n--- | Heading·2 |
+        | ---\nt:·x\n--- | Quote |
+        | ---\nt:·x\n--- | Link |
+        | ---\nt:·x\n--- | Image |
+        | ---\nt:·x\n--- | Table |
+        | ---\nt:·x\n--- | Line |
+        | <div>\nx\n</div> | Bold |
+        | <div>\nx\n</div> | Bullet·list |
+        | <div>\nx\n</div> | Heading·2 |
+        | <div>\nx\n</div> | Quote |
+        | <div>\nx\n</div> | Link |
+        | <div>\nx\n</div> | Image |
+        | <div>\nx\n</div> | Table |
+        | <div>\nx\n</div> | Line |
+        | ```\nx\n``` | Bold |
+        | ```\nx\n``` | Bullet·list |
+        | ```\nx\n``` | Heading·2 |
+        | ```\nx\n``` | Quote |
+        | ```\nx\n``` | Link |
+        | ```\nx\n``` | Image |
+        | ```\nx\n``` | Table |
+        | ```\nx\n``` | Line |
+
+    Scenario Outline: A button that inserts keeps the selected text
+      Given the formatted view holds the Markdown "ab"
+      And the text "ab" is selected
+      When the button "<button>" is clicked
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | button | after |
+        | Image | ![ab]() |
+        | Line | ab\n\n--- |
+        | Table | ab\n\n¦··¦··¦\n¦·---·¦·---·¦\n¦··¦··¦ |
+
+    Scenario: The table button writes an empty table with the cursor in its first cell
+      Given the formatted view holds the Markdown "ab"
+      When the cursor is placed at "ab^"
+      And the button "Table" is clicked
+      And "x" is typed
+      Then the editor holds the Markdown "ab\n\n| x |  |\n| --- | --- |\n|  |  |"
+
+    Scenario: A block button does nothing in a table
+      Given the formatted view holds the Markdown "| a |\n| - |\n| 1 |"
+      When the cursor is placed at "| 1^"
+      And the button "Bullet list" is clicked
+      Then the editor holds the Markdown "| a |\n| - |\n| 1 |"
+
+    Scenario: Each paragraph of a selection is formatted on its own
+      Given the formatted view holds the Markdown "ab\n\ncd"
+      And the text "ab\n\ncd" is selected
+      When the button "Struck" is clicked
+      Then the editor holds the Markdown "~~ab~~\n\n~~cd~~"
+
+    Scenario: Spaces at the edges stay outside the signs
+      Given the formatted view holds the Markdown "ab cd"
+      And the text "ab " is selected
+      When the button "Bold" is clicked
+      Then the editor holds the Markdown "**ab** cd"
+
+    Scenario: The focus stays in the text after a button
+      Given the formatted view holds the Markdown "a"
+      When the cursor is placed at "a^"
+      And the button "Italic" is clicked
+      And the keyboard types "x"
+      Then the editor holds the Markdown "a*x*"
+
   Rule: View.ShortcutsWork
     Each keyboard shortcut of the formatted view does what it is for.
 
-    # Texts are Markdown; how many spaces separate the words does not count. The cursor is at the end of the last line.
+    # Texts are Markdown. The cursor is at the end of the last line with text.
     Scenario Outline: A shortcut changes the block at the cursor
       Given the formatted view holds the Markdown "<before>"
       When the shortcut "<key>" is pressed
@@ -82,10 +509,14 @@ Feature: View
         | Ctrl+Shift+1     | # ab             | ab               |
         | Ctrl+Shift+Alt+C | ab               | ```\nab\n```     |
         | Ctrl+Shift+Alt+B | ab               | > ab             |
-        | Ctrl+Shift+B     | ab               | * ab             |
+        | Ctrl+Shift+B     | ab               | - ab             |
         | Ctrl+Shift+N     | ab               | 1. ab            |
-        | Tab              | * one\n* two     | * one\n    * two |
-        | Shift+Tab        | * one\n    * two | * one\n* two     |
+        | Tab              | * one\n* two     | * one\n  * two   |
+        | Shift+Tab        | * one\n  * two   | * one\n* two     |
+        | Ctrl+Enter       | - [ ] ab         | - [x] ab         |
+        | Ctrl+Enter       | - [x] ab         | - [ ] ab         |
+        | Ctrl+2           | cd\nab           | cd\n## ab        |
+        | Ctrl+1           | Title\n===       | # Title          |
 
     Scenario Outline: A shortcut formats the selected text
       Given the formatted view holds the Markdown "ab"
@@ -99,6 +530,21 @@ Feature: View
         | Ctrl+Q       | **ab** |
         | Ctrl+I       | *ab*   |
         | Ctrl+Shift+C | `ab`   |
+        | Ctrl+Shift+X | ~~ab~~ |
+
+    # VS Code starts several of its shortcuts with Ctrl+K, so the view does not take it.
+    Scenario: Ctrl+K is left to VS Code
+      Given the formatted view holds the Markdown "ab"
+      When the shortcut "Ctrl+K" is pressed
+      Then the editor holds the Markdown "ab"
+      And the key "k" with Ctrl is left to VS Code
+
+    @slow
+    Scenario: Ctrl+B in VS Code makes the text bold and leaves the side bar
+      Given a document with the line "alpha", opened with the installed package
+      When all of its line is selected and "Ctrl+B" is pressed
+      Then the file holds the line "**alpha**"
+      And the side bar of VS Code is still there
 
     Scenario: The shortcut for plain paste asks the host to paste
       Given the formatted view holds the Markdown "ab"
@@ -106,22 +552,17 @@ Feature: View
       Then the editor holds the Markdown "ab"
       And the page has asked the host for a "plainPaste"
 
-  Rule: View.LogoVisible
-    CKEditor's logo, which its free licence key asks for, is visible while the user writes and does not cover the end of the document.
+  Rule: View.ThemeColours
+    The formatted view takes its colours from VS Code's theme.
 
-    Scenario: The logo is visible while the cursor is in the text
-      Given the formatted view holds the Markdown "ab"
-      When the cursor is placed in the text
-      Then the logo is visible
-
-    Scenario Outline: The logo does not cover the last line of a long document
-      Given the formatted view holds 100 paragraphs
-      When the user goes to the end of the document by "<way>"
-      Then the logo is visible
-      And the logo is below the last line
+    # The library has colours of its own for a light theme. In a dark one they can not be seen.
+    Scenario Outline: A colour of the theme reaches the view
+      Given the formatted view holds the Markdown "a"
+      When the theme gives "<variable>" a colour of its own
+      Then the <part> has that colour
 
       Examples:
-        | way       |
-        | scrolling |
-        | typing    |
-        | Enter     |
+        | part           | variable                         |
+        | cursor         | --vscode-editorCursor-foreground |
+        | text           | --vscode-editor-foreground       |
+        | toolbar button | --vscode-editor-foreground       |

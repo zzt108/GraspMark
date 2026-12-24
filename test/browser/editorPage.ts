@@ -21,21 +21,53 @@ export interface EditorPage {
 	 */
 	receive(text: string, edit?: number): Promise<void>;
 	editorText(): Promise<string>;
-	/** Types with the real keyboard, at the end of the last block when the editor has no focus yet. */
+	/** Types with the real keyboard, at the end of the last line with text when the editor has no focus yet. */
 	type(keys: string): Promise<void>;
+	/** Inserts the text at the cursor as it is, as pasting does. */
+	insert(text: string): Promise<void>;
 	/** Presses one key or key combination, with the cursor placed as for `type`. */
 	press(key: string): Promise<void>;
 	/** Puts the cursor behind the given number of characters. */
 	placeCursor(characters: number): Promise<void>;
 	/** Selects the given number of characters from the start. */
 	selectText(characters: number): Promise<void>;
-	/** Puts the cursor behind the last character. */
+	/** Puts the cursor at the end of the last line with text. */
 	placeCursorAtEnd(): Promise<void>;
-	/** Scrolls with the mouse wheel. */
-	scrollToEnd(): Promise<void>;
-	/** Where CKEditor's logo is; waits until it is shown. Pixels from the top of the page. */
-	logoAndLastLine(): Promise<{ logoTop: number; logoBottom: number; lastLineBottom: number; pageHeight: number }>;
+	/** What the view shows, which is not the text of the file once something is drawn over it. */
+	shownText(): Promise<string>;
+	/** How many parts of the text are drawn as links. */
+	shownLinks(): Promise<number>;
+	selectedText(): Promise<string>;
+	/** Presses the mouse button on the word, moves by one pixel and releases it. */
+	clickWithOnePixelMove(word: string): Promise<void>;
+	/** Drags the selected text with the mouse to the right end of the line that holds `word`. */
+	drag(selected: string, word: string): Promise<void>;
+	clickFirstCheckbox(): Promise<void>;
+	/** Clicks the button of the toolbar with this name; an entry of the heading menu opens the menu first. */
+	clickButton(name: string): Promise<void>;
+	/** Types without giving the text the focus. */
+	typeWhereTheFocusIs(keys: string): Promise<void>;
+	/** The texts of the cells of all drawn tables. */
+	tableCells(): Promise<string[]>;
+	selectAll(): Promise<void>;
+	/** Does every action at every place of the text, each followed by one undo. All in the page, for speed. */
+	tryEach(text: string, places: number[], actions: Action[]): Promise<Tried[]>;
+	/** Puts the cursor at any place of the text, also where no key press leads in one step. */
+	setCursor(at: number): Promise<void>;
+	headerAlignments(): Promise<string[]>;
+	clickCell(text: string): Promise<void>;
+	/** Clicks behind the text of the line. */
+	clickLine(text: string): Promise<void>;
+	/** Sets a variable of VS Code's theme, as VS Code does for a webview. */
+	setThemeColour(variable: string, colour: string): Promise<void>;
+	colourOf(part: ColouredPart): Promise<string>;
+	/** From now on this part of the view throws an error with this message. */
+	breakPart(part: Part, message: string): Promise<void>;
+	/** From now on drawing a table throws. */
+	breakTables(): Promise<void>;
 	postedMessages(): Promise<PostedMessage[]>;
+	/** The keys pressed with Ctrl that the page neither stopped nor took, so VS Code gets them. */
+	keysLeftToVsCode(): Promise<string[]>;
 	/** The addresses outside the page that it asked for. None of them is ever loaded. */
 	outsideRequests(): string[];
 	/** How many images of the document are loaded and shown. */
@@ -49,22 +81,13 @@ export interface EditorPage {
 
 /** What the page's scripts and this file share on `window`. */
 interface PageWindow extends Window {
-	editor: {
-		getData(): string;
-		model: {
-			document: {
-				getRoot(): { childCount: number };
-				selection: {
-					getFirstRange(): { start: { offset: number }; end: { offset: number } };
-					getFirstPosition(): { path: number[] };
-				};
-			};
-		};
-	};
+	/** The editor of the page, caught when the page's script created it. */
+	editor: { text(): string };
 	acquireVsCodeApi(): unknown;
 	posted: PostedMessage[];
 	logged: string[];
 	blocked: string[];
+	left: string[];
 }
 
 let browser: Promise<Browser> | undefined;
@@ -80,13 +103,55 @@ const isInside = (folder: string, file: string) => {
 	return !path.startsWith('..') && !isAbsolute(path);
 };
 
+/** A button of the toolbar, or a key with what a browser says about it. */
+export interface Action {
+	name: string;
+	button?: string;
+	key?: { key: string; code: string; keyCode: number; ctrlKey: boolean; shiftKey: boolean; altKey: boolean };
+}
+
+/** What an action that changed the text left behind, and what one undo made of it. */
+export interface Tried {
+	action: string;
+	place: number;
+	after: string;
+	undone: string;
+}
+
+export type ColouredPart = 'cursor' | 'text' | 'toolbar button';
+
+/** The parts of the view that catch their own errors. */
+export type Part =
+	| 'drawing a table element'
+	| 'drawing the table rows'
+	| 'drawing a list item'
+	| 'drawing the whole text'
+	| 'posting a typed change';
+
 /** `html` is the page from the source (`builtPageHtml`) or from the probe (`pageHtml` of the observations). */
 export async function openEditorPage(html: string, savedState?: unknown): Promise<EditorPage> {
 	const page = await (await (browser ??= chromium.launch())).newPage();
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
+	/** The last text that was handed to the page, and how many messages it had posted by then. */
+	let received: { text: string; posted: number } | undefined;
+	/** Set when a test breaks a part of the editor on purpose, which then logs its error line. */
+	let broken = false;
 	const failOnPageError = async () => {
-		const blocked = await page.evaluate(() => (window as unknown as PageWindow).blocked);
+		const { blocked, logged, posted, text } = await page.evaluate(() => {
+			const w = window as unknown as PageWindow;
+			const changes = w.posted.map((message) => (message.type === 'webviewChanged' ? message.text : undefined));
+			return { blocked: w.blocked, logged: w.logged, posted: changes, text: w.editor?.text() };
+		});
+		// The editor catches its own errors and only logs a line, so nothing else would fail.
+		const caught = logged.filter((line) => line.startsWith('Graspmark:'));
+		if (!broken && caught.length > 0) throw new Error(`The editor caught an error: ${caught[0]}`);
+		// What the view shows must be what the host got last, or what it sent itself.
+		if (!broken && received !== undefined && text !== undefined) {
+			const since = posted.slice(received.posted).findLast((change) => change !== undefined);
+			const known = since === undefined ? [received.text, posted.findLast((change) => change !== undefined)] : [since];
+			if (!known.includes(text)) throw new Error('The view holds a text that the host never got.');
+		}
 		if (blocked.length > 0) {
 			throw new Error(`The policy of the page blocks its own parts: ${blocked.join('; ')}`);
 		}
@@ -109,15 +174,32 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 			: route.fulfill({ status: 404 });
 	});
 	await page.addInitScript(installStandIns, savedState);
+	await page.addInitScript(() => {
+		const left: string[] = [];
+		(window as unknown as PageWindow).left = left;
+		window.addEventListener('keydown', (event) => {
+			if (event.ctrlKey && !event.defaultPrevented) left.push(`Control+${event.key}`);
+		});
+	});
 	await page.goto(`${PAGE_ORIGIN}/`);
 	await failOnPageError();
 	if (!(await page.evaluate(() => (window as unknown as PageWindow).posted.length > 0))) {
 		throw new Error('The editor page did not report that it is ready.');
 	}
 
-	const editable = page.locator('.ck-editor__editable:not(.ck-editor__nested-editable)');
+	const editable = page.locator('.cm-content');
+	const editorText = () => page.evaluate(() => (window as unknown as PageWindow).editor.text());
+	const toEndOfText = async () => {
+		await page.keyboard.press('Control+End');
+		// The final newline and empty lines come after the last line with text.
+		const behind = (await editorText()).match(/(\n[ \t]*)+$/)?.[0].length ?? 0;
+		for (let i = 0; i < behind; i++) await page.keyboard.press('ArrowLeft');
+	};
+	const focused = () => editable.evaluate((element) => element.contains(document.activeElement));
 	const opened: EditorPage = {
 		async receive(text, edit) {
+			const posted = await page.evaluate(() => (window as unknown as PageWindow).posted.length);
+			received = { text, posted };
 			await page.evaluate(async ({ received, number }) => {
 				const handled = new Promise((resolve) =>
 					window.addEventListener('message', resolve, { once: true }),
@@ -137,66 +219,202 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 		},
 		async editorText() {
 			await failOnPageError();
-			return page.evaluate(() => (window as unknown as PageWindow).editor.getData());
+			return editorText();
 		},
 		async type(keys) {
-			if (!(await editable.evaluate((element) => element.contains(document.activeElement)))) {
-				// A click between the blocks would select a table instead of placing the cursor.
-				await editable.locator('p, h1, h2, h3, li, td, th, pre').last().click();
-				await page.keyboard.press('End');
+			// Before the first text the view takes no focus, and the keys go nowhere.
+			if (!(await focused()) && (await editable.getAttribute('contenteditable')) === 'true') {
+				await editable.focus();
+				await toEndOfText();
 			}
 			await page.keyboard.type(keys);
 			await failOnPageError();
 		},
+		async insert(text) {
+			await opened.type('');
+			await page.keyboard.insertText(text);
+			await failOnPageError();
+		},
+		keysLeftToVsCode: () => page.evaluate(() => (window as unknown as PageWindow).left),
 		async press(key) {
 			await opened.type('');
-			await page.keyboard.press(key);
+			// Playwright sends a capital letter as it is written; a keyboard without Shift does not.
+			await page.keyboard.press(key.replace(/^(Control\+(?:Alt\+)?)([A-Z])$/, (_all, held, letter) => held + letter.toLowerCase()));
 			await failOnPageError();
 		},
 		async placeCursor(characters) {
-			await editable.click();
+			await editable.focus();
 			await page.keyboard.press('Control+Home');
 			for (let i = 0; i < characters; i++) await page.keyboard.press('ArrowRight');
 		},
 		async selectText(characters) {
 			await opened.placeCursor(0);
 			for (let i = 0; i < characters; i++) await page.keyboard.press('Shift+ArrowRight');
-			// The browser reports a new selection a moment later; a key pressed before that meets the old one.
-			await page.waitForFunction((wanted) => {
-				const { start, end } = (window as unknown as PageWindow).editor.model.document.selection.getFirstRange();
-				return end.offset - start.offset === wanted;
-			}, characters);
 			await failOnPageError();
 		},
 		async placeCursorAtEnd() {
-			await opened.press('Control+End');
-			// As in `selectText`: the editor learns of the new place a moment later.
-			await page.waitForFunction(() => {
-				const { document } = (window as unknown as PageWindow).editor.model;
-				return document.selection.getFirstPosition().path[0] === document.getRoot().childCount - 1;
+			await editable.focus();
+			await toEndOfText();
+			await failOnPageError();
+		},
+		shownText: async () => (await editable.locator('.cm-line').allTextContents()).join('\n'),
+		shownLinks: () => editable.locator('.cm-link').count(),
+		selectedText: () => page.evaluate(() => document.getSelection()?.toString() ?? ''),
+		async clickWithOnePixelMove(word) {
+			const box = (await editable.getByText(word, { exact: true }).boundingBox())!;
+			const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+			await page.mouse.move(x, y);
+			await page.mouse.down();
+			// Longer than the editor needs to learn of the focus and the new cursor.
+			await page.waitForTimeout(100);
+			await page.mouse.move(x + 1, y);
+			await page.mouse.up();
+			await failOnPageError();
+		},
+		async drag(selected, word) {
+			const lineWith = (text: string) => editable.locator('.cm-line').filter({ hasText: text }).last();
+			const line = lineWith(word);
+			const from = (await lineWith(selected).boundingBox())!;
+			const end = (await line.boundingBox())!;
+			const to = await line.evaluate((element) => {
+				const range = document.createRange();
+				range.selectNodeContents(element);
+				return range.getBoundingClientRect().right;
+			});
+			await page.mouse.move(from.x + 10, from.y + from.height / 2);
+			await page.mouse.down();
+			await page.mouse.move(to + 5, end.y + end.height / 2, { steps: 10 });
+			await page.mouse.up();
+			await failOnPageError();
+		},
+		async setCursor(at) {
+			if (!(await focused())) {
+				await editable.focus();
+				// The editor reports its new focus a moment later.
+				await page.waitForTimeout(100);
+			}
+			await page.evaluate((anchor) => {
+				const content = document.querySelector('.cm-content') as unknown as {
+					cmTile: { root: { view: { dispatch(spec: unknown): void } } };
+				};
+				content.cmTile.root.view.dispatch({ selection: { anchor }, scrollIntoView: true });
+			}, at);
+			await failOnPageError();
+		},
+		async tryEach(text, places, actions) {
+			await opened.receive(text);
+			await opened.setCursor(0);
+			const tried = await page.evaluate(
+				({ start, cursors, all }) => {
+					const content = document.querySelector('.cm-content') as unknown as HTMLElement & {
+						cmTile: { root: { view: { dispatch(spec: unknown): void; state: { doc: { length: number } } } } };
+					};
+					const { view } = content.cmTile.root;
+					const { editor } = window as unknown as PageWindow;
+					const press = (init: KeyboardEventInit) =>
+						content.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }));
+					const changed: Tried[] = [];
+					for (const place of cursors) {
+						for (const { name, button, key } of all) {
+							view.dispatch({ selection: { anchor: place } });
+							if (key) press(key);
+							else document.querySelector<HTMLElement>(`button[aria-label="${button}"]`)!.click();
+							const after = editor.text();
+							if (after === start) continue;
+							press({ key: 'z', code: 'KeyZ', keyCode: 90, ctrlKey: true });
+							const undone = editor.text();
+							changed.push({ action: name, place, after, undone });
+							if (undone !== start) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: start } });
+						}
+					}
+					return changed;
+				},
+				{ start: text, cursors: places, all: actions },
+			);
+			await failOnPageError();
+			return tried;
+		},
+		async selectAll() {
+			await opened.press('Control+a');
+		},
+		tableCells: () => editable.locator('th, td').allTextContents(),
+		headerAlignments: () =>
+			editable.locator('th').evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).textAlign)),
+		async clickCell(text) {
+			await editable.locator('th, td').getByText(text, { exact: true }).click();
+			await failOnPageError();
+		},
+		async clickLine(text) {
+			const line = editable.locator('.cm-line').filter({ hasText: text }).last();
+			const box = (await line.boundingBox())!;
+			await line.click({ position: { x: box.width - 2, y: box.height / 2 } });
+			await failOnPageError();
+		},
+		async setThemeColour(variable, colour) {
+			await page.evaluate(
+				({ name, value }) => document.documentElement.style.setProperty(name, value),
+				{ name: variable, value: colour },
+			);
+		},
+		colourOf(part) {
+			const selector = part === 'toolbar button' ? '[role="toolbar"] button' : '.cm-content';
+			return page.locator(selector).first().evaluate(
+				(element, name) => getComputedStyle(element)[name],
+				part === 'cursor' ? ('caretColor' as const) : ('color' as const),
+			);
+		},
+		async breakPart(part, message) {
+			broken = true;
+			await page.evaluate(
+				({ broken: name, text }) => {
+					const fail = () => {
+						throw new Error(text);
+					};
+					/** Fails the regular expression with this source, which only that part uses. */
+					const failPattern = (method: 'exec' | 'test', source: string) => {
+						const original = RegExp.prototype[method] as (this: RegExp, input: string) => never;
+						RegExp.prototype[method] = function (this: RegExp, input: string) {
+							return this.source === source ? fail() : original.call(this, input);
+						};
+					};
+					if (name === 'drawing a table element') {
+						const create = document.createElement.bind(document);
+						document.createElement = ((tag: string) => (tag === 'table' ? fail() : create(tag))) as typeof document.createElement;
+					} else if (name === 'drawing the table rows') document.createDocumentFragment = fail;
+					else if (name === 'drawing a list item') failPattern('exec', String.raw`[ \t]*$`);
+					else if (name === 'drawing the whole text') failPattern('test', String.raw`^(---|\.\.\.)\s*$`);
+					else (window as unknown as { vscode: { postMessage: () => void } }).vscode.postMessage = fail;
+				},
+				{ broken: part, text: message },
+			);
+		},
+		async breakTables() {
+			broken = true;
+			await page.evaluate(() => {
+				const create = document.createElement.bind(document);
+				document.createElement = ((tag: string) => {
+					if (tag === 'table') throw new Error('no tables');
+					return create(tag);
+				}) as typeof document.createElement;
 			});
 		},
-		async scrollToEnd() {
-			await editable.hover();
-			await page.mouse.wheel(0, 1_000_000);
-			await page.waitForFunction(() => {
-				const area = document.querySelector('.ck-editor__editable')!;
-				return area.scrollTop + area.clientHeight >= area.scrollHeight - 1;
-			});
+		async clickButton(name) {
+			const button = (wanted: string) => page.getByRole('button', { name: wanted, exact: true });
+			if (/^(Paragraph|Heading \d)$/.test(name)) {
+				await button('Heading').click();
+				await page.getByRole('menuitem', { name, exact: true }).click();
+			} else {
+				await button(name).click();
+			}
+			await failOnPageError();
 		},
-		async logoAndLastLine() {
-			const logo = page.locator('.ck-powered-by-balloon');
-			await logo.waitFor({ state: 'visible', timeout: 5000 });
-			// CKEditor moves the logo a moment after the text.
-			await page.waitForTimeout(300);
-			const box = (await logo.boundingBox())!;
-			const last = (await editable.locator(':scope > *').last().boundingBox())!;
-			return {
-				logoTop: box.y,
-				logoBottom: box.y + box.height,
-				lastLineBottom: last.y + last.height,
-				pageHeight: page.viewportSize()!.height,
-			};
+		async typeWhereTheFocusIs(keys) {
+			await page.keyboard.type(keys);
+			await failOnPageError();
+		},
+		async clickFirstCheckbox() {
+			await editable.locator('input[type=checkbox]').first().click();
+			await failOnPageError();
 		},
 		outsideRequests: () => [...outside],
 		postedMessages: () => page.evaluate(() => (window as unknown as PageWindow).posted),
@@ -216,6 +434,14 @@ function installStandIns(savedState: unknown): void {
 	const w = window as unknown as PageWindow;
 
 	w.posted = [];
+	type Create = (...args: unknown[]) => PageWindow['editor'];
+	let create: Create | undefined;
+	Object.defineProperty(window, 'createMarkdownEditor', {
+		get: () => create,
+		set: (original: Create) => {
+			create = (...args) => (w.editor = original(...args));
+		},
+	});
 	// Images may be blocked on purpose; without scripts, styles and fonts the editor is broken.
 	w.blocked = [];
 	window.addEventListener('securitypolicyviolation', ({ effectiveDirective, blockedURI }) => {

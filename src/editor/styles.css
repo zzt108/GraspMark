@@ -1,365 +1,206 @@
-/* -------------------------- Aesthetics -------------------------- */
-
+/* The formatted view fills its page. Colours and fonts come from VS Code's theme. */
+html,
 body,
-html {
-	padding: 0;
+#editor {
+	height: 100%;
 	margin: 0;
-	height: 100vh;
-	width: 100vw;
-	color: var(--foreground-1);
-	background-color: var(--background-1);
-	font-size: var(--vscode-editor-font-size);
-
-	font-family: var(--vscode-editor-font-family);
-	--ck-inner-shadow: none;
 }
 
-::selection {
-	background: var(--vscode-editor-inactiveSelectionBackground);
+body {
+	padding: 0;
 }
 
-:focus ::selection {
-	background: var(--vscode-editor-selectionBackground);
-}
-:root {
-	--ck-table-selected-cell-background: rgba(158, 207, 250, 0.3);
+.cm-editor {
+	height: 100%;
 }
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6,
-ol,
-ul,
-pre {
-	font-weight: inherit;
-	margin: 0.5em 0;
-}
-h1 {
-	padding-bottom: 0.3em;
-	line-height: 1.2;
-	border-bottom-width: 1px;
-	border-bottom-style: solid;
-	border-bottom-color: var(--background-4);
-	font-weight: normal;
+.cm-editor.cm-focused {
+	outline: none;
 }
 
-/* Blockquotes */
-.ck-content blockquote {
-	background: var(--vscode-textBlockQuote-background);
-	border-color: var(--background-4);
-	border-left-width: 5px;
-	border-left-style: solid;
+.cm-editor .cm-scroller {
+	font-family: var(--vscode-font-family);
 }
 
-/* Inline code snippets  */
-.ck-content code,
-.ck-code_selected,
-.ck.ck-editor__editable .ck-code_selected {
-	font-family: var(--vscode-editor-font-family);
-	color: var(--vscode-textPreformat-foreground);
-	background-color: var(--background-3);
-	padding: 0px;
+/* As specific as the library's own rule for a light theme, which would win over a lone class. */
+.cm-editor .cm-content {
+	color: var(--vscode-editor-foreground);
+	caret-color: var(--vscode-editorCursor-foreground);
 }
 
-/* Code blocks */
-.ck-content pre {
-	font-family: var(--vscode-editor-font-family);
-	background-color: var(--vscode-textCodeBlock-background);
-	border: none;
-	padding: 16px;
-	margin: 8px 0 8px 14px;
-}
-/* Text inside code blocks */
-.ck-content pre code {
-	color: var(--foreground-1);
+/* The drawings over the text, see `preview.js`. */
+.cm-content {
+	line-height: 1.5;
+	padding: 8px 12px;
 }
 
-/* The label at top right of code blocks */
-.ck.ck-editor__editable pre[data-language]:after {
-	color: var(--foreground-1);
-	background-color: transparent;
-	right: 1em;
-	top: 0.5em;
+.cm-strong {
+	font-weight: bold;
 }
 
-/* Links */
-a {
-	color: var(--link-color);
-	text-decoration: none;
+.cm-emphasis {
+	font-style: italic;
 }
-a:hover {
+
+.cm-strike {
+	text-decoration: line-through;
+}
+
+.cm-code,
+.cm-codeblock {
+	font-family: var(--vscode-editor-font-family, monospace);
+}
+
+.cm-code,
+.cm-codeblock {
+	background: var(--vscode-textCodeBlock-background, rgba(127, 127, 127, 0.15));
+}
+
+.cm-link {
+	color: var(--vscode-textLink-foreground, #3794ff);
 	text-decoration: underline;
+}
+
+.cm-heading {
+	font-weight: bold;
+}
+
+.cm-h1 {
+	font-size: 2em;
+}
+
+.cm-h2 {
+	font-size: 1.5em;
+}
+
+.cm-h3 {
+	font-size: 1.25em;
+}
+
+.cm-h4 {
+	font-size: 1.1em;
+}
+
+.cm-h6 {
+	font-size: 0.9em;
+}
+
+/* A margin, so that a list inside a quote keeps its own padding. */
+.cm-line.cm-quote {
+	margin-left: 2px;
+	border-left: 3px solid var(--vscode-textBlockQuote-border, rgba(127, 127, 127, 0.5));
+}
+
+.cm-item-sign {
+	display: inline-block;
+	box-sizing: border-box;
+	padding-right: 0.4em;
+	text-align: right;
+	text-indent: 0;
+}
+
+.cm-item-sign input {
+	margin: 0;
+	vertical-align: middle;
+}
+
+.cm-rule {
+	display: inline-block;
+	width: 100%;
+	vertical-align: middle;
+	border-top: 1px solid var(--vscode-textSeparator-foreground, rgba(127, 127, 127, 0.5));
+}
+
+.cm-quiet,
+.cm-quiet span {
+	color: var(--vscode-descriptionForeground, #808080);
+}
+
+/* Tables, see `tables.js`. The source of a table lines up in the editor's font. */
+.cm-table-source,
+.cm-table-failed {
+	font-family: var(--vscode-editor-font-family, monospace);
+}
+
+.cm-table-failed {
+	white-space: pre;
+}
+
+.cm-table {
+	padding: 4px 0;
+}
+
+.cm-table table {
+	border-collapse: collapse;
+}
+
+.cm-table th,
+.cm-table td {
+	min-width: 2em;
+	padding: 2px 10px;
+	border: 1px solid var(--vscode-textSeparator-foreground, rgba(127, 127, 127, 0.5));
+}
+
+/* The toolbar, see `toolbar.js`. */
+.cm-editor .cm-panels {
+	background: var(--vscode-editor-background, transparent);
+	color: var(--vscode-editor-foreground, inherit);
+}
+
+.cm-editor .cm-panels.cm-panels-top {
+	border-bottom: 1px solid var(--vscode-textSeparator-foreground, rgba(127, 127, 127, 0.5));
+}
+
+.graspmark-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	padding: 4px 8px;
+}
+
+.graspmark-toolbar button {
+	display: inline-flex;
+	align-items: center;
+	padding: 4px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: inherit;
+	font: 13px var(--vscode-font-family, sans-serif);
 	cursor: pointer;
 }
 
-/* Horizontal Rule */
-hr {
-	border: 0;
-	height: 2px;
-	border-bottom: 2px solid;
-	border-color: rgba(255, 255, 255, 0.18);
-}
-/* Horizontal rules */
-.ck-content hr {
-	height: 2px;
-	background: var(--background-4);
-	margin: 8px 0;
+.graspmark-toolbar button:hover {
+	background: var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.25));
 }
 
-/* Tables. The colors of their borders are variables, see below. */
-.ck-content .table {
-	margin: 10px 0 !important;
-}
-.ck-content .table table td,
-.ck-content .table table th {
-	padding: 5px 10px !important;
-}
-.ck-content .table table th {
-	border-bottom-color: var(--background-5) !important;
+.graspmark-toolbar svg {
+	width: 18px;
+	height: 18px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.4;
+	stroke-linecap: round;
+	stroke-linejoin: round;
 }
 
-/* -------------------------- CKEditor5 layout -------------------------- */
-/* 
-Note - These are the selector paths for various CKEditor5 elements:
-
-Toolbar:
-.ck-editor > .ck-editor__top > .ck-sticky-panel__content > .ck-toolbar > .ck-toolbar__items
-
-Editor body:
-.ck-editor > .ck-editor__main > .ck-content
-
-Editor body in Source mode:
-.ck-editor > .ck-editor__main > .ck-source-editing-area > textarea
- */
-
-/* Outmost wrapper */
-.ck-editor {
-	height: 100% !important;
+.graspmark-menu {
+	position: absolute;
+	top: 100%;
+	left: 8px;
+	z-index: 10;
 	display: flex;
 	flex-direction: column;
-}
-/* Wrapper containing .ck-content*/
-.ck-editor > .ck-editor__main {
-	overflow-y: hidden;
-	flex-grow: 1;
-	display: flex;
-}
-/* Body of the CKEditor where you input content */
-.ck-editor > .ck-editor__main > .ck-content {
-	flex-grow: 1;
-	overflow-y: scroll;
-	padding: 0 42px;
-	/* Room for CKEditor's logo: below the last line, and below the line with the cursor while typing. */
-	padding-bottom: 32px;
-	scroll-padding-bottom: 32px;
+	padding: 4px;
+	border: 1px solid var(--vscode-menu-border, rgba(127, 127, 127, 0.5));
+	border-radius: 4px;
+	background: var(--vscode-menu-background, var(--vscode-editor-background, Canvas));
 }
 
-/* CKEditor's logo has dark letters; its background is a variable, see below. */
-body.vscode-dark .ck-powered-by-balloon .ck-icon,
-body.vscode-high-contrast:not(.vscode-high-contrast-light) .ck-powered-by-balloon .ck-icon {
-	filter: brightness(10);
+.graspmark-menu[hidden] {
+	display: none;
 }
 
-/* Make source editor fullscreen scrollable */
-.ck-source-editing-area,
-.ck-source-editing-area > textarea {
-	height: 100%;
-	max-height: 100%;
-}
-.ck-source-editing-area > textarea {
-	overflow-y: scroll;
-}
-
-/* Remove borders */
-.ck-editor__main > .ck-content,
-.ck-source-editing-area > textarea,
-.ck-toolbar,
-.ck-editor__top .ck-sticky-panel__content {
-	border-width: 0 !important;
-}
-.ck-editor__main > .ck-content {
-	border-top: 1px solid var(--background-3) !important;
-}
-
-/* -------------------------- Colors -------------------------- */
-
-:root {
-	/*  Main theming variables ----------------------------------------------------------------- */
-	/* This is the base color for all text and icons outside the editor body */
-	--foreground-1: var(--vscode-editor-foreground);
-	--foreground-2: var(--vscode-foreground);
-	--foreground-3: var(--vscode-editorCursor-foreground);
-
-	/* This is the background color for the editor body */
-	--background-1: var(--vscode-editor-background);
-	/* This is the background color for the toolbar */
-	--background-2: var(--vscode-editorWidget-background);
-
-	--background-3: var(--vscode-editorHoverWidget-statusBarBackground);
-	--background-4: var(--vscode-badge-background);
-	--background-5: var(--vscode-editorHoverWidget-foreground);
-
-	/* From darkest to lightest */
-	--shadow-1: rgba(0, 0, 0, 20%);
-	--shadow-2: rgba(2, 1, 1, 0.1);
-	--shadow-3: rgba(26, 13, 13, 0.05);
-
-	/* Other */
-	--border: var(--background-4);
-	--focus: var(--vscode-focusBorder);
-	--focus-dark: var(--vscode-quickInputList-focusBackground);
-	--semantic-good: hsl(104, 44%, 48%);
-	--semantic-good-dark: hsl(104, 44%, 30%);
-	--semantic-warning: orange;
-	--semantic-bad: hsl(15, 100%, 43%);
-	--semantic-bad-dark: hsla(9, 100%, 56%, 0.3);
-	--link-color: var(--vscode-textLink-foreground);
-
-	--ck-color-base-action: hsl(104, 44%, 48%);
-
-	/* -- Non-color theming ------------------------------------------------------------------------ */
-
-	--vscode-font-family: var(--vscode-editor-font-family);
-	--vscode-font-weight: normal;
-	--vscode-font-size: 13px;
-	--vscode-editor-font-family: var(--vscode-editor-font-family);
-	--vscode-editor-font-weight: normal;
-	--vscode-editor-font-size: 14px;
-
-	/* -- Generic colors ------------------------------------------------------------------------ */
-
-	/* Blue ring around focussed objects */
-	--ck-color-base-focus: var(--focus);
-	/* Background color of selected item in dropdown menu */
-	--ck-color-base-active: var(--background-2);
-	/* Background color of selected item in dropdown menu when focussed */
-	--ck-color-base-active-focus: var(--background-2);
-	--ck-color-base-error: var(--semantic-bad);
-	--ck-color-base-text: var(--foreground-1);
-	--ck-color-base-foreground: var(--background-2);
-	--ck-color-base-background: var(--background-1);
-	--ck-color-base-border: var(--border);
-
-	--ck-color-focus-border-coordinates: 208, 79%, 51%;
-	--ck-color-focus-border: var(--ck-color-base-focus);
-	--ck-color-focus-outer-shadow: var(--shadow-2);
-	--ck-color-focus-disabled-shadow: var(--shadow-3);
-	--ck-color-focus-error-shadow: var(--semantic-bad-dark);
-	--ck-color-text: var(--ck-color-base-text);
-	--ck-color-shadow-drop: var(--shadow-2);
-	--ck-color-shadow-drop-active: var(--shadow-3);
-	--ck-color-shadow-inner: var(--shadow-1);
-
-	/* -- Buttons ------------------------------------------------------------------------------- */
-
-	--ck-color-button-default-background: transparent;
-	--ck-color-button-default-hover-background: var(--background-3);
-	--ck-color-button-default-active-background: var(--background-1);
-	--ck-color-button-default-active-shadow: var(--shadow-3);
-	--ck-color-button-default-disabled-background: transparent;
-
-	--ck-color-button-on-color: var(--foreground-1);
-	--ck-color-button-on-background: var(--background-4);
-	--ck-color-button-on-hover-background: var(--background-3);
-	--ck-color-button-on-active-background: var(--background-3);
-	--ck-color-button-on-active-shadow: var(--shadow-1);
-	--ck-color-button-on-disabled-background: var(--background-1);
-
-	--ck-color-button-action-background: var(--ck-color-base-action);
-	--ck-color-button-action-hover-background: var(--semantic-good);
-	--ck-color-button-action-active-background: var(--semantic-good);
-	--ck-color-button-action-active-shadow: var(--semantic-good-dark);
-	--ck-color-button-action-disabled-background: var(--semantic-good);
-	--ck-color-button-action-text: var(--background-1);
-
-	--ck-color-button-save: var(--semantic-good);
-	--ck-color-button-cancel: var(--semantic-bad);
-
-	--ck-color-switch-button-off-background: var(--background-3);
-	--ck-color-switch-button-off-hover-background: var(--background-4);
-	--ck-color-switch-button-on-background: var(--ck-color-button-action-background);
-	--ck-color-switch-button-on-hover-background: var(--semantic-good);
-	--ck-color-switch-button-inner-background: var(--background-1);
-	--ck-color-switch-button-inner-shadow: var(--shadow-1);
-
-	--ck-color-split-button-hover-background: var(--background-1);
-	--ck-color-split-button-hover-border: var(--border);
-
-	/* -- Dropdown ------------------------------------------------------------------------------ */
-
-	--ck-color-dropdown-panel-background: var(--background-1);
-	--ck-color-dropdown-panel-border: var(--border);
-
-	/* -- Input --------------------------------------------------------------------------------- */
-
-	--ck-color-input-background: var(--background-1);
-	--ck-color-input-border: var(--border);
-	--ck-color-input-error-border: var(--ck-color-base-error);
-	--ck-color-input-text: var(--ck-color-base-text);
-	--ck-color-input-disabled-background: var(--background-1);
-	--ck-color-input-disabled-border: var(--background-2);
-	/* Also the label of an empty field. */
-	--ck-color-input-disabled-text: var(--vscode-disabledForeground);
-
-	/* -- List ---------------------------------------------------------------------------------- */
-
-	--ck-color-list-background: var(--background-1);
-	--ck-color-list-button-hover-background: var(--background-3);
-	--ck-color-list-button-on-background: var(--background-2);
-	--ck-color-list-button-on-background-focus: var(--background-4);
-	--ck-color-list-button-on-text: var(--foreground-1);
-
-	/* -- Panel --------------------------------------------------------------------------------- */
-
-	--ck-color-panel-background: var(--background-1);
-	--ck-color-panel-border: var(--border);
-
-	/* -- Toolbar ------------------------------------------------------------------------------- */
-
-	--ck-color-toolbar-background: var(--background-1);
-	/* Originally --ck-color-toolbar-background: var(--background-2); */
-	--ck-color-toolbar-border: var(--border);
-
-	/* -- Tooltip ------------------------------------------------------------------------------- */
-
-	--ck-color-tooltip-background: var(--ck-color-base-text);
-	--ck-color-tooltip-text: var(--background-1);
-
-	/* -- Logo ---------------------------------------------------------------------------------- */
-
-	--ck-powered-by-background: var(--background-1);
-	--ck-powered-by-text-color: var(--foreground-1);
-
-	/* -- Engine -------------------------------------------------------------------------------- */
-
-	--ck-color-engine-placeholder-text: hsl(0, 0%, 44%);
-
-	/* -- Upload -------------------------------------------------------------------------------- */
-
-	--ck-color-upload-bar-background: hsl(209, 92%, 70%);
-
-	/* -- Link -------------------------------------------------------------------------------- */
-
-	--ck-color-link-default: var(--link-color);
-	--ck-color-link-selected-background: transparent;
-	--ck-color-link-fake-selection: var(--link-color);
-
-	/* -- Content ------------------------------------------------------------------------------- */
-
-	/* Without these the text is black, in CKEditor's own font. */
-	--ck-content-font-color: var(--foreground-1);
-	--ck-content-font-family: var(--vscode-editor-font-family);
-	--ck-content-font-size: var(--vscode-editor-font-size);
-	--ck-content-line-height: normal;
-	--ck-content-table-border-color: var(--background-4);
-	--ck-content-table-border-style: solid;
-	--ck-content-table-cell-border-color: var(--background-4);
-	--ck-content-todo-list-checkmark-border-color: var(--foreground-1);
-
-	/* Editor ------------------------------------------------------------------------------------ */
-
-	--ck-color-editable-blur-selection: var(--background-4);
+.graspmark-menu button {
+	padding: 4px 12px;
 }

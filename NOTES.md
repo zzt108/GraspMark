@@ -22,7 +22,7 @@ The version of the package is `0.1.<N>`: the first two numbers come from `packag
 
 The editor of the formatted view is built from `src/editor/` into `dist/editor.js` and `dist/editor.css`, which are not in Git. `npm run webpack`, `npm run package` and `npm test` build it when needed. Do not run them at the same time: they write the same files.
 
-When CKEditor is upgraded, compare `src/editor/markdownWriter.js` with CKEditor's own writer (`MarkdownGfmHtmlToMd`) and set the versions of its packages in `package.json` to the ones CKEditor uses.
+The editor packages (`@codemirror/*`, `@lezer/*`) are pinned to exact versions in `package.json`; the build stops when the installed ones differ.
 
 ## Architecture
 
@@ -31,6 +31,7 @@ When CKEditor is upgraded, compare `src/editor/markdownWriter.js` with CKEditor'
 - `src/pageSync.ts` decides which text the page gets and when; `src/messages.ts` lists the messages between page and host.
 - `src/activeView.ts` knows which formatted view is active.
 - `src/markdownEditorInitScript.js` runs inside the webview, together with the editor.
-- `src/editor/` is the editor: `editor.js` (CKEditor's features and the toolbar), `lineBreaks.js`, `markdownWriter.js`, `shortcuts.js` and `styles.css`.
+- `src/editor/` is the editor: `editor.js` puts it together, `preview.js` draws the formatting over the text, `tables.js` draws tables, `commands.js` changes the text, `shortcuts.js` and `toolbar.js` call the commands, `styles.css` is the look.
+- `src/textChange.ts` finds the smallest change between two texts, for the host and the page: only that range of the document is replaced.
 - `scripts/editorBuild.ts` bundles the editor with esbuild and decides whether it is up to date.
 - Host and webview talk with [`postMessage`](https://code.visualstudio.com/api/extension-guides/custom-editors#custom-text-editor).

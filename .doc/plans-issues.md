@@ -43,22 +43,33 @@ Finished on 2026-12-23: [feature folder](<26-12-23 CKEditor upgrade/spec.md>).
 - (R) The failures of the old editor are recorded (0a). After the upgrade record a second baseline: the Markdown converter changed between the versions, so other samples will fail.
 - (R) `ckeditor5-build-markdown`: the committed build is 35.4.0, the lock file pins 35.1.0. Make the build reproducible or stop committing its output.
 
-### [ ] Milestone 1: [Safe files](project-starting-spec.md#1-safe-files)
+### [x] Milestone 1a: [Editor replacement](project-starting-spec.md#1-safe-files)
 
-- Decision point at the end: keep CKEditor or replace it.
-- (R) "Raw source card if not reproduced exactly" would make most blocks raw: 21 of the 25 samples fail exact reproduction today. Separate exact, style-only change and loss of meaning; only the last needs a raw card.
-- (R) Specify how blocks keep their identity through split, merge, paste and undo, and pass link definitions to the blocks that use them.
+Finished on 2026-12-24: [feature folder](<26-12-23 Editor replacement/spec.md>). What is still open is under Issues.
+
+- Decided 2026-12-23: Milestone 1 is split. 1a makes an edit change only what the user touched, 1b handles changes from outside, 1c adds backups and what is left.
+- Decided 2026-12-23 after a trial: CodeMirror 6 replaces CKEditor. The user edits the Markdown text itself and sees it formatted. Raw source cards and block identity are no longer needed. Design and trial: [feature folder](<26-12-23 Editor replacement/facts.md>).
+- Decided 2026-12-23: a table is edited as Markdown source and shows as a table again after the edit.
+- (R) The first keystroke is lost after any save where the text already matches.
+
+### [ ] Milestone 1b: [Outside changes](project-starting-spec.md#1-safe-files)
+
+- An outside change appears within one second, typing afterwards keeps both changes, and the user sees both versions of a conflict. Also for two formatted views of one document.
+- (R) Every formatted view refreshes when any file is saved.
+- From Milestone 0b, accepted: a save in the few milliseconds between the start of a page that is loaded again and its `initialized` message can still give it an older text. From reading the code.
+
+### [ ] Milestone 1c: [Backups and leftovers](project-starting-spec.md#1-safe-files)
+
 - (R) Backups are built here but have no check.
 - Decided 2026-12-22: images from the web, blocked since Milestone 0b, load here after a click. Needs a check.
+- Decided 2026-12-23: images embedded in the text (`data:`) are drawn again here. Since Milestone 1a every image shows as source.
 - From Milestone 0b: no test checks pasting as plain text (`plainPaste`).
 - From Milestone 0b: `src/messages.ts` holds the types of the messages, but the build does not check the page's script against them; only the editor does.
-- From Milestone 0b, accepted: a save in the few milliseconds between the start of a page that is loaded again and its `initialized` message can still give it an older text. From reading the code.
 - From Milestone 0b: that images from `*.vscode-cdn.net` are blocked was seen in Chromium, not with a real image inside VS Code. Check it together with loading images after a click.
-- (R) The first keystroke is lost after any save where the text already matches, and every formatted view refreshes when any file is saved.
 
 ### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
 
-- Needs only Milestone 1.
+- Needs only Milestones 1a to 1c.
 - Open question: do any diagrams use `!include` with local files? Assumed: no.
 - (R) Licence: `@plantuml/core` is MIT, but its layout file `viz-global.js` contains Graphviz (EPL 1.0) and Expat. The EPL may conflict with GPLv3. Fine for personal use; settle it before giving the `.vsix` to anyone.
 - (R) No check covers comments on a diagram with the two-diagram preview.
@@ -90,6 +101,14 @@ Finished on 2026-12-23: [feature folder](<26-12-23 CKEditor upgrade/spec.md>).
 
 Parked on 2026-12-22: Windows only for now. Take it up when the project has a remote with CI, or before a public release.
 
+### What the new editor of the formatted view leaves out (2026-12-23)
+
+From the design of Milestone 1a: editing a table in its cells, tables drawn inside lists and quotes (5 of 380 real tables), pasting formatted text from Word or a web page, opening a link from the view.
+
+### Zoom of the formatted view (2026-12-24)
+
+The user's wish after the manual check of Milestone 1a: change the text size of the formatted view with Ctrl+mouse wheel and/or toolbar buttons. Today the view has no size control of its own, and its text does not follow `editor.fontSize`; only the zoom of the whole VS Code window (Ctrl+= and Ctrl+-) changes it.
+
 ## Issues
 
 ### [Fixed in Milestone 0b] A reopened formatted view can overwrite newer text with old text (2026-12-22)
@@ -100,7 +119,7 @@ Fix idea: never restore document text from the webview state. Add a check that r
 
 ### [Fixed in Milestone 0b] Remote images load as soon as a document is opened (2026-12-22)
 
-From reading the code, not run. The webview policy allows it, but the starting specification wants remote content only after a click. Decided 2026-12-22: Milestone 0b blocks all images from the web, Milestone 1 adds loading after a click.
+From reading the code, not run. The webview policy allows it, but the starting specification wants remote content only after a click. Decided 2026-12-22: Milestone 0b blocks all images from the web, Milestone 1c adds loading after a click.
 
 ### [Fixed in Milestone 0b] An edit is lost when one keystroke changes the text twice (2026-12-22)
 
@@ -112,38 +131,101 @@ Fix idea: carry out the changes of a document one after the other. Planned for M
 
 Found in the backlog review. When the document changes outside the formatted view, the host only writes a log line; the view gets the new text after the next save. Known failure in `View.OutsideChangeShown`. From reading the code, not run: the next keystroke in the view then replaces the whole document with the view's old text, so the outside change is lost.
 
-Planned for Milestone 1, which has a check for it ("typing afterwards keeps both changes").
+Planned for Milestone 1b, which has a check for it ("typing afterwards keeps both changes").
 
 ### The cursor can jump to the start after a save (2026-12-22)
 
 Seen in the spec review of Milestone 0b, in the test copy of VS Code driven by Playwright: in an empty document, `b`, save, `c` gave `cb` instead of `bc` in 1 of 2 trials. Cause not known.
 
-First step: repeat it often enough to see when it happens. Planned for Milestone 1.
+First step: repeat it often enough to see when it happens. Planned for Milestone 1b.
 
-### Underlined text loses its underline when it is saved (2026-12-23)
+### [Fixed in Milestone 1a] Underlined text loses its underline when it is saved (2026-12-23)
 
 Found while preparing Milestone 0c, seen in Chromium with the old editor. Ctrl+U and the toolbar button show the text underlined in the formatted view, but nothing is written into the file, because Markdown has no sign for it. After the file is opened again the underline is gone.
 
-Fix idea: remove the button and the shortcut, or write `<u>` once Milestone 1 keeps HTML.
+Goes away with Milestone 1a: the new editor has no underline that the file does not have.
+
+Fixed in Milestone 1a: the toolbar and the shortcuts offer no underline.
 
 ### The package lacks the licence notices of the bundled libraries (2026-12-23)
 
-Found in the spec review of Milestone 0c. CKEditor brings many small libraries under licences such as MIT, whose text has to go with every copy that is given to others. The bundled file keeps only the notices that stand in the code.
+Found in the spec review of Milestone 0c. The editor (CodeMirror since Milestone 1a) brings libraries under the MIT licence, whose text has to go with every copy that is given to others. The bundled file keeps only the notices that stand in the code.
 
 Must be done before the `.vsix` is given to anyone. Fix idea: the editor build writes a file with the notices from the list of bundled packages. Settle it together with the licence question of Milestone 2.
 
-### A paragraph with a line wrap only half becomes a small heading (2026-12-23)
+### [Fixed in Milestone 1a] A paragraph with a line wrap only half becomes a small heading (2026-12-23)
 
 Found in the review of Milestone 0c, seen in Chromium; the old editor does the same. In a paragraph that is wrapped in the file, Ctrl+3 to Ctrl+6 show one heading, but the file gets a heading of the first line and a paragraph of the rest. Headings of level 1 and 2 are not affected.
 
-Fix idea: write the wraps inside such a heading as spaces.
+The code behind it goes away in Milestone 1a. Check the new heading command with such a paragraph.
 
-### Typing in a very large document is slow (2026-12-23)
+Checked in Milestone 1a: the line with the cursor becomes a heading alone (`View.ShortcutsWork`).
+
+### [Fixed in Milestone 1a] Typing in a very large document is slow (2026-12-23)
 
 Measured once in the review of Milestone 0c, in Chromium: every keystroke writes the whole document as Markdown again, 0.4 s at 100 KB and 1.8 s at 500 KB. The old editor needed 1.4 s and 34 s.
 
-Fix idea: editing block by block in Milestone 1 writes only the changed block. Measure again there.
+Milestone 1a replaces the editor; its trial needed about 3 ms at 488 KB, without the host. Measure again there.
 
-### The code block shortcut does not turn a code block without a language back into text (2026-12-23)
+Measured in VS Code on 2026-12-24, from a key to the changed document: 33-34 ms (median) at 100 KB, 48-49 ms at 500 KB, worst 65 ms.
+
+### [Fixed in Milestone 1a] The code block shortcut does not turn a code block without a language back into text (2026-12-23)
 
 Found in Milestone 0c, seen in Chromium; the old editor does the same. Ctrl+Shift+Alt+C turns a paragraph into a code block, but pressed again in a code block without a language it does not turn it back into text.
+
+### After a slow test run, `vscode://` links open the test copy of VS Code (2026-12-23)
+
+Seen on Windows: `HKCU\Software\Classes\vscode\shell\open\command` points to `.vscode-test/`, and a link clicked in another program opened the test copy with the user's own profile. The slow tests start that copy, and the entry was not put back. Cause (read in its `mainImpl.js`): on Windows every VS Code registers itself at its start, unless it runs in portable mode. Until it is repaired, starting the normal VS Code puts the entry right. Repair: run the test copy in portable mode, or put the entry back after the run.
+
+### Toolbar and Enter in the formatted view can change how neighbouring lines read (2026-12-24)
+
+Found by the button and key sweep of the test review of Milestone 1a. No letter is lost, and one undo takes each back.
+
+- Struck at the start of a line writes `~~~~`, which opens a code block: the rest of the document shows as code until a word is typed. `test/support/sweep.ts` leaves this one case out; take the exception out with the fix.
+- Enter at the start of an item directly under a paragraph or under the text of its parent item: the new empty `- ` is read as an underline, so that text shows as a heading until a word is typed.
+- Bullet list on an empty line under text or a table does the same to the text above.
+- Table or Line inside a list item that goes on: the lines below leave the item.
+- A formatting button in the line of dashes of a table: it is no table any more.
+
+### Numbered lists and list buttons can leave a quote or code outside its item (2026-12-24)
+
+Found in the reviews of Milestone 1a. `·` is a space.
+
+- Enter also numbers anew a list behind a quote that ends the list: `9. x`, `10. y`, `···> q`, `11. z`; Enter behind `x` makes `12. z`.
+- A quote indented with a tab stops the numbering, and two items keep the same number.
+- A tab counts too narrow when a number grows to three digits, and inside a quote: the indented block falls out of its item.
+- Enter on an empty inner item: when the new number is longer, what follows is not moved and falls out of the item.
+- A list button leaves behind a quote that follows without an empty line, and code behind a wrapped line without indent.
+- Tab on an item leaves its quote with the item above.
+
+### Smaller rough edges of the formatted view (2026-12-24)
+
+Found in the reviews of Milestone 1a.
+
+- A heading over a selection breaks an underlined heading that is not the first line (`### ===`).
+- Enter behind `* * *` or `- - -` writes a new list item; so does Enter behind a wrapped line such as `14. bar`.
+- Shift+Tab in a code block inside a list can move the code out of the list. "Code block" on a fence right behind `- ` also removes the `- `.
+- Bold over several rows of one table breaks the table.
+- A document that starts with `---` as a rule counts as front matter up to the next `---`: grey, and the buttons do nothing. Tables in it are still drawn.
+- Arrow Left from the line behind a table goes to the start of its last row, not to its end.
+- The cursor still jumps, and undo loses the typing, when a formatter adds a line next to the line of the cursor and changes that line, or when a save trims more than 1,000 lines. Look at it in Milestone 1b.
+- `drawnTableAt` in `tables.js` is not used.
+
+### Very large content makes the formatted view slow (2026-12-24)
+
+Found in the review of Milestone 1a, measured in Chromium and in Node.
+
+- One very large table makes every key slow, also outside it: 135 KB (2,000 rows) 96 ms, 417 KB about 1.1 s.
+- With `---` in the first line and no second one, a button on a large selection is very slow: 100 KB 4 s, 500 KB 150 s.
+
+### Gaps in the tests of the formatted view (2026-12-24)
+
+Found in the test review of Milestone 1a.
+
+- No example for: numbering after leaving a numbered list from an empty inner item, Ctrl+Shift+Z, a reference link, formatting in table cells, the drawn line of `---`, the place of the cursor after Link and Image.
+- In VS Code only Ctrl+Z, Ctrl+Y and Ctrl+B are pressed; that the other keys are kept from it is not checked.
+- The button sweep does not check the block that holds the cursor, beyond lost letters and undo. Its document has no rule, indented code, image, link definition, footnote or comment.
+- The page harness stops comparing the texts once a part is broken on purpose, and accepts the last text the page ever posted.
+- No scenario for the build that stops because the repair of `@codemirror/view` no longer fits.
+- The examples for typing above a table sit under `View.TableDrawn`. `File` and `View` have two step vocabularies and escape alphabets.
+- `.trim()` on the text of the window hides spaces; `placeCursor` does not check where the cursor landed; fixed waits; the files under `.doc/` are test data.

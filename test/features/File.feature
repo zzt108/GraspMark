@@ -29,7 +29,6 @@ Feature: File
       Then the view still shows "alpha"
       And nothing was posted
 
-  @defect
   Rule: File.EditReachesFile
     Every edit made in the formatted view reaches the document.
 
@@ -44,6 +43,12 @@ Feature: File
         | with            | 0     |
         | with            | 1     |
         | without         | 1     |
+
+    # The document holds every kind of block, with no room between some of them.
+    Scenario: Letters typed at any place arrive there
+      Given the mixed document
+      When two letters are typed at each of its places
+      Then each time the text and the post hold them at that place, in this order
 
     @slow
     Scenario: A text posted by the page ends up in the document
@@ -117,6 +122,91 @@ Feature: File
       When "y" is typed in the formatted view
       Then the page posts the text "alxypha" with this keystroke
 
+  # One exception is decided: a command that adds, removes or moves an item of a numbered list
+  # also numbers the items after it.
+  Rule: File.OnlyEditChanged
+    An edit in the formatted view changes only the text the user edited.
+
+    Scenario: No button or key loses text, and one undo takes its change back
+      Given the mixed document
+      When every button and key is used at every line
+      Then no letter or digit is lost
+      And every other block of the document stays what it was
+      And one undo gives the old text back
+
+    @slow
+    Scenario Outline: A letter typed into a list changes only that letter
+      Given the list "a, b, c" with "*" signs and "<line endings>" line endings
+      When the page posts its text with "x" behind "b" and the document is saved
+      Then the file holds the same list with "x" behind "b"
+      And VS Code reported a change of only "x"
+
+      Examples:
+        | line endings |
+        | LF           |
+        | CRLF         |
+
+    Scenario: A letter typed into a paragraph of a long document changes one line
+      Given the formatted view shows the sample "long-document"
+      When "x" is typed behind "measures soil moisture"
+      Then exactly 1 line differs from the sample
+
+    Scenario: A letter typed below the front matter leaves it as it is
+      Given the formatted view holds the lines "---\ntitle:·Garden·guide\nstatus:·draft\n---\n\na\n\n---\n\nb"
+      When "x" is pressed at the end of the text
+      Then the editor holds the lines "---\ntitle:·Garden·guide\nstatus:·draft\n---\n\na\n\n---\n\nbx"
+
+    Scenario: A clicked checkbox changes only the letter between its brackets
+      Given the formatted view holds the lines "-·[·]·one\n-·[·]·two"
+      When the first checkbox is clicked
+      Then the editor holds the lines "-·[x]·one\n-·[·]·two"
+
+    Scenario: A letter typed into a cell of a table changes only that cell
+      Given the formatted view holds the lines "|·a··|·b·|\n|---|---|\n|·1··|·2·|"
+      When the cell "1" is clicked
+      And "0" is typed in the formatted view
+      Then the editor holds the lines "|·a··|·b·|\n|---|---|\n|·10··|·2·|"
+
+  Rule: File.UndoRestores
+    Undo takes back the user's last step and restores the exact text.
+
+    @slow
+    Scenario: Undo after quick typing restores the file
+      Given "alpha" was opened with the installed package
+      When "xyz" was typed at once, undone and saved
+      Then the saved file holds "alpha"
+      And no error message was shown in the window
+
+    @slow
+    Scenario: Undo takes back only the last burst of typing
+      Given "alpha" was opened with the installed package
+      When "x" and after a pause "yz" were typed, undone and saved
+      Then the view of the window shows "alphax"
+      And the saved file holds "alphax"
+      And no error message was shown in the window
+
+    @slow
+    Scenario: Redo brings the undone typing back
+      Given "alpha" was opened with the installed package
+      When "x" and after a pause "yz" were typed, undone, redone and saved
+      Then the view of the window shows "alphaxyz"
+      And the saved file holds "alphaxyz"
+      And no error message was shown in the window
+
+    Scenario: A list made with the button is undone to the original text
+      Given the formatted view holds the lines "a\nb"
+      When the button "Bullet list" is clicked
+      Then the editor holds the lines "- a\n··b"
+      When undo is pressed
+      Then the editor holds the lines "a\nb"
+
+    Scenario: Undo after a text from the document takes back only the typing
+      Given the formatted view shows "alpha" with final newline
+      And "x" was typed
+      And the saved text arrives with the added line "added"
+      When undo is pressed
+      Then the editor holds the lines "alpha\nadded"
+
   Rule: File.RefusedEditReported
     If an edit cannot be written into the document, the user sees an error message and the text stays in the view.
 
@@ -181,21 +271,12 @@ Feature: File
     # Each line break counts as one character. In a code block both kinds are the same.
     Scenario: The lines of a paragraph that became a code block can be moved in and out
       Given the formatted view holds the lines "a\nb··\nc"
-      And its first 5 characters are selected
+      And its first 7 characters are selected
       When "Ctrl+Shift+Alt+C" is pressed
       And "Tab" is pressed
-      Then the editor holds the lines "```\n→a\n→b\n→c\n```"
+      Then the editor holds the lines "```\n→a\n→b··\n→c\n```"
       When "Shift+Tab" is pressed
-      Then the editor holds the lines "```\na\nb\nc\n```"
-
-  Rule: File.FrontMatterClosed
-    A front matter block stays closed when the formatted view writes the document.
-
-    # The second "---" matters: up to there, Prettier would take the text for front matter.
-    Scenario: The line that closes the front matter keeps its three dashes
-      Given the formatted view has received the lines "---\ntitle:·Garden·guide\nstatus:·draft\n---\n\na\n\n---\n\nb"
-      When "x" is pressed at the end of the text
-      Then the editor holds the lines "---\n\ntitle:·Garden·guide\nstatus:·draft\n---\n\na\n\n---\n\nbx"
+      Then the editor holds the lines "```\na\nb··\nc\n```"
 
   @slow
   Rule: File.LineEndingsKept
