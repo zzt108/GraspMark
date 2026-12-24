@@ -40,6 +40,8 @@ export interface EditorPage {
 	selectedText(): Promise<string>;
 	/** Presses the mouse button on the word, moves by one pixel and releases it. */
 	clickWithOnePixelMove(word: string): Promise<void>;
+	/** Drags the selected text with the mouse to the right end of the line that holds `word`. */
+	drag(selected: string, word: string): Promise<void>;
 	clickFirstCheckbox(): Promise<void>;
 	/** Clicks the button of the toolbar with this name; an entry of the heading menu opens the menu first. */
 	clickButton(name: string): Promise<void>;
@@ -47,6 +49,7 @@ export interface EditorPage {
 	typeWhereTheFocusIs(keys: string): Promise<void>;
 	/** The texts of the cells of all drawn tables. */
 	tableCells(): Promise<string[]>;
+	selectAll(): Promise<void>;
 	headerAlignments(): Promise<string[]>;
 	clickCell(text: string): Promise<void>;
 	/** Clicks behind the text of the line. */
@@ -214,6 +217,23 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 			await page.mouse.move(x + 1, y);
 			await page.mouse.up();
 			await failOnPageError();
+		},
+		async drag(selected, word) {
+			const line = editable.locator('.cm-line').filter({ hasText: word }).last();
+			const from = (await line.boundingBox())!;
+			const to = await line.evaluate((element) => {
+				const range = document.createRange();
+				range.selectNodeContents(element);
+				return range.getBoundingClientRect().right;
+			});
+			await page.mouse.move(from.x + 10, from.y + from.height / 2);
+			await page.mouse.down();
+			await page.mouse.move(to + 5, from.y + from.height / 2, { steps: 10 });
+			await page.mouse.up();
+			await failOnPageError();
+		},
+		async selectAll() {
+			await opened.press('Control+a');
 		},
 		tableCells: () => editable.locator('th, td').allTextContents(),
 		headerAlignments: () =>

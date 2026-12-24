@@ -51,6 +51,17 @@ Feature: View
       When the line "added outside" is added to the document without saving
       Then the page receives the new text within one second
 
+    # A save that trims spaces changes several places at once. "\n" is a line end, "·" a space.
+    Scenario: A text that changes above and below the cursor leaves it in its place
+      Given the formatted view holds the Markdown "a··\nmiddle\nb··"
+      When the cursor is placed at "middle^"
+      And "XY" is typed
+      And the view receives the Markdown "a\nmiddleXY\nb"
+      And "Q" is typed
+      Then the editor holds the Markdown "a\nmiddleXYQ\nb"
+      When "Control+z" is pressed twice
+      Then the editor holds the Markdown "a\nmiddle\nb"
+
     # Quoted texts are paragraphs, separated by commas. The cursor is at the end before the change.
     Scenario Outline: The page shows a changed text
       Given the formatted view shows the paragraphs "<before>"
@@ -147,6 +158,21 @@ Feature: View
       When the table is left by "click"
       Then the view shows a table with the cells "a, b, 1, 2"
 
+    # Drawn again on the press, the table would move the text away under the mouse.
+    Scenario: A click that leaves a table selects nothing, also when the mouse moves
+      Given the formatted view holds the Markdown "| a | b |\n| --- | --- |\n| 1 | 2 |\n| r0 | s0 |\n| r1 | s1 |\n| r2 | s2 |\n| r3 | s3 |\n| r4 | s4 |\n| r5 | s5 |\n| r6 | s6 |\n| r7 | s7 |\n| r8 | s8 |\n| r9 | s9 |\n| r10 | s10 |\n\none\n\ntwo\n\nthree\n\nfour"
+      When the cell "2" is clicked
+      And "two" is clicked while the mouse moves one pixel
+      Then nothing is selected
+      And the view shows a table with the cells "a, b, 1, 2, r0, s0, r1, s1, r2, s2, r3, s3, r4, s4, r5, s5, r6, s6, r7, s7, r8, s8, r9, s9, r10, s10"
+
+    Scenario: The view draws again after text was dragged
+      Given the formatted view holds the Markdown "ab cd"
+      And the text "ab" is selected
+      When the selected text "ab" is dragged behind "cd"
+      And the cursor is placed at the end and " **new** z" is typed
+      Then the view shows " cdab new z"
+
     Scenario: An arrow key goes into a table instead of over it
       Given the formatted view holds the Markdown "before\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter"
       When the cursor is placed at "before^"
@@ -216,6 +242,13 @@ Feature: View
         | 1.·a\n2.·c | a^ | Shift+Enter | 1.·a··\n···b\n2.·c |
         | ```\n··x\n``` | x^ | Enter | ```\n··x\n··b\n``` |
         | -·a\n\n··```\n··x\n··``` | x^ | Shift+Enter | -·a\n\n··```\n··x\n··b\n··``` |
+        | 8.·a\n9.·x\n···-·child | a^ | Enter | 8.·a\n9.·b\n10.·x\n····-·child |
+        | 8.·a\n9.·x\n···-·child | x^ | Enter | 8.·a\n9.·x\n10.·b\n····-·child |
+        | >·3.·a\n>·4.·b\n\n>·1.·c | b^ | Enter | >·3.·a\n>·4.·b\n>·5.·b\n\n>·1.·c |
+        | -·two | ^-·two | Enter | -·\n-·btwo |
+        | 1.·two | ^1.·two | Enter | 1.·\n2.·btwo |
+        | -·[x]·two | ^-·[x] | Enter | -·[·]·\n-·[x]·btwo |
+        | >·one | ^>·one | Enter | >·\n>\n>·bone |
 
     Scenario Outline: Backspace behind a sign removes the sign
       Given the formatted view holds the Markdown "<before>"
@@ -282,6 +315,35 @@ Feature: View
         | Bold | a | a^ | a**** |
         | Bold | `ab` | a^ | `ab` |
         | Numbered·list | 1.·a\n\nb | b^ | 1.·a\n\n2.·b |
+
+    Scenario Outline: A button works in an empty document
+      Given the formatted view holds the Markdown ""
+      When the button "<button>" is clicked
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | button | after |
+        | Bold | **** |
+        | Bullet·list | -· |
+        | Quote | >· |
+        | Code·block | ```\n\n``` |
+
+    # The selection starts in the first paragraph and ends behind the last one.
+    Scenario Outline: A button leaves the code and the table of a selection alone
+      Given the formatted view holds the Markdown "a\n\n```\n··x\n```\n\n|·t·|\n|·-·|\n\nb"
+      And all of the text is selected
+      When the button "<button>" is clicked
+      Then the editor holds the Markdown "<first>\n\n```\n··x\n```\n\n|·t·|\n|·-·|\n\n<last>"
+
+      Examples:
+        | button | first | last |
+        | Bold | **a** | **b** |
+        | Bullet·list | -·a | -·b |
+        | Heading·2 | ##·a | ##·b |
+        | Quote | >·a | >·b |
+        | Code·block | a | b |
+        | Link | a | b |
+        | Table | a | b |
 
     Scenario: The table button writes an empty table with the cursor in its first cell
       Given the formatted view holds the Markdown "ab"

@@ -28,6 +28,9 @@ export function itemOf(text) {
 const indentOf = (text) => /^[ \t]*/.exec(text.slice(QUOTE.exec(text)[0].length))[0].length;
 const isBlank = (text) => !text.slice(QUOTE.exec(text)[0].length).trim();
 const sameQuote = (a, b) => a.replace(/[ \t]/g, '') === b.replace(/[ \t]/g, '');
+const depth = (quote) => quote.split('>').length - 1;
+/** An empty line outside the quote of a list ends the list with it. */
+const leavesQuote = (text, quote) => depth(QUOTE.exec(text)[0]) < depth(quote);
 
 /**
  * The numbers of the lines of the other items of the same list, before (`step` -1) or after the item
@@ -38,7 +41,10 @@ function siblings(doc, number, step) {
 	const found = [];
 	for (let next = number + step; next >= 1 && next <= doc.lines; next += step) {
 		const { text } = doc.line(next);
-		if (isBlank(text)) continue;
+		if (isBlank(text)) {
+			if (leavesQuote(text, item.quote)) break;
+			continue;
+		}
 		const other = itemOf(text);
 		if (other && sameQuote(other.quote, item.quote) && other.indent === item.indent) {
 			if (other.delimiter !== item.delimiter && (other.number === undefined) === (item.number === undefined)) break;
@@ -57,11 +63,34 @@ function sameNumbers(doc, number) {
 	return all.length > 1 && new Set(all.map((line) => itemOf(doc.line(line).text).number)).size === 1;
 }
 
+/** Changes that move what belongs to the item in line `number` by `delta` columns. */
+function moveBelonging(doc, number, delta) {
+	const item = itemOf(doc.line(number).text);
+	const changes = [];
+	for (let next = number + 1; delta && next <= doc.lines; next++) {
+		const line = doc.line(next);
+		if (isBlank(line.text)) {
+			if (leavesQuote(line.text, item.quote)) break;
+			continue;
+		}
+		const indent = itemOf(line.text)?.indent ?? indentOf(line.text);
+		if (indent <= item.indent) break;
+		const from = line.from + QUOTE.exec(line.text)[0].length;
+		changes.push(delta > 0 ? { from, insert: ' '.repeat(delta) } : { from, to: from + Math.min(-delta, indent) });
+	}
+	return changes;
+}
+
 const numberChange = (doc, number, value) => {
 	const line = doc.line(number);
 	const item = itemOf(line.text);
 	const from = line.from + item.quote.length + item.indent;
-	return item.number === value ? [] : [{ from, to: from + item.sign.length - 1, insert: String(value) }];
+	if (item.number === value) return [];
+	const digits = item.sign.length - 1;
+	return [
+		{ from, to: from + digits, insert: String(value) },
+		...moveBelonging(doc, number, String(value).length - digits),
+	];
 };
 
 /** New numbers for the items after the one in line `number`, counted on from `value`. */
@@ -88,7 +117,8 @@ const replacing = (from, to, insert) => ({
 /** The blocks around a place in the text that change what the keys do there. */
 export function blockAt(state, at) {
 	const line = state.doc.lineAt(at);
-	if (line.to <= frontMatterEnd(state.doc)) return { name: 'FrontMatter' };
+	const frontMatter = frontMatterEnd(state.doc);
+	if (frontMatter > 0 && line.to <= frontMatter) return { name: 'FrontMatter' };
 	for (let node = syntaxTree(state).resolveInner(at, at === line.from ? 1 : -1); node; node = node.parent) {
 		if (/^(FencedCode|CodeBlock|Table|HTMLBlock|CommentBlock|SetextHeading\d|ATXHeading\d|ListItem)$/.test(node.name)) {
 			return node;
@@ -101,6 +131,22 @@ export const isCode = (block) => block?.name === 'FencedCode' || block?.name ===
 /** Blocks in which the text is not Markdown that a key or a button may rearrange. */
 export const isKept = (block) =>
 	isCode(block) || ['FrontMatter', 'Table', 'HTMLBlock', 'CommentBlock'].includes(block?.name);
+
+/** Whether the line belongs to a block that no button may rearrange. */
+const isKeptLine = (state, number) => isKept(blockAt(state, state.doc.line(number).to));
+
+/** The numbers of the lines that the selection touches. */
+function selectedLines(state) {
+	const { from, to } = state.selection.main;
+	const first = state.doc.lineAt(from).number;
+	return Array.from({ length: state.doc.lineAt(to).number - first + 1 }, (_, i) => first + i);
+}
+
+/** Whether a selection over several lines takes in one of a kept block. */
+function crossesKept(state) {
+	const lines = selectedLines(state);
+	return lines.length > 1 && lines.some((number) => isKeptLine(state, number));
+}
 
 /** A new item behind the item in line `first`, for the text behind the cursor. */
 function newItem(view, first, from, to) {
@@ -118,8 +164,26 @@ function newItem(view, first, from, to) {
 	const insert = `\n${between}${item.quote}${' '.repeat(item.indent)}${sign} ${item.task ? '[ ] ' : ''}`;
 	run(view, replacing(from, to, insert), (changed) => {
 		if (item.number === undefined || same) return [];
-		return countOn(changed, changed.lineAt(from + insert.length).number, item.number + 1);
+		const added = changed.lineAt(from + insert.length).number;
+		return [
+			...moveBelonging(changed, added, sign.length - item.sign.length),
+			...countOn(changed, added, item.number + 1),
+		];
 	});
+}
+
+/** An empty item above the item in `line`; the cursor stays at the start of its text. */
+function itemAbove(view, line, item) {
+	const { doc } = view.state;
+	const same = item.number !== undefined && sameNumbers(doc, line.number);
+	const [previous] = siblings(doc, line.number, -1);
+	const loose = previous !== undefined && isBlank(doc.line(line.number - 1).text);
+	const added = `${item.quote}${' '.repeat(item.indent)}${item.sign} ${item.task ? '[ ] ' : ''}\n`;
+	const insert = loose ? `${added}${item.quote.trimEnd()}\n` : added;
+	const selection = { anchor: line.from + insert.length + item.prefix };
+	run(view, { changes: { from: line.from, insert }, selection }, (changed) =>
+		item.number === undefined || same ? [] : countOn(changed, line.number, item.number)
+	);
 }
 
 /** An empty item goes one level out; on the outermost level the list ends. */
@@ -150,7 +214,7 @@ function leaveList(view, line, item) {
 
 function newLine(view, shift) {
 	const { state } = view;
-	const { from, to } = state.selection.main;
+	let { from, to } = state.selection.main;
 	const { doc } = state;
 	const line = doc.lineAt(from);
 	const block = blockAt(state, from);
@@ -180,11 +244,16 @@ function newLine(view, shift) {
 			else leaveList(view, line, item);
 		} else if (shift) {
 			lineBreak(item.quote + ' '.repeat(item.column));
+		} else if (from === to && first === line.number && from <= line.from + item.prefix) {
+			itemAbove(view, line, item);
 		} else {
 			newItem(view, first, from, to);
 		}
 		return true;
 	}
+
+	// In front of the sign of a quote the new line would take the sign as its text.
+	if (from === to) from = to = Math.max(from, line.from + quote.length);
 
 	if (block?.name.startsWith('SetextHeading')) {
 		const end = doc.lineAt(block.to).to;
@@ -346,8 +415,15 @@ function selectedParts(state) {
 	const { from, to } = state.selection.main;
 	const parts = [];
 	let open = false;
-	for (let number = state.doc.lineAt(from).number; number <= state.doc.lineAt(to).number; number++) {
+	// A selection inside one table is formatted there; one that only takes a table in leaves it.
+	const table = blockAt(state, from);
+	const inTable = table?.name === 'Table' && to <= table.to;
+	for (const number of selectedLines(state)) {
 		const line = state.doc.line(number);
+		if (!inTable && isKeptLine(state, number)) {
+			open = false;
+			continue;
+		}
 		const start = line.from + startOfText(line.text);
 		const own = start > line.from + QUOTE.exec(line.text)[0].length;
 		if (isBlank(line.text)) open = false;
@@ -420,7 +496,7 @@ export const format = (name) => (view) => {
 
 export function link(view) {
 	const { state } = view;
-	if (noFormatting(state)) return true;
+	if (noFormatting(state) || crossesKept(state)) return true;
 	const { from, to } = state.selection.main;
 	const existing = around(state, 'Link', from, to);
 	const marks = existing?.getChildren('LinkMark');
@@ -437,7 +513,7 @@ export function link(view) {
 
 export function image(view) {
 	const { state } = view;
-	if (noFormatting(state)) return true;
+	if (noFormatting(state) || crossesKept(state)) return true;
 	const { from, to } = state.selection.main;
 	const insert = `![${state.sliceDoc(from, to)}]()`;
 	run(view, { changes: { from, to, insert }, selection: { anchor: from + insert.length - 1 } });
@@ -452,12 +528,15 @@ function units(state) {
 		const { text } = doc.line(number);
 		return itemOf(text) !== undefined || HEADING.test(text) || isBlank(doc.line(number - 1).text);
 	};
+	const kept = (number) => isKeptLine(state, number);
 	const found = [];
 	let number = doc.lineAt(from).number;
-	while (number > 1 && !isBlank(doc.line(number).text) && !starts(number)) number--;
+	while (number > 1 && !kept(number) && !kept(number - 1) && !isBlank(doc.line(number).text) && !starts(number)) {
+		number--;
+	}
 	const last = doc.lineAt(to).number;
 	while (number <= last) {
-		if (isBlank(doc.line(number).text) && doc.lineAt(from).number !== doc.lineAt(to).number) {
+		if (kept(number) || (isBlank(doc.line(number).text) && doc.lineAt(from).number !== doc.lineAt(to).number)) {
 			number++;
 			continue;
 		}
@@ -466,7 +545,8 @@ function units(state) {
 			!isBlank(doc.line(number).text) &&
 			end < doc.lines &&
 			!isBlank(doc.line(end + 1).text) &&
-			!starts(end + 1)
+			!starts(end + 1) &&
+			!kept(end + 1)
 		) {
 			end++;
 		}
@@ -485,9 +565,10 @@ function change(view, changes, numbering) {
 /** `kind` is `bullet`, `numbered` or `task`. */
 const list = (kind) => (view) => {
 	const { state } = view;
-	if (state.readOnly || isKept(blockAt(state, state.selection.main.from))) return true;
+	if (state.readOnly) return true;
 	const { doc } = state;
 	const touched = units(state);
+	if (!touched.length) return true;
 	const kindOf = (item) => item && (item.task ? 'task' : item.number === undefined ? 'bullet' : 'numbered');
 	const off = touched.every(({ first }) => kindOf(itemOf(doc.line(first).text)) === kind);
 	const sign = { bullet: '- ', numbered: '1. ', task: '- [ ] ' }[kind];
@@ -525,19 +606,33 @@ export const taskList = list('task');
 
 export function quote(view) {
 	const { state } = view;
-	if (state.readOnly || isKept(blockAt(state, state.selection.main.from))) return true;
+	if (state.readOnly) return true;
 	const { doc } = state;
 	const touched = units(state);
+	if (!touched.length) return true;
 	const first = touched[0].first;
 	const last = touched[touched.length - 1].last;
-	const numbers = Array.from({ length: last - first + 1 }, (_, i) => first + i);
-	const off = numbers.every((number) => {
+	const kept = (number) => isKeptLine(state, number);
+	/** Whether the next line with text in this direction is kept. */
+	const besideKept = (number, step) => {
+		for (let next = number + step; next >= first && next <= last; next += step) {
+			if (!isBlank(doc.line(next).text)) return kept(next);
+		}
+		return false;
+	};
+	const numbers = Array.from({ length: last - first + 1 }, (_, i) => first + i).filter(
+		(number) =>
+			!kept(number) &&
+			!(isBlank(doc.line(number).text) && (besideKept(number, -1) || besideKept(number, 1)))
+	);
+	// Empty lines alone are no quote.
+	const off = numbers.some((number) => QUOTE.exec(doc.line(number).text)[0]) && numbers.every((number) => {
 		const { text } = doc.line(number);
 		return isBlank(text) || QUOTE.exec(text)[0];
 	});
 	const changes = numbers.map((number) => {
 		const line = doc.line(number);
-		if (!off) return { from: line.from, insert: line.text.trim() ? '> ' : '>' };
+		if (!off) return { from: line.from, insert: line.text.trim() || numbers.length === 1 ? '> ' : '>' };
 		const found = /^[ \t]{0,3}>[ \t]?/.exec(line.text);
 		return { from: line.from, to: line.from + (found?.[0].length ?? 0) };
 	});
@@ -556,7 +651,7 @@ export function codeBlock(view) {
 	const { state } = view;
 	const { doc } = state;
 	const block = blockAt(state, state.selection.main.from);
-	if (state.readOnly || (isKept(block) && block.name !== 'FencedCode')) return true;
+	if (state.readOnly || (block?.name !== 'FencedCode' && (isKept(block) || crossesKept(state)))) return true;
 	if (block?.name === 'FencedCode') {
 		const [first, last] = [doc.lineAt(block.from), doc.lineAt(block.to)];
 		const closed = last.number > first.number && /^[ \t>]*(```|~~~)/.test(last.text);
@@ -567,6 +662,7 @@ export function codeBlock(view) {
 		return true;
 	}
 	const touched = units(state);
+	if (!touched.length) return true;
 	const first = touched[0].first;
 	const last = touched[touched.length - 1].last;
 	const [start, end] = [doc.line(first), doc.line(last)];
@@ -588,7 +684,7 @@ export const heading = (level) => (view) => {
 	const { state } = view;
 	const { doc } = state;
 	const block = blockAt(state, state.selection.main.from);
-	if (state.readOnly || isKept(block)) return true;
+	if (state.readOnly) return true;
 	const sign = level ? `${'#'.repeat(level)} ` : '';
 	if (block?.name.startsWith('SetextHeading')) {
 		const [first, underline] = [doc.lineAt(block.from), doc.lineAt(block.to)];
@@ -600,9 +696,9 @@ export const heading = (level) => (view) => {
 	}
 	const { from, to } = state.selection.main;
 	const changes = [];
-	for (let number = doc.lineAt(from).number; number <= doc.lineAt(to).number; number++) {
+	for (const number of selectedLines(state)) {
 		const line = doc.line(number);
-		if (isBlank(line.text) && from !== to) continue;
+		if (isKeptLine(state, number) || (isBlank(line.text) && from !== to)) continue;
 		const start = itemOf(line.text)?.prefix ?? QUOTE.exec(line.text)[0].length;
 		const old = HEADING.exec(line.text.slice(start))?.[0].length ?? 0;
 		changes.push({ from: line.from + start, to: line.from + start + old, insert: sign });
@@ -615,8 +711,9 @@ export const heading = (level) => (view) => {
 function insertBlock(view, text, cursor) {
 	const { state } = view;
 	const { doc } = state;
-	if (state.readOnly || isKept(blockAt(state, state.selection.main.from))) return true;
-	const line = doc.lineAt(state.selection.main.to);
+	const { to } = state.selection.main;
+	if (state.readOnly || isKept(blockAt(state, to)) || crossesKept(state)) return true;
+	const line = doc.lineAt(to);
 	const empty = !line.text.trim();
 	const space = emptyLinesAround(doc, line.number, line.number);
 	// Behind a text: the end of its line and an empty line.

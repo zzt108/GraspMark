@@ -56,9 +56,9 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | View.Opens | A Markdown file can be opened in the formatted view in a real VS Code. | ✅ | 2 | 2 |  | View.feature |
 | View.SwitchCommands | The switch opens the other view of the same document. | ✅ | 1 | 4 |  | View.feature |
 | View.PlainTextByDefault | A Markdown file opens in the plain-text editor unless the user chooses the formatted view. | ✅ | 1 | 1 |  | View.feature |
-| View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view. | ✅ 🐞 | 2 | 3 |  | View.feature |
+| View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view. | ✅ 🐞 | 3 | 4 |  | View.feature |
 | View.MarksAtCursor | The signs of a formatting are visible only where the cursor is. | ✅ | 4 | 20 |  | View.feature |
-| View.TableDrawn | A table shows as a table, as source while it is edited, and as a table again afterwards. | ✅ | 9 | 11 |  | View.feature |
-| View.EnterWorks | Enter and Shift+Enter write what fits the place of the cursor. | ✅ | 3 | 30 |  | View.feature |
-| View.ToolbarWorks | Every button of the toolbar writes its Markdown, and the formatting buttons take it away again. | ✅ | 7 | 22 |  | View.feature |
+| View.TableDrawn | A table shows as a table, as source while it is edited, and as a table again afterwards. | ✅ | 11 | 13 |  | View.feature |
+| View.EnterWorks | Enter and Shift+Enter write what fits the place of the cursor. | ✅ | 3 | 37 |  | View.feature |
+| View.ToolbarWorks | Every button of the toolbar writes its Markdown, and the formatting buttons take it away again. | ✅ | 9 | 33 |  | View.feature |
 | View.ShortcutsWork | Each keyboard shortcut of the formatted view does what it is for. | ✅ | 5 | 25 |  | View.feature |

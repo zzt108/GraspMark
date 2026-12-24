@@ -1,7 +1,7 @@
 /** Draws headings, bold, lists, quotes, code blocks and so on over the text. The text never changes. */
 import { forceParsing, syntaxTree } from '@codemirror/language';
-import { StateEffect } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
+import { mouseHeld } from './mouse.js';
 
 /** The longest the parsing of a whole document may take when it is loaded. */
 const PARSE_LIMIT_MS = 100;
@@ -9,7 +9,6 @@ const PARSE_LIMIT_MS = 100;
 const LEVEL_EM = 1.6;
 
 /** Asks for a new drawing although nothing changed. */
-const redraw = StateEffect.define();
 
 const hidden = Decoration.replace({});
 const marked = (className) => Decoration.mark({ class: className });
@@ -343,43 +342,28 @@ function draw(view) {
 const drawn = ViewPlugin.fromClass(
 	class {
 		constructor(view) {
-			this.pressed = false;
 			this.decorations = draw(view);
-			this.release = () => {
-				if (!this.pressed) return;
-				this.pressed = false;
-				view.dispatch({ effects: redraw.of(null) });
-			};
-			view.dom.ownerDocument.addEventListener('mouseup', this.release);
 		}
 		update(update) {
 			// While the mouse button is down the text must not move under the mouse.
-			if (this.pressed) {
+			if (update.state.field(mouseHeld)) {
 				this.decorations = this.decorations.map(update.changes);
 				return;
 			}
-			const asked = update.transactions.some((t) => t.effects.some((effect) => effect.is(redraw)));
 			const changed =
+				update.startState.field(mouseHeld) ||
 				update.docChanged ||
 				update.viewportChanged ||
 				update.selectionSet ||
 				update.focusChanged ||
 				syntaxTree(update.startState) !== syntaxTree(update.state);
-			if (asked || changed) this.decorations = draw(update.view);
+			if (changed) this.decorations = draw(update.view);
 		}
 		destroy() {
 			this.decorations = Decoration.none;
-			document.removeEventListener('mouseup', this.release);
 		}
 	},
-	{
-		decorations: (plugin) => plugin.decorations,
-		eventHandlers: {
-			mousedown(event) {
-				if (event.button === 0) this.pressed = true;
-			},
-		},
-	}
+	{ decorations: (plugin) => plugin.decorations }
 );
 
 export const preview = [

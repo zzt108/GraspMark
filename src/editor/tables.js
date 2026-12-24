@@ -5,6 +5,7 @@
 import { syntaxTree } from '@codemirror/language';
 import { StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, keymap, WidgetType } from '@codemirror/view';
+import { mouseHeld } from './mouse.js';
 
 const focusChanged = StateEffect.define();
 
@@ -192,7 +193,11 @@ const tables = StateField.define({
 	update(value, transaction) {
 		let { focused } = value;
 		for (const effect of transaction.effects) if (effect.is(focusChanged)) focused = effect.value;
+		if (transaction.state.field(mouseHeld)) {
+			return { focused, decorations: value.decorations.map(transaction.changes) };
+		}
 		const changed =
+			transaction.startState.field(mouseHeld) ||
 			focused !== value.focused ||
 			transaction.docChanged ||
 			transaction.selection ||

@@ -51,7 +51,7 @@ The messages stay: the page posts its whole text with the number of the edit, an
 
 - `smallestChange(before, after)` in `textChange.ts` returns `{ from, to, insert }` or nothing. It skips what both texts have in common at the start and at the end. It never cuts between `\r` and `\n` or inside a character of two code units. It knows neither VS Code nor CodeMirror.
 - Host: converts the line endings of the posted text to those of the document, as today, and replaces only this range. An equal text changes nothing.
-- Page: a received text is applied as the same kind of small change, marked as not the user's own: it is not posted back, and undo does not take it back. An equal text does nothing. As today, a text from before the last edit is ignored, and a page that is loaded again takes over the number of its first text. The flag that swallowed the first keystroke after a save goes away.
+- Page: a received text is applied as small changes, one for each place that differs (`smallestChanges`, compared line by line; user, 2026-12-24, after the QA review), so that a cursor between two changed places keeps its place. It is marked as not the user's own: it is not posted back, and undo does not take it back. An equal text does nothing. As today, a text from before the last edit is ignored, and a page that is loaded again takes over the number of its first text. The flag that swallowed the first keystroke after a save goes away.
 - The first text after loading starts a new editor state, so undo cannot go back to an empty view.
 
 ### The editor (`src/editor/`)
@@ -81,7 +81,7 @@ The init script handles the messages and uses only these. It does not know CodeM
 
 14 controls: heading, bold, italic, struck, code, bullet list, numbered list, task list, quote, code block, link, image, table, line. Our own small icons, no icon package. A click leaves the focus in the text.
 
-- Formatting buttons put the signs around the selection and take them away if the selection already has them. Spaces at the edges stay outside. A selection over several blocks is formatted block by block. Without a selection the pair of signs is inserted with the cursor between them. Inside code they do nothing.
+- Formatting buttons put the signs around the selection and take them away if the selection already has them. Spaces at the edges stay outside. A selection over several blocks is formatted block by block. Lines of code, tables, front matter and HTML that the selection only takes in are left alone, and Link, Image, Table, Line and Code block then do nothing (user, 2026-12-24, after the QA review). Enter at the very start of an item puts an empty item above it. Without a selection the pair of signs is inserted with the cursor between them. Inside code they do nothing.
 - Block buttons take their sign away again when pressed a second time. Bullet list, numbered list, task list, quote and code block take every paragraph that the selection touches as a whole: in a list the first line gets the sign and the other lines its indent.
 - The heading control is a menu, "Paragraph" and six levels. It takes only the cursor's line or the selected lines and joins none. An underlined heading becomes one with `#`, and its underline goes.
 - In a table, front matter or HTML the block buttons do nothing.

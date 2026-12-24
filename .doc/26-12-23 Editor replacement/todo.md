@@ -93,3 +93,20 @@ Limits for every task:
   - **Verification:** the outcome of each step is in `manual-check.md`; findings are tasks or backlog entries.
 - [x] **14. Last slow run.** Only if code changed after task 12.
   - **Verification:** `npm run test:all` is green on the final code.
+
+## Follow-ups of the QA review (2026-12-24)
+
+The user accepted F1 to F8 of `review.md`. Each fix gets an example that is seen failing first.
+
+- [x] **15. F1: the table drawing stays while the mouse button is down.** Also released after a drag, which sends no `mouseup`.
+  - **Verification:** `View.TableDrawn`: a click that leaves a table and moves one pixel selects nothing.
+- [x] **16. F2: a received text is applied as several small changes.** `smallestChanges` in `textChange.ts`; spec 2 names it.
+  - **Verification:** unit tests of `smallestChanges`; `View.OutsideChangeShown`: changes above and below the cursor leave it in its place, and undo still takes the typing back.
+- [x] **17. F4: the buttons work in an empty document.**
+  - **Verification:** `View.ToolbarWorks`: Bold, Bullet list, Quote and Code block in an empty document.
+- [x] **18. F3: buttons leave code, tables, front matter and HTML of a selection alone.**
+  - **Verification:** `View.ToolbarWorks`: a selection over paragraphs, a code block and a table.
+- [x] **19. F5, F6, F7: numbered lists and Enter at the start of a line.**
+  - **Verification:** new examples in `View.EnterWorks`.
+- [x] **20. F8: the `.doc/` half of `RoundTrip.BytesKept` types a letter.** Then lint, type check, rules overview and the slow tests.
+  - **Verification:** `npm run test:all` is green.

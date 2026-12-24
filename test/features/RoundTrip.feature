@@ -53,7 +53,7 @@ Feature: RoundTrip
         | long-document        | CRLF         |
         | plain                | CRLF         |
 
-    Scenario: Every document of the project goes through the view unchanged
+    Scenario: Every document of the project goes through the view with only the typed letter added
       When every Markdown file under ".doc" goes into the formatted view
       Then at least 20 documents went through it
-      And every one came out as it went in
+      And every one came out with only a letter typed at its end

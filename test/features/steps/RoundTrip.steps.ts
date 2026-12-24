@@ -59,14 +59,17 @@ describeFeature(feature, ({ Rule, defineSteps, AfterAllScenarios }) => {
 				const text = asPageText(readFileSync(file, 'utf8'));
 				const page = await openEditorPage(builtPageHtml());
 				await page.receive(text);
-				if ((await page.editorText()) !== text) changedDocuments.push(relative(ROOT, file));
+				// The very end of the document, behind its last line end.
+				await page.press('Control+End');
+				await page.type(TYPED);
+				if ((await page.editorText()) !== text + TYPED) changedDocuments.push(relative(ROOT, file));
 				await page.close();
 			}
 		});
 		Then('at least {number} documents went through it', (_ctx, count: number) => {
 			expect(documents).toBeGreaterThanOrEqual(count);
 		});
-		And('every one came out as it went in', () => {
+		And('every one came out with only a letter typed at its end', () => {
 			expect(changedDocuments).toEqual([]);
 		});
 	});

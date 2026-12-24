@@ -3,8 +3,9 @@ import { history, redo, standardKeymap, undo } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { Annotation, EditorState, Transaction } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
-import { smallestChange } from '../textChange.ts';
+import { smallestChanges } from '../textChange.ts';
 import { backspace, enter, shiftEnter, shiftTab, tab } from './commands.js';
+import { mouse } from './mouse.js';
 import { parseWholly, preview } from './preview.js';
 import { paragraphKey, shortcutKeymap } from './shortcuts.js';
 import { drawnTables } from './tables.js';
@@ -41,6 +42,7 @@ function createMarkdownEditor(parent, onEdit) {
 	const extensions = [
 		history(),
 		paragraphKey,
+		mouse,
 		drawnTables,
 		keymap.of(keptFromVsCode([...writingKeymap, ...shortcutKeymap, ...undoKeymap, ...standardKeymap])),
 		// Without the package's own keys and helpers: they would change text that the user did not type.
@@ -67,10 +69,10 @@ function createMarkdownEditor(parent, onEdit) {
 			parseWholly(view);
 		},
 		receive(changed) {
-			const change = smallestChange(text(), changed);
-			if (!change) return;
+			const changes = smallestChanges(text(), changed);
+			if (!changes.length) return;
 			view.dispatch({
-				changes: change,
+				changes,
 				annotations: [received.of(true), Transaction.addToHistory.of(false)],
 			});
 		},

@@ -143,6 +143,19 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		When('{string} is clicked while the mouse moves one pixel', async (_ctx, word: string) => {
 			await page!.clickWithOnePixelMove(word);
 		});
+		And('{string} is clicked while the mouse moves one pixel', async (_ctx, word: string) => {
+			await page!.clickWithOnePixelMove(word);
+		});
+		When('the selected text {string} is dragged behind {string}', async (_ctx, text: string, word: string) => {
+			await page!.drag(text, word);
+		});
+		And('the cursor is placed at the end and {string} is typed', async (_ctx, keys: string) => {
+			await page!.placeCursorAtEnd();
+			await page!.type(keys);
+		});
+		And('the view shows a table with the cells {string}', (_ctx, cells: string) =>
+			expect.poll(() => page!.tableCells()).toEqual(cells.split(', ')),
+		);
 		Then('nothing is selected', async () => {
 			expect(await page!.selectedText()).toBe('');
 		});
@@ -232,6 +245,12 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			page = await openEditorPage(builtPageHtml());
 			await page.receive(`${lines(text)}\n`);
 			expect(await page.editorText()).toBe(`${lines(text)}\n`);
+		});
+		And('the view receives the Markdown {string}', async (_ctx, text: string) => {
+			await page!.receive(`${lines(text)}\n`);
+		});
+		And('all of the text is selected', async () => {
+			await page!.selectAll();
 		});
 		And('the text {string} is selected', async (_ctx, text: string) => {
 			await page!.selectText(lines(text).length);
