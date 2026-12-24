@@ -4,7 +4,6 @@ import { closeBrowser, type EditorPage, openEditorPage, type ColouredPart } from
 import type { ChangedOutside, OpenedAndClosed } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
-import { expectOrKnownFailure } from '../../support/knownFailures';
 import { readObservations, readWindowObservations } from '../../support/observed';
 import { paragraphs } from '../../support/samples';
 import type { Switch } from '../../window/observations';
@@ -104,14 +103,43 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(changed.documentText).toBe(`${changed.textsWhenOpened[0]}${line}\n`);
 		});
 		Then('the page receives the new text within one second', () => {
-			expectOrKnownFailure(
-				'View.OutsideChangeShown',
-				'a line is added without saving',
-				// Today it arrives after a save; it must not get worse unnoticed.
-				changed.textsAfterChange.at(-1) ??
-					`no message, after a save: ${changed.textsAfterSave.at(-1) ?? 'no message'}`,
-				changed.documentText,
-			);
+			expect(changed.textsAfterChange).toEqual([changed.documentText]);
+		});
+
+		Given('{string} was opened with the installed package', (_ctx, text: string) => {
+			expect(readWindowObservations().writtenByProgram?.openedText).toBe(text);
+		});
+		When('another program adds the line {string} to the file', (_ctx, line: string) => {
+			expect(readWindowObservations().writtenByProgram!.addedLine).toBe(line);
+		});
+		Then('the view of the window shows {string}', (_ctx, wanted: string) => {
+			expect(readWindowObservations().writtenByProgram!.shownText).toBe(`${lines(wanted)}\n`);
+		});
+		Given('{string} was opened with the installed package, in two views side by side', (_ctx, text: string) => {
+			expect(readWindowObservations().twoViews?.openedText).toBe(text);
+		});
+		When('{string} is typed behind it in the first one', (_ctx, key: string) => {
+			expect(readWindowObservations().twoViews!.keys[0]).toBe(key);
+		});
+		Then('the second one shows {string}', (_ctx, wanted: string) => {
+			expect(readWindowObservations().twoViews!.shownInSecond).toBe(`${wanted}\n`);
+		});
+		When('this document and another one are saved', () => {
+			// Without the change before, the save of this document would do nothing.
+			expect(changed.textsAfterChange).toHaveLength(1);
+		});
+		Then('the page receives nothing', () => {
+			expect(changed.textsAfterSaving).toEqual([]);
+		});
+		Given('two formatted views of a document with the line {string}', (_ctx, line: string) => {
+			expect(readObservations().twoViews!.contentBefore).toBe(`${line}\n`);
+		});
+		When('{string} is typed behind it in the first view', (_ctx, keys: string) => {
+			const { contentBefore, postedByFirst } = readObservations().twoViews!;
+			expect(postedByFirst).toBe(contentBefore.replace('\n', `${keys}\n`));
+		});
+		Then('the second page receives the line {string} within one second', (_ctx, line: string) => {
+			expect(readObservations().twoViews!.textsSentToSecond).toEqual([`${line}\n`]);
 		});
 
 		Given('the formatted view shows the paragraphs {string}', async (_ctx, text: string) => {
@@ -133,6 +161,9 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			const found = text.indexOf(before + after);
 			expect(found, `"${before + after}" in the text`).toBeGreaterThanOrEqual(0);
 			await page!.placeCursor(found + before.length);
+		});
+		Then('the editor holds exactly {string}', async (_ctx, text: string) => {
+			expect(await page!.editorText()).toBe(lines(text));
 		});
 		const viewShows = async (_ctx: unknown, shown: string) => {
 			// The text ends with a newline, which the view shows as one more line.

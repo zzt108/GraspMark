@@ -18,19 +18,21 @@ Not in this feature:
 Create:
 
 - `src/outsideChange.ts`: joins three texts line by line; knows neither editor, view nor messages
+- `src/documentSync.ts` (added in Phase 3): one for each document; its queue and its views, and the question "own or outside"
+- `src/pageText.ts` (added in Phase 3): the page's side without CodeMirror, so that the simulation runs the real code
 - `test/support/outsideChange.test.ts`
 - `test/support/outsideChangeOrder.test.ts`: the random simulation, with the real queue, page sync and joining function
 
 Modify:
 
-- `src/markdownEditor.ts`: listens to `onDidChangeTextDocument` instead of `onDidSaveTextDocument`; tells own writes from outside changes, once for each document
+- `src/markdownEditor.ts`: listens to `onDidChangeTextDocument` instead of `onDidSaveTextDocument`; keeps one `DocumentSync` for each document, which tells own writes from outside changes
 - `src/pageSync.ts`: the counter of outside changes, sending at most every 50 ms
 - `src/editQueue.ts`: one waiting text for each view, the result "out of date"
 - `src/messages.ts`, `src/markdownEditorInitScript.js`: the messages of section 3
-- `src/editor/editor.js`: keeps the document text and the edits that are not confirmed, and the place of the cursor
+- `src/editor/editor.js`: gives `pageText.ts` what it needs of CodeMirror and keeps the place of the cursor
 - `src/textChange.ts`: gives the runs of differing lines to `outsideChange.ts` too, there compared without their line ends
-- `scripts/editorBuild.ts`: `src/outsideChange.ts` counts as a source of the editor
-- `test/support/pageSync.test.ts`, `test/support/editQueue.test.ts`, `test/support/textChange.test.ts`
+- `scripts/editorBuild.ts`: `src/outsideChange.ts` and `src/pageText.ts` count as sources of the editor
+- `test/support/pageSync.test.ts` (now `documentSync.test.ts`), `test/support/editQueue.test.ts`, `test/support/textChange.test.ts`
 - `test/browser/editorPage.ts`, `test/probe/hostCode.ts`, `test/probe/index.ts`, `test/probe/observations.ts`, `test/window/realVsCode.ts`, `test/window/observations.ts`. The probe gets one provider for both views of a document (today one for each page, `hostCode.ts:82`), its stand-in page sends the counter back, and it no longer waits for a text after a save (`hostCode.ts:169`, `:295`, `:355`)
 - `test/features/File.feature`, `test/features/View.feature`, `test/features/Package.feature` and their steps; `test/records/known-failures.json`; `.doc/rules-overview.md` (generated)
 - `CLAUDE.md` (layout and build notes: `src/outsideChange.ts`), `README.md` (what happens with changes from outside), `.doc/plans-issues.md`
@@ -106,6 +108,7 @@ No question is asked. It would interrupt the typing, and nothing is lost.
 - **Constant outside changes:** letters are written only when one round between page and host passes without an outside change. A program that writes more often than about every 50 ms holds them back until it stops. The page shows them, nothing is lost, but a save in between does not contain them.
 - **Large outside change:** above 2,000 differing lines the comparison counts everything as one change. An edit on its way is then a conflict: the user's line comes below the replaced part. Only the user's lines are added, never the whole document.
 - **Input with an on-screen or Asian keyboard (IME):** an outside change during a composition may end it. As today after a save; not tested.
+- **Empty lines beside a conflict:** if a line is changed on both sides and lines next to it are empty, the comparison can take the user's line for a removed and a new one, as git does. Both versions stay, but the user's line can stand a few lines above or below the outside one. Found by the random simulation, in about 0.6 % of its runs.
 - **Undo of VS Code's menu** works on the document and is now an outside change: the view shows it at once.
 - **Line endings:** the page knows only `\n`; own writes are compared in the document's line endings.
 - **Views in the background** get every change (`retainContextWhenHidden`).

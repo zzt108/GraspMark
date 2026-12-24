@@ -57,7 +57,9 @@ function hashInputs(root: string): string {
 		.sort();
 	const inputs = [
 		...sources,
-		// The editor takes the smallest change from the host's folder.
+		// What the editor takes from the host's folder.
+		'src/outsideChange.ts',
+		'src/pageText.ts',
 		'src/textChange.ts',
 		'scripts/buildEditor.ts',
 		'scripts/editorBuild.ts',

@@ -36,7 +36,7 @@ export function smallestChange(before: string, after: string): TextChange | unde
 const MAX_DIFFERENT_LINES = 2000;
 
 /** A run of lines of the old text and the run of the new text that takes its place. */
-interface Run {
+export interface Run {
 	before: number;
 	removed: number;
 	after: number;
@@ -44,7 +44,7 @@ interface Run {
 }
 
 /** The runs of differing lines (Myers), or `undefined` for more than `MAX_DIFFERENT_LINES` of them. */
-function differingRuns(before: string[], after: string[]): Run[] | undefined {
+export function differingRuns(before: string[], after: string[]): Run[] | undefined {
 	const max = Math.min(before.length + after.length, MAX_DIFFERENT_LINES);
 	const offset = max + 1;
 	// For each diagonal, the furthest line of the old text that is reached.

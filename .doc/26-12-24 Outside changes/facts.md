@@ -54,3 +54,19 @@
 
 9. `workbench.action.files.revert` works on the active tab only. Called with the address of a document in a background tab, it left that document as it was; the later save was refused as in 2. By that it can throw away the unsaved changes of another file, if that one is active.
 10. With the document's view active, also with two views of it: revert, then the joined text written into the document: 4 ms and 10 ms. The document was unsaved again, both views stayed open, and the save succeeded. At 420 KB: 22 ms and 17 ms.
+
+## Fourth trial: the order of events (same VS Code, throwaway script, 500 writes)
+
+11. Files with 5 and 24,000 lines (about 500 KB), LF and CRLF. All 300 successful writes: the change event with exactly the written text came first, the answer `true` of `applyEdit` after it. This also holds while another program wrote the file at that moment.
+12. All 200 writes that crossed an earlier edit (another `applyEdit`, or typing in the plain-text editor) gave `false`, and nothing of their text was in the document. No outside edit was lost.
+
+## Measured after the change (2026-12-24)
+
+With the installed package in the test copy of VS Code 1.151.1, one run.
+
+| What | 100 KB | 500 KB |
+| --- | --- | --- |
+| Key to changed document, median (worst of 40) | 5 ms (58 ms) | 11 ms (18 ms) |
+| File written by another program to the text in the view, median (worst of 8) | 208 ms (223 ms) | 210 ms (211 ms) |
+
+"The cursor can jump to the start after a save": an empty document, `b`, save, `c` gave `bc` in 20 of 20.

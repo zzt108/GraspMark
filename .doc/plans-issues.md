@@ -132,17 +132,19 @@ Found in the test review of Milestone 0a. Typing the last `*` of `**b**` makes t
 
 Fix idea: carry out the changes of a document one after the other. Planned for Milestone 0b.
 
-### An unsaved outside change does not reach the formatted view (2026-12-22)
+### [Fixed in Milestone 1b] An unsaved outside change does not reach the formatted view (2026-12-22)
 
 Found in the backlog review. When the document changes outside the formatted view, the host only writes a log line; the view gets the new text after the next save. Known failure in `View.OutsideChangeShown`. From reading the code, not run: the next keystroke in the view then replaces the whole document with the view's old text, so the outside change is lost.
 
 Planned for Milestone 1b, which has a check for it ("typing afterwards keeps both changes").
 
-### The cursor can jump to the start after a save (2026-12-22)
+### [Gone in Milestone 1b] The cursor can jump to the start after a save (2026-12-22)
 
 Seen in the spec review of Milestone 0b, in the test copy of VS Code driven by Playwright: in an empty document, `b`, save, `c` gave `cb` instead of `bc` in 1 of 2 trials. Cause not known.
 
 First step: repeat it often enough to see when it happens. Planned for Milestone 1b.
+
+Repeated in Milestone 1b with the new editor: `bc` in 20 of 20.
 
 ### [Fixed in Milestone 1a] Underlined text loses its underline when it is saved (2026-12-23)
 
@@ -213,7 +215,7 @@ Found in the reviews of Milestone 1a.
 - Bold over several rows of one table breaks the table.
 - A document that starts with `---` as a rule counts as front matter up to the next `---`: grey, and the buttons do nothing. Tables in it are still drawn.
 - Arrow Left from the line behind a table goes to the start of its last row, not to its end.
-- The cursor still jumps, and undo loses the typing, when a formatter adds a line next to the line of the cursor and changes that line, or when a save trims more than 1,000 lines. Look at it in Milestone 1b.
+- The cursor goes to the edge of the replaced part when an outside change replaces its line together with a different number of lines, or changes more than 2,000 lines at once (left out of Milestone 1b).
 - `drawnTableAt` in `tables.js` is not used.
 
 ### Very large content makes the formatted view slow (2026-12-24)

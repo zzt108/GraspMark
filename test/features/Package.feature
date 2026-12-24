@@ -78,6 +78,8 @@ Feature: Package
         | change                                  | built |
         | no editor file                          | yes   |
         | a source file changed                   | yes   |
+        | src/outsideChange.ts changed            | yes   |
+        | src/pageText.ts changed                 | yes   |
         | src/textChange.ts changed               | yes   |
         | package-lock.json changed               | yes   |
         | node_modules/.package-lock.json changed | yes   |
