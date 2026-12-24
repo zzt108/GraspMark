@@ -123,3 +123,18 @@ The user accepted F18 to F22 of `review.md`.
   - **Verification:** new examples in `View.ToolbarWorks` and `View.EnterWorks`; then lint, type check and `npm run test:all`.
 - [x] **24. F27: letters typed inside a hidden list sign keep their order.** The raw sign shows while the cursor is inside it.
   - **Verification:** `View.MarksAtCursor`: bullet, number, checkbox and the indent of a further line.
+
+## Follow-ups of the test review (2026-12-24)
+
+The user accepted all five of `test-quality.md`.
+
+- [x] **25. T1: every page test fails on an error that the editor caught, and on a text the host never got.**
+  - **Verification:** fast tests green; both sabotaged once and seen red.
+- [x] **26. T3: examples for code, tables, front matter and HTML.**
+  - **Verification:** new rows in `View.EnterWorks` and `View.ToolbarWorks`, each block type with its guard seen red when removed.
+- [x] **27. T2: letters typed at every place of a mixed document arrive there.**
+  - **Verification:** a scenario under `File.EditReachesFile`.
+- [x] **28. T7: every button and key on every line loses nothing and undoes in one step.**
+  - **Verification:** a scenario under `File.OnlyEditChanged`.
+- [x] **29. T4: no drawing or command that fails logs document text.**
+  - **Verification:** a scenario under `Privacy.NoDocumentTextInLogs`, seen red with a logged error; then `npm run test:all`.

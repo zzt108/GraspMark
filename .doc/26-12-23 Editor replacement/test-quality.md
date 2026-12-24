@@ -170,3 +170,19 @@ For the user to decide: until 3 and 4 exist, `File.EditReachesFile` and `File.On
 ## Main session check (2026-12-24)
 
 T1 to T3 hold on reading the tests: the page checks only page errors and blocked resources, `File.EditReachesFile` types at one position, and `View.EnterWorks` has no example in a table, front matter or HTML. The sabotage runs were not repeated. F27 is fixed after this review (`todo.md` task 24), so sweep 3 no longer needs a known failure for it.
+
+## Follow-ups done (2026-12-24)
+
+All five are in (`todo.md` tasks 25-29). Each new check was seen red once against a deliberate break.
+
+Found by the sweeps, open. None loses a letter, and one undo takes each back.
+
+| ID | Severity | Where | What happens | In the sweep |
+| --- | --- | --- | --- | --- |
+| T13 | Low | Struck at the start of a line | `~~~~` opens a code block, so the rest of the document shows as code until a word is typed. | named exception in `sweep.ts` |
+| T14 | Low | Enter at the start of an item directly under the text of its parent item | The new empty `- ` is read as an underline: the parent text becomes a heading until a word is typed. | not checked: same block |
+| T15 | Low | Bullet list on an empty line under text or a table | The same underline effect on the text above. | not checked: neighbour of an empty line |
+| T16 | Low | Table or Line inside a list item that goes on | The lines below leave the item. | not checked: same block |
+| T17 | Low | A formatting button in the line of dashes of a table | The table is no table any more. | not checked: same block |
+
+The sweeps do not check the block that holds the cursor, beyond letters and undo.

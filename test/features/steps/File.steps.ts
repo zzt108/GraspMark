@@ -1,5 +1,5 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
 import {
 	type EditedThroughHost,
@@ -11,6 +11,8 @@ import {
 } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
+import { MIXED_DOCUMENT } from '../../support/mixedDocument';
+import { ACTIONS, damageOf, placesOfLines, type Damage } from '../../support/sweep';
 import { expectOrKnownFailure } from '../../support/knownFailures';
 import { readObservations, readWindowObservations } from '../../support/observed';
 import { type LineEndings, pageTextOf, paragraphs, sampleBytes } from '../../support/samples';
@@ -76,6 +78,9 @@ async function firstPostedText(): Promise<string> {
 	} while (Date.now() < end);
 	return NO_MESSAGE;
 }
+
+// A sweep goes over every place of a document, which takes a while.
+vi.setConfig({ testTimeout: 90_000 });
 
 describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
 	AfterEachScenario(async () => {
@@ -271,6 +276,44 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			// Without this, a keystroke that never reached the editor would look like a lost edit.
 			expect(await page!.editorText()).toContain(keys);
 		};
+		Given('the mixed document', async () => {
+			page = await openEditorPage(builtPageHtml());
+		});
+		let damage: Damage;
+		When('every button and key is used at every line', async () => {
+			const tried = await page!.tryEach(MIXED_DOCUMENT, placesOfLines(MIXED_DOCUMENT), ACTIONS);
+			// An action that changed nothing anywhere was not really done.
+			const idle = ACTIONS.filter(({ name }) => !tried.some(({ action }) => action === name));
+			expect(idle.map(({ name }) => name), "actions that never changed the text").toEqual([]);
+			damage = damageOf(MIXED_DOCUMENT, tried);
+		});
+		Then('no letter or digit is lost', () => {
+			expect(damage.lost).toEqual([]);
+		});
+		And('every other block of the document stays what it was', () => {
+			expect(damage.changedElsewhere).toEqual([]);
+		});
+		And('one undo gives the old text back', () => {
+			expect(damage.notUndone).toEqual([]);
+		});
+		let misplaced: string[];
+		When('two letters are typed at each of its places', async () => {
+			misplaced = [];
+			for (let at = 0; at <= MIXED_DOCUMENT.length; at++) {
+				await page!.receive(MIXED_DOCUMENT);
+				await page!.setCursor(at);
+				await page!.type('qz');
+				const wanted = `${MIXED_DOCUMENT.slice(0, at)}qz${MIXED_DOCUMENT.slice(at)}`;
+				const posted = (await page!.postedMessages()).at(-1)?.text;
+				const got = await page!.editorText();
+				if (got === wanted && posted === wanted) continue;
+				const near = (text: string) => JSON.stringify(text.slice(Math.max(0, at - 8), at + 10));
+				misplaced.push(`${at}: ${near(MIXED_DOCUMENT)} became ${near(got)}`);
+			}
+		});
+		Then('each time the text and the post hold them at that place, in this order', () => {
+			expect(misplaced).toEqual([]);
+		});
 		When('{string} is typed in the formatted view', typeInView);
 		And('{string} is typed in the formatted view', typeInView);
 		Then('the page posts the text {string} with this keystroke', async (_ctx, wanted: string) => {

@@ -285,6 +285,12 @@ Feature: View
         | >·one | ^>·one | Enter | >·\n>\n>·bone |
         | 8.·a\n9.·x\n···>·q | a^ | Enter | 8.·a\n9.·b\n10.·x\n····>·q |
         | 8.·a\n9.·x\n···>·q\n10.·y | x^ | Enter | 8.·a\n9.·x\n10.·b\n····>·q\n11.·y |
+        | ¦·a·¦\n¦·-·¦\n¦·1·¦ | 1^ | Enter | ¦·a·¦\n¦·-·¦\n¦·1\nb·¦ |
+        | ---\nt:·a\n--- | a^ | Enter | ---\nt:·a\nb\n--- |
+        | <div>\n··x\n</div> | x^ | Enter | <div>\n··x\n··b\n</div> |
+        | ¦·a·¦\n¦·-·¦\n¦·1·¦ | 1^ | Shift+Enter | ¦·a·¦\n¦·-·¦\n¦·1\nb·¦ |
+        | ---\nt:·a\n--- | a^ | Shift+Enter | ---\nt:·a\nb\n--- |
+        | <div>\n··x\n</div> | x^ | Shift+Enter | <div>\n··x\n··b\n</div> |
 
     Scenario Outline: Backspace behind a sign removes the sign
       Given the formatted view holds the Markdown "<before>"
@@ -299,6 +305,18 @@ Feature: View
         | >·a    | >·^ | a    |
         | 8.·a\n9.·b\n10.·c\n\t-·child | 9.·^ | 8.·a\nb\n9.·c\n\t-·child |
 
+    # Inside these blocks a sign is text like any other.
+    Scenario Outline: Backspace removes one character in code and front matter
+      Given the formatted view holds the Markdown "<before>"
+      When the cursor is placed at "-·^"
+      And "Backspace" is pressed once
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | before | after |
+        | ```\n-·x\n``` | ```\n-x\n``` |
+        | ---\n-·x\n--- | ---\n-x\n--- |
+
     Scenario Outline: Tab indents under the item above, and Shift+Tab takes it back
       Given the formatted view holds the Markdown "<before>"
       When the cursor is placed at "<at>"
@@ -311,6 +329,7 @@ Feature: View
         | before | at | after |
         | -·a\n-·b | b^ | -·a\n··-·b |
         | 1.·a\n2.·b\n3.·c | b^ | 1.·a\n···1.·b\n2.·c |
+        | ab | a^ | ab |
 
   Rule: View.ToolbarWorks
     Every button of the toolbar writes its Markdown, and the formatting buttons take it away again.
@@ -384,6 +403,51 @@ Feature: View
         | Code·block | a | b |
         | Link | a | b |
         | Table | a | b |
+
+    Scenario Outline: A button does nothing in front matter, HTML or code
+      Given the formatted view holds the Markdown "<text>"
+      When the cursor is placed at "x^"
+      And the button "<button>" is clicked
+      Then the editor holds the Markdown "<text>"
+
+      Examples:
+        | text | button |
+        | ---\nt:·x\n--- | Bold |
+        | ---\nt:·x\n--- | Bullet·list |
+        | ---\nt:·x\n--- | Heading·2 |
+        | ---\nt:·x\n--- | Quote |
+        | ---\nt:·x\n--- | Link |
+        | ---\nt:·x\n--- | Image |
+        | ---\nt:·x\n--- | Table |
+        | ---\nt:·x\n--- | Line |
+        | <div>\nx\n</div> | Bold |
+        | <div>\nx\n</div> | Bullet·list |
+        | <div>\nx\n</div> | Heading·2 |
+        | <div>\nx\n</div> | Quote |
+        | <div>\nx\n</div> | Link |
+        | <div>\nx\n</div> | Image |
+        | <div>\nx\n</div> | Table |
+        | <div>\nx\n</div> | Line |
+        | ```\nx\n``` | Bold |
+        | ```\nx\n``` | Bullet·list |
+        | ```\nx\n``` | Heading·2 |
+        | ```\nx\n``` | Quote |
+        | ```\nx\n``` | Link |
+        | ```\nx\n``` | Image |
+        | ```\nx\n``` | Table |
+        | ```\nx\n``` | Line |
+
+    Scenario Outline: A button that inserts keeps the selected text
+      Given the formatted view holds the Markdown "ab"
+      And the text "ab" is selected
+      When the button "<button>" is clicked
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | button | after |
+        | Image | ![ab]() |
+        | Line | ab\n\n--- |
+        | Table | ab\n\n¦··¦··¦\n¦·---·¦·---·¦\n¦··¦··¦ |
 
     Scenario: The table button writes an empty table with the cursor in its first cell
       Given the formatted view holds the Markdown "ab"

@@ -44,6 +44,12 @@ Feature: File
         | with            | 1     |
         | without         | 1     |
 
+    # The document holds every kind of block, with no room between some of them.
+    Scenario: Letters typed at any place arrive there
+      Given the mixed document
+      When two letters are typed at each of its places
+      Then each time the text and the post hold them at that place, in this order
+
     @slow
     Scenario: A text posted by the page ends up in the document
       Given the document "alpha" with "LF" line endings
@@ -120,6 +126,13 @@ Feature: File
   # also numbers the items after it.
   Rule: File.OnlyEditChanged
     An edit in the formatted view changes only the text the user edited.
+
+    Scenario: No button or key loses text, and one undo takes its change back
+      Given the mixed document
+      When every button and key is used at every line
+      Then no letter or digit is lost
+      And every other block of the document stays what it was
+      And one undo gives the old text back
 
     @slow
     Scenario Outline: A letter typed into a list changes only that letter

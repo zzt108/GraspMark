@@ -50,10 +50,16 @@ export interface EditorPage {
 	/** The texts of the cells of all drawn tables. */
 	tableCells(): Promise<string[]>;
 	selectAll(): Promise<void>;
+	/** Does every action at every place of the text, each followed by one undo. All in the page, for speed. */
+	tryEach(text: string, places: number[], actions: Action[]): Promise<Tried[]>;
+	/** Puts the cursor at any place of the text, also where no key press leads in one step. */
+	setCursor(at: number): Promise<void>;
 	headerAlignments(): Promise<string[]>;
 	clickCell(text: string): Promise<void>;
 	/** Clicks behind the text of the line. */
 	clickLine(text: string): Promise<void>;
+	/** From now on this part of the view throws an error with this message. */
+	breakPart(part: Part, message: string): Promise<void>;
 	/** From now on drawing a table throws. */
 	breakTables(): Promise<void>;
 	postedMessages(): Promise<PostedMessage[]>;
@@ -94,13 +100,53 @@ const isInside = (folder: string, file: string) => {
 	return !path.startsWith('..') && !isAbsolute(path);
 };
 
+/** A button of the toolbar, or a key with what a browser says about it. */
+export interface Action {
+	name: string;
+	button?: string;
+	key?: { key: string; code: string; keyCode: number; ctrlKey: boolean; shiftKey: boolean; altKey: boolean };
+}
+
+/** What an action that changed the text left behind, and what one undo made of it. */
+export interface Tried {
+	action: string;
+	place: number;
+	after: string;
+	undone: string;
+}
+
+/** The parts of the view that catch their own errors. */
+export type Part =
+	| 'drawing a table element'
+	| 'drawing the table rows'
+	| 'drawing a list item'
+	| 'drawing the whole text'
+	| 'posting a typed change';
+
 /** `html` is the page from the source (`builtPageHtml`) or from the probe (`pageHtml` of the observations). */
 export async function openEditorPage(html: string, savedState?: unknown): Promise<EditorPage> {
 	const page = await (await (browser ??= chromium.launch())).newPage();
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
+	/** The last text that was handed to the page, and how many messages it had posted by then. */
+	let received: { text: string; posted: number } | undefined;
+	/** Set when a test breaks a part of the editor on purpose, which then logs its error line. */
+	let broken = false;
 	const failOnPageError = async () => {
-		const blocked = await page.evaluate(() => (window as unknown as PageWindow).blocked);
+		const { blocked, logged, posted, text } = await page.evaluate(() => {
+			const w = window as unknown as PageWindow;
+			const changes = w.posted.map((message) => (message.type === 'webviewChanged' ? message.text : undefined));
+			return { blocked: w.blocked, logged: w.logged, posted: changes, text: w.editor?.text() };
+		});
+		// The editor catches its own errors and only logs a line, so nothing else would fail.
+		const caught = logged.filter((line) => line.startsWith('Graspmark:'));
+		if (!broken && caught.length > 0) throw new Error(`The editor caught an error: ${caught[0]}`);
+		// What the view shows must be what the host got last, or what it sent itself.
+		if (!broken && received !== undefined && text !== undefined) {
+			const since = posted.slice(received.posted).findLast((change) => change !== undefined);
+			const known = since === undefined ? [received.text, posted.findLast((change) => change !== undefined)] : [since];
+			if (!known.includes(text)) throw new Error('The view holds a text that the host never got.');
+		}
 		if (blocked.length > 0) {
 			throw new Error(`The policy of the page blocks its own parts: ${blocked.join('; ')}`);
 		}
@@ -147,6 +193,8 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 	const focused = () => editable.evaluate((element) => element.contains(document.activeElement));
 	const opened: EditorPage = {
 		async receive(text, edit) {
+			const posted = await page.evaluate(() => (window as unknown as PageWindow).posted.length);
+			received = { text, posted };
 			await page.evaluate(async ({ received, number }) => {
 				const handled = new Promise((resolve) =>
 					window.addEventListener('message', resolve, { once: true }),
@@ -234,6 +282,53 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 			await page.mouse.up();
 			await failOnPageError();
 		},
+		async setCursor(at) {
+			if (!(await focused())) {
+				await editable.focus();
+				// The editor reports its new focus a moment later.
+				await page.waitForTimeout(100);
+			}
+			await page.evaluate((anchor) => {
+				const content = document.querySelector('.cm-content') as unknown as {
+					cmTile: { root: { view: { dispatch(spec: unknown): void } } };
+				};
+				content.cmTile.root.view.dispatch({ selection: { anchor }, scrollIntoView: true });
+			}, at);
+			await failOnPageError();
+		},
+		async tryEach(text, places, actions) {
+			await opened.receive(text);
+			await opened.setCursor(0);
+			const tried = await page.evaluate(
+				({ start, cursors, all }) => {
+					const content = document.querySelector('.cm-content') as unknown as HTMLElement & {
+						cmTile: { root: { view: { dispatch(spec: unknown): void; state: { doc: { length: number } } } } };
+					};
+					const { view } = content.cmTile.root;
+					const { editor } = window as unknown as PageWindow;
+					const press = (init: KeyboardEventInit) =>
+						content.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }));
+					const changed: Tried[] = [];
+					for (const place of cursors) {
+						for (const { name, button, key } of all) {
+							view.dispatch({ selection: { anchor: place } });
+							if (key) press(key);
+							else document.querySelector<HTMLElement>(`button[aria-label="${button}"]`)!.click();
+							const after = editor.text();
+							if (after === start) continue;
+							press({ key: 'z', code: 'KeyZ', keyCode: 90, ctrlKey: true });
+							const undone = editor.text();
+							changed.push({ action: name, place, after, undone });
+							if (undone !== start) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: start } });
+						}
+					}
+					return changed;
+				},
+				{ start: text, cursors: places, all: actions },
+			);
+			await failOnPageError();
+			return tried;
+		},
 		async selectAll() {
 			await opened.press('Control+a');
 		},
@@ -250,7 +345,33 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 			await line.click({ position: { x: box.width - 2, y: box.height / 2 } });
 			await failOnPageError();
 		},
+		async breakPart(part, message) {
+			broken = true;
+			await page.evaluate(
+				({ broken: name, text }) => {
+					const fail = () => {
+						throw new Error(text);
+					};
+					/** Fails the regular expression with this source, which only that part uses. */
+					const failPattern = (method: 'exec' | 'test', source: string) => {
+						const original = RegExp.prototype[method] as (this: RegExp, input: string) => never;
+						RegExp.prototype[method] = function (this: RegExp, input: string) {
+							return this.source === source ? fail() : original.call(this, input);
+						};
+					};
+					if (name === 'drawing a table element') {
+						const create = document.createElement.bind(document);
+						document.createElement = ((tag: string) => (tag === 'table' ? fail() : create(tag))) as typeof document.createElement;
+					} else if (name === 'drawing the table rows') document.createDocumentFragment = fail;
+					else if (name === 'drawing a list item') failPattern('exec', String.raw`[ \t]*$`);
+					else if (name === 'drawing the whole text') failPattern('test', String.raw`^(---|\.\.\.)\s*$`);
+					else (window as unknown as { vscode: { postMessage: () => void } }).vscode.postMessage = fail;
+				},
+				{ broken: part, text: message },
+			);
+		},
 		async breakTables() {
+			broken = true;
 			await page.evaluate(() => {
 				const create = document.createElement.bind(document);
 				document.createElement = ((tag: string) => {
