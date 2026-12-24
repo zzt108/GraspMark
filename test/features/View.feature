@@ -116,6 +116,14 @@ Feature: View
         | -·[·]·item | ^item | -·[·]Quick·item |
         | -·a\n··b | ^b | -·a\n·Quick·b |
 
+    Scenario: Text typed over a selection that ends inside a hidden list sign keeps its order
+      Given the formatted view holds the Markdown "-·item"
+      When the cursor is placed at "^item"
+      And "ArrowLeft" is pressed once
+      And "Shift+Home" is pressed once
+      And "Quick" is typed
+      Then the editor holds the Markdown "Quick·item"
+
     Scenario: A view without the focus shows no signs
       Given the formatted view holds the Markdown "**b** and `c`"
       Then the view shows "b and c"

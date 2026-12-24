@@ -138,3 +138,5 @@ The user accepted all five of `test-quality.md`.
   - **Verification:** a scenario under `File.OnlyEditChanged`.
 - [x] **29. T4: no drawing or command that fails logs document text.**
   - **Verification:** a scenario under `Privacy.NoDocumentTextInLogs`, seen red with a logged error; then `npm run test:all`.
+- [x] **30. Third re-review: F27 also for a selection, F34 the sweep sees changed lines.**
+  - **Verification:** `View.MarksAtCursor` with a selection seen red first; the sweep seen red on a changed line in another block.

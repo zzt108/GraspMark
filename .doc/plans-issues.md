@@ -174,3 +174,13 @@ Found in Milestone 0c, seen in Chromium; the old editor does the same. Ctrl+Shif
 ### After a slow test run, `vscode://` links open the test copy of VS Code (2026-12-23)
 
 Seen on Windows: `HKCU\Software\Classes\vscode\shell\open\command` points to `.vscode-test/`, and a link clicked in another program opened the test copy with the user's own profile. The slow tests start that copy, and the entry was not put back. Cause (read in its `mainImpl.js`): on Windows every VS Code registers itself at its start, unless it runs in portable mode. Until it is repaired, starting the normal VS Code puts the entry right. Repair: run the test copy in portable mode, or put the entry back after the run.
+
+### Toolbar and Enter in the formatted view can change how neighbouring lines read (2026-12-24)
+
+Found by the button and key sweep of the test review of Milestone 1a. No letter is lost, and one undo takes each back.
+
+- Struck at the start of a line writes `~~~~`, which opens a code block: the rest of the document shows as code until a word is typed. `test/support/sweep.ts` leaves this one case out; take the exception out with the fix.
+- Enter at the start of an item directly under the text of its parent item: the new empty `- ` is read as an underline, so the parent text shows as a heading until a word is typed.
+- Bullet list on an empty line under text or a table does the same to the text above.
+- Table or Line inside a list item that goes on: the lines below leave the item.
+- A formatting button in the line of dashes of a table: it is no table any more.

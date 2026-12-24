@@ -57,7 +57,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | View.SwitchCommands | The switch opens the other view of the same document. | ✅ | 1 | 4 |  | View.feature |
 | View.PlainTextByDefault | A Markdown file opens in the plain-text editor unless the user chooses the formatted view. | ✅ | 1 | 1 |  | View.feature |
 | View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view. | ✅ 🐞 | 3 | 4 |  | View.feature |
-| View.MarksAtCursor | The signs of a formatting are visible only where the cursor is. | ✅ | 5 | 24 |  | View.feature |
+| View.MarksAtCursor | The signs of a formatting are visible only where the cursor is. | ✅ | 6 | 25 |  | View.feature |
 | View.TableDrawn | A table shows as a table, as source while it is edited, and as a table again afterwards. | ✅ | 13 | 17 |  | View.feature |
 | View.EnterWorks | Enter and Shift+Enter write what fits the place of the cursor. | ✅ | 4 | 49 |  | View.feature |
 | View.ToolbarWorks | Every button of the toolbar writes its Markdown, and the formatting buttons take it away again. | ✅ | 11 | 63 |  | View.feature |

@@ -122,11 +122,12 @@ class Drawing {
 		return this.focused && this.state.selection.ranges.some((range) => range.from <= to && range.to >= from);
 	}
 	/**
-	 * Whether the cursor stands inside the range, not at one of its ends. A hidden sign around it would
-	 * leave the cursor nowhere to show, and typed letters would come out in reverse.
+	 * Whether the cursor or an end of the selection stands inside the range, not at one of its ends. A
+	 * hidden sign around it would leave it nowhere to show, and typed letters would come out in reverse.
 	 */
 	inside(from, to) {
-		return this.focused && this.state.selection.ranges.some((range) => range.head > from && range.head < to);
+		const within = (at) => at > from && at < to;
+		return this.focused && this.state.selection.ranges.some(({ anchor, head }) => within(anchor) || within(head));
 	}
 	lineTouched(at) {
 		const line = this.state.doc.lineAt(at);

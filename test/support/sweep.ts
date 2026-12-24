@@ -113,9 +113,19 @@ export function damageOf(text: string, tried: Tried[]): Damage {
 		const written = afterLines.filter((_, i) => !same.some(([, is]) => is === i));
 		const [first, last] = blockAround(lines, text.slice(0, place).split('\n').length - 1);
 		// Removing one character is what these two do, also when it joins blocks.
-		// Open finding T13 of test-quality.md: "~~~~" at the start of a line opens a code block.
+		// Known defect, see .doc/plans-issues.md: "~~~~" at the start of a line opens a code block.
 		const fence = /Struck|Ctrl\+Shift\+X/.test(action) && written.some((line) => line.startsWith('~~~~'));
-		for (const [was, is] of action === 'Backspace' || action === 'Delete' || fence ? [] : same) {
+		const checked = action !== 'Backspace' && action !== 'Delete' && !fence;
+		// A changed line of another block is as much damage as a changed kind. Open question F34 of the
+		// review: Numbered list also numbers the next list anew, so its numbers don't count.
+		const numbers = /Numbered|Ctrl\+Shift\+N/.test(action);
+		const bare = (line: string) => (numbers ? line.replace(/^([ \t>]*)\d+([.)])/, '$1$2') : line);
+		const left = new Set(afterLines.map(bare));
+		const gone = lines.find((line, i) => checked && (i < first || i > last) && !left.has(bare(line)));
+		if (gone !== undefined) {
+			damage.changedElsewhere.push(`${where}: ${JSON.stringify(gone)} changed, written ${JSON.stringify(written)}`);
+		}
+		for (const [was, is] of checked ? same : []) {
 			if (was >= first && was <= last) continue;
 			if (lines[was]!.trim() !== '' && blocks[was] !== afterBlocks[is]) {
 				damage.changedElsewhere.push(`${where}: ${JSON.stringify(lines[was])} ${blocks[was]} → ${afterBlocks[is]}, written ${JSON.stringify(written)}`);

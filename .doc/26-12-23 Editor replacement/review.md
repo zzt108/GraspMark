@@ -397,3 +397,61 @@ stop
 Main session check (2026-12-24): F18 reproduced in Chromium ("Invalid array length", nothing is posted to the host) for typing in an empty line and in a heading directly above a table; with an empty line between heading and table it does not happen. F19 to F21 hold on reading the code at the named lines and were not reproduced again.
 
 Main session after the second re-review (2026-12-24): the rest of F22 is fixed (`siblings` and `newItem` keep an indented quote inside its item), with an example in `View.EnterWorks` seen failing first; 1193 tests pass, 1 known failure. This last fix was not re-reviewed. F27 reproduced in Chromium (`- kciuQitem`); not asked for yet.
+
+## Third re-review (rest of F22, F27, test follow-ups)
+
+2026-12-24, by a sub-agent that did not write the fixes. Reviewed: `siblings` and `moveBelonging` in `6b0a7a1`, `7f1f2ed`, `230de4b`, and the code that calls them.
+
+**Verdict: F22 is fixed. F27 is fixed for the cursor, but still open for one kind of selection. The new tests can fail, but the sweep of the buttons checks less than its scenario says (F34).** Nothing found is high.
+
+| Check | Result |
+| --- | --- |
+| `npm test` | passed: 1133 passed, 264 skipped (`@slow`), 0 known failures |
+| `npm run test:all` | passed: 1399 passed, 1 known failure (the same as before), 81 s |
+| `npm run lint`, type check of the tests | clean |
+
+| No. | State | Checked with (Chromium, built editor) |
+| --- | --- | --- |
+| F22 | **fixed** | the input of the second re-review, 99 to 100, inside a quote, with empty lines and a paragraph behind the quote, from a further line of the item, Enter at the start of an item, Backspace, Tab and Shift+Tab next to a quote. Side effect: F31; rests with other causes: F32, F33 |
+| F27 | **partly open** | cursor: two letters at every place of 10 more lists and blocks (nested on one line, tabs, tasks, in quotes, code in items): all right. Selection: see below. Mouse: click on a sign, dragging into and out of it: right. Checkbox: clicks work while the cursor is inside another sign and without the focus; while the cursor is inside its own sign it shows as `[ ]` |
+
+### Still open and new
+
+**F27, rest. Low: a selection from inside the sign to its start still gives reversed letters.** `src/editor/preview.js:128-130`, used at `:245` and `:264`
+
+- Input: `- item`, cursor at the start of `item`, Arrow Left, Shift+Home (or Shift+Arrow Left), type `Quick`. Result in the editor and in the posted text: `uickQitem`. Right would be `Quick item`. The same for `10. ` and `- [ ] `.
+- Cause: `inside` looks only at `range.head`. The head is at the start of the sign, the anchor inside it, so the sign stays hidden.
+- When the other end is behind the sign (`- item`, selection from 1 to 3), the letters are in order, but the hidden rest of the sign stays: `- Quicktem`. Harmless.
+- Idea: also show the sign when the anchor is inside it.
+
+**F34. Medium (tests): the sweep of the buttons does not see a changed line in another block.** `test/support/sweep.ts:118-121`
+
+- `changedElsewhere` compares only the pairs of lines that are the same in both texts. A line in another block that was changed has no pair, so it is never looked at. Only a lost letter or digit would still show.
+- Shown by giving `damageOf` a made-up result of Enter behind `item`: `**bold**` became `bold`, `> quoted` became `quoted`, `# head` became `head`, `10. ten` became `99. ten`, `  fenced` lost its indent. All three lists of damage stay empty.
+- So "every other block of the document stays what it was" (`File.OnlyEditChanged`) is not checked, and neither the comments nor `test-quality.md` say so.
+- Idea: also require that the lines before and behind the block of the cursor are the same. Tried on the real sweep: 12 of 1,698 results differ, all from "Numbered list" in the list above `8. one`. That one goes on into the next list and turns `8.`, `9.`, `10.` into `2.`, `3.`, `4.`; Markdown reads both as one list then, so it needs a decision or a named exception.
+
+Low:
+
+- **F31. Side effect of the fix of F22: a number behind a quote that does not belong to the list is changed** (`commands.js:58`, `:118`): `9. x`, `10. y`, `···> q`, `11. z`; Enter behind `x` makes `12. z`, although the quote ends the list. The column of the new item is used for all lines below, not only for its own. The old code stopped at the quote.
+- **F32. A quote indented with a tab ends the counting** (`commands.js:58`), not new, near F29: `8. a`, `9. x`, tab and `> q`, `10. y`; Enter behind `a` gives `10. x` and again `10. y`. A tab counts as one column.
+- **F33. Enter on an empty inner item does not move what follows when the new number is longer** (`commands.js:225-227`), not new: `9. a`, `···- b`, `···- `, `···- z`, `10. c`; Enter in the empty item gives `10. `, and `···- z` falls out of it. With `···> q` in place of `- z`, the quote falls out and `10. c` keeps its number. `leaveList` does not call `moveBelonging`.
+- **F35. The harness switches off more than needed** (tests, `test/browser/editorPage.ts:143-148`):
+  - `broken` also turns off the comparison of the texts, for the rest of the page. Its comment speaks only of the error line. With the comparison left on, only the example "posting a typed change" fails, as it must; the other four parts and `breakTables` pass.
+  - When nothing was posted since the last received text, the last text the page ever posted is accepted, too. A view that ignores a received text would pass this check. Needed only for the tests that send an old text on purpose.
+- **F36. "Every kind of block" is not every kind** (tests, `test/support/mixedDocument.ts:1`, `test/features/File.feature:47`): a horizontal rule, indented code, an image, a link definition, a footnote and a comment are missing, although `preview.js` draws them. Typing at every place of a document with these found nothing; the buttons were not tried there. The document of the privacy example has no code, HTML or quote either.
+
+**The exceptions in `sweep.ts`:** the one for `~~~~` is as narrow as it says. Skipping Backspace and Delete, and the block of the cursor, is written down.
+
+### Not checked
+
+- F27 and F31 to F33 in VS Code; input methods; macOS, Linux, touch.
+- F31 and F32 against the old build: "old code" is from reading the diff.
+- Whether each new example fails without its fix, apart from the comparison of the texts, which was seen red. `test-quality.md` says each was seen red once.
+
+### Main session (2026-12-24)
+
+- F27: the selection case is fixed too; its example was seen red first.
+- F34: fixed. The sweep now also reports a changed line of another block; seen red on a Link button that removed `**` elsewhere. The numbers of numbered lists do not count for the Numbered list button: when the new item joins the list below into one list, its numbers follow.
+- F31-F33, F35, F36: not verified by the main session (low); open.
+
