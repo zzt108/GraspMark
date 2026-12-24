@@ -381,6 +381,32 @@ Feature: File
         | 1     |
         | 2     |
 
+    Scenario Outline: Undo after a conflict does not put a replaced letter into the outside version
+      Given the formatted view holds the lines "10"
+      And its first 1 characters are selected
+      When "2" is typed in the formatted view
+      And the lines "12" arrive from outside before that is written
+      And undo is pressed <times> times
+      Then the view and its last post hold the lines "12"
+
+      Examples:
+        | times |
+        | 1     |
+        | 2     |
+
+    Scenario Outline: Undo after a conflict does not put a deleted letter into the line below
+      Given the formatted view holds the lines "cat\nend"
+      When the cursor is placed at "cat^"
+      And "Backspace" is pressed
+      And the lines "cow\nend" arrive from outside before that is written
+      And undo is pressed <times> times
+      Then the view and its last post hold the lines "cow\nend"
+
+      Examples:
+        | times |
+        | 1     |
+        | 2     |
+
     Scenario: The first undo after a conflict takes out only what was typed since
       Given the formatted view holds the lines "cat"
       When the cursor is placed at "cat^"

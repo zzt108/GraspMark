@@ -197,7 +197,7 @@ const settle = async () => {
 };
 
 /** The faults of one run. */
-async function run(seed: number): Promise<{ world: World; faults: string[] }> {
+async function run(seed: number): Promise<{ world: World; faults: string[]; twiceBesideEmptyLines: boolean }> {
 	let state = seed * 7919 + 13;
 	const random = (count: number) => {
 		state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -256,14 +256,17 @@ async function run(seed: number): Promise<{ world: World; faults: string[] }> {
 		if (!world.mayBeGone.has(letter) && count(letter) === 0) faults.push('an outside change is lost');
 	}
 	// In a conflict both versions of a line stay, and with them the letters that both have.
-	if (world.conflicts === 0 && !world.hadEmptyLines) {
+	let twiceBesideEmptyLines = false;
+	if (world.conflicts === 0) {
 		for (const letter of new Set(world.text.replaceAll('\n', ''))) {
 			// A deleted line comes back once for each view in which it was typed in.
-			if (count(letter) > 1 && !world.mayBeGone.has(letter)) faults.push('a text is there twice');
+			if (count(letter) < 2 || world.mayBeGone.has(letter)) continue;
+			if (world.hadEmptyLines) twiceBesideEmptyLines = true;
+			else faults.push('a text is there twice');
 		}
 	}
 	if (world.refused === 0 && world.reported > 0) faults.push('an error message without a refused edit');
-	return { world, faults };
+	return { world, faults, twiceBesideEmptyLines };
 }
 
 beforeAll(() => void vi.useFakeTimers());
@@ -275,13 +278,18 @@ it(
 		const failed: string[] = [];
 		let conflicts = 0;
 		let withoutConflict = 0;
+		let twice = 0;
 		for (let seed = 1; seed <= RUNS; seed++) {
-			const { world, faults } = await run(seed);
+			const { world, faults, twiceBesideEmptyLines } = await run(seed);
 			conflicts += world.conflicts;
 			if (world.conflicts === 0 && !world.hadEmptyLines) withoutConflict++;
+			if (twiceBesideEmptyLines) twice++;
 			if (faults.length) failed.push(`run ${seed}: ${[...new Set(faults)].join(', ')}`);
 		}
 		expect(failed.slice(0, 5), `${failed.length} of ${RUNS} runs failed`).toEqual([]);
+		// Known and accepted, but it must stay rare: 79 of 10,000 when this was written.
+		// A few runs only would prove nothing.
+		if (RUNS >= 10000) expect(twice, 'runs with a text twice beside empty lines').toBeLessThan(RUNS / 100);
 		// Otherwise the runs would prove little.
 		expect(conflicts).toBeGreaterThan(RUNS / 10);
 		expect(withoutConflict).toBeGreaterThan(RUNS / 10);

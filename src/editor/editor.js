@@ -1,7 +1,7 @@
 /** The editor of the formatted view. `scripts/buildEditor.ts` builds it into `dist/`. */
 import { history, isolateHistory, redo, standardKeymap, undo } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { Annotation, EditorSelection, EditorState, Transaction } from '@codemirror/state';
+import { Annotation, Compartment, EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { PageText } from '../pageText.ts';
 import { backspace, enter, shiftEnter, shiftTab, tab } from './commands.js';
@@ -14,6 +14,9 @@ import './styles.css';
 
 /** Marks a change that came from the document, not from the user. */
 const received = Annotation.define();
+
+/** The undo history, in a compartment of its own so that it can start again. */
+const undoHistory = new Compartment();
 
 /** Before CodeMirror's own keys, which they replace. */
 const writingKeymap = [
@@ -40,7 +43,7 @@ const keptFromVsCode = (bindings) =>
 /** `post` sends a message to the host. */
 function createMarkdownEditor(parent, post) {
 	const extensions = [
-		history(),
+		undoHistory.of(history()),
 		paragraphKey,
 		mouse,
 		drawnTables,
@@ -84,6 +87,10 @@ function createMarkdownEditor(parent, post) {
 				});
 			}
 			if (kept.length) {
+				// Undoing an older step would put its letters into the lines from outside, because the
+				// lines in which they were are gone. So the history starts again.
+				view.dispatch({ effects: undoHistory.reconfigure([]) });
+				view.dispatch({ effects: undoHistory.reconfigure(history()) });
 				// The user's own lines: one step of the undo history, apart from what is typed next.
 				view.dispatch({
 					changes: kept,

@@ -15,7 +15,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | File.RefusedEditReported | If an edit cannot be written into the document, the user sees an error message and the text stays in the view. | ✅ | 2 | 6 |  | File.feature |
 | File.NewerTextKept | A formatted view that is opened again never replaces newer text with an older one. | ✅ | 2 | 2 |  | File.feature |
 | File.OutsideChangeKept | Typing in the formatted view never takes an outside change out of the document. | ✅ | 8 | 12 |  | File.feature |
-| File.ConflictShowsBoth | If the user and an outside change change the text of the same line at the same moment, the document holds both texts, the outside one first. A deleted line and spaces at the end of a line are not a text of their own. | ✅ | 7 | 12 |  | File.feature |
+| File.ConflictShowsBoth | If the user and an outside change change the text of the same line at the same moment, the document holds both texts, the outside one first. A deleted line and spaces at the end of a line are not a text of their own. | ✅ | 9 | 16 |  | File.feature |
 | File.NothingWrittenBeforeLoading | The formatted view does not change the document before the document's text has arrived. | ✅ | 1 | 1 |  | File.feature |
 | File.LineBreakKept | A line break that the user typed and a line wrap in the file stay what they are. | ✅ | 3 | 5 |  | File.feature |
 | File.LineEndingsKept | An edit in the formatted view keeps the line endings of the document. | ✅ | 1 | 2 |  | File.feature |

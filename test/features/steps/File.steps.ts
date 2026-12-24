@@ -272,6 +272,10 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			(_ctx, first: string, second: string) => {
 				const seen = readWindowObservations().twoViews!;
 				expect(seen).toMatchObject({ openedText, keys: [first, second] });
+				expect(seen.shownWhereTyped, 'the keys arrived').toEqual([
+					expect.stringContaining(first),
+					expect.stringContaining(second),
+				]);
 				[shownInWindow, savedBytes] = [seen.shownInFirst, seen.bytesAfterSaving];
 			},
 		);

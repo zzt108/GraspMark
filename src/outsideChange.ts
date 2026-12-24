@@ -62,23 +62,26 @@ function hunksOf(base: string[], user: string[], outside: string[]): Hunk[] {
 	const userRuns = changedRuns(base, user);
 	const outsideRuns = changedRuns(base, outside);
 	const hunks: Hunk[] = [];
+	// The next run of each side. Taking runs out of a long array would be slow.
+	let nextUser = 0;
+	let nextOutside = 0;
 	// The next line of each text.
 	let b = 0;
 	let u = 0;
 	let o = 0;
 	for (;;) {
-		const next = Math.min(userRuns[0]?.before ?? base.length, outsideRuns[0]?.before ?? base.length);
+		const next = Math.min(userRuns[nextUser]?.before ?? base.length, outsideRuns[nextOutside]?.before ?? base.length);
 		for (; b < next; b++, u++, o++) {
 			// Differs only in the spaces at its end. Those that the user typed stay.
 			if (user[u] === base[b] && outside[o] !== base[b]) {
 				hunks.push({ from: u, to: u + 1, lines: [outside[o]!], own: [] });
 			}
 		}
-		if (!userRuns.length && !outsideRuns.length) return hunks;
+		if (nextUser === userRuns.length && nextOutside === outsideRuns.length) return hunks;
 
 		const isNewHere = (run: Run | undefined) => run?.before === b && run.removed === 0;
-		const newOutside = isNewHere(outsideRuns[0]) ? outsideRuns.shift() : undefined;
-		const newByUser = isNewHere(userRuns[0]) ? userRuns.shift() : undefined;
+		const newOutside = isNewHere(outsideRuns[nextOutside]) ? outsideRuns[nextOutside++] : undefined;
+		const newByUser = isNewHere(userRuns[nextUser]) ? userRuns[nextUser++] : undefined;
 		if (newOutside || newByUser) {
 			// New lines touch no other line. Both at the same place: the ones from outside come first.
 			const lines = outside.slice(o, o + (newOutside?.added ?? 0));
@@ -97,16 +100,18 @@ function hunksOf(base: string[], user: string[], outside: string[]): Hunk[] {
 		let changedByUser = false;
 		let changedOutside = false;
 		for (;;) {
-			if (userRuns[0] && userRuns[0].before < end) {
-				const run = userRuns.shift()!;
-				for (let i = 0; i < run.added; i++) own.push(run.after + i);
-				userEnd += run.added - run.removed;
-				end = Math.max(end, run.before + run.removed);
+			const userRun = userRuns[nextUser];
+			const outsideRun = outsideRuns[nextOutside];
+			if (userRun && userRun.before < end) {
+				nextUser++;
+				for (let i = 0; i < userRun.added; i++) own.push(userRun.after + i);
+				userEnd += userRun.added - userRun.removed;
+				end = Math.max(end, userRun.before + userRun.removed);
 				changedByUser = true;
-			} else if (outsideRuns[0] && outsideRuns[0].before < end) {
-				const run = outsideRuns.shift()!;
-				outsideEnd += run.added - run.removed;
-				end = Math.max(end, run.before + run.removed);
+			} else if (outsideRun && outsideRun.before < end) {
+				nextOutside++;
+				outsideEnd += outsideRun.added - outsideRun.removed;
+				end = Math.max(end, outsideRun.before + outsideRun.removed);
 				changedOutside = true;
 			} else break;
 		}

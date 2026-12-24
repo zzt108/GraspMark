@@ -253,10 +253,15 @@ async function typeInTwoViews(page: Page, work: string, seen: WindowObservations
 		views[i]!.contentFrame().frameLocator('iframe#active-frame').locator('.cm-content'),
 	) as [Locator, Locator];
 	const keys: [string, string] = ['L', 'R'];
+	// A view that is still opening can take the focus away from the other one.
+	await second.getByText(OPENED_TEXT).waitFor();
+	const shownWhereTyped: string[] = [];
 	const typeAndWait = async (typedIn: Locator, key: string, other: Locator) => {
 		await goToEndOfText(page, typedIn);
 		await page.keyboard.type(key);
-		await page.waitForTimeout(1000);
+		await page.waitForTimeout(100);
+		shownWhereTyped.push(await viewText(typedIn));
+		await page.waitForTimeout(900);
 		return viewText(other);
 	};
 	const shownInSecond = await typeAndWait(first, keys[0], second);
@@ -266,6 +271,7 @@ async function typeInTwoViews(page: Page, work: string, seen: WindowObservations
 	seen.twoViews = {
 		openedText: OPENED_TEXT,
 		keys,
+		shownWhereTyped,
 		shownInSecond,
 		shownInFirst,
 		bytesAfterSaving: readFileSync(join(work, name)).toString('base64'),

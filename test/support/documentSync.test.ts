@@ -193,6 +193,20 @@ describe('DocumentSync', () => {
 		expect([text(), asked(), ends]).toEqual(['outside', 0, ['ended']]);
 	});
 
+	it('does not forget a closed view whose text waits when another view closed just before', async () => {
+		const { openView, answer, asked, changeOutside, text } = openDocument();
+		const other = await openView();
+		const view = await openView();
+		other.close();
+		view.pageEdited({ text: 'a', edit: 1, outside: 0 });
+		view.pageEdited({ text: 'ab', edit: 2, outside: 0 });
+		view.close();
+		await settle();
+		changeOutside('outside');
+		await answer();
+		expect([text(), asked()]).toEqual(['outside', 0]);
+	});
+
 	it('writes the waiting text of a closed view, sends it nothing and ends with the last view', async () => {
 		const { openView, answer, changeOutside, text, ends } = openDocument();
 		const first = await openView();

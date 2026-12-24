@@ -54,6 +54,8 @@ export interface WindowObservations {
 	twoViews?: {
 		openedText: string;
 		keys: [string, string];
+		/** What the view typed in showed directly after each letter: tells a key that never arrived from a lost letter. */
+		shownWhereTyped: string[];
 		/** What the second view showed after the first letter, and the first one after the second. */
 		shownInSecond: string;
 		shownInFirst: string;

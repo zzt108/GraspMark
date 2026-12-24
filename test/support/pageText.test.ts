@@ -1,0 +1,39 @@
+import { expect, it } from 'vitest';
+import type { MessageFromPage } from '../../src/messages.ts';
+import { PageText } from '../../src/pageText.ts';
+
+/** A page that shows "a", in which "ab" was typed: edit 1. */
+function pageWithOneEdit() {
+	let shown = '';
+	const posted: MessageFromPage[] = [];
+	const page = new PageText(
+		{ load: (text) => (shown = text), join: (joined) => (shown = joined.text), text: () => shown },
+		(message) => posted.push(message),
+	);
+	page.receive({ type: 'load', text: 'a\n', edit: 0, outside: 0 });
+	shown = 'ab\n';
+	page.edited(shown);
+	posted.length = 0;
+	return { page, posted, shown: () => shown };
+}
+
+it('posts nothing for an outside change that holds all its edits', () => {
+	const { page, posted, shown } = pageWithOneEdit();
+	page.receive({ type: 'documentChanged', text: 'ab\nc\n', edit: 1, outside: 1 });
+	expect(shown()).toBe('ab\nc\n');
+	expect(posted).toEqual([]);
+});
+
+it('lets go of an edit as soon as the host reports that it is written', () => {
+	const { page, posted } = pageWithOneEdit();
+	page.receive({ type: 'written', edit: 1 });
+	// The host would send 1 here too. The 0 shows that the page remembers it by itself.
+	page.receive({ type: 'documentChanged', text: 'ab\nc\n', edit: 0, outside: 1 });
+	expect(posted).toEqual([]);
+});
+
+it('posts the joined text again when an edit was not in the outside change', () => {
+	const { page, posted } = pageWithOneEdit();
+	page.receive({ type: 'documentChanged', text: 'a\nc\n', edit: 0, outside: 1 });
+	expect(posted).toEqual([{ type: 'webviewChanged', text: 'ab\nc\n', edit: 2, outside: 1 }]);
+});

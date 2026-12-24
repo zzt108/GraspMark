@@ -217,6 +217,8 @@ Found in the reviews of Milestone 1a.
 - Arrow Left from the line behind a table goes to the start of its last row, not to its end.
 - The cursor goes to the edge of the replaced part when an outside change replaces its line together with a different number of lines, or changes more than 2,000 lines at once (left out of Milestone 1b).
 - `drawnTableAt` in `tables.js` is not used.
+- A space typed just before a save that trims (`files.trimTrailingWhitespace`) is taken away under the cursor: `word·`, save, `next` gives `wordnext`. Idea: keep spaces directly in front of the cursor (review of Milestone 1b).
+- Undo of a deleted letter in a line that an outside change has rewritten since puts the letter at the edge of that line. Only without a conflict; that is how CodeMirror moves an undo step (review of Milestone 1b).
 
 ### Very large content makes the formatted view slow (2026-12-24)
 
@@ -233,6 +235,7 @@ Found in the test review of Milestone 1a.
 - In VS Code only Ctrl+Z, Ctrl+Y and Ctrl+B are pressed; that the other keys are kept from it is not checked.
 - The button sweep does not check the block that holds the cursor, beyond lost letters and undo. Its document has no rule, indented code, image, link definition, footnote or comment.
 - The page harness stops comparing the texts once a part is broken on purpose, and accepts the last text the page ever posted.
+- "Within one second" is not checked for a file that another program writes; it was measured by hand at about 0.2 s (review of Milestone 1b).
 - No scenario for the build that stops because the repair of `@codemirror/view` no longer fits.
 - The examples for typing above a table sit under `View.TableDrawn`. `File` and `View` have two step vocabularies and escape alphabets.
 - `.trim()` on the text of the window hides spaces; `placeCursor` does not check where the cursor landed; fixed waits; the files under `.doc/` are test data.

@@ -59,3 +59,21 @@ Limits for every task:
   - **Verification:** under 50 ms for a key at 500 KB (median), under one second for an outside change, `bc` in 20 of 20. Otherwise report.
 - [x] **12. Guided manual check (manual, with the user).** Done by Claude at the user's request, see `manual-check.md`. Steps 1 to 3 of spec 5, written into `manual-check.md`, with a generated file in the test copy of VS Code.
   - **Verification:** the user saw both changes in every step; the saved files hold them; `npm run test:all` is green on the final code.
+
+## Part 5: fixes after the QA review
+
+Accepted by the user on 2026-12-24; numbers from `review.md`.
+
+- [x] **13. Undo after a conflict (F1).** `src/editor/editor.js`: the undo history starts again at a conflict, so that nothing older can be put into the outside text.
+  - Rule: `File.ConflictShowsBoth`, new examples with a replaced and with a deleted letter, undo pressed once and twice.
+  - **Bug class:** these examples; the old one had only an inserted letter.
+  - **Verification:** the new examples were seen red, then green.
+- [x] **14. Very large rewrites (F2).** `src/outsideChange.ts`: an index instead of `shift()`.
+  - **Verification:** 100,000 changed lines take under one second in Node; a unit test with a wide limit.
+- [x] **15. Tests that were missing (F4, F5).** The simulation counts doubled texts in the runs with empty lines and fails above 1 %. New `test/support/pageText.test.ts`: a confirmed edit is let go.
+  - **Verification:** the unit test is red when `written` is ignored and when confirmed edits are kept.
+- [x] **16. Tidying (F3, F4, F6, F7, F8).** Two sentences of `spec.md`; `EditQueue.holds` goes (taken back in task 17); F6 and F7 into `.doc/plans-issues.md`.
+  - **Verification:** lint, type check and `npm run test:all` are green.
+- [x] **17. Findings of the re-review (F9 to F11).** `EditQueue.holds` comes back with its reason and a test in `documentSync.test.ts`; the window trial records what the view typed in showed, instead of an error for all examples; the 1 % limit counts from 10,000 runs on.
+  - **Verification:** the new test is red without `holds`; `npm run test:all` is green.
+- Note on the window trial with two views: it failed in one of two full runs (the first typed letter was in no view). 76 tries with the same steps did not repeat it. The trial now waits until the second view has opened and records whether each key arrived in the view it was typed in.

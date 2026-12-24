@@ -119,7 +119,9 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(readWindowObservations().twoViews?.openedText).toBe(text);
 		});
 		When('{string} is typed behind it in the first one', (_ctx, key: string) => {
-			expect(readWindowObservations().twoViews!.keys[0]).toBe(key);
+			const { keys, shownWhereTyped } = readWindowObservations().twoViews!;
+			expect(keys[0]).toBe(key);
+			expect(shownWhereTyped[0], 'the key arrived').toContain(key);
 		});
 		Then('the second one shows {string}', (_ctx, wanted: string) => {
 			expect(readWindowObservations().twoViews!.shownInSecond).toBe(`${wanted}\n`);

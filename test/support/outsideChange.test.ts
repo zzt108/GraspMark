@@ -109,3 +109,13 @@ describe('joinOutsideChange', () => {
 		expect(`${text.slice(0, at)}|${text.slice(at)}`).toBe(lines(wanted));
 	});
 });
+
+it('joins a very large text in which every line changed', () => {
+	const count = 100000;
+	const base = numbered(count, 'line').join('\n');
+	const outside = numbered(count, 'new').join('\n');
+	const start = performance.now();
+	expect(joinOutsideChange(base, base, outside).text).toBe(outside);
+	// 0.4 seconds when this was written. With arrays that are emptied from the front it was 5 to 13.
+	expect(performance.now() - start).toBeLessThan(3000);
+});

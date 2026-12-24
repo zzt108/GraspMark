@@ -70,7 +70,7 @@ Until `load`, the page ignores everything else. So a page that is loaded again c
 
 ### Page
 
-- The page keeps one "document text": the last text of the document that it knows. `load` and `documentChanged` replace it by the received text, `written` by the text of that edit. It also keeps the text of each posted edit that is not confirmed (CodeMirror shares the unchanged parts, so this is cheap).
+- The page keeps one "document text": the last text of the document that it knows. `load` and `documentChanged` replace it by the received text, `written` by the text of that edit. It also keeps the text of each posted edit that is not confirmed (a whole copy for each; normally an edit is confirmed within milliseconds. Only while VS Code refuses every edit do they add up: 400 keys at 500 KB took about 200 MB).
 - A `documentChanged` whose counter is not higher than the one the page knows is ignored.
 - When `documentChanged` arrives:
   1. The edits up to `edit` are confirmed.
@@ -86,7 +86,7 @@ Until `load`, the page ignores everything else. So a page that is loaded again c
 
 It can happen while an edit is on its way, which takes a few milliseconds, or after a refused edit until the next successful one.
 
-- The outside version of the lines stays. Directly below it comes the user's version, only of the lines that the user changed. This is an edit of the user: it is posted, and one undo takes it out. It is a step of its own in the undo history (`isolateHistory`). The outside version replaces the whole line, so that a later undo cannot take letters out of it.
+- The outside version of the lines stays. Directly below it comes the user's version, only of the lines that the user changed. This is an edit of the user: it is posted, and one undo takes it out. It is a step of its own in the undo history (`isolateHistory`). The outside version replaces the whole line, so that a later undo cannot take letters out of it. The undo history starts again at a conflict, so that no older step can put letters into it (added after the QA review): what the user did before the conflict can then no longer be undone in this view.
 - A cursor or selection in the user's lines goes with them, to the same column, so that the next letter follows the user's own text.
 - The outside change deleted the line: the user's version stays in its place.
 - The user deleted the line and the outside change rewrote it: the outside version stays.
@@ -108,7 +108,7 @@ No question is asked. It would interrupt the typing, and nothing is lost.
 - **Constant outside changes:** letters are written only when one round between page and host passes without an outside change. A program that writes more often than about every 50 ms holds them back until it stops. The page shows them, nothing is lost, but a save in between does not contain them.
 - **Large outside change:** above 2,000 differing lines the comparison counts everything as one change. An edit on its way is then a conflict: the user's line comes below the replaced part. Only the user's lines are added, never the whole document.
 - **Input with an on-screen or Asian keyboard (IME):** an outside change during a composition may end it. As today after a save; not tested.
-- **Empty lines beside a conflict:** if a line is changed on both sides and lines next to it are empty, the comparison can take the user's line for a removed and a new one, as git does. Both versions stay, but the user's line can stand a few lines above or below the outside one. Found by the random simulation, in about 0.6 % of its runs.
+- **Empty lines beside a changed line:** the comparison can take the user's line for a removed and a new one, as git does. Then both versions stay, a few lines apart, also when only the user changed the line and the outside change deleted or added paragraphs around it. In the random simulation this happens in about 0.6 % of the runs; it fails above 1 %.
 - **Undo of VS Code's menu** works on the document and is now an outside change: the view shows it at once.
 - **Line endings:** the page knows only `\n`; own writes are compared in the document's line endings.
 - **Views in the background** get every change (`retainContextWhenHidden`).

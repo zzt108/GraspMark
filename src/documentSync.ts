@@ -85,6 +85,7 @@ export class DocumentSync {
 	private forgetClosedViews(): void {
 		const before = this.views.size;
 		for (const view of this.views) {
+			// Another view can have posted and closed since the queue was empty.
 			if (view.isClosed && !this.queue.holds(view)) this.views.delete(view);
 		}
 		if (before > 0 && this.views.size === 0) this.onEnd();
