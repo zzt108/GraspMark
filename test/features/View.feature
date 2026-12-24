@@ -173,6 +173,25 @@ Feature: View
       And the cursor is placed at the end and " **new** z" is typed
       Then the view shows " cdab new z"
 
+    Scenario Outline: Text typed directly above a table stays
+      Given the formatted view holds the Markdown "<before>"
+      When the cursor is placed at "<at>"
+      And "QRS" is typed
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | before | at | after |
+        | \n¦·a·¦\n¦·-·¦ | ^ | QRS\n¦·a·¦\n¦·-·¦ |
+        | x\n\n¦·a·¦\n¦·-·¦ | x\n^ | x\nQRS\n¦·a·¦\n¦·-·¦ |
+        | #·h\n¦·a·¦\n¦·-·¦ | h^ | #·hQRS\n¦·a·¦\n¦·-·¦ |
+
+    Scenario: The view draws again after text was dropped on another line
+      Given the formatted view holds the Markdown "moved\nmiddle\nlast"
+      And the text "moved" is selected
+      When the selected text "moved" is dragged behind "middle"
+      And the cursor is placed at the end and " **new** z" is typed
+      Then the view shows "\nmiddlemoved\nlast new z"
+
     Scenario: An arrow key goes into a table instead of over it
       Given the formatted view holds the Markdown "before\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter"
       When the cursor is placed at "before^"
@@ -249,6 +268,8 @@ Feature: View
         | 1.·two | ^1.·two | Enter | 1.·\n2.·btwo |
         | -·[x]·two | ^-·[x] | Enter | -·[·]·\n-·[x]·btwo |
         | >·one | ^>·one | Enter | >·\n>\n>·bone |
+        | 8.·a\n9.·x\n···>·q | a^ | Enter | 8.·a\n9.·b\n10.·x\n····>·q |
+        | 8.·a\n9.·x\n···>·q\n10.·y | x^ | Enter | 8.·a\n9.·x\n10.·b\n····>·q\n11.·y |
 
     Scenario Outline: Backspace behind a sign removes the sign
       Given the formatted view holds the Markdown "<before>"
@@ -261,6 +282,7 @@ Feature: View
         | -·a    | -·^ | a    |
         | -·[·]·a | ]·^ | a   |
         | >·a    | >·^ | a    |
+        | 8.·a\n9.·b\n10.·c\n\t-·child | 9.·^ | 8.·a\nb\n9.·c\n\t-·child |
 
     Scenario Outline: Tab indents under the item above, and Shift+Tab takes it back
       Given the formatted view holds the Markdown "<before>"
@@ -315,6 +337,9 @@ Feature: View
         | Bold | a | a^ | a**** |
         | Bold | `ab` | a^ | `ab` |
         | Numbered·list | 1.·a\n\nb | b^ | 1.·a\n\n2.·b |
+        | Numbered·list | -·a\n··```\n··x\n··```\n-·b | a^ | 1.·a\n···```\n···x\n···```\n-·b |
+        | Numbered·list | -·a\n\n··¦·t·¦\n··¦·-·¦ | a^ | 1.·a\n\n···¦·t·¦\n···¦·-·¦ |
+        | Bullet·list | 1.·a\n\n···```\n···x\n···``` | a^ | -·a\n\n··```\n··x\n··``` |
 
     Scenario Outline: A button works in an empty document
       Given the formatted view holds the Markdown ""

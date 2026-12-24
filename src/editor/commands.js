@@ -32,11 +32,19 @@ const depth = (quote) => quote.split('>').length - 1;
 /** An empty line outside the quote of a list ends the list with it. */
 const leavesQuote = (text, quote) => depth(QUOTE.exec(text)[0]) < depth(quote);
 
+/** Where the line starts behind as many quote signs as the list of `item` has, and its indent there. */
+function behindQuoteOf(text, item) {
+	const signs = new RegExp(`^(?:[ \\t]{0,3}>[ \\t]?){${depth(item.quote)}}`);
+	const start = signs.exec(text)?.[0].length ?? 0;
+	const [space] = /^[ \t]*/.exec(text.slice(start));
+	return { start, space, quoted: text[start + space.length] === '>' };
+}
+
 /**
  * The numbers of the lines of the other items of the same list, before (`step` -1) or after the item
- * in line `number`.
+ * in line `number`. `column` is where the text of that item starts.
  */
-function siblings(doc, number, step) {
+function siblings(doc, number, step, column) {
 	const item = itemOf(doc.line(number).text);
 	const found = [];
 	for (let next = number + step; next >= 1 && next <= doc.lines; next += step) {
@@ -45,6 +53,9 @@ function siblings(doc, number, step) {
 			if (leavesQuote(text, item.quote)) break;
 			continue;
 		}
+		// A quote that is indented as far as the text of the item belongs to it.
+		const inner = behindQuoteOf(text, item);
+		if (inner.quoted && inner.space.length >= (column ?? item.column)) continue;
 		const other = itemOf(text);
 		if (other && sameQuote(other.quote, item.quote) && other.indent === item.indent) {
 			if (other.delimiter !== item.delimiter && (other.number === undefined) === (item.number === undefined)) break;
@@ -63,8 +74,12 @@ function sameNumbers(doc, number) {
 	return all.length > 1 && new Set(all.map((line) => itemOf(doc.line(line).text).number)).size === 1;
 }
 
-/** Changes that move what belongs to the item in line `number` by `delta` columns. */
-function moveBelonging(doc, number, delta) {
+/**
+ * Changes that move what belongs to the item in line `number` by `delta` columns, apart from the
+ * lines in `handled`. Only spaces are taken away: a tab is several columns wide. `column` is where
+ * the text of the item started when the lines were indented.
+ */
+function moveBelonging(doc, number, delta, handled, column) {
 	const item = itemOf(doc.line(number).text);
 	const changes = [];
 	for (let next = number + 1; delta && next <= doc.lines; next++) {
@@ -73,10 +88,15 @@ function moveBelonging(doc, number, delta) {
 			if (leavesQuote(line.text, item.quote)) break;
 			continue;
 		}
-		const indent = itemOf(line.text)?.indent ?? indentOf(line.text);
-		if (indent <= item.indent) break;
-		const from = line.from + QUOTE.exec(line.text)[0].length;
-		changes.push(delta > 0 ? { from, insert: ' '.repeat(delta) } : { from, to: from + Math.min(-delta, indent) });
+		const { start, space, quoted } = behindQuoteOf(line.text, item);
+		// A quote belongs to the item only from the column of the item's text on.
+		const least = quoted ? (column ?? item.column) : item.indent + 1;
+		if (space.length < least) break;
+		if (handled?.has(next)) continue;
+		const from = line.from + start;
+		const spaces = /^ */.exec(space)[0].length;
+		if (delta > 0) changes.push({ from, insert: ' '.repeat(delta) });
+		else if (spaces) changes.push({ from, to: from + Math.min(-delta, spaces) });
 	}
 	return changes;
 }
@@ -94,8 +114,8 @@ const numberChange = (doc, number, value) => {
 };
 
 /** New numbers for the items after the one in line `number`, counted on from `value`. */
-function countOn(doc, number, value) {
-	return siblings(doc, number, 1).flatMap((line, i) => numberChange(doc, line, value + i + 1));
+function countOn(doc, number, value, column) {
+	return siblings(doc, number, 1, column).flatMap((line, i) => numberChange(doc, line, value + i + 1));
 }
 
 /** Runs the change, and then numbers in the same undo step what `numbering` finds in the new text. */
@@ -166,8 +186,8 @@ function newItem(view, first, from, to) {
 		if (item.number === undefined || same) return [];
 		const added = changed.lineAt(from + insert.length).number;
 		return [
-			...moveBelonging(changed, added, sign.length - item.sign.length),
-			...countOn(changed, added, item.number + 1),
+			...moveBelonging(changed, added, sign.length - item.sign.length, undefined, item.column),
+			...countOn(changed, added, item.number + 1, item.column),
 		];
 	});
 }
@@ -572,6 +592,8 @@ const list = (kind) => (view) => {
 	const kindOf = (item) => item && (item.task ? 'task' : item.number === undefined ? 'bullet' : 'numbered');
 	const off = touched.every(({ first }) => kindOf(itemOf(doc.line(first).text)) === kind);
 	const sign = { bullet: '- ', numbered: '1. ', task: '- [ ] ' }[kind];
+	const handled = new Set();
+	for (const { first, last } of touched) for (let n = first; n <= last; n++) handled.add(n);
 	const changes = touched.flatMap(({ first, last }) => {
 		const line = doc.line(first);
 		const item = itemOf(line.text);
@@ -588,6 +610,7 @@ const list = (kind) => (view) => {
 			const have = Math.min(indentOf(next.text), width || indentOf(next.text));
 			result.push({ from: start, to: start + have, insert: ' '.repeat(indent) });
 		}
+		if (item) result.push(...moveBelonging(doc, first, indent - item.column, handled));
 		return result;
 	});
 	change(view, changes, (changed) => {

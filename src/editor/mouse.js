@@ -7,6 +7,8 @@ import { ViewPlugin } from '@codemirror/view';
 
 const changed = StateEffect.define();
 
+const ENDS = ['mouseup', 'drop', 'dragend'];
+
 export const mouseHeld = StateField.define({
 	create: () => false,
 	update: (held, transaction) =>
@@ -20,13 +22,12 @@ const watcher = ViewPlugin.fromClass(
 			this.release = () => {
 				if (view.state.field(mouseHeld)) view.dispatch({ effects: changed.of(false) });
 			};
-			// A drag of the selected text ends with `dragend`, without a `mouseup`.
-			this.document.addEventListener('mouseup', this.release);
-			this.document.addEventListener('dragend', this.release);
+			// A drag of the selected text ends without a `mouseup`: with `drop`, or with `dragend` when
+			// it is given up. After a drop the dragged line can be gone, and `dragend` with it.
+			for (const type of ENDS) this.document.addEventListener(type, this.release);
 		}
 		destroy() {
-			this.document.removeEventListener('mouseup', this.release);
-			this.document.removeEventListener('dragend', this.release);
+			for (const type of ENDS) this.document.removeEventListener(type, this.release);
 		}
 	},
 	{

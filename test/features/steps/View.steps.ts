@@ -19,7 +19,7 @@ let typed: NonNullable<ReturnType<typeof readWindowObservations>['typed']>;
 let switched: Switch | undefined;
 
 /** A cell of an examples table holds `\n` as two characters. */
-const lines = (cell: string) => cell.replaceAll('\\n', '\n').replaceAll('·', ' ');
+const lines = (cell: string) => cell.replaceAll('\\n', '\n').replaceAll('\\t', '\t').replaceAll('·', ' ').replaceAll('¦', '|');
 
 describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
 	AfterEachScenario(async () => {

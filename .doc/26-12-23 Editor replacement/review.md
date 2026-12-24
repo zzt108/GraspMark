@@ -4,7 +4,7 @@ Reviewed on 2026-12-24 by a sub-agent that did not write the feature. Reviewed: 
 
 ## Summary and verdict
 
-This part describes commit `9e9ac26`. For the state after the fixes see "Re-review after follow-ups" below.
+This part describes commit `9e9ac26`. For the state after the fixes see "Re-review after follow-ups" and "Second re-review" below.
 
 **Needs changes before the merge.** The design holds: the text in the editor is the text of the file, the host replaces only the smallest range, and undo and shortcuts stay apart from VS Code. No case was found in which opening, showing or plain typing changes other text.
 
@@ -20,6 +20,11 @@ Two defects can still put text in the wrong place or delete text without the use
 | F6 | medium | Enter in a quoted list renumbers the list of the next quote | fixed |
 | F7 | medium | Enter at the very start of an item or quote nests it | fixed; rest F26 |
 | F8 | medium | Tests: the cases above are missing, and one rule half cannot catch a loss | fixed |
+| F18 | high | Typed text directly above a table is lost | fixed |
+| F19-F21 | medium | Side effects of the first fixes | fixed; rests of F20 in F28 |
+| F22 | low | A quote is not moved when 9 becomes 10 | partly open |
+| F27 | medium | Letters typed inside a hidden list sign come out in reverse | new, older than the fixes |
+| F23-F26, F28-F30 | low | See the two re-reviews | open |
 | F9-F16 | low | See below | not asked for; F12 only partly better, see F19 |
 
 ### Results of the checks
@@ -144,7 +149,7 @@ Main session check (2026-12-24): F1 to F8 hold on reading the code at the named 
 
 ### New findings
 
-**F18. High: what is typed in the line directly above a drawn table is lost.** `node_modules/@codemirror/view/dist/index.js:4251` (6.44.4, the version in `package.json:101`), reached through the block drawing in `src/editor/tables.js`
+**F18 (fixed). High: what is typed in the line directly above a drawn table is lost.** `node_modules/@codemirror/view/dist/index.js:4251` (6.44.4, the version in `package.json:101`), reached through the block drawing in `src/editor/tables.js`
 
 - Input: `alpha`, empty line, a table. Cursor in the empty line, by key or click; type `QRS`; save.
 - Result: in VS Code the view **shows** `QRS`, but the saved file does not have it. In Chromium each key gives `RangeError: Invalid array length`. The same for pasted text, for an empty first line above a table, and for a heading directly above a table (`# head`), also in the middle of its text. Enter first, then typing, works, because the cursor is then not directly above the table.
@@ -153,7 +158,7 @@ Main session check (2026-12-24): F1 to F8 hold on reading the code at the named 
 - Idea: another version of `@codemirror/view`, if one has this repaired (not checked), and an example in `File.EditReachesFile`.
 - Reproduced: Chromium and VS Code.
 
-**F19. Medium: after dragged text is dropped on another line, the drawing stands still until the next click; now tables too.** `src/editor/mouse.js:24-25`
+**F19 (fixed). Medium: after dragged text is dropped on another line, the drawing stands still until the next click; now tables too.** `src/editor/mouse.js:24-25`
 
 - Input: `moved`, `middle`, a table. Select `moved`, drag it behind `middle`. Then type `**new**`: its signs stay visible.
 - Then Arrow Down, Arrow Down, Arrow Right and `QR`: the table does not open, and `QR` lands **below** the table. With `9e9ac26` the table opened, so for tables this is new.
@@ -162,13 +167,13 @@ Main session check (2026-12-24): F1 to F8 hold on reading the code at the named 
 - Idea: also release on `drop`, and on a mouse move without a pressed button.
 - Reproduced: Chromium (events recorded); the visible signs also in VS Code.
 
-**F20. Medium: changing the kind of a list pushes code and tables out of its items.** `src/editor/commands.js:539`, `:549`
+**F20 (fixed, rests in F28). Medium: changing the kind of a list pushes code and tables out of its items.** `src/editor/commands.js:539`, `:549`
 
 - Input: `- a`, `··` and a code fence with code, `- b`; "Numbered list" with the cursor in `a` or all selected. Result: `1. a`, but the fence keeps two spaces. `1. ` needs three, so the code is no longer part of the item, and the list is cut in two. The same with a table in the item.
 - Side effect of F3: `9e9ac26` moved the code along correctly (`···` and the fence) when it follows the item without an empty line.
 - Reproduced: commands and the syntax tree, old and new compared.
 
-**F21. Medium: an item that turns 10 into 9 loses its nested list if that is indented with a tab.** `src/editor/commands.js:79`
+**F21 (fixed). Medium: an item that turns 10 into 9 loses its nested list if that is indented with a tab.** `src/editor/commands.js:79`
 
 - Input: `8. a`, `9. b`, `10. c`, tab and `- child`; Tab or Backspace at the start of `b`. Result: `9. c`, `- child`: the tab is gone, and `child` is a list of its own. The same for a paragraph with a tab.
 - Cause: one column less is taken as one character less, and that is the whole tab.
@@ -177,7 +182,7 @@ Main session check (2026-12-24): F1 to F8 hold on reading the code at the named 
 
 Low:
 
-- **F22. A quote inside an item is not moved when 9 becomes 10** (`commands.js:76`): `8. a`, `9. x`, `···> q`; Enter behind `a` takes the quote out of the item, and the quote takes in a following `10. y`. A rest of F5; not new. Commands and syntax tree.
+- **F22 (partly open, see the second re-review). A quote inside an item is not moved when 9 becomes 10** (`commands.js:76`): `8. a`, `9. x`, `···> q`; Enter behind `a` takes the quote out of the item, and the quote takes in a following `10. y`. A rest of F5; not new. Commands and syntax tree.
 - **F23. Rests of F2** (`textChange.ts:36`, `:118`): the cursor still jumps, and undo loses the typing, when a formatter adds a line next to the cursor's line and also changes that line (`# t`, `middleXY··` becomes `# t`, empty line, `middleXY`), and when a save trims more than 1,000 lines. Chromium.
 - **F24. Bold over several rows inside one table breaks it** (`commands.js:420`): the whole table selected, without the line end behind it, gives `**` in front of the first row and behind the last one. Not new. Commands.
 - **F25. Buttons are very slow on a large selection if the first line is `---` and no second one follows** (`commands.js:136`): the search for the end of the front matter runs again for every line. Everything selected, Bold: 100 KB 4 s (Quote 12 s), 500 KB 150 s; before the fixes under 0.1 s. Commands.
@@ -190,6 +195,58 @@ Low:
 - macOS, Linux, touch, input methods, and how it looks.
 - Whether the new examples fail without the fixes; `todo.md` says they were seen failing.
 - The manual check was not repeated. Its steps 2 (table) and 5 (saving while typing) touch changed code.
+
+## Second re-review (F18 to F22)
+
+2026-12-24, by a sub-agent that did not write the fixes. Reviewed: the uncommitted changes on top of `996db95`, and the code that calls them.
+
+**Verdict: F18, F19, F20 and F21 are fixed. F22 is fixed for its input, but still open when Enter is pressed in the item that holds the quote.** Nothing found in this round loses text. F27 puts typed letters in the wrong order; it is older than the fixes.
+
+| Check | Result |
+| --- | --- |
+| `npm test` | passed: 921 passed, 264 skipped (`@slow`), 0 known failures |
+| `npm run test:all` | passed: 1187 passed, 1 known failure, 81 s |
+| `npm run lint`, type check of the tests | clean |
+
+| No. | State | Checked with |
+| --- | --- | --- |
+| F18 | fixed | VS Code: typing in an empty line and in a heading directly above a table, LF and CRLF, saved bytes, undo. Chromium: 11 documents with tables, at every place typing, pasting, an input method, Delete and Backspace (2,810 edits): no error, and no wrong text apart from F27 |
+| F19 | fixed | Chromium: drop on another line, below a table, on a table, on the toolbar, on itself, outside the window, as a copy, Escape, and a received text that replaces the dragged line; the review's input opens the table again. VS Code: drop on another line |
+| F20 | fixed; rests in F28 | the review's inputs, nested items, tabs, all selected; old and new compared on 6,000 random lists for each list button: no exception, no lost word |
+| F21 | fixed | Backspace and Tab, nested list and paragraph with a tab |
+| F22 | **partly open** | the review's input, with an empty line, inside a quote: fixed. Enter in the item itself: see below |
+
+**The patch of `@codemirror/view` is correct.** `cur = next` is the step the loop lacks: it goes on behind the drawn block and ends at the next line or at the end of the text. The result is only different where the loop never ended before. The editor in the package of `test:all` is byte for byte the one in `dist/` that the tests use, and it has the patch. The host does not use the library, and only one copy of it is installed. The build stops if the line is not found exactly once.
+
+### Still open and new
+
+**F22, rest. Low: Enter in item 9 takes the quote out of that item.** `src/editor/commands.js:179`, `:83`
+
+- Input: `8. a`, `9. x`, `···> q`, `10. y`; Enter behind `x`, then a letter. Result: `10. ` is new, `···> q` is not moved, falls out of the list and takes in the following `11. y`.
+- Cause: `newItem` calls `moveBelonging` on the new, already longer item. Its text column is 4, the quote stands at 3, so the search stops there. Everything below the quote in that item stays behind, too.
+- From 99 to 100 this is new: the old code moved a quote with four spaces there.
+- Reproduced: commands and the syntax tree, old and new compared.
+
+**F27. Medium: letters typed inside the hidden sign of a list item come out in reverse.** Not in the changed code; belongs to F14 (`preview.js:239`)
+
+- Input: `- item`, cursor at the start of `item`, Arrow Left once, type `Quick`. Result in the editor and in the text sent to the host: `- kciuQitem`. The same for `1. ` and `- [ ] `. An input method leaves its half-finished letters in the text (`- 愛あいあitem`).
+- Not caused by the fixes: the editor in `graspmark-0.1.3.vsix` of the root, built before them, does the same.
+- Reproduced: Chromium, with pauses between the keys. The input method only with the cursor set by script.
+
+Low:
+
+- **F28. Rests of F20** (`commands.js:84`, `:597-602`), both not new: a list button leaves the quote behind if it follows the item without an empty line (`- a`, `··> q`; Numbered list gives `1. a`, `··>····q`), and leaves code behind a wrapped line without indent (`- a`, `wrapped`, empty line, `··` and a code fence). In both the block falls out of the item. Commands and syntax tree.
+- **F29. A tab is too narrow in two places** (`commands.js:88`), not new: `98. a`, `99. x`, tab and `- child`, Enter behind `a`: under `100. ` five columns are needed, and a space in front of the tab adds none. The same inside a quote (`> - a`, `>`, `> ` and a tab, Numbered list). Commands and syntax tree.
+- **F30. Tab on an item leaves its quote with the item above** (`commands.js:348`), not new: `- a`, `- b`, `··> q`, Tab in `b`: `b` moves in, `q` now belongs to `a`. Commands and syntax tree.
+
+Note: `graspmark-0.1.3.vsix` in the root is from 05:53 and has none of these fixes. Build it again before the next manual check.
+
+### Not checked
+
+- F20 to F22 and F28 to F30 in Chromium and VS Code; they do not depend on the page. F27 in VS Code.
+- F23 to F26: not asked for.
+- Whether each new example fails without its fix. The old code gave the wrong result for the inputs of F18 to F22 in the first re-review; here it was compared again for F19 to F22.
+- macOS, Linux, touch, real input methods, automatic saving, and how it looks. The manual check was not repeated.
 
 ## Spec compliance
 
@@ -338,3 +395,5 @@ stop
 ```
 
 Main session check (2026-12-24): F18 reproduced in Chromium ("Invalid array length", nothing is posted to the host) for typing in an empty line and in a heading directly above a table; with an empty line between heading and table it does not happen. F19 to F21 hold on reading the code at the named lines and were not reproduced again.
+
+Main session after the second re-review (2026-12-24): the rest of F22 is fixed (`siblings` and `newItem` keep an indented quote inside its item), with an example in `View.EnterWorks` seen failing first; 1193 tests pass, 1 known failure. This last fix was not re-reviewed. F27 reproduced in Chromium (`- kciuQitem`); not asked for yet.

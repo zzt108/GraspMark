@@ -219,8 +219,10 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 			await failOnPageError();
 		},
 		async drag(selected, word) {
-			const line = editable.locator('.cm-line').filter({ hasText: word }).last();
-			const from = (await line.boundingBox())!;
+			const lineWith = (text: string) => editable.locator('.cm-line').filter({ hasText: text }).last();
+			const line = lineWith(word);
+			const from = (await lineWith(selected).boundingBox())!;
+			const end = (await line.boundingBox())!;
 			const to = await line.evaluate((element) => {
 				const range = document.createRange();
 				range.selectNodeContents(element);
@@ -228,7 +230,7 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 			});
 			await page.mouse.move(from.x + 10, from.y + from.height / 2);
 			await page.mouse.down();
-			await page.mouse.move(to + 5, from.y + from.height / 2, { steps: 10 });
+			await page.mouse.move(to + 5, end.y + end.height / 2, { steps: 10 });
 			await page.mouse.up();
 			await failOnPageError();
 		},

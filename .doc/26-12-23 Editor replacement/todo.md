@@ -110,3 +110,14 @@ The user accepted F1 to F8 of `review.md`. Each fix gets an example that is seen
   - **Verification:** new examples in `View.EnterWorks`.
 - [x] **20. F8: the `.doc/` half of `RoundTrip.BytesKept` types a letter.** Then lint, type check, rules overview and the slow tests.
   - **Verification:** `npm run test:all` is green.
+
+## Follow-ups of the re-review (2026-12-24)
+
+The user accepted F18 to F22 of `review.md`.
+
+- [x] **21. F18: text typed directly above a drawn table reaches the file.**
+  - **Verification:** `View.TableDrawn`: typing in an empty line and in a heading directly above a table.
+- [x] **22. F19: a drop on another line releases the mouse.**
+  - **Verification:** `View.TableDrawn` or `View.MarksAtCursor`: after a drop on another line the view draws again.
+- [x] **23. F20, F21, F22: renumbering and list kinds keep what belongs to an item.**
+  - **Verification:** new examples in `View.ToolbarWorks` and `View.EnterWorks`; then lint, type check and `npm run test:all`.

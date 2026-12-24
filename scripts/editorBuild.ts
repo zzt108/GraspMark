@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { build } from 'esbuild';
+import { build, type Plugin } from 'esbuild';
 
 export interface EditorBuildOptions {
 	/** The folder with `package.json`, `src/editor/`, `scripts/` and `node_modules/`. */
@@ -14,6 +14,23 @@ export interface EditorBuildOptions {
 const OUTPUTS = ['dist/editor.js', 'dist/editor.css'];
 const STAMP = 'dist/editor.stamp';
 
+/**
+ * A repair of `@codemirror/view`: its `isAtDocEnd` never leaves a drawn block that follows a line, so
+ * what is typed in the line above a drawn table is lost. The build stops when the code is not there
+ * any more: then check whether the new version still needs this.
+ */
+const repairedView: Plugin = {
+	name: 'repaired-view',
+	setup(bundler) {
+		bundler.onLoad({ filter: /@codemirror[\\/]view[\\/]dist[\\/]index\.js$/ }, ({ path }) => {
+			const source = readFileSync(path, 'utf8');
+			const broken = '(widgets || (widgets = [])).push(tile);';
+			if (source.split(broken).length !== 2) throw new Error(`The repair of @codemirror/view finds no place in ${path}.`);
+			return { contents: source.replace(broken, `${broken} cur = next;`), loader: 'js' };
+		});
+	},
+};
+
 async function bundleWithEsbuild(root: string): Promise<void> {
 	// The style sheet is written next to the script, in the order of the imports.
 	await build({
@@ -24,6 +41,7 @@ async function bundleWithEsbuild(root: string): Promise<void> {
 		sourcemap: false,
 		legalComments: 'eof',
 		logLevel: 'warning',
+		plugins: [repairedView],
 	});
 }
 
