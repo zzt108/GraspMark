@@ -121,3 +121,5 @@ The user accepted F18 to F22 of `review.md`.
   - **Verification:** `View.TableDrawn` or `View.MarksAtCursor`: after a drop on another line the view draws again.
 - [x] **23. F20, F21, F22: renumbering and list kinds keep what belongs to an item.**
   - **Verification:** new examples in `View.ToolbarWorks` and `View.EnterWorks`; then lint, type check and `npm run test:all`.
+- [x] **24. F27: letters typed inside a hidden list sign keep their order.** The raw sign shows while the cursor is inside it.
+  - **Verification:** `View.MarksAtCursor`: bullet, number, checkbox and the indent of a further line.

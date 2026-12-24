@@ -121,6 +121,13 @@ class Drawing {
 	touched(from, to) {
 		return this.focused && this.state.selection.ranges.some((range) => range.from <= to && range.to >= from);
 	}
+	/**
+	 * Whether the cursor stands inside the range, not at one of its ends. A hidden sign around it would
+	 * leave the cursor nowhere to show, and typed letters would come out in reverse.
+	 */
+	inside(from, to) {
+		return this.focused && this.state.selection.ranges.some((range) => range.head > from && range.head < to);
+	}
 	lineTouched(at) {
 		const line = this.state.doc.lineAt(at);
 		return this.touched(line.from, line.to);
@@ -235,7 +242,9 @@ function listItem(drawing, node) {
 	const to = drawing.behindSpace(task ? task.to : mark.to);
 	const sign = item.parent.name === 'OrderedList' ? state.sliceDoc(mark.from, mark.to) : '\u2022';
 	const checked = task ? state.sliceDoc(task.from, task.to) !== '[ ]' : undefined;
-	drawing.add(Decoration.replace({ widget: new ItemSign(sign, depth, checked) }), from, to);
+	if (!drawing.inside(from, to)) {
+		drawing.add(Decoration.replace({ widget: new ItemSign(sign, depth, checked) }), from, to);
+	}
 
 	const column = mark.to + 1 - line.from;
 	for (let next = line; ; next = state.doc.line(next.number + 1)) {
@@ -252,7 +261,7 @@ function itemLines(drawing) {
 		drawing.add(onLine('cm-item', style), from);
 		if (first) continue;
 		const indent = Math.min(/^[ \t]*/.exec(text)[0].length, column);
-		if (indent > 0) drawing.add(hidden, from, from + indent);
+		if (indent > 0 && !drawing.inside(from, from + indent)) drawing.add(hidden, from, from + indent);
 	}
 }
 

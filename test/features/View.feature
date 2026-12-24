@@ -101,6 +101,21 @@ Feature: View
         | ```\ncode\n```\n\ntext | ^text   | \ncode\n\n\ntext       |
         | ```\ncode\n```\n\ntext | ^code   | ```\ncode\n```\n\ntext |
 
+    # The hidden signs of a list show while the cursor is inside them. "·" is a space.
+    Scenario Outline: Text typed inside a hidden list sign keeps its order
+      Given the formatted view holds the Markdown "<before>"
+      When the cursor is placed at "<at>"
+      And "ArrowLeft" is pressed once
+      And "Quick" is typed
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | before | at | after |
+        | -·item | ^item | -Quick·item |
+        | 1.·item | ^item | 1.Quick·item |
+        | -·[·]·item | ^item | -·[·]Quick·item |
+        | -·a\n··b | ^b | -·a\n·Quick·b |
+
     Scenario: A view without the focus shows no signs
       Given the formatted view holds the Markdown "**b** and `c`"
       Then the view shows "b and c"
