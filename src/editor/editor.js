@@ -1,161 +1,81 @@
 /** The editor of the formatted view. `scripts/buildEditor.ts` builds it into `dist/`. */
-import {
-	Alignment,
-	Autoformat,
-	AutoImage,
-	AutoLink,
-	BlockQuote,
-	Bold,
-	ClassicEditor,
-	Clipboard,
-	Code,
-	CodeBlock,
-	Essentials,
-	Heading,
-	HorizontalLine,
-	Image,
-	ImageCaption,
-	ImageInsert,
-	ImageResize,
-	ImageStyle,
-	ImageToolbar,
-	Indent,
-	Italic,
-	Link,
-	List,
-	ListProperties,
-	Markdown,
-	Paragraph,
-	PasteFromOffice,
-	SourceEditing,
-	Strikethrough,
-	Subscript,
-	Superscript,
-	Table,
-	TableToolbar,
-	TodoList,
-	Underline,
-} from 'ckeditor5';
-import { KeepLineBreaks } from './lineBreaks.js';
-import { Shortcuts } from './shortcuts.js';
-
-// The order counts: our styles replace some of CKEditor's.
-import 'ckeditor5/ckeditor5.css';
+import { history, redo, standardKeymap, undo } from '@codemirror/commands';
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
+import { Annotation, EditorState, Transaction } from '@codemirror/state';
+import { EditorView, keymap } from '@codemirror/view';
+import { smallestChange } from '../textChange.ts';
+import { backspace, enter, shiftEnter, shiftTab, tab } from './commands.js';
+import { parseWholly, preview } from './preview.js';
+import { paragraphKey, shortcutKeymap } from './shortcuts.js';
+import { drawnTables } from './tables.js';
+import { toolbarPanel } from './toolbar.js';
 import './styles.css';
 
-class MarkdownEditor extends ClassicEditor {}
+/** Marks a change that came from the document, not from the user. */
+const received = Annotation.define();
 
-MarkdownEditor.builtinPlugins = [
-	Alignment,
-	Autoformat,
-	AutoImage,
-	AutoLink,
-	BlockQuote,
-	Bold,
-	Clipboard,
-	Code,
-	CodeBlock,
-	Essentials,
-	Heading,
-	HorizontalLine,
-	Image,
-	ImageCaption,
-	ImageInsert,
-	ImageResize,
-	ImageStyle,
-	ImageToolbar,
-	Indent,
-	Italic,
-	Link,
-	List,
-	ListProperties,
-	Markdown,
-	Paragraph,
-	PasteFromOffice,
-	SourceEditing,
-	Strikethrough,
-	Subscript,
-	Superscript,
-	Table,
-	TableToolbar,
-	TodoList,
-	Underline,
-	KeepLineBreaks,
-	Shortcuts,
+/** Before CodeMirror's own keys, which they replace. */
+const writingKeymap = [
+	{ key: 'Enter', run: enter },
+	{ key: 'Shift-Enter', run: shiftEnter },
+	{ key: 'Backspace', run: backspace },
+	{ key: 'Tab', run: tab },
+	{ key: 'Shift-Tab', run: shiftTab },
 ];
 
-MarkdownEditor.defaultConfig = {
-	// The open source licence, GPL 2 or later.
-	licenseKey: 'GPL',
-	// The licence wants CKEditor's logo to be visible. On the border, its default place, there is no room
-	// for it below our full-height editor, and CKEditor hides it. The offset leaves the scroll bar free.
-	ui: { poweredBy: { position: 'inside', side: 'right', horizontalOffset: 24 } },
-	toolbar: {
-		items: [
-			'heading',
-			'|',
-			'bold',
-			'italic',
-			'underline',
-			'strikethrough',
-			'code',
-			'|',
-			'bulletedList',
-			'numberedList',
-			'todoList',
-			'blockQuote',
-			'codeBlock',
-			'|',
-			'link',
-			'insertImage',
-			'insertTable',
-			'horizontalLine',
-		],
-	},
-	image: {
-		toolbar: ['imageStyle:side', '|', 'imageTextAlternative'],
-	},
-	table: {
-		contentToolbar: ['tableColumn', 'tableRow', 'mergeTableCells'],
-	},
-	list: {
-		// Markdown has a sign for the start number only.
-		properties: { styles: false, startIndex: true, reversed: false },
-	},
-	heading: {
-		options: [
-			{ model: 'paragraph', title: 'Paragraph' },
-			{ model: 'heading1', view: 'h1', title: 'Heading 1' },
-			{ model: 'heading2', view: 'h2', title: 'Heading 2' },
-			{ model: 'heading3', view: 'h3', title: 'Heading 3' },
-			{ model: 'heading4', view: 'h4', title: 'Heading 4' },
-			{ model: 'heading5', view: 'h5', title: 'Heading 5' },
-			{ model: 'heading6', view: 'h6', title: 'Heading 6' },
-		],
-	},
-	codeBlock: {
-		// The label of a language that is not listed here is lost.
-		languages: [
-			{ language: '', label: 'Plain text' },
-			{ language: 'c', label: 'C' },
-			{ language: 'cs', label: 'C#' },
-			{ language: 'cpp', label: 'C++' },
-			{ language: 'css', label: 'CSS' },
-			{ language: 'diff', label: 'Diff' },
-			{ language: 'html', label: 'HTML' },
-			{ language: 'java', label: 'Java' },
-			{ language: 'javascript', label: 'JavaScript' },
-			{ language: 'js', label: 'JS' },
-			{ language: 'json', label: 'JSON' },
-			{ language: 'mermaid', label: 'Mermaid' },
-			{ language: 'php', label: 'PHP' },
-			{ language: 'plantuml', label: 'PlantUML' },
-			{ language: 'python', label: 'Python' },
-			{ language: 'ruby', label: 'Ruby' },
-			{ language: 'typescript', label: 'TypeScript' },
-			{ language: 'xml', label: 'XML' },
-		],
-	},
-};
+const undoKeymap = [
+	{ key: 'Mod-z', run: undo },
+	{ key: 'Mod-y', run: redo },
+	{ key: 'Mod-Shift-z', run: redo },
+];
 
-window.MarkdownEditor = MarkdownEditor;
+/**
+ * VS Code gets every key that the page does not stop, and has an undo history of its own. So a key
+ * of the editor stops here, also when its command does nothing.
+ */
+const keptFromVsCode = (bindings) =>
+	bindings.map((binding) => ({ ...binding, preventDefault: true, stopPropagation: true }));
+
+/** `onEdit` gets the whole text after every change that the user made. */
+function createMarkdownEditor(parent, onEdit) {
+	const extensions = [
+		history(),
+		paragraphKey,
+		drawnTables,
+		keymap.of(keptFromVsCode([...writingKeymap, ...shortcutKeymap, ...undoKeymap, ...standardKeymap])),
+		// Without the package's own keys and helpers: they would change text that the user did not type.
+		markdown({ base: markdownLanguage, addKeymap: false, completeHTMLTags: false, pasteURLAsLink: false }),
+		EditorView.lineWrapping,
+		preview,
+		toolbarPanel,
+		EditorView.updateListener.of((update) => {
+			const byUser = update.transactions.some((t) => t.docChanged && !t.annotation(received));
+			if (byUser) onEdit(update.state.doc.toString());
+		}),
+	];
+	// Nothing can be typed until the document's text has arrived.
+	const view = new EditorView({
+		parent,
+		state: EditorState.create({ extensions: [EditorState.readOnly.of(true), EditorView.editable.of(false)] }),
+	});
+	const text = () => view.state.doc.toString();
+
+	return {
+		/** A new state, so that undo cannot go back to the empty view. */
+		load(loaded) {
+			view.setState(EditorState.create({ doc: loaded, extensions }));
+			parseWholly(view);
+		},
+		receive(changed) {
+			const change = smallestChange(text(), changed);
+			if (!change) return;
+			view.dispatch({
+				changes: change,
+				annotations: [received.of(true), Transaction.addToHistory.of(false)],
+			});
+		},
+		text,
+	};
+}
+
+window.createMarkdownEditor = createMarkdownEditor;

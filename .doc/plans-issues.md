@@ -103,6 +103,10 @@ Parked on 2026-12-22: Windows only for now. Take it up when the project has a re
 
 From the design of Milestone 1a: editing a table in its cells, tables drawn inside lists and quotes (5 of 380 real tables), pasting formatted text from Word or a web page, opening a link from the view.
 
+### Zoom of the formatted view (2026-12-24)
+
+The user's wish after the manual check of Milestone 1a: change the text size of the formatted view with Ctrl+mouse wheel and/or toolbar buttons. Today the view has no size control of its own, and its text does not follow `editor.fontSize`; only the zoom of the whole VS Code window (Ctrl+= and Ctrl+-) changes it.
+
 ## Issues
 
 ### [Fixed in Milestone 0b] A reopened formatted view can overwrite newer text with old text (2026-12-22)
@@ -133,31 +137,37 @@ Seen in the spec review of Milestone 0b, in the test copy of VS Code driven by P
 
 First step: repeat it often enough to see when it happens. Planned for Milestone 1b.
 
-### Underlined text loses its underline when it is saved (2026-12-23)
+### [Fixed in Milestone 1a] Underlined text loses its underline when it is saved (2026-12-23)
 
 Found while preparing Milestone 0c, seen in Chromium with the old editor. Ctrl+U and the toolbar button show the text underlined in the formatted view, but nothing is written into the file, because Markdown has no sign for it. After the file is opened again the underline is gone.
 
 Goes away with Milestone 1a: the new editor has no underline that the file does not have.
 
+Fixed in Milestone 1a: the toolbar and the shortcuts offer no underline.
+
 ### The package lacks the licence notices of the bundled libraries (2026-12-23)
 
-Found in the spec review of Milestone 0c. CKEditor brings many small libraries under licences such as MIT, whose text has to go with every copy that is given to others. The bundled file keeps only the notices that stand in the code.
+Found in the spec review of Milestone 0c. The editor (CodeMirror since Milestone 1a) brings libraries under the MIT licence, whose text has to go with every copy that is given to others. The bundled file keeps only the notices that stand in the code.
 
 Must be done before the `.vsix` is given to anyone. Fix idea: the editor build writes a file with the notices from the list of bundled packages. Settle it together with the licence question of Milestone 2.
 
-### A paragraph with a line wrap only half becomes a small heading (2026-12-23)
+### [Fixed in Milestone 1a] A paragraph with a line wrap only half becomes a small heading (2026-12-23)
 
 Found in the review of Milestone 0c, seen in Chromium; the old editor does the same. In a paragraph that is wrapped in the file, Ctrl+3 to Ctrl+6 show one heading, but the file gets a heading of the first line and a paragraph of the rest. Headings of level 1 and 2 are not affected.
 
 The code behind it goes away in Milestone 1a. Check the new heading command with such a paragraph.
 
-### Typing in a very large document is slow (2026-12-23)
+Checked in Milestone 1a: the line with the cursor becomes a heading alone (`View.ShortcutsWork`).
+
+### [Fixed in Milestone 1a] Typing in a very large document is slow (2026-12-23)
 
 Measured once in the review of Milestone 0c, in Chromium: every keystroke writes the whole document as Markdown again, 0.4 s at 100 KB and 1.8 s at 500 KB. The old editor needed 1.4 s and 34 s.
 
 Milestone 1a replaces the editor; its trial needed about 3 ms at 488 KB, without the host. Measure again there.
 
-### The code block shortcut does not turn a code block without a language back into text (2026-12-23)
+Measured in VS Code on 2026-12-24, from a key to the changed document: 33-34 ms (median) at 100 KB, 48-49 ms at 500 KB, worst 65 ms.
+
+### [Fixed in Milestone 1a] The code block shortcut does not turn a code block without a language back into text (2026-12-23)
 
 Found in Milestone 0c, seen in Chromium; the old editor does the same. Ctrl+Shift+Alt+C turns a paragraph into a code block, but pressed again in a code block without a language it does not turn it back into text.
 

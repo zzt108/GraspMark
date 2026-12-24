@@ -15,16 +15,22 @@ A Markdown file opens in the plain-text editor as usual. Switch with the button 
 
 ## Limits
 
-- Images from the web are not shown: opening a document sends nothing to the network. The file does not change.
-- Once you edit a file in the formatted view, it writes the whole file again. Some content is lost or changed: HTML comments and other HTML, footnotes (they become plain links), underlined text, the language of some code blocks, and parts of tables and front matter. The style of the Markdown can change too. Keep a copy, for example in Git.
-- After a save, the first letter you type reaches the file only together with the next one.
+- The text you edit is the text of the file: an edit changes only what you edit. The one exception is the numbers of a numbered list that gets, loses or moves an item.
+- Images are not shown yet, neither from the web nor embedded in the text; their Markdown shows instead. Opening a document sends nothing to the network.
+- A table is edited as Markdown source and shows as a table again when the cursor leaves it. Tables inside lists and quotes always show as source.
+- Pasting inserts plain text.
+- Underline is not offered: Markdown has no sign for it.
+- A file with both kinds of line ending gets one kind when it is saved, as in VS Code's plain-text editor.
+- A change made outside the formatted view appears only after a save, and your next edit can replace it.
 - Two formatted views of the same file do not show each other's unsaved changes, and one can replace what you typed in the other.
 
 ## Credit and licence
 
-Graspmark is based on [vscode-markdown-wysiwyg](https://github.com/adamerose/vscode-markdown-wysiwyg) by Adam Rose. Copyright 2022 Adam Rose. Licensed under the GNU General Public License, version 3 or later; see `LICENSE.txt`.
+Graspmark started as a fork of [vscode-markdown-wysiwyg](https://github.com/adamerose/vscode-markdown-wysiwyg) by Adam Rose and has been largely rewritten since.
 
-The formatted view uses [CKEditor 5](https://github.com/ckeditor/ckeditor5), copyright CKSource Holding sp. z o.o., under the GNU General Public License, version 2 or later. Its "Powered by CKEditor" logo is part of that free use.
+Copyright 2022 Adam Rose. Copyright 2026 Tóth Zsolt Zsigmond. Licensed under the GNU General Public License, version 3 or later; see `LICENSE.txt`.
+
+The formatted view uses [CodeMirror](https://codemirror.net/), under the MIT licence.
 
 ## Changes from the original
 
@@ -35,8 +41,8 @@ Changed since December 2026:
 - Edits reach the document one after the other, so typing fast directly after opening no longer loses text.
 - An edit that VS Code refuses is reported with an error message.
 - A reopened view never replaces newer text with older text.
-- CKEditor 49 instead of 35. Task lists, the start number of a list, the language of common code blocks and line breaks are kept. The quote shortcut works.
-- No network requests: web images are blocked, and the web font is gone.
+- CodeMirror instead of CKEditor. You edit the Markdown itself and see it formatted; nothing is converted, so nothing is lost. The document is no longer reformatted.
+- No network requests: images are not loaded, and the web font is gone.
 - Document text and paths are not written to logs.
 - The package contains only the files the extension needs.
 - Automatic tests.

@@ -10,7 +10,7 @@ export interface Observations {
 	openedAndClosed: Record<string, OpenedAndClosed>;
 	/** Texts posted to the unchanged host code, by file name. */
 	editedThroughHost: Record<string, EditedThroughHost>;
-	/** The editor's text of each sample posted to the unchanged host code, by sample. */
+	/** Each sample with a letter typed at its end, posted to the host code, by sample and line endings. */
 	roundTrips: Record<string, EditedThroughHost>;
 	/** Missing only when the probe failed. */
 	postedTogether?: PostedTogether;
@@ -49,6 +49,8 @@ export interface EditedThroughHost {
 	textsSentToPage: string[];
 	/** The bytes of the file after saving, as base64. */
 	bytesAfterSaving: string;
+	/** What VS Code reported as changed, in order. */
+	changes: { replacedLength: number; text: string }[];
 }
 
 /** Several texts posted without a pause, as the editor does for some keystrokes. */

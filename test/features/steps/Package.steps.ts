@@ -58,12 +58,13 @@ async function bundle(): Promise<void> {
 /** A project with what the editor build reads, in a new temporary folder, and its first build. */
 async function createBuiltEditor(): Promise<void> {
 	folder = mkdtempSync(join(tmpdir(), 'graspmark-editor-'));
-	write('package.json', JSON.stringify({ devDependencies: { ckeditor5: '1.2.3' } }));
-	write('node_modules/ckeditor5/package.json', JSON.stringify({ version: '1.2.3' }));
+	write('package.json', JSON.stringify({ devDependencies: { '@codemirror/view': '1.2.3' } }));
+	write('node_modules/@codemirror/view/package.json', JSON.stringify({ version: '1.2.3' }));
 	for (const file of [
 		'package-lock.json',
 		'node_modules/.package-lock.json',
 		'src/editor/editor.js',
+		'src/textChange.ts',
 		'scripts/buildEditor.ts',
 		'scripts/editorBuild.ts',
 	]) {
@@ -82,6 +83,7 @@ async function change(what: string): Promise<void> {
 		case 'a source file changed':
 			add('src/editor/editor.js');
 			break;
+		case 'src/textChange.ts changed':
 		case 'package-lock.json changed':
 		case 'node_modules/.package-lock.json changed':
 			add(what.replace(' changed', ''));
@@ -94,8 +96,8 @@ async function change(what: string): Promise<void> {
 			await expect(buildEditor({ root: folder!, bundle: interrupted })).rejects.toThrow('interrupted');
 			break;
 		}
-		case 'another CKEditor is installed':
-			write('node_modules/ckeditor5/package.json', JSON.stringify({ version: '1.2.4' }));
+		case 'another version of an editor package is installed':
+			write('node_modules/@codemirror/view/package.json', JSON.stringify({ version: '1.2.4' }));
 			add('node_modules/.package-lock.json');
 			break;
 		case 'nothing changed':

@@ -40,17 +40,14 @@ export function pageTextOf(name: string): string {
 	return text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text;
 }
 
-/** In no sample; still in the file when nothing was written back. */
-export const PLACEHOLDER = 'placeholder that nobody has overwritten';
+/** The samples whose round trip is also checked with CRLF line endings. */
+const CRLF_SAMPLES = ['long-document', 'plain'];
 
-/**
- * What the file holds before the write-back: the placeholder with the sample's byte order mark. It
- * always has a line break, `\n` like every sample; without one VS Code would choose CRLF on Windows.
- */
-export function contentBeforeWriteBack(name: string): string {
-	const hasMark = exactText(sampleBytes(name, 'LF')).startsWith(BYTE_ORDER_MARK);
-	return `${hasMark ? BYTE_ORDER_MARK : ''}${PLACEHOLDER}\n`;
-}
+/** One round trip through the host for each; `key` names it in the observations. */
+export const roundTripCases = (): { key: string; name: string; lineEndings: LineEndings }[] => [
+	...sampleNames().map((name) => ({ key: name, name, lineEndings: 'LF' as const })),
+	...CRLF_SAMPLES.map((name) => ({ key: `${name}-CRLF`, name, lineEndings: 'CRLF' as const })),
+];
 
 /** Files that the probe opens in the real window, by their name in the work folder. */
 export const openedFiles: Record<string, { sample: string; lineEndings: LineEndings }> = {

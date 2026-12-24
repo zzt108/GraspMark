@@ -16,6 +16,16 @@ export interface Typed {
 	typedKeys: string;
 }
 
+/** Typed in two bursts with a pause between them, then one step back or forth, and saved. */
+export interface TypedInBursts {
+	openedText: string;
+	firstKeys: string;
+	laterKeys: string;
+	shownText: string;
+	bytesAfterSaving: string;
+	errorMessages: string[];
+}
+
 export interface WindowObservations {
 	/** The view that opened when the file was clicked in the Explorer. */
 	openedFromExplorer?: { file: string; view: View };
@@ -31,6 +41,13 @@ export interface WindowObservations {
 	typedFast?: Typed & { bytesAfterSaving: string };
 	/** Typed and saved at once, then saved a second time. */
 	savedAtOnce?: Typed & { shownText: string; bytesAfterSecondSave: string };
+	/** Typed without a pause, taken back with one undo, saved. */
+	undoneAtOnce?: Typed & { bytesAfterSaving: string; errorMessages: string[] };
+	undoneAfterPause?: TypedInBursts;
+	/** The same file after one redo. */
+	redone?: TypedInBursts;
+	/** The only line selected, Ctrl+B pressed, saved. */
+	bold?: { openedText: string; key: string; bytesAfterSaving: string; sideBarVisible: boolean };
 	/** Set when the harness failed; never a result of the code under test. */
 	harnessError?: string;
 }

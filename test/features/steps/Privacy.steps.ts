@@ -18,7 +18,7 @@ async function pageLinesOf(page: EditorPage, text: string, wanted: LoggedAction)
 	const actions: [LoggedAction, () => Promise<void>][] = [
 		['open', () => page.receive(`${text}\n`)],
 		['edit', () => page.type(TYPED)],
-		['save', async () => page.receive(`${await page.editorText()}\n`)],
+		['save', async () => page.receive(await page.editorText())],
 		// The page gets nothing when the plain-text editor is scrolled.
 		['scroll', async () => { /* nothing happens in the page */ }],
 	];

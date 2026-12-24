@@ -2,7 +2,6 @@ import { AstBuilder, GherkinClassicTokenMatcher, Parser } from '@cucumber/gherki
 import { IdGenerator } from '@cucumber/messages';
 import { describe, expect, it } from 'vitest';
 import { loadFeatures } from '../catalog/repoFiles';
-import { readRecordedEditorTexts } from './records';
 import { sampleNames } from './samples';
 
 /** The first cell of every example row in `RoundTrip.feature`, over all rules. */
@@ -21,11 +20,8 @@ function roundTripExamples(): string[] {
 }
 
 describe('the samples in test/samples/roundtrip', () => {
-	it('are each an example of exactly one round trip rule', () => {
-		expect(roundTripExamples()).toEqual(sampleNames());
-	});
-
-	it('each have a recorded text of the editor', () => {
-		expect(Object.keys(readRecordedEditorTexts()).sort()).toEqual(sampleNames());
+	it('are each an example of the round trip rule', () => {
+		// A sample can have a second row for the other line endings.
+		expect([...new Set(roundTripExamples())]).toEqual(sampleNames());
 	});
 });

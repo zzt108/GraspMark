@@ -1,66 +1,59 @@
 Feature: RoundTrip
 
-  @defect
-  @slow
-  Rule: RoundTrip.MeaningKept
-    Everything the user did not touch keeps its content and meaning when the formatted view writes a document back. Checked by exact bytes.
+  Rule: RoundTrip.BytesKept
+    A document that went through the formatted view has the same bytes, apart from the user's edit.
 
-    Scenario Outline: A document comes back with its content and meaning
-      Given the sample "<sample>"
-      When the formatted view writes it back
-      Then the file has the same bytes as the sample
-
-      Examples:
-        | sample               |
-        | alert-note           |
-        | bom                  |
-        | code-in-list         |
-        | details-html         |
-        | escapes              |
-        | footnote             |
-        | front-matter         |
-        | hard-break           |
-        | hard-wrap            |
-        | html-comment         |
-        | image                |
-        | inline-html          |
-        | italic-in-word       |
-        | js-fence             |
-        | json-fence           |
-        | line-breaks          |
-        | link-title           |
-        | list-start-3         |
-        | long-document        |
-        | loose-list           |
-        | math                 |
-        | mermaid-fence        |
-        | plain                |
-        | plantuml-fence       |
-        | plantuml-info-string |
-        | python-fence         |
-        | ref-link             |
-        | relative-image       |
-        | table-align          |
-        | table-br             |
-        | table-pipe-in-code   |
-        | task-list            |
-        | wikilink             |
-
-  @defect
-  @slow
-  Rule: RoundTrip.StyleKept
-    Everything the user did not touch keeps its way of writing when the formatted view writes a document back.
-
-    Scenario Outline: A document comes back in its way of writing
-      Given the sample "<sample>"
-      When the formatted view writes it back
-      Then the file has the same bytes as the sample
+    @slow
+    Scenario Outline: A sample with a letter typed at its end keeps all its other bytes
+      Given the sample "<sample>" with "<line endings>" line endings
+      When a letter is typed at its end in the formatted view and saved
+      Then the file holds the sample's bytes and that letter
 
       Examples:
-        | sample           |
-        | bare-link        |
-        | nested-list      |
-        | no-final-newline |
-        | setext           |
-        | star-bullets     |
-        | underscore-em    |
+        | sample               | line endings |
+        | alert-note           | LF           |
+        | bare-link            | LF           |
+        | bom                  | LF           |
+        | code-in-list         | LF           |
+        | details-html         | LF           |
+        | escapes              | LF           |
+        | footnote             | LF           |
+        | front-matter         | LF           |
+        | hard-break           | LF           |
+        | hard-wrap            | LF           |
+        | html-comment         | LF           |
+        | image                | LF           |
+        | inline-html          | LF           |
+        | italic-in-word       | LF           |
+        | js-fence             | LF           |
+        | json-fence           | LF           |
+        | line-breaks          | LF           |
+        | link-title           | LF           |
+        | list-start-3         | LF           |
+        | long-document        | LF           |
+        | loose-list           | LF           |
+        | math                 | LF           |
+        | mermaid-fence        | LF           |
+        | nested-list          | LF           |
+        | no-final-newline     | LF           |
+        | plain                | LF           |
+        | plantuml-fence       | LF           |
+        | plantuml-info-string | LF           |
+        | python-fence         | LF           |
+        | ref-link             | LF           |
+        | relative-image       | LF           |
+        | setext               | LF           |
+        | star-bullets         | LF           |
+        | table-align          | LF           |
+        | table-br             | LF           |
+        | table-pipe-in-code   | LF           |
+        | task-list            | LF           |
+        | underscore-em        | LF           |
+        | wikilink             | LF           |
+        | long-document        | CRLF         |
+        | plain                | CRLF         |
+
+    Scenario: Every document of the project goes through the view unchanged
+      When every Markdown file under ".doc" goes into the formatted view
+      Then at least 20 documents went through it
+      And every one came out as it went in

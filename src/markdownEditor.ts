@@ -5,10 +5,7 @@ import { EditQueue } from './editQueue';
 import type { MessageFromPage } from './messages';
 import { pageHtml } from './pageHtml';
 import { PageSync } from './pageSync';
-
-// prettier 2 has no type declarations of its own
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const prettier = require('prettier');
+import { smallestChange } from './textChange';
 
 // Never log document text or paths. The tests wait for this one line.
 const PAGE_READY_LINE = 'Graspmark: the page is ready';
@@ -74,7 +71,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 
 		const sync = new PageSync(
 			this.queueFor(document),
-			// CKEditor uses \n internally.
+			// The page knows only \n.
 			() => withLineEndings(document.getText(), '\n'),
 			(message) => void webviewPanel.webview.postMessage(message)
 		);
@@ -129,23 +126,17 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 
 	// Save new content to the text document. Only the queue calls this.
 	private async updateTextDocument(document: vscode.TextDocument, text: string): Promise<boolean> {
-		// Autoformat the markdown text using Prettier
-		const formatted: string = prettier.format(text, {
-			parser: 'markdown',
-		});
-
 		// Standardize text EOL character to match document
 		// https://code.visualstudio.com/api/references/vscode-api#EndOfLine
 		const lineEnding = document.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
-		const finalText = withLineEndings(formatted, lineEnding);
-
-		if (finalText === document.getText()) {
+		// Only what differs is replaced, so that the rest of the document stays as it is.
+		const change = smallestChange(document.getText(), withLineEndings(text, lineEnding));
+		if (!change) {
 			return true;
 		}
-		// TODO - Apply edits to the document instead of replacing the whole thing
 		const newEdit = new vscode.WorkspaceEdit();
-		newEdit.replace(document.uri, new vscode.Range(0, 0, document.lineCount, 0), finalText);
+		const range = new vscode.Range(document.positionAt(change.from), document.positionAt(change.to));
+		newEdit.replace(document.uri, range, change.insert);
 		return this.applyEdit(newEdit);
 	}
 }
-

@@ -39,6 +39,8 @@ function hashInputs(root: string): string {
 		.sort();
 	const inputs = [
 		...sources,
+		// The editor takes the smallest change from the host's folder.
+		'src/textChange.ts',
 		'scripts/buildEditor.ts',
 		'scripts/editorBuild.ts',
 		'package-lock.json',
@@ -54,13 +56,15 @@ function checkInstalledEditor(root: string): void {
 	const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
 		devDependencies: Record<string, string>;
 	};
-	const wanted = manifest.devDependencies.ckeditor5;
-	const installedManifest = readInput(join(root, 'node_modules/ckeditor5/package.json'));
-	const installed = installedManifest
-		? (JSON.parse(installedManifest) as { version: string }).version
-		: 'none';
-	if (installed !== wanted) {
-		throw new Error(`package.json asks for ckeditor5 ${wanted}, but installed is ${installed}. Run "npm ci".`);
+	const editorPackages = Object.entries(manifest.devDependencies).filter(([name]) => /^@(codemirror|lezer)\//.test(name));
+	for (const [name, wanted] of editorPackages) {
+		const installedManifest = readInput(join(root, 'node_modules', name, 'package.json'));
+		const installed = installedManifest
+			? (JSON.parse(installedManifest) as { version: string }).version
+			: 'none';
+		if (installed !== wanted) {
+			throw new Error(`package.json asks for ${name} ${wanted}, but installed is ${installed}. Run "npm ci".`);
+		}
 	}
 }
 

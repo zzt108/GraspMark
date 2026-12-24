@@ -1,40 +1,57 @@
-import { Plugin } from 'ckeditor5';
+/** The keys of the formatting and block commands. */
+import { Prec } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import {
+	bulletList,
+	codeBlock,
+	format,
+	heading,
+	numberedList,
+	quote,
+	toggleTask,
+} from './commands.js';
 
-/** The keyboard shortcuts that CKEditor does not have itself. */
-export class Shortcuts extends Plugin {
-	static get pluginName() {
-		return 'Shortcuts';
-	}
-
-	init() {
-		// See https://ckeditor.com/docs/ckeditor5/latest/api/module_core_editingkeystrokehandler-EditingKeystrokeHandler.html#function-set
-		const { editor } = this;
-		const set = (keystroke, action) =>
-			editor.keystrokes.set(keystroke, (_data, cancel) => {
-				action();
-				cancel();
-			});
-		// A command that is not enabled at the cursor does nothing.
-		const setCommand = (keystroke, command, options) =>
-			set(keystroke, () => editor.execute(command, options));
-
-		setCommand('Tab', 'indent');
-		setCommand('Shift+Tab', 'outdent');
-
-		// VS Code has no shortcut for pasting plain text, and a script in the page cannot paste. So the
-		// host runs its paste command; CKEditor sees that Shift is pressed and pastes plain text.
-		set('Ctrl+Shift+V', () => window.vscode.postMessage({ type: 'plainPaste' }));
-
-		for (const level of [1, 2, 3, 4, 5, 6]) {
-			setCommand(`Ctrl+${level}`, 'heading', { value: `heading${level}` });
-		}
-		setCommand('Ctrl+Shift+1', 'heading', { value: 'paragraph' });
-
-		setCommand('Ctrl+Q', 'bold');
-		setCommand('Ctrl+Shift+C', 'code');
-		setCommand('Ctrl+Shift+Alt+C', 'codeBlock');
-		setCommand('Ctrl+Shift+Alt+B', 'blockQuote');
-		setCommand('Ctrl+Shift+B', 'bulletedList');
-		setCommand('Ctrl+Shift+N', 'numberedList');
-	}
+/**
+ * VS Code has no shortcut for pasting plain text, and a script in the page cannot paste. So the host
+ * runs its paste command, which inserts plain text.
+ */
+function plainPaste() {
+	window.vscode.postMessage({ type: 'plainPaste' });
+	return true;
 }
+
+/**
+ * Ctrl+Shift+1, by the key's place: on a layout where Shift+1 still gives "1", a match by character
+ * would take it for Ctrl+1.
+ */
+export const paragraphKey = Prec.highest(
+	EditorView.domEventHandlers({
+		keydown(event, view) {
+			const held = (event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey;
+			if (!held || event.code !== 'Digit1') return false;
+			event.preventDefault();
+			// Kept from VS Code, as every key of the editor.
+			event.stopPropagation();
+			return heading(0)(view);
+		},
+	})
+);
+
+/**
+ * With Ctrl and Alt together, Windows matches a key only by the character it gives, which with Shift
+ * is the capital letter.
+ */
+export const shortcutKeymap = [
+	...[1, 2, 3, 4, 5, 6].map((level) => ({ key: `Mod-${level}`, run: heading(level) })),
+	{ key: 'Mod-b', run: format('bold') },
+	{ key: 'Mod-q', run: format('bold') },
+	{ key: 'Mod-i', run: format('italic') },
+	{ key: 'Mod-Shift-x', run: format('strike') },
+	{ key: 'Mod-Shift-c', run: format('code') },
+	{ key: 'Mod-Alt-Shift-C', run: codeBlock },
+	{ key: 'Mod-Alt-Shift-B', run: quote },
+	{ key: 'Mod-Shift-b', run: bulletList },
+	{ key: 'Mod-Shift-n', run: numberedList },
+	{ key: 'Mod-Enter', run: toggleTask },
+	{ key: 'Mod-Shift-v', run: plainPaste },
+];

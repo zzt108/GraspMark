@@ -1,5 +1,5 @@
 // Records today's results of the product rules in test/records/ instead of judging them.
-// Run it on purpose only and review the change with git diff. An error leaves the records as they were.
+// Run it on purpose only and review the change with git diff. An error leaves the record as it was.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 

@@ -19,9 +19,7 @@ let typed: NonNullable<ReturnType<typeof readWindowObservations>['typed']>;
 let switched: Switch | undefined;
 
 /** A cell of an examples table holds `\n` as two characters. */
-const lines = (cell: string) => cell.replaceAll('\\n', '\n');
-/** The editors pad list markers and indents differently. */
-const oneSpaced = (text: string) => text.replace(/ +/g, ' ');
+const lines = (cell: string) => cell.replaceAll('\\n', '\n').replaceAll('·', ' ');
 
 describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
 	AfterEachScenario(async () => {
@@ -58,8 +56,23 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		And('the toolbar had its styles', () => {
 			expect(typed.toolbarDisplay).toBe('flex');
 		});
+		const fileHoldsLine = (bytes: string, line: string) => {
+			expect(Buffer.from(bytes, 'base64').toString()).toBe(`${line}\n`);
+		};
 		And('the file holds the line {string}', (_ctx, line: string) => {
-			expect(Buffer.from(typed.bytesAfterSaving, 'base64').toString()).toBe(`${line}\n`);
+			fileHoldsLine(typed.bytesAfterSaving, line);
+		});
+		Then('the file holds the line {string}', (_ctx, line: string) => {
+			fileHoldsLine(boldSeen!.bytesAfterSaving, line);
+		});
+
+		let boldSeen: NonNullable<ReturnType<typeof readWindowObservations>['bold']> | undefined;
+		When('all of its line is selected and {string} is pressed', (_ctx, key: string) => {
+			boldSeen = readWindowObservations().bold!;
+			expect(boldSeen).toMatchObject({ openedText: typed.openedText, key });
+		});
+		And('the side bar of VS Code is still there', () => {
+			expect(boldSeen!.sideBarVisible).toBe(true);
 		});
 
 		let from: string;
@@ -105,59 +118,140 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			page = await openEditorPage(builtPageHtml());
 			await page.receive(`${paragraphs(text)}\n`);
 			await page.placeCursor(paragraphs(text).length);
-			expect(await page.editorText()).toBe(paragraphs(text));
+			expect(await page.editorText()).toBe(`${paragraphs(text)}\n`);
 		});
 		When('it receives the changed paragraphs {string}', async (_ctx, text: string) => {
 			await page!.receive(`${paragraphs(text)}\n`);
 		});
 		Then('it shows the paragraphs {string}', async (_ctx, text: string) => {
-			expect(await page!.editorText()).toBe(paragraphs(text));
+			expect(await page!.editorText()).toBe(`${paragraphs(text)}\n`);
+		});
+
+		When('the cursor is placed at {string}', async (_ctx, at: string) => {
+			const [before, after] = lines(at).split('^') as [string, string];
+			const text = await page!.editorText();
+			const found = text.indexOf(before + after);
+			expect(found, `"${before + after}" in the text`).toBeGreaterThanOrEqual(0);
+			await page!.placeCursor(found + before.length);
+		});
+		const viewShows = async (_ctx: unknown, shown: string) => {
+			// The text ends with a newline, which the view shows as one more line.
+			await expect.poll(async () => (await page!.shownText()).replace(/\n$/, '')).toBe(lines(shown));
+		};
+		Then('the view shows {string}', viewShows);
+		And('the view shows {string}', viewShows);
+		When('{string} is clicked while the mouse moves one pixel', async (_ctx, word: string) => {
+			await page!.clickWithOnePixelMove(word);
+		});
+		Then('nothing is selected', async () => {
+			expect(await page!.selectedText()).toBe('');
+		});
+		Then('the view shows no link', async () => {
+			expect(await page!.shownLinks()).toBe(0);
+		});
+
+		const showsCells = async (_ctx: unknown, cells: string) => {
+			await expect.poll(() => page!.tableCells()).toEqual(cells.split(', '));
+		};
+		Then('the view shows a table with the cells {string}', showsCells);
+		const showsNoTable = async () => {
+			await expect.poll(() => page!.tableCells()).toEqual([]);
+		};
+		Then('the view shows no table', showsNoTable);
+		And('the view shows no table', showsNoTable);
+		Then('the columns of the table are aligned {string}', async (_ctx, sides: string) => {
+			expect(await page!.headerAlignments()).toEqual(sides.split(', '));
+		});
+		When('the cell {string} is clicked', async (_ctx, text: string) => {
+			await page!.clickCell(text);
+		});
+		const typeKeys = async (_ctx: unknown, keys: string) => {
+			await page!.type(keys);
+		};
+		When('{string} is typed', typeKeys);
+		And('{string} is typed', typeKeys);
+		When('{string} is pressed twice', async (_ctx, key: string) => {
+			await page!.press(key);
+			await page!.press(key);
+		});
+		And('{string} is pressed twice', async (_ctx, key: string) => {
+			await page!.press(key);
+			await page!.press(key);
+		});
+		And('the lines {string} are inserted', async (_ctx, text: string) => {
+			// As pasted: typing Enter would write what fits the place, not a plain new line.
+			await page!.insert(lines(text));
+		});
+		const leftBy = async (_ctx: unknown, way: string) => {
+			if (way === 'click') {
+				await page!.clickLine('after');
+				return;
+			}
+			// One press for each line of the table and the empty line behind it at most.
+			const key = way === 'arrow up' ? 'ArrowUp' : 'ArrowDown';
+			for (let i = 0; i < 4 && (await page!.tableCells()).length === 0; i++) await page!.press(key);
+		};
+		When('the table is left by {string}', leftBy);
+		And('the table is left by {string}', leftBy);
+		And('tables cannot be drawn', async () => {
+			await page!.breakTables();
+			// The drawn table stays until its text is new.
+			const text = await page!.editorText();
+			await page!.receive('');
+			await page!.receive(text);
+		});
+		And('the editor holds the Markdown {string}', async (_ctx, text: string) => {
+			expect(await page!.editorText()).toBe(`${lines(text)}\n`);
+		});
+
+		const pressed = async (_ctx: unknown, key: string) => {
+			await page!.press(key);
+		};
+		When('{string} is pressed once', pressed);
+		And('{string} is pressed once', pressed);
+		And('the key {string} is pressed and undone', async (_ctx, key: string) => {
+			await page!.press(key);
+			await page!.press('Control+z');
+		});
+		When('{string} is pressed and {string} is typed', async (_ctx, key: string, keys: string) => {
+			await page!.press(key);
+			await page!.type(keys);
+		});
+
+		const clickButton = async (_ctx: unknown, name: string) => {
+			await page!.clickButton(name.replaceAll('·', ' '));
+		};
+		When('the button {string} is clicked', clickButton);
+		When('the button {string} is clicked again', clickButton);
+		And('the button {string} is clicked', clickButton);
+		And('the keyboard types {string}', async (_ctx, keys: string) => {
+			await page!.typeWhereTheFocusIs(keys);
 		});
 
 		Given('the formatted view holds the Markdown {string}', async (_ctx, text: string) => {
 			page = await openEditorPage(builtPageHtml());
 			await page.receive(`${lines(text)}\n`);
-			expect(oneSpaced(await page.editorText())).toBe(oneSpaced(lines(text)));
+			expect(await page.editorText()).toBe(`${lines(text)}\n`);
 		});
 		And('the text {string} is selected', async (_ctx, text: string) => {
-			await page!.selectText(text.length);
+			await page!.selectText(lines(text).length);
+		});
+		And('the shortcut {string} is pressed', async (_ctx, key: string) => {
+			await page!.press(key.replace('Ctrl', 'Control'));
 		});
 		When('the shortcut {string} is pressed', async (_ctx, key: string) => {
 			await page!.press(key.replace('Ctrl', 'Control'));
 		});
 		Then('the editor holds the Markdown {string}', async (_ctx, text: string) => {
-			expect(oneSpaced(await page!.editorText())).toBe(oneSpaced(lines(text)));
+			expect(await page!.editorText()).toBe(`${lines(text)}\n`);
+		});
+		And('the key {string} with Ctrl is left to VS Code', async (_ctx, key: string) => {
+			expect(await page!.keysLeftToVsCode()).toContain(`Control+${key}`);
 		});
 		And('the page has asked the host for a {string}', async (_ctx, type: string) => {
 			expect(await page!.postedMessages()).toContainEqual({ type });
 		});
 
-		Given('the formatted view holds {number} paragraphs', async (_ctx, count: number) => {
-			page = await openEditorPage(builtPageHtml());
-			await page.receive('ab\n\n'.repeat(count));
-		});
-		When('the cursor is placed in the text', async () => {
-			await page!.placeCursor(1);
-		});
-		When('the user goes to the end of the document by {string}', async (_ctx, way: string) => {
-			await page!.placeCursor(0);
-			if (way === 'scrolling') {
-				await page!.scrollToEnd();
-			} else {
-				await page!.placeCursorAtEnd();
-				if (way === 'Enter') await page!.press('Enter');
-				await page!.type('c');
-			}
-		});
-		Then('the logo is visible', async () => {
-			const { logoTop, logoBottom, pageHeight } = await page!.logoAndLastLine();
-			expect(logoTop).toBeGreaterThan(0);
-			expect(logoBottom).toBeLessThanOrEqual(pageHeight);
-		});
-		And('the logo is below the last line', async () => {
-			const { logoTop, lastLineBottom } = await page!.logoAndLastLine();
-			expect(logoTop).toBeGreaterThanOrEqual(lastLineBottom);
-		});
 	});
 
 	registerAllScenarios(feature, Rule);

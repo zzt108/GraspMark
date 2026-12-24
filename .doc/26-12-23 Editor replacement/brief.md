@@ -17,7 +17,7 @@ You now edit the text of the file itself. The view only draws it nicely. The Mar
 
 ## What does not change?
 
-You open, type and save as before. The toolbar and the keyboard shortcuts stay, except for underline. Enter still starts a new paragraph. Nothing is sent to or fetched from the internet. If another program changes the file while you have unsaved text in the view, one of the two texts can still be lost; the next version repairs that.
+You open, type and save as before. The toolbar and the keyboard shortcuts stay, except for underline and Ctrl+K (link), which is left to VS Code; the toolbar inserts links. Enter still starts a new paragraph. Nothing is sent to or fetched from the internet. If another program changes the file while you have unsaved text in the view, one of the two texts can still be lost; the next version repairs that.
 
 ## What does it cost, and what can go wrong?
 

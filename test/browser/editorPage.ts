@@ -21,21 +21,41 @@ export interface EditorPage {
 	 */
 	receive(text: string, edit?: number): Promise<void>;
 	editorText(): Promise<string>;
-	/** Types with the real keyboard, at the end of the last block when the editor has no focus yet. */
+	/** Types with the real keyboard, at the end of the last line with text when the editor has no focus yet. */
 	type(keys: string): Promise<void>;
+	/** Inserts the text at the cursor as it is, as pasting does. */
+	insert(text: string): Promise<void>;
 	/** Presses one key or key combination, with the cursor placed as for `type`. */
 	press(key: string): Promise<void>;
 	/** Puts the cursor behind the given number of characters. */
 	placeCursor(characters: number): Promise<void>;
 	/** Selects the given number of characters from the start. */
 	selectText(characters: number): Promise<void>;
-	/** Puts the cursor behind the last character. */
+	/** Puts the cursor at the end of the last line with text. */
 	placeCursorAtEnd(): Promise<void>;
-	/** Scrolls with the mouse wheel. */
-	scrollToEnd(): Promise<void>;
-	/** Where CKEditor's logo is; waits until it is shown. Pixels from the top of the page. */
-	logoAndLastLine(): Promise<{ logoTop: number; logoBottom: number; lastLineBottom: number; pageHeight: number }>;
+	/** What the view shows, which is not the text of the file once something is drawn over it. */
+	shownText(): Promise<string>;
+	/** How many parts of the text are drawn as links. */
+	shownLinks(): Promise<number>;
+	selectedText(): Promise<string>;
+	/** Presses the mouse button on the word, moves by one pixel and releases it. */
+	clickWithOnePixelMove(word: string): Promise<void>;
+	clickFirstCheckbox(): Promise<void>;
+	/** Clicks the button of the toolbar with this name; an entry of the heading menu opens the menu first. */
+	clickButton(name: string): Promise<void>;
+	/** Types without giving the text the focus. */
+	typeWhereTheFocusIs(keys: string): Promise<void>;
+	/** The texts of the cells of all drawn tables. */
+	tableCells(): Promise<string[]>;
+	headerAlignments(): Promise<string[]>;
+	clickCell(text: string): Promise<void>;
+	/** Clicks behind the text of the line. */
+	clickLine(text: string): Promise<void>;
+	/** From now on drawing a table throws. */
+	breakTables(): Promise<void>;
 	postedMessages(): Promise<PostedMessage[]>;
+	/** The keys pressed with Ctrl that the page neither stopped nor took, so VS Code gets them. */
+	keysLeftToVsCode(): Promise<string[]>;
 	/** The addresses outside the page that it asked for. None of them is ever loaded. */
 	outsideRequests(): string[];
 	/** How many images of the document are loaded and shown. */
@@ -49,22 +69,13 @@ export interface EditorPage {
 
 /** What the page's scripts and this file share on `window`. */
 interface PageWindow extends Window {
-	editor: {
-		getData(): string;
-		model: {
-			document: {
-				getRoot(): { childCount: number };
-				selection: {
-					getFirstRange(): { start: { offset: number }; end: { offset: number } };
-					getFirstPosition(): { path: number[] };
-				};
-			};
-		};
-	};
+	/** The editor of the page, caught when the page's script created it. */
+	editor: { text(): string };
 	acquireVsCodeApi(): unknown;
 	posted: PostedMessage[];
 	logged: string[];
 	blocked: string[];
+	left: string[];
 }
 
 let browser: Promise<Browser> | undefined;
@@ -109,13 +120,28 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 			: route.fulfill({ status: 404 });
 	});
 	await page.addInitScript(installStandIns, savedState);
+	await page.addInitScript(() => {
+		const left: string[] = [];
+		(window as unknown as PageWindow).left = left;
+		window.addEventListener('keydown', (event) => {
+			if (event.ctrlKey && !event.defaultPrevented) left.push(`Control+${event.key}`);
+		});
+	});
 	await page.goto(`${PAGE_ORIGIN}/`);
 	await failOnPageError();
 	if (!(await page.evaluate(() => (window as unknown as PageWindow).posted.length > 0))) {
 		throw new Error('The editor page did not report that it is ready.');
 	}
 
-	const editable = page.locator('.ck-editor__editable:not(.ck-editor__nested-editable)');
+	const editable = page.locator('.cm-content');
+	const editorText = () => page.evaluate(() => (window as unknown as PageWindow).editor.text());
+	const toEndOfText = async () => {
+		await page.keyboard.press('Control+End');
+		// The final newline and empty lines come after the last line with text.
+		const behind = (await editorText()).match(/(\n[ \t]*)+$/)?.[0].length ?? 0;
+		for (let i = 0; i < behind; i++) await page.keyboard.press('ArrowLeft');
+	};
+	const focused = () => editable.evaluate((element) => element.contains(document.activeElement));
 	const opened: EditorPage = {
 		async receive(text, edit) {
 			await page.evaluate(async ({ received, number }) => {
@@ -137,66 +163,97 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 		},
 		async editorText() {
 			await failOnPageError();
-			return page.evaluate(() => (window as unknown as PageWindow).editor.getData());
+			return editorText();
 		},
 		async type(keys) {
-			if (!(await editable.evaluate((element) => element.contains(document.activeElement)))) {
-				// A click between the blocks would select a table instead of placing the cursor.
-				await editable.locator('p, h1, h2, h3, li, td, th, pre').last().click();
-				await page.keyboard.press('End');
+			// Before the first text the view takes no focus, and the keys go nowhere.
+			if (!(await focused()) && (await editable.getAttribute('contenteditable')) === 'true') {
+				await editable.focus();
+				await toEndOfText();
 			}
 			await page.keyboard.type(keys);
 			await failOnPageError();
 		},
+		async insert(text) {
+			await opened.type('');
+			await page.keyboard.insertText(text);
+			await failOnPageError();
+		},
+		keysLeftToVsCode: () => page.evaluate(() => (window as unknown as PageWindow).left),
 		async press(key) {
 			await opened.type('');
-			await page.keyboard.press(key);
+			// Playwright sends a capital letter as it is written; a keyboard without Shift does not.
+			await page.keyboard.press(key.replace(/^(Control\+(?:Alt\+)?)([A-Z])$/, (_all, held, letter) => held + letter.toLowerCase()));
 			await failOnPageError();
 		},
 		async placeCursor(characters) {
-			await editable.click();
+			await editable.focus();
 			await page.keyboard.press('Control+Home');
 			for (let i = 0; i < characters; i++) await page.keyboard.press('ArrowRight');
 		},
 		async selectText(characters) {
 			await opened.placeCursor(0);
 			for (let i = 0; i < characters; i++) await page.keyboard.press('Shift+ArrowRight');
-			// The browser reports a new selection a moment later; a key pressed before that meets the old one.
-			await page.waitForFunction((wanted) => {
-				const { start, end } = (window as unknown as PageWindow).editor.model.document.selection.getFirstRange();
-				return end.offset - start.offset === wanted;
-			}, characters);
 			await failOnPageError();
 		},
 		async placeCursorAtEnd() {
-			await opened.press('Control+End');
-			// As in `selectText`: the editor learns of the new place a moment later.
-			await page.waitForFunction(() => {
-				const { document } = (window as unknown as PageWindow).editor.model;
-				return document.selection.getFirstPosition().path[0] === document.getRoot().childCount - 1;
+			await editable.focus();
+			await toEndOfText();
+			await failOnPageError();
+		},
+		shownText: async () => (await editable.locator('.cm-line').allTextContents()).join('\n'),
+		shownLinks: () => editable.locator('.cm-link').count(),
+		selectedText: () => page.evaluate(() => document.getSelection()?.toString() ?? ''),
+		async clickWithOnePixelMove(word) {
+			const box = (await editable.getByText(word, { exact: true }).boundingBox())!;
+			const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+			await page.mouse.move(x, y);
+			await page.mouse.down();
+			// Longer than the editor needs to learn of the focus and the new cursor.
+			await page.waitForTimeout(100);
+			await page.mouse.move(x + 1, y);
+			await page.mouse.up();
+			await failOnPageError();
+		},
+		tableCells: () => editable.locator('th, td').allTextContents(),
+		headerAlignments: () =>
+			editable.locator('th').evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).textAlign)),
+		async clickCell(text) {
+			await editable.locator('th, td').getByText(text, { exact: true }).click();
+			await failOnPageError();
+		},
+		async clickLine(text) {
+			const line = editable.locator('.cm-line').filter({ hasText: text }).last();
+			const box = (await line.boundingBox())!;
+			await line.click({ position: { x: box.width - 2, y: box.height / 2 } });
+			await failOnPageError();
+		},
+		async breakTables() {
+			await page.evaluate(() => {
+				const create = document.createElement.bind(document);
+				document.createElement = ((tag: string) => {
+					if (tag === 'table') throw new Error('no tables');
+					return create(tag);
+				}) as typeof document.createElement;
 			});
 		},
-		async scrollToEnd() {
-			await editable.hover();
-			await page.mouse.wheel(0, 1_000_000);
-			await page.waitForFunction(() => {
-				const area = document.querySelector('.ck-editor__editable')!;
-				return area.scrollTop + area.clientHeight >= area.scrollHeight - 1;
-			});
+		async clickButton(name) {
+			const button = (wanted: string) => page.getByRole('button', { name: wanted, exact: true });
+			if (/^(Paragraph|Heading \d)$/.test(name)) {
+				await button('Heading').click();
+				await page.getByRole('menuitem', { name, exact: true }).click();
+			} else {
+				await button(name).click();
+			}
+			await failOnPageError();
 		},
-		async logoAndLastLine() {
-			const logo = page.locator('.ck-powered-by-balloon');
-			await logo.waitFor({ state: 'visible', timeout: 5000 });
-			// CKEditor moves the logo a moment after the text.
-			await page.waitForTimeout(300);
-			const box = (await logo.boundingBox())!;
-			const last = (await editable.locator(':scope > *').last().boundingBox())!;
-			return {
-				logoTop: box.y,
-				logoBottom: box.y + box.height,
-				lastLineBottom: last.y + last.height,
-				pageHeight: page.viewportSize()!.height,
-			};
+		async typeWhereTheFocusIs(keys) {
+			await page.keyboard.type(keys);
+			await failOnPageError();
+		},
+		async clickFirstCheckbox() {
+			await editable.locator('input[type=checkbox]').first().click();
+			await failOnPageError();
 		},
 		outsideRequests: () => [...outside],
 		postedMessages: () => page.evaluate(() => (window as unknown as PageWindow).posted),
@@ -216,6 +273,14 @@ function installStandIns(savedState: unknown): void {
 	const w = window as unknown as PageWindow;
 
 	w.posted = [];
+	type Create = (...args: unknown[]) => PageWindow['editor'];
+	let create: Create | undefined;
+	Object.defineProperty(window, 'createMarkdownEditor', {
+		get: () => create,
+		set: (original: Create) => {
+			create = (...args) => (w.editor = original(...args));
+		},
+	});
 	// Images may be blocked on purpose; without scripts, styles and fonts the editor is broken.
 	w.blocked = [];
 	window.addEventListener('securitypolicyviolation', ({ effectiveDirective, blockedURI }) => {
