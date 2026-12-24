@@ -67,9 +67,14 @@ Finished on 2026-12-24: [feature folder](<26-12-23 Editor replacement/spec.md>).
 - From Milestone 0b: `src/messages.ts` holds the types of the messages, but the build does not check the page's script against them; only the editor does.
 - From Milestone 0b: that images from `*.vscode-cdn.net` are blocked was seen in Chromium, not with a real image inside VS Code. Check it together with loading images after a click.
 
+### [ ] Milestone 1d: Joining unsaved changes with the file on disk
+
+- Decided 2026-12-24, in Phase 1 of Milestone 1b: when the user has unsaved changes and another program writes the file, the two are joined automatically if they do not touch the same part, else the user is asked. After the backups of 1c, because the unsaved text has to be thrown away for a moment.
+- Trials, first design and its open risks: `facts.md` (2, 3, 9, 10) and `roast.md` (E) in the [feature folder of 1b](<26-12-24 Outside changes/roast.md>).
+
 ### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
 
-- Needs only Milestones 1a to 1c.
+- Needs only Milestones 1a to 1d.
 - Open question: do any diagrams use `!include` with local files? Assumed: no.
 - (R) Licence: `@plantuml/core` is MIT, but its layout file `viz-global.js` contains Graphviz (EPL 1.0) and Expat. The EPL may conflict with GPLv3. Fine for personal use; settle it before giving the `.vsix` to anyone.
 - (R) No check covers comments on a diagram with the two-diagram preview.
