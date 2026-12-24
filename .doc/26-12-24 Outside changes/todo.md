@@ -77,3 +77,14 @@ Accepted by the user on 2026-12-24; numbers from `review.md`.
 - [x] **17. Findings of the re-review (F9 to F11).** `EditQueue.holds` comes back with its reason and a test in `documentSync.test.ts`; the window trial records what the view typed in showed, instead of an error for all examples; the 1 % limit counts from 10,000 runs on.
   - **Verification:** the new test is red without `holds`; `npm run test:all` is green.
 - Note on the window trial with two views: it failed in one of two full runs (the first typed letter was in no view). 76 tries with the same steps did not repeat it. The trial now waits until the second view has opened and records whether each key arrived in the view it was typed in.
+
+## Part 6: tests that were missing after the test review
+
+Accepted by the user on 2026-12-24; numbers from `test-quality.md`. Only tests change.
+
+- [x] **18. The six main findings (T1 to T6).**
+  - `File.OutsideChangeKept`: a document opened again after its views were closed (`@slow`). `File.ConflictShowsBoth`: one undo for two conflicts. `View.OutsideChangeShown`: a selection stays.
+  - Unit tests: typing above and below a very large change, the cursor in the second line of the user, 50 ms written out as a number.
+  - **Verification:** each test was seen red with its place in `src/` broken on purpose; `npm run test:all` is green.
+  - New step phrases for the document opened again: the existing ones check other observations of the probe.
+- [x] **19. The low findings (T7 to T20)** go into `.doc/plans-issues.md`.

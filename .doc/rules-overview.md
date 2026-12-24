@@ -14,8 +14,8 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | File.UndoRestores | Undo takes back the user's last step and restores the exact text. | ✅ | 5 | 5 |  | File.feature |
 | File.RefusedEditReported | If an edit cannot be written into the document, the user sees an error message and the text stays in the view. | ✅ | 2 | 6 |  | File.feature |
 | File.NewerTextKept | A formatted view that is opened again never replaces newer text with an older one. | ✅ | 2 | 2 |  | File.feature |
-| File.OutsideChangeKept | Typing in the formatted view never takes an outside change out of the document. | ✅ | 8 | 12 |  | File.feature |
-| File.ConflictShowsBoth | If the user and an outside change change the text of the same line at the same moment, the document holds both texts, the outside one first. A deleted line and spaces at the end of a line are not a text of their own. | ✅ | 9 | 16 |  | File.feature |
+| File.OutsideChangeKept | Typing in the formatted view never takes an outside change out of the document. | ✅ | 9 | 13 |  | File.feature |
+| File.ConflictShowsBoth | If the user and an outside change change the text of the same line at the same moment, the document holds both texts, the outside one first. A deleted line and spaces at the end of a line are not a text of their own. | ✅ | 10 | 17 |  | File.feature |
 | File.NothingWrittenBeforeLoading | The formatted view does not change the document before the document's text has arrived. | ✅ | 1 | 1 |  | File.feature |
 | File.LineBreakKept | A line break that the user typed and a line wrap in the file stay what they are. | ✅ | 3 | 5 |  | File.feature |
 | File.LineEndingsKept | An edit in the formatted view keeps the line endings of the document. | ✅ | 1 | 2 |  | File.feature |
@@ -58,7 +58,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | View.Opens | A Markdown file can be opened in the formatted view in a real VS Code. | ✅ | 2 | 2 |  | View.feature |
 | View.SwitchCommands | The switch opens the other view of the same document. | ✅ | 1 | 4 |  | View.feature |
 | View.PlainTextByDefault | A Markdown file opens in the plain-text editor unless the user chooses the formatted view. | ✅ | 1 | 1 |  | View.feature |
-| View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view within one second. | ✅ | 8 | 11 |  | View.feature |
+| View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view within one second. | ✅ | 9 | 12 |  | View.feature |
 | View.MarksAtCursor | The signs of a formatting are visible only where the cursor is. | ✅ | 6 | 25 |  | View.feature |
 | View.TableDrawn | A table shows as a table, as source while it is edited, and as a table again afterwards. | ✅ | 13 | 17 |  | View.feature |
 | View.EnterWorks | Enter and Shift+Enter write what fits the place of the cursor. | ✅ | 4 | 49 |  | View.feature |

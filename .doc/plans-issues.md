@@ -239,3 +239,16 @@ Found in the test review of Milestone 1a.
 - No scenario for the build that stops because the repair of `@codemirror/view` no longer fits.
 - The examples for typing above a table sit under `View.TableDrawn`. `File` and `View` have two step vocabularies and escape alphabets.
 - `.trim()` on the text of the window hides spaces; `placeCursor` does not check where the cursor landed; fixed waits; the files under `.doc/` are test data.
+
+### Gaps in the tests of outside changes (2026-12-24)
+
+Found in the test review of Milestone 1b. All low. "Not noticed" means: the fast tests stayed green when it was broken on purpose.
+
+- Not noticed: a last line that is gone right after a replaced one (`outsideChange.ts`); an outside change that the page posts back (`editor.js`); a message to a view that closed before its first text (`pageSync.ts`); a write that stays marked as running after an exception of VS Code (`documentSync.ts`).
+- A first text that already counts outside changes is checked only by the simulation (`pageText.ts`).
+- "A view closed while its text waits" is a unit test only, not a scenario. The simulation has no CRLF; the slow examples do.
+- No check that the log stays free of document text while an outside change or a conflict arrives.
+- Two checks that "nothing happened" would also pass if the message never arrived (`editUnaware` in `hostCode.ts`, "lets go of an edit" in `pageText.test.ts`).
+- The conflict table in `outsideChange.test.ts` does not say which part is the user's. The check of a very large text has a time limit of 3 seconds.
+- "Typing is posted again after an outside change that was taken back" rests on a check of the counter that its step does not name. "A line without line end" gets a line end from its step; the unit test has the exact case.
+- Step phrases that nearly repeat each other in `View.steps.ts` and `File.steps.ts`. "... was opened with the installed package" means another observation in each of the two files. "A number replaced on both sides" repeats the setup of an undo example. The window trial with two views waits fixed times.

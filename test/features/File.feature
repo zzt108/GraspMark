@@ -281,6 +281,12 @@ Feature: File
       Then the document still holds the lines "first\nadded outside"
       And no error message is shown
 
+    @slow
+    Scenario: A document opened again after its views were closed still shows outside changes
+      Given a document with the line "first", whose 2 views were closed and which was opened again
+      When the line "added outside" is added to it from outside
+      Then the new view receives the lines "first\nadded outside"
+
     # The host does not write what crosses an outside change; the page joins both and posts again.
     # The cursor is at "^", "\n" is a line end and "·" a space.
     Scenario Outline: Typing that crosses an outside change is kept together with it
@@ -406,6 +412,17 @@ Feature: File
         | times |
         | 1     |
         | 2     |
+
+    Scenario: One undo takes out the user's lines of two conflicts
+      Given the formatted view holds the lines "cat\nk\ndog"
+      When the cursor is placed at "cat^"
+      And "s" is typed in the formatted view
+      When the cursor is placed at "dog^"
+      And "!" is typed in the formatted view
+      And the lines "cow\nk\nfox" arrive from outside before that is written
+      Then the view and its last post hold the lines "cow\ncats\nk\nfox\ndog!"
+      When undo is pressed
+      Then the view and its last post hold the lines "cow\nk\nfox"
 
     Scenario: The first undo after a conflict takes out only what was typed since
       Given the formatted view holds the lines "cat"

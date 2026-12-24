@@ -14,6 +14,7 @@ import {
 	EditTiming,
 	LoadedAgain,
 	LoggedActions,
+	OpenedAgain,
 	PAGE_ORIGIN,
 	PostedEqual,
 	PostedTogether,
@@ -32,6 +33,8 @@ const OUTSIDE_CHANGE_LIMIT_MS = 1000;
 const FILE_READ_AGAIN_LIMIT_MS = 10_000;
 /** Long enough for the next text to arrive while a change runs. */
 const ANSWER_DELAY_MS = 100;
+/** The host lets go of a document a moment after its last view has closed. */
+const LET_GO_MS = 100;
 /** Time for a message or a change that should not come. */
 const SETTLE_MS = 500;
 /** The compiled probe runs in `test/out/probe/test/probe`. */
@@ -385,6 +388,36 @@ export async function editInTwoViews(
 		return { contentBefore, postedByFirst, textsSentToSecond, postedBySecond, documentText: document.getText() };
 	} finally {
 		for (const page of pages) page.dispose();
+		await save(document);
+	}
+}
+
+/** Closes all views of a document, opens it again with the same provider and adds a line outside. */
+export async function openAgain(file: string, contentBefore: string, addedLine: string): Promise<OpenedAgain> {
+	fs.writeFileSync(file, contentBefore);
+	const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+	const provider = newProvider();
+	const closed = [await openStandInPage(document, provider), await openStandInPage(document, provider)];
+	for (const page of closed) page.dispose();
+	// Opened at once, the old state would still be in use.
+	await sleep(LET_GO_MS);
+	const page = await openStandInPage(document, provider);
+	try {
+		const textsBefore = page.receivedTexts.length;
+		await addOutside(document, addedLine);
+		await waitUntil(() => page.receivedTexts.length > textsBefore, OUTSIDE_CHANGE_LIMIT_MS);
+		// With a new document object, the host would start from nothing in any case.
+		if (document.isClosed) {
+			throw new Error('VS Code closed the document between its views.');
+		}
+		return {
+			contentBefore,
+			viewsClosed: closed.length,
+			documentText: document.getText(),
+			textsAfterChange: page.receivedTexts.slice(textsBefore),
+		};
+	} finally {
+		page.dispose();
 		await save(document);
 	}
 }

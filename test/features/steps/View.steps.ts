@@ -286,9 +286,11 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await page.receive(`${lines(text)}\n`);
 			expect(await page.editorText()).toBe(`${lines(text)}\n`);
 		});
-		And('the view receives the Markdown {string}', async (_ctx, text: string) => {
+		const receiveMarkdown = async (_ctx: unknown, text: string) => {
 			await page!.receive(`${lines(text)}\n`);
-		});
+		};
+		When('the view receives the Markdown {string}', receiveMarkdown);
+		And('the view receives the Markdown {string}', receiveMarkdown);
 		And('all of the text is selected', async () => {
 			await page!.selectAll();
 		});

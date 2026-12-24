@@ -98,6 +98,13 @@ Feature: View
         | a      | a\n^ | a\nnew    | a\nnew\nx    |
         | a\nb   | ^b   | new\na\nb | new\na\nxb\n |
 
+    Scenario: Selected text stays selected when a line is added above it
+      Given the formatted view holds the Markdown "ab"
+      And the text "ab" is selected
+      When the view receives the Markdown "new\nab"
+      And "x" is typed
+      Then the editor holds exactly "new\nx\n"
+
     # Quoted texts are paragraphs, separated by commas. The cursor is at the end before the change.
     Scenario Outline: The page shows a changed text
       Given the formatted view shows the paragraphs "<before>"

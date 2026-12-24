@@ -8,6 +8,7 @@ import {
 	editUnaware,
 	loadAgain,
 	logActions,
+	openAgain,
 	openThroughHost,
 	postEqual,
 	postTogether,
@@ -139,6 +140,7 @@ async function act(workFolder: string, observations: Observations): Promise<void
 		);
 	}
 	observations.twoViews = await editInTwoViews(path.join(editedFolder, 'two-views.md'), 'alpha\n', ['L', 'R']);
+	observations.openedAgain = await openAgain(path.join(editedFolder, 'opened-again.md'), 'first\n', 'added outside\n');
 	observations.editedUnaware = await editUnaware(
 		path.join(editedFolder, 'unaware.md'),
 		'first\n',

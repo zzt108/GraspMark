@@ -27,6 +27,8 @@ export interface Observations {
 	/** Missing only when the probe failed. */
 	twoViews?: TwoViews;
 	/** Missing only when the probe failed. */
+	openedAgain?: OpenedAgain;
+	/** Missing only when the probe failed. */
 	editedUnaware?: EditedUnaware;
 	/** Missing only when the probe failed. */
 	loggedActions?: LoggedActions;
@@ -134,6 +136,16 @@ export interface TwoViews {
 	textsSentToSecond: string[];
 	postedBySecond: string;
 	documentText: string;
+}
+
+/** All views of a document were closed, then it was opened again and changed from outside. */
+export interface OpenedAgain {
+	contentBefore: string;
+	viewsClosed: number;
+	/** The text of the document after the outside change. */
+	documentText: string;
+	/** The texts sent to the new view within one second after the change. */
+	textsAfterChange: string[];
 }
 
 /** A text posted by a page that does not know a change from outside yet. */

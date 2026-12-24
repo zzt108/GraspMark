@@ -4,6 +4,7 @@ import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/edi
 import {
 	type EditedThroughHost,
 	type EditedUnaware,
+	type OpenedAgain,
 	type WrittenByProgram,
 	type OpenedAndClosed,
 	type PostedTogether,
@@ -453,6 +454,21 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 		And('no error message is shown', () => {
 			expect(unaware.errorMessages).toEqual([]);
+		});
+
+		let again: OpenedAgain;
+		Given(
+			'a document with the line {string}, whose {number} views were closed and which was opened again',
+			(_ctx, line: string, views: number) => {
+				again = readObservations().openedAgain!;
+				expect(again).toMatchObject({ contentBefore: `${line}\n`, viewsClosed: views });
+			},
+		);
+		When('the line {string} is added to it from outside', (_ctx, line: string) => {
+			expect(again.documentText).toBe(`${again.contentBefore}${line}\n`);
+		});
+		Then('the new view receives the lines {string}', (_ctx, text: string) => {
+			expect(again.textsAfterChange).toEqual([`${shownLines(text)}\n`]);
 		});
 
 		When('the cursor is placed at {string}', async (_ctx, at: string) => {

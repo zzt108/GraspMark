@@ -81,6 +81,18 @@ describe('joinOutsideChange', () => {
 		expect(joined.filter((line) => line === 'typed')).toHaveLength(1);
 	});
 
+	it.each([
+		['above', 0, 500, 3000],
+		['below', 2999, 0, 2500],
+	])('keeps the typing %s a part of more than 2,000 changed lines apart from it', (_name, typedIn, from, to) => {
+		const base = numbered(3000, 'old');
+		const user = base.with(typedIn, 'typed');
+		const outside = base.map((line, i) => (i >= from && i < to ? `new ${i}` : line));
+		const { text, kept } = join(base.join('\n'), user.join('\n'), outside.join('\n'));
+		expect(text.split('\n')).toEqual(outside.with(typedIn, 'typed'));
+		expect(kept).toEqual([]);
+	});
+
 	it('replaces the whole line in a conflict, so that undo finds none of its letters', () => {
 		const { changes, outsideFirst } = join('the ', 'the cats', 'the cow');
 		expect(changes).toEqual([{ from: 0, to: 8, insert: 'the cow' }]);
@@ -95,6 +107,7 @@ describe('joinOutsideChange', () => {
 		['in the line above a new one', 'a/b', 'a|/b', 'a/new/b', 'a|/new/b'],
 		['in the last line, with a new one below', 'beta', 'betax|', 'beta/new', 'betax|/new'],
 		['in a line of a conflict', 'cat', 'cats|', 'cow', 'cow/cats|'],
+		['in the second line of the user in a conflict', 'abcd', 'ab/cd|', 'abcdX', 'abcdX/ab/cd|'],
 		['at the start of a line of a conflict', 'cat', '|cats', 'cow', 'cow/|cats'],
 		['below a conflict', 'cat/z', 'cats/|z', 'cow/z', 'cow/cats/|z'],
 		['between two conflicts', 'a/k/b', 'a1/k|/b1', 'a2/k/b2', 'a2/a1/k|/b2/b1'],

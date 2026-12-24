@@ -157,7 +157,8 @@ describe('DocumentSync', () => {
 		const view = await openView();
 		for (const text of ['1', '2', '3']) changeOutside(text);
 		expect(view.sent()).toEqual([{ type: 'documentChanged', text: '1', edit: 0, outside: 1 }]);
-		await vi.advanceTimersByTimeAsync(COLLECT_MS - 1);
+		// Written out: with the constant itself, any length would do.
+		await vi.advanceTimersByTimeAsync(49);
 		expect(view.sent()).toEqual([]);
 		await vi.advanceTimersByTimeAsync(1);
 		expect(view.sent()).toEqual([{ type: 'documentChanged', text: '3', edit: 0, outside: 3 }]);
