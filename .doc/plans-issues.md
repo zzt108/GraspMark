@@ -43,7 +43,9 @@ Finished on 2026-12-23: [feature folder](<26-12-23 CKEditor upgrade/spec.md>).
 - (R) The failures of the old editor are recorded (0a). After the upgrade record a second baseline: the Markdown converter changed between the versions, so other samples will fail.
 - (R) `ckeditor5-build-markdown`: the committed build is 35.4.0, the lock file pins 35.1.0. Make the build reproducible or stop committing its output.
 
-### [ ] Milestone 1a: [Editor replacement](project-starting-spec.md#1-safe-files)
+### [x] Milestone 1a: [Editor replacement](project-starting-spec.md#1-safe-files)
+
+Finished on 2026-12-24: [feature folder](<26-12-23 Editor replacement/spec.md>). What is still open is under Issues.
 
 - Decided 2026-12-23: Milestone 1 is split. 1a makes an edit change only what the user touched, 1b handles changes from outside, 1c adds backups and what is left.
 - Decided 2026-12-23 after a trial: CodeMirror 6 replaces CKEditor. The user edits the Markdown text itself and sees it formatted. Raw source cards and block identity are no longer needed. Design and trial: [feature folder](<26-12-23 Editor replacement/facts.md>).
@@ -180,7 +182,50 @@ Seen on Windows: `HKCU\Software\Classes\vscode\shell\open\command` points to `.v
 Found by the button and key sweep of the test review of Milestone 1a. No letter is lost, and one undo takes each back.
 
 - Struck at the start of a line writes `~~~~`, which opens a code block: the rest of the document shows as code until a word is typed. `test/support/sweep.ts` leaves this one case out; take the exception out with the fix.
-- Enter at the start of an item directly under the text of its parent item: the new empty `- ` is read as an underline, so the parent text shows as a heading until a word is typed.
+- Enter at the start of an item directly under a paragraph or under the text of its parent item: the new empty `- ` is read as an underline, so that text shows as a heading until a word is typed.
 - Bullet list on an empty line under text or a table does the same to the text above.
 - Table or Line inside a list item that goes on: the lines below leave the item.
 - A formatting button in the line of dashes of a table: it is no table any more.
+
+### Numbered lists and list buttons can leave a quote or code outside its item (2026-12-24)
+
+Found in the reviews of Milestone 1a. `·` is a space.
+
+- Enter also numbers anew a list behind a quote that ends the list: `9. x`, `10. y`, `···> q`, `11. z`; Enter behind `x` makes `12. z`.
+- A quote indented with a tab stops the numbering, and two items keep the same number.
+- A tab counts too narrow when a number grows to three digits, and inside a quote: the indented block falls out of its item.
+- Enter on an empty inner item: when the new number is longer, what follows is not moved and falls out of the item.
+- A list button leaves behind a quote that follows without an empty line, and code behind a wrapped line without indent.
+- Tab on an item leaves its quote with the item above.
+
+### Smaller rough edges of the formatted view (2026-12-24)
+
+Found in the reviews of Milestone 1a.
+
+- A heading over a selection breaks an underlined heading that is not the first line (`### ===`).
+- Enter behind `* * *` or `- - -` writes a new list item; so does Enter behind a wrapped line such as `14. bar`.
+- Shift+Tab in a code block inside a list can move the code out of the list. "Code block" on a fence right behind `- ` also removes the `- `.
+- Bold over several rows of one table breaks the table.
+- A document that starts with `---` as a rule counts as front matter up to the next `---`: grey, and the buttons do nothing. Tables in it are still drawn.
+- Arrow Left from the line behind a table goes to the start of its last row, not to its end.
+- The cursor still jumps, and undo loses the typing, when a formatter adds a line next to the line of the cursor and changes that line, or when a save trims more than 1,000 lines. Look at it in Milestone 1b.
+- `drawnTableAt` in `tables.js` is not used.
+
+### Very large content makes the formatted view slow (2026-12-24)
+
+Found in the review of Milestone 1a, measured in Chromium and in Node.
+
+- One very large table makes every key slow, also outside it: 135 KB (2,000 rows) 96 ms, 417 KB about 1.1 s.
+- With `---` in the first line and no second one, a button on a large selection is very slow: 100 KB 4 s, 500 KB 150 s.
+
+### Gaps in the tests of the formatted view (2026-12-24)
+
+Found in the test review of Milestone 1a.
+
+- No example for: numbering after leaving a numbered list from an empty inner item, Ctrl+Shift+Z, a reference link, formatting in table cells, the drawn line of `---`, the place of the cursor after Link and Image.
+- In VS Code only Ctrl+Z, Ctrl+Y and Ctrl+B are pressed; that the other keys are kept from it is not checked.
+- The button sweep does not check the block that holds the cursor, beyond lost letters and undo. Its document has no rule, indented code, image, link definition, footnote or comment.
+- The page harness stops comparing the texts once a part is broken on purpose, and accepts the last text the page ever posted.
+- No scenario for the build that stops because the repair of `@codemirror/view` no longer fits.
+- The examples for typing above a table sit under `View.TableDrawn`. `File` and `View` have two step vocabularies and escape alphabets.
+- `.trim()` on the text of the window hides spaces; `placeCursor` does not check where the cursor landed; fixed waits; the files under `.doc/` are test data.

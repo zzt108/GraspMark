@@ -116,8 +116,8 @@ export function damageOf(text: string, tried: Tried[]): Damage {
 		// Known defect, see .doc/plans-issues.md: "~~~~" at the start of a line opens a code block.
 		const fence = /Struck|Ctrl\+Shift\+X/.test(action) && written.some((line) => line.startsWith('~~~~'));
 		const checked = action !== 'Backspace' && action !== 'Delete' && !fence;
-		// A changed line of another block is as much damage as a changed kind. Open question F34 of the
-		// review: Numbered list also numbers the next list anew, so its numbers don't count.
+		// A changed line of another block is as much damage as a changed kind. Numbered list
+		// also numbers the list below anew when the two join into one, so its numbers don't count.
 		const numbers = /Numbered|Ctrl\+Shift\+N/.test(action);
 		const bare = (line: string) => (numbers ? line.replace(/^([ \t>]*)\d+([.)])/, '$1$2') : line);
 		const left = new Set(afterLines.map(bare));

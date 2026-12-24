@@ -96,7 +96,7 @@ Limits for every task:
 
 ## Follow-ups of the QA review (2026-12-24)
 
-The user accepted F1 to F8 of `review.md`. Each fix gets an example that is seen failing first.
+The user accepted F1 to F8 of the QA review. Each fix gets an example that is seen failing first.
 
 - [x] **15. F1: the table drawing stays while the mouse button is down.** Also released after a drag, which sends no `mouseup`.
   - **Verification:** `View.TableDrawn`: a click that leaves a table and moves one pixel selects nothing.
@@ -113,7 +113,7 @@ The user accepted F1 to F8 of `review.md`. Each fix gets an example that is seen
 
 ## Follow-ups of the re-review (2026-12-24)
 
-The user accepted F18 to F22 of `review.md`.
+The user accepted F18 to F22 of its re-review.
 
 - [x] **21. F18: text typed directly above a drawn table reaches the file.**
   - **Verification:** `View.TableDrawn`: typing in an empty line and in a heading directly above a table.
@@ -126,7 +126,7 @@ The user accepted F18 to F22 of `review.md`.
 
 ## Follow-ups of the test review (2026-12-24)
 
-The user accepted all five of `test-quality.md`.
+The user accepted all five follow-ups of the test review.
 
 - [x] **25. T1: every page test fails on an error that the editor caught, and on a text the host never got.**
   - **Verification:** fast tests green; both sabotaged once and seen red.
