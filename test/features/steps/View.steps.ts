@@ -1,6 +1,6 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect } from 'vitest';
-import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
+import { closeBrowser, type EditorPage, openEditorPage, type ColouredPart } from '../../browser/editorPage';
 import type { ChangedOutside, OpenedAndClosed } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
@@ -222,6 +222,13 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		};
 		When('{string} is pressed once', pressed);
 		And('{string} is pressed once', pressed);
+		const COLOUR = 'rgb(1, 2, 3)';
+		When('the theme gives {string} a colour of its own', async (_ctx, variable: string) => {
+			await page!.setThemeColour(variable, COLOUR);
+		});
+		Then('the {any} has that colour', async (_ctx, part: ColouredPart) => {
+			expect(await page!.colourOf(part)).toBe(COLOUR);
+		});
 		And('the key {string} is pressed and undone', async (_ctx, key: string) => {
 			await page!.press(key);
 			await page!.press('Control+z');

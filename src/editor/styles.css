@@ -22,7 +22,8 @@ body {
 	font-family: var(--vscode-font-family);
 }
 
-.cm-content {
+/* As specific as the library's own rule for a light theme, which would win over a lone class. */
+.cm-editor .cm-content {
 	color: var(--vscode-editor-foreground);
 	caret-color: var(--vscode-editorCursor-foreground);
 }

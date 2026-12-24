@@ -58,6 +58,9 @@ export interface EditorPage {
 	clickCell(text: string): Promise<void>;
 	/** Clicks behind the text of the line. */
 	clickLine(text: string): Promise<void>;
+	/** Sets a variable of VS Code's theme, as VS Code does for a webview. */
+	setThemeColour(variable: string, colour: string): Promise<void>;
+	colourOf(part: ColouredPart): Promise<string>;
 	/** From now on this part of the view throws an error with this message. */
 	breakPart(part: Part, message: string): Promise<void>;
 	/** From now on drawing a table throws. */
@@ -114,6 +117,8 @@ export interface Tried {
 	after: string;
 	undone: string;
 }
+
+export type ColouredPart = 'cursor' | 'text' | 'toolbar button';
 
 /** The parts of the view that catch their own errors. */
 export type Part =
@@ -344,6 +349,19 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 			const box = (await line.boundingBox())!;
 			await line.click({ position: { x: box.width - 2, y: box.height / 2 } });
 			await failOnPageError();
+		},
+		async setThemeColour(variable, colour) {
+			await page.evaluate(
+				({ name, value }) => document.documentElement.style.setProperty(name, value),
+				{ name: variable, value: colour },
+			);
+		},
+		colourOf(part) {
+			const selector = part === 'toolbar button' ? '[role="toolbar"] button' : '.cm-content';
+			return page.locator(selector).first().evaluate(
+				(element, name) => getComputedStyle(element)[name],
+				part === 'cursor' ? ('caretColor' as const) : ('color' as const),
+			);
 		},
 		async breakPart(part, message) {
 			broken = true;

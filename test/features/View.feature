@@ -551,3 +551,18 @@ Feature: View
       When the shortcut "Ctrl+Shift+V" is pressed
       Then the editor holds the Markdown "ab"
       And the page has asked the host for a "plainPaste"
+
+  Rule: View.ThemeColours
+    The formatted view takes its colours from VS Code's theme.
+
+    # The library has colours of its own for a light theme. In a dark one they can not be seen.
+    Scenario Outline: A colour of the theme reaches the view
+      Given the formatted view holds the Markdown "a"
+      When the theme gives "<variable>" a colour of its own
+      Then the <part> has that colour
+
+      Examples:
+        | part           | variable                         |
+        | cursor         | --vscode-editorCursor-foreground |
+        | text           | --vscode-editor-foreground       |
+        | toolbar button | --vscode-editor-foreground       |
