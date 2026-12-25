@@ -1,0 +1,14 @@
+{
+	"compilerOptions": {
+		"target": "es2020",
+		"module": "es2020",
+		"moduleResolution": "node",
+		"lib": ["ES2020", "DOM"],
+		"types": [],
+		"allowJs": true,
+		"checkJs": true,
+		"strict": true,
+		"noEmit": true
+	},
+	"files": ["src/markdownEditorInitScript.js", "src/pageGlobals.d.ts", "src/imageAddress.ts"]
+}

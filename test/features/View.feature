@@ -33,6 +33,12 @@ Feature: View
         | plain text     | Ctrl+Shift+E | formatted view |
         | formatted view | Ctrl+Shift+E | plain text     |
 
+    # VS Code has languages of its own for some `.md` files.
+    Scenario: A file that VS Code does not call Markdown
+      Given "SKILL.md" in the plain-text editor, with the language "Skill"
+      When the user presses "Ctrl+Shift+E" twice
+      Then "SKILL.md" is shown first in the "formatted view" and then in the "plain text"
+
   @slow
   Rule: View.PlainTextByDefault
     A Markdown file opens in the plain-text editor unless the user chooses the formatted view.
@@ -287,6 +293,200 @@ Feature: View
     Scenario: HTML in a cell shows as text
       Given the formatted view holds the Markdown "| <b>x</b> |\n| --- |"
       Then the view shows a table with the cells "<b>x</b>"
+
+  Rule: View.ImageDrawn
+    An image from the computer or embedded in the text shows as a picture, and as its Markdown while the cursor is in it.
+
+    # EMBEDDED stands for the address of a picture in the text. The document is in the folder "docs"
+    # of the workspace; the folder "images" of the workspace holds the pictures.
+    Scenario Outline: What an opened document shows for an image
+      Given the formatted view holds the Markdown "<markdown>"
+      Then the view shows <pictures> pictures
+      And the view shows "<shown>"
+      And opening it has not changed the text "<markdown>"
+
+      Examples:
+        | markdown                                      | pictures | shown |
+        | ![a](EMBEDDED)                                | 1        |       |
+        | a ![b](EMBEDDED "title") c                    | 1        | a ·c  |
+        | ![a](../images/40x20.png)                     | 1        |       |
+        | ![a](/images/40x20.png)                       | 1        |       |
+        | ![a](<../images/képem 40x20.png>)             | 1        |       |
+        | ![a](../images/my%20own%2040x20.png)          | 1        |       |
+        | ![a](../images/a\_b%2040x20.png)              | 1        |       |
+        | [![a](/images/40x20.png)](https://example.com) | 1       |       |
+        | # ![a](/images/40x20.png)                     | 1        |       |
+        | ![a](/images/40x20.png) ![b](/images/20x40.png) | 2      | ·     |
+        | ![a](images/missing.png)                      | 0        | ![a](images/missing.png) |
+        | ![a][ref]\n\n[ref]: /images/40x20.png         | 0        | ![a][ref]\n\n[ref]: /images/40x20.png |
+        | a <img src='/images/40x20.png'> b             | 0        | a <img src='/images/40x20.png'> b |
+        | ![a](http://example.com/40x20.png)            | 0        | ![a](http://example.com/40x20.png) |
+        | ![a](file:///c:/40x20.png)                    | 0        | ![a](file:///c:/40x20.png) |
+        | ![a](\n/images/40x20.png)                     | 0        | ![a](\n/images/40x20.png) |
+        | ![a]()                                        | 0        | ![a]() |
+        | ![https://example.com/b.png](/images/40x20.png) | 1      |       |
+
+    @slow
+    Scenario Outline: What VS Code shows for an image file
+      Given a document in the folder "docs" of the workspace, opened with the installed package
+      Then the window shows the image "<address>" as "<shown>"
+
+      Examples:
+        | address                 | shown    |
+        | near.png                | picture  |
+        | ../up.png               | picture  |
+        | /images/root.png        | picture  |
+        | <../images/képem 1.png> | picture  |
+        | later.png               | Markdown |
+        | ../../outside.png       | Markdown |
+
+    Scenario Outline: A picture stands in a list and in a quote
+      Given the formatted view holds the Markdown "<markdown>"
+      Then the view shows 1 pictures
+
+      Examples:
+        | markdown                    |
+        | - ![a](/images/40x20.png)   |
+        | > ![a](/images/40x20.png)   |
+
+    Scenario: The cursor in an image shows its Markdown
+      Given the formatted view holds the Markdown "![a](/images/40x20.png)\n\nend"
+      When the cursor is placed at "![a^]"
+      Then the view shows "![a](/images/40x20.png)\n\nend"
+      When the cursor is placed at "en^d"
+      Then the view shows 1 pictures
+
+    Scenario: A click on a picture puts the cursor there
+      Given the formatted view holds the Markdown "one\n\n![a](/images/40x20.png)\n\nend"
+      When the picture is clicked
+      Then the view shows "one\n\n![a](/images/40x20.png)\n\nend"
+
+    Scenario: A click below a picture that has loaded reaches the line under the mouse
+      Given the formatted view holds the Markdown "![a](/images/40x300.png)\n\none\n\ntwo\n\nthree"
+      Then the view shows 1 pictures
+      When the end of the line "two" is clicked
+      And "x" is typed
+      Then the editor holds the Markdown "![a](/images/40x300.png)\n\none\n\ntwox\n\nthree"
+
+    # The second picture is wider than the text, so it is drawn smaller than it is.
+    Scenario Outline: A click below a picture that is drawn again reaches the line under the mouse
+      Given the formatted view holds the Markdown "![a](/images/<picture>.png)\n\none\n\ntwo\n\nthree\n\nfour"
+      Then the view shows 1 pictures
+      When the picture is clicked
+      Then the view shows 0 pictures
+      When the end of the line "one" is clicked
+      Then the picture is there again
+      When the end of the line "two" is clicked
+      And "x" is typed
+      Then the editor holds the Markdown "![a](/images/<picture>.png)\n\none\n\ntwox\n\nthree\n\nfour"
+
+      Examples:
+        | picture  |
+        | 40x300   |
+        | 3000x900 |
+
+    Scenario: A picture wider than the text keeps its shape
+      Given the formatted view holds the Markdown "![a](/images/3000x900.png)\n\nend"
+      Then the view shows 1 pictures
+      And the picture is as wide as the text
+      And the picture is 10 to 3 in shape
+
+    # DRAWING stands for the address of an SVG in the text that names no width and no height.
+    Scenario: A drawing without a size of its own is as wide as the text
+      Given the formatted view holds the Markdown "![a](DRAWING)\n\nend"
+      Then the view shows 1 pictures
+      And the picture is as wide as the text
+
+    Scenario: A drawing without a size of its own follows the window from narrow to wide
+      Given a window of 250 by 600 pixels shows the Markdown "![a](/images/100x20.svg)\n\nend"
+      Then the view shows 1 pictures
+      And the picture is as wide as the text
+      When the window is made 1000 by 600 pixels
+      Then the picture is still as wide as the text
+
+    Scenario Outline: A picture that arrives while the view is hidden has its own size
+      Given the view is hidden while the Markdown "![a](/images/<picture>)\n\none\n\ntwo\n\nthree" arrives
+      When the view is shown again
+      Then the picture is <width> by <height> pixels
+      When the end of the line "two" is clicked
+      And "x" is typed
+      Then the editor holds the Markdown "![a](/images/<picture>)\n\none\n\ntwox\n\nthree"
+
+      Examples:
+        | picture    | width | height |
+        | 40x300.png | 40    | 300    |
+        | 100x20.svg | 1272  | 254.4  |
+
+    Scenario: A click below a tall drawing that is drawn again reaches the line under the mouse
+      Given a window of 400 by 4000 pixels shows the Markdown "![a](/images/100x800.svg)\n\none\n\ntwo\n\nthree\n\nfour"
+      Then the view shows 1 pictures
+      When the picture is clicked
+      Then the view shows 0 pictures
+      When the end of the line "one" is clicked
+      Then the picture is there again
+      When the end of the line "two" is clicked
+      And "x" is typed
+      Then the editor holds the Markdown "![a](/images/100x800.svg)\n\none\n\ntwox\n\nthree\n\nfour"
+
+    Scenario Outline: Pictures directly side by side are loaded only until they are there
+      Given the formatted view holds the Markdown "<markdown>"
+      Then the view shows <pictures> pictures
+      And no picture is loaded again
+
+      Examples:
+        | markdown | pictures |
+        | ![a](/images/40x20.png)![a](/images/40x20.png)![a](/images/40x20.png) | 3 |
+        | ![a](EMBEDDED)![a](EMBEDDED)![a](EMBEDDED) | 3 |
+        | ![a](/images/40x20.png)![b](/images/20x40.png)![a](/images/40x20.png)![b](/images/20x40.png)![a](/images/40x20.png) | 5 |
+
+  Rule: View.ImageFollowsFile
+    A picture whose file changes shows the new content within one second.
+
+    Scenario: The text keeps its place when an image file changes
+      Given the formatted view holds six pictures, each below a line of text
+      When the line "line 4" is scrolled to the top
+      Then the line "line 4" does not move when an image file changes
+
+    # At the end of the document: when the text gets shorter for a moment there, the view scrolls up.
+    Scenario Outline: The end of a long text keeps its place when an image file changes
+      Given a window of 600 by 500 pixels shows 30 long paragraphs above the Markdown "![a](/images/<picture>)\n\nend"
+      When the view is scrolled to its end
+      Then the line "end" does not move when an image file changes
+
+      Examples:
+        | picture      |
+        | 1600x900.png |
+        | 3000x100.png |
+        | 100x20.svg   |
+
+    Scenario Outline: The new picture has another size
+      Given the formatted view holds the Markdown "![a](</images/<before> to <after>.png>)\n\nend"
+      Then the view shows a picture of "<before>" pixels
+      When the image files change
+      Then the picture is <width> by <height> pixels
+
+      Examples:
+        | before  | after  | width | height |
+        | 40x300  | 80x100 | 80    | 100    |
+        | 200x100 | 40x300 | 40    | 300    |
+
+    Scenario: An embedded picture stays when an image file changes
+      Given the formatted view holds the Markdown "![a](EMBEDDED)\n\nend"
+      Then the view shows 1 pictures
+      When the image files change
+      Then the picture is still there
+
+    @slow
+    Scenario Outline: Another program writes the file of an image
+      Given a document in the folder "docs" of the workspace, opened with the installed package
+      And the window shows the image "<address>" as "<before>"
+      When another program writes a new picture into the file of "<address>"
+      Then the window shows the new picture of "<address>" within one second
+
+      Examples:
+        | address   | before   |
+        | near.png  | picture  |
+        | later.png | Markdown |
 
   Rule: View.EnterWorks
     Enter and Shift+Enter write what fits the place of the cursor.
@@ -594,6 +794,12 @@ Feature: View
       When the shortcut "Ctrl+Shift+V" is pressed
       Then the editor holds the Markdown "ab"
       And the page has asked the host for a "plainPaste"
+
+    @slow
+    Scenario: Ctrl+Shift+V in VS Code pastes only the text
+      Given a text with formatting on the clipboard: "bold text" from "<b>bold</b> <i>text</i>"
+      When "Ctrl+Shift+V" is pressed at the end of "alpha" in VS Code, and the document is saved
+      Then the pasted file holds the line "alphabold text"
 
   Rule: View.ThemeColours
     The formatted view takes its colours from VS Code's theme.

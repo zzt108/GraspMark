@@ -1,8 +1,9 @@
 import { randomBytes } from 'crypto';
+import { readdirSync } from 'fs';
 import * as vscode from 'vscode';
 import { viewLeft, viewStateChanged } from './activeView';
 import { DocumentSync } from './documentSync';
-import type { MessageFromPage } from './messages';
+import type { MessageFromPage, MessageToPage } from './messages';
 import { pageHtml } from './pageHtml';
 import { smallestChange } from './textChange';
 
@@ -17,6 +18,64 @@ const REFUSED_MESSAGE =
 const EDITOR_SCRIPT = 'dist/editor.js';
 const EDITOR_STYLE = 'dist/editor.css';
 const INIT_SCRIPT = 'src/markdownEditorInitScript.js';
+
+const IMAGE_ENDINGS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'ico'];
+/** Changes of image files that follow each other faster are reported together. */
+const COLLECT_IMAGES_MS = 200;
+
+/** The folders in which the images of a document are looked for. */
+interface DocumentFolders {
+	/** The folder of the document. */
+	own: vscode.Uri;
+	workspace?: vscode.Uri;
+}
+
+/** Nothing for a document without a file, such as an untitled one. */
+function foldersOf(document: vscode.TextDocument): DocumentFolders | undefined {
+	const workspace = vscode.workspace.getWorkspaceFolder(document.uri)?.uri;
+	if (!workspace && document.uri.scheme !== 'file') return undefined;
+	return { own: vscode.Uri.joinPath(document.uri, '..'), workspace };
+}
+
+const IMAGE_FILES = `*.{${[...IMAGE_ENDINGS, ...IMAGE_ENDINGS.map((ending) => ending.toUpperCase())].join(',')}}`;
+
+/**
+ * The image files to watch. All of the workspace, which VS Code watches anyway. Outside of one only the
+ * folder of the document and those directly in it: it can be the home folder, with everything below.
+ */
+function imagePatterns({ own, workspace }: DocumentFolders): vscode.RelativePattern[] {
+	if (workspace) return [new vscode.RelativePattern(workspace, `**/${IMAGE_FILES}`)];
+	const folders = [own];
+	try {
+		for (const entry of readdirSync(own.fsPath, { withFileTypes: true })) {
+			if (entry.isDirectory()) folders.push(vscode.Uri.joinPath(own, entry.name));
+		}
+	} catch {
+		// Without the list the folder of the document is still watched.
+	}
+	return folders.map((folder) => new vscode.RelativePattern(folder, IMAGE_FILES));
+}
+
+/** Calls `changed` after an image file of the document's folders was written, created or deleted. */
+function watchImages(folders: DocumentFolders, changed: () => void): vscode.Disposable {
+	const watchers = imagePatterns(folders).map((pattern) => vscode.workspace.createFileSystemWatcher(pattern));
+	let collecting: ReturnType<typeof setTimeout> | undefined;
+	const collect = () => {
+		collecting ??= setTimeout(() => {
+			collecting = undefined;
+			changed();
+		}, COLLECT_IMAGES_MS);
+	};
+	for (const watcher of watchers) {
+		watcher.onDidChange(collect);
+		watcher.onDidCreate(collect);
+		watcher.onDidDelete(collect);
+	}
+	return new vscode.Disposable(() => {
+		if (collecting !== undefined) clearTimeout(collecting);
+		for (const watcher of watchers) watcher.dispose();
+	});
+}
 
 const withLineEndings = (text: string, lineEnding: '\n' | '\r\n') =>
 	text.replace(/\r\n|\r|\n/g, lineEnding);
@@ -54,24 +113,32 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		webviewPanel: vscode.WebviewPanel,
 		_token: vscode.CancellationToken
 	): Promise<void> {
+		const folders = foldersOf(document);
+		// Where the images may be. An address that leads out of it is refused by VS Code.
+		const imageRoot = folders && (folders.workspace ?? folders.own);
+
 		// Setup initial webview HTML and settings
 		webviewPanel.webview.options = {
 			enableScripts: true,
-			// The page may read only the folders of its own files.
-			localResourceRoots: ['src', 'dist'].map((folder) =>
-				vscode.Uri.joinPath(this.context.extensionUri, folder)
-			),
+			// The page may read only the folders of its own files and that of the images.
+			localResourceRoots: [
+				...['src', 'dist'].map((folder) => vscode.Uri.joinPath(this.context.extensionUri, folder)),
+				...(imageRoot ? [imageRoot] : []),
+			],
 		};
-		webviewPanel.webview.html = this.getHtmlForWebview(webviewPanel.webview);
+		webviewPanel.webview.html = this.getHtmlForWebview(webviewPanel.webview, folders);
 
 		// Once here, because onDidChangeViewState does not run on initial load.
 		viewStateChanged(document, webviewPanel);
 		webviewPanel.onDidChangeViewState((e) => viewStateChanged(document, e.webviewPanel));
 
-		const view = this.syncOf(document).addView((message) => void webviewPanel.webview.postMessage(message));
+		const send = (message: MessageToPage) => void webviewPanel.webview.postMessage(message);
+		const view = this.syncOf(document).addView(send);
+		const images = folders && watchImages(folders, () => send({ type: 'imagesChanged' }));
 
 		webviewPanel.onDidDispose(() => {
 			view.close();
+			images?.dispose();
 			viewLeft(webviewPanel);
 		});
 
@@ -91,15 +158,19 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 	}
 
 	// Get the static html used for the editor webviews.
-	private getHtmlForWebview(webview: vscode.Webview): string {
+	private getHtmlForWebview(webview: vscode.Webview, folders: DocumentFolders | undefined): string {
 		const addressOf = (file: string) =>
 			webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, file)).toString();
+
+		const folderAddress = (folder: vscode.Uri | undefined) => folder && `${webview.asWebviewUri(folder)}/`;
 
 		return pageHtml({
 			cspSource: webview.cspSource,
 			editorScriptUri: addressOf(EDITOR_SCRIPT),
 			editorStyleUri: addressOf(EDITOR_STYLE),
 			initScriptUri: addressOf(INIT_SCRIPT),
+			documentFolderUri: folderAddress(folders?.own),
+			workspaceFolderUri: folderAddress(folders?.workspace),
 			nonce: randomBytes(16).toString('base64'),
 		});
 	}

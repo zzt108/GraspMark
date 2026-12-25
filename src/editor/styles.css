@@ -30,6 +30,8 @@ body {
 
 /* The drawings over the text, see `preview.js`. */
 .cm-content {
+	/* Never wider than the window, also while `images.js` measures a wide picture: the view would scroll. */
+	min-width: 0;
 	line-height: 1.5;
 	padding: 8px 12px;
 }
@@ -114,6 +116,40 @@ body {
 .cm-quiet,
 .cm-quiet span {
 	color: var(--vscode-descriptionForeground, #808080);
+}
+
+/* Images, see `images.js`. The first line of a list item has a negative indent, which goes down to its parts. */
+.cm-image,
+.cm-image-box {
+	box-sizing: border-box;
+	max-width: 100%;
+	text-indent: 0;
+	vertical-align: bottom;
+}
+.cm-image {
+	/* A picture that is wider than the text keeps its shape, also when the element has a size. */
+	height: auto;
+}
+.cm-image-box {
+	display: inline-flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 8px 12px;
+	border: 1px dashed var(--vscode-descriptionForeground, #808080);
+	border-radius: 4px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+.cm-image-server {
+	color: var(--vscode-descriptionForeground, #808080);
+}
+.cm-image-action {
+	color: var(--vscode-textLink-foreground, #006ab1);
 }
 
 /* Tables, see `tables.js`. The source of a table lines up in the editor's font. */

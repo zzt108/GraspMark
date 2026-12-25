@@ -5,6 +5,7 @@ import { Annotation, Compartment, EditorSelection, EditorState, Transaction } fr
 import { EditorView, keymap } from '@codemirror/view';
 import { PageText } from '../pageText.ts';
 import { backspace, enter, shiftEnter, shiftTab, tab } from './commands.js';
+import { Images, images } from './images.js';
 import { mouse } from './mouse.js';
 import { parseWholly, preview } from './preview.js';
 import { paragraphKey, shortcutKeymap } from './shortcuts.js';
@@ -40,8 +41,9 @@ const undoKeymap = [
 const keptFromVsCode = (bindings) =>
 	bindings.map((binding) => ({ ...binding, preventDefault: true, stopPropagation: true }));
 
-/** `post` sends a message to the host. */
-function createMarkdownEditor(parent, post) {
+/** `post` sends a message to the host; `folders` are those of `ImageFolders`. */
+function createMarkdownEditor(parent, post, folders) {
+	const pictures = new Images(folders);
 	const extensions = [
 		undoHistory.of(history()),
 		paragraphKey,
@@ -51,6 +53,7 @@ function createMarkdownEditor(parent, post) {
 		// Without the package's own keys and helpers: they would change text that the user did not type.
 		markdown({ base: markdownLanguage, addKeymap: false, completeHTMLTags: false, pasteURLAsLink: false }),
 		EditorView.lineWrapping,
+		images.of(pictures),
 		preview,
 		toolbarPanel,
 		EditorView.updateListener.of((update) => {
@@ -102,7 +105,11 @@ function createMarkdownEditor(parent, post) {
 		text,
 	}, post);
 
-	return { receive: (message) => pageText.receive(message), text };
+	const receive = (message) => {
+		if (message.type === 'imagesChanged') pictures.filesChanged(view);
+		else pageText.receive(message);
+	};
+	return { receive, text };
 }
 
 window.createMarkdownEditor = createMarkdownEditor;

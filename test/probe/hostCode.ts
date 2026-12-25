@@ -20,6 +20,9 @@ import {
 	PostedTogether,
 	AnsweredEdits,
 	SECRET,
+	EachImageFile,
+	ImageFilesChanged,
+	ReadableFolders,
 	SentText,
 	TwoViews,
 	WrittenByProgram,
@@ -42,10 +45,14 @@ const EXTENSION_URI = vscode.Uri.file(path.resolve(__dirname, '../../../../..'))
 
 interface StandInPage {
 	html: string;
+	/** The folders that the page may read. */
+	readable: vscode.Uri[];
 	/** The texts sent to the page, in order. */
 	receivedTexts: string[];
 	/** The same texts with their numbers. */
 	sentTexts: SentText[];
+	/** How often the page was told that image files have changed. */
+	imagesChanged(): number;
 	/** Posts an edit with its number and the newest outside change that the page knows, as the page does. */
 	postText(text: string, outside?: number): void;
 	loadAgain(): void;
@@ -68,6 +75,7 @@ async function openStandInPage(
 ): Promise<StandInPage> {
 	const receivedTexts: string[] = [];
 	const sentTexts: SentText[] = [];
+	let imagesChanged = 0;
 	const messages = new vscode.EventEmitter<unknown>();
 	const viewState = new vscode.EventEmitter<vscode.WebviewPanelOnDidChangeViewStateEvent>();
 	const disposed = new vscode.EventEmitter<void>();
@@ -82,7 +90,8 @@ async function openStandInPage(
 			asWebviewUri: (uri: vscode.Uri) => vscode.Uri.parse(PAGE_ORIGIN + uri.path),
 			onDidReceiveMessage: messages.event,
 			postMessage: async (message: MessageToPage) => {
-				if (message.type !== 'written') {
+				if (message.type === 'imagesChanged') imagesChanged++;
+				if ('text' in message) {
 					sentTexts.push({ ...message });
 					receivedTexts.push(message.text);
 				}
@@ -98,8 +107,10 @@ async function openStandInPage(
 	let edit = 0;
 	return {
 		html: panel.webview.html,
+		readable: [...(panel.webview.options.localResourceRoots ?? [])],
 		receivedTexts,
 		sentTexts,
+		imagesChanged: () => imagesChanged,
 		postText: (text, outside = sentTexts[sentTexts.length - 1]?.outside ?? 0) =>
 			messages.fire({ type: 'webviewChanged', text, edit: ++edit, outside }),
 		loadAgain: () => messages.fire({ type: 'initialized' }),
@@ -463,6 +474,87 @@ async function scrollBeside(file: string, line: string): Promise<void> {
 	} finally {
 		page.dispose();
 	}
+}
+
+/** Writes image files into a folder below the document, while its view is open and after it was closed. */
+export async function changeImageFiles(file: string): Promise<ImageFilesChanged> {
+	fs.writeFileSync(file, 'alpha\n');
+	const folder = path.join(path.dirname(file), 'images');
+	fs.mkdirSync(path.join(folder, 'deeper'), { recursive: true });
+	const write = (...names: string[]) => names.forEach((name) => fs.writeFileSync(path.join(folder, name), 'x'));
+	const page = await openStandInPage(await vscode.workspace.openTextDocument(vscode.Uri.file(file)));
+	try {
+		// VS Code needs a moment to begin watching.
+		await sleep(SETTLE_MS);
+		write('a.png', 'b.JPG', 'c.svg');
+		await waitUntil(() => page.imagesChanged() > 0, CHANGE_LIMIT_MS);
+		await sleep(SETTLE_MS);
+		const sentAfterThree = page.imagesChanged();
+		write('d.txt');
+		await sleep(SETTLE_MS);
+		const sentAfterOther = page.imagesChanged() - sentAfterThree;
+		write('deeper/f.png');
+		await sleep(SETTLE_MS);
+		const sentAfterDeeper = page.imagesChanged() - sentAfterThree - sentAfterOther;
+		// Closed while a change waits to be reported.
+		write('e.png');
+		await sleep(ANSWER_DELAY_MS);
+		const sentBeforeClosing = page.imagesChanged();
+		page.dispose();
+		write('a.png');
+		await sleep(SETTLE_MS);
+		return { sentAfterThree, sentAfterOther, sentAfterDeeper, sentAfterClosing: page.imagesChanged() - sentBeforeClosing };
+	} finally {
+		page.dispose();
+	}
+}
+
+/** Writes one image file of each kind beside the document, waits for each message, then deletes one. */
+export async function changeEachImageFile(file: string): Promise<EachImageFile> {
+	fs.writeFileSync(file, 'alpha\n');
+	const page = await openStandInPage(await vscode.workspace.openTextDocument(vscode.Uri.file(file)));
+	const reported = async (change: () => void) => {
+		const before = page.imagesChanged();
+		change();
+		const came = await waitUntil(() => page.imagesChanged() > before, CHANGE_LIMIT_MS);
+		// A late event of this file must not count for the next one.
+		await sleep(SETTLE_MS);
+		return came;
+	};
+	try {
+		await sleep(SETTLE_MS);
+		const unreported: string[] = [];
+		const names = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'ico', 'PNG'].map((ending, i) => `each${i}.${ending}`);
+		const pathOf = (name: string) => path.join(path.dirname(file), name);
+		for (const name of names) {
+			if (!(await reported(() => fs.writeFileSync(pathOf(name), 'x')))) unreported.push(name);
+		}
+		return { unreported, deletionReported: await reported(() => fs.unlinkSync(pathOf(names[0]!))) };
+	} finally {
+		page.dispose();
+	}
+}
+
+/** Opens a document in a folder of the workspace, one outside of it and one without a file. */
+export async function listReadableFolders(inWorkspace: string, outside: string): Promise<ReadableFolders> {
+	const namesFor = async (document: vscode.TextDocument) => {
+		const page = await openStandInPage(document);
+		page.dispose();
+		const names = new Map([
+			[vscode.Uri.joinPath(EXTENSION_URI, 'src').fsPath, 'src'],
+			[vscode.Uri.joinPath(EXTENSION_URI, 'dist').fsPath, 'dist'],
+			[vscode.workspace.workspaceFolders![0]!.uri.fsPath, 'workspace'],
+			[vscode.Uri.file(path.dirname(outside)).fsPath, 'folder of the outside document'],
+		]);
+		return page.readable.map(({ fsPath }) => names.get(fsPath) ?? fsPath);
+	};
+	for (const file of [inWorkspace, outside]) fs.writeFileSync(file, 'alpha\n');
+	const open = (file: string) => vscode.workspace.openTextDocument(vscode.Uri.file(file));
+	return {
+		inWorkspace: await namesFor(await open(inWorkspace)),
+		outside: await namesFor(await open(outside)),
+		untitled: await namesFor(await vscode.workspace.openTextDocument({ language: 'markdown', content: 'alpha\n' })),
+	};
 }
 
 /** Opens, edits and saves one document and keeps the log lines of each action apart. */

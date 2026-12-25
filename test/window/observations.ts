@@ -30,6 +30,8 @@ export interface WindowObservations {
 	/** The view that opened when the file was clicked in the Explorer. */
 	openedFromExplorer?: { file: string; view: View };
 	switches: Switch[];
+	/** A `.md` file to which VS Code gives another language than Markdown, by the name in the status bar. */
+	otherLanguage?: { file: string; language: string; switches: Switch[] };
 	/** Typed at the end of a text in the formatted view and saved. */
 	typed?: Typed & {
 		shownText: string;
@@ -61,6 +63,19 @@ export interface WindowObservations {
 		shownInFirst: string;
 		bytesAfterSaving: string;
 	};
+	/** A document in the folder `docs` of the workspace, with one image for each address. */
+	images?: {
+		/** The width of the picture that was shown for each address; 0 when its Markdown was shown. */
+		widths: Record<string, number>;
+		/** The addresses of the images whose Markdown was shown. */
+		asMarkdown: string[];
+		/** The servers named in the boxes for images from the web. */
+		webBoxes: string[];
+		/** After another program wrote the file of this address: the width in the file and in the view, and the time. */
+		written: Record<string, { width: number; shownWidth: number; milliseconds: number }>;
+	};
+	/** Text with formatting on the clipboard, Ctrl+Shift+V at the end of the text, saved. */
+	pastedPlain?: { openedText: string; clipboardText: string; clipboardHtml: string; key: string; bytesAfterSaving: string };
 	/** Set when the harness failed; never a result of the code under test. */
 	harnessError?: string;
 }

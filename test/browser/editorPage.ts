@@ -5,8 +5,9 @@
 import { existsSync } from 'node:fs';
 import { isAbsolute, normalize, relative } from 'node:path';
 import { type Browser, chromium } from 'playwright';
-import { PAGE_ORIGIN } from '../probe/observations.ts';
+import { DOCUMENT_FOLDER, PAGE_ORIGIN } from '../probe/observations.ts';
 import { ROOT } from '../support/paths.ts';
+import { drawing, picture } from '../support/picture.ts';
 
 export interface PostedMessage {
 	type: string;
@@ -81,6 +82,34 @@ export interface EditorPage {
 	outsideRequests(): string[];
 	/** How many images of the document are loaded and shown. */
 	shownImages(): Promise<number>;
+	/** The size of the first image, and the width of the room for text in its line, in pixels. */
+	imageSize(): Promise<{ width: number; height: number; room: number }>;
+	/** Gives the pictures time to arrive, then counts how often one is loaded after that. */
+	laterLoads(): Promise<number>;
+	/** Tells the page that image files have changed, and gives the pictures time to arrive again. */
+	reportChangedImageFiles(): Promise<void>;
+	/** Gives the window another size. */
+	resize(width: number, height: number): Promise<void>;
+	/** Hides the whole page or shows it again. */
+	setHidden(hidden: boolean): Promise<void>;
+	/** The addresses of the images that the policy of the page blocked. */
+	blockedImages(): Promise<string[]>;
+	/** What the page has kept for the next time it is opened. */
+	kept(): Promise<Kept>;
+	/** The servers named in the boxes that stand for images from the web. */
+	webBoxes(): Promise<string[]>;
+	/** What a click on each box does, as the box says it. */
+	webBoxActions(): Promise<string[]>;
+	/** The `Referer` of every request that left the page and had one. */
+	namedPages(): string[];
+	/** Scrolls until the line is at the top and all pictures that are drawn there have loaded. */
+	scrollToTop(line: string): Promise<void>;
+	/** Scrolls to the end, until all pictures that are drawn there have loaded. */
+	scrollToEnd(): Promise<void>;
+	/** Reports changed image files. `furthest` is how far the line moved, in pixels, until the pictures were there. */
+	changeImageFiles(line: string): Promise<{ asked: number; furthest: number }>;
+	clickFirstWebBox(): Promise<void>;
+	clickImage(): Promise<void>;
 	/** Logs a line of its own, as the page's scripts do. */
 	log(line: string): Promise<void>;
 	/** Every `console` call of the page, with the full values of all arguments, separated by tabs. */
@@ -88,16 +117,26 @@ export interface EditorPage {
 	close(): Promise<void>;
 }
 
+/** `state` is what VS Code gives back to a restored view, `storage` the `localStorage`. */
+export interface Kept {
+	state: unknown;
+	storage: [string, string][];
+}
+
 /** What the page's scripts and this file share on `window`. */
 interface PageWindow extends Window {
+	savedState: unknown;
 	/** The editor of the page, caught when the page's script created it. */
 	editor: { text(): string };
 	acquireVsCodeApi(): unknown;
 	posted: PostedMessage[];
 	logged: string[];
 	blocked: string[];
+	blockedImages: string[];
 	left: string[];
 }
+
+const PICTURE_DELAY_MS = 150;
 
 let browser: Promise<Browser> | undefined;
 
@@ -138,7 +177,7 @@ export type Part =
 	| 'posting a typed change';
 
 /** `html` is the page from the source (`builtPageHtml`) or from the probe (`pageHtml` of the observations). */
-export async function openEditorPage(html: string, savedState?: unknown): Promise<EditorPage> {
+export async function openEditorPage(html: string, savedState?: unknown, storage: Kept['storage'] = []): Promise<EditorPage> {
 	const page = await (await (browser ??= chromium.launch())).newPage();
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
@@ -170,19 +209,39 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 	};
 
 	const outside: string[] = [];
-	await page.route('**/*', (route) => {
+	const named: string[] = [];
+	let picturesAsked = 0;
+	await page.route('**/*', async (route) => {
 		const url = new URL(route.request().url());
 		if (url.origin !== PAGE_ORIGIN) {
 			outside.push(url.href);
+			const referrer = (await route.request().allHeaders())['referer'];
+			if (referrer) named.push(referrer);
 			return route.abort();
 		}
 		if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
+		if (url.pathname.startsWith(DOCUMENT_FOLDER)) {
+			picturesAsked++;
+			// The name of a picture says its size, "40x300 to 80x100" also the one after a change. For an SVG it is
+			// only the shape: it names no size. Any other file is missing.
+			const named = /^images\/(?:.*? )??(\d+)x(\d+)(?: to (\d+)x(\d+))?\.(png|svg)$/.exec(
+				decodeURIComponent(url.pathname).slice(DOCUMENT_FOLDER.length),
+			);
+			const size = named && (named[3] && url.searchParams.has('graspmark') ? named.slice(3, 5) : named.slice(1, 3)).map(Number);
+			// Later than the first drawing, as a real one can be: the lines below it move.
+			await new Promise((resolve) => setTimeout(resolve, PICTURE_DELAY_MS));
+			if (!named || !size) return route.fulfill({ status: 404 });
+			return named[5] === 'svg'
+				? route.fulfill({ contentType: 'image/svg+xml', body: drawing(size[0]!, size[1]!) })
+				: route.fulfill({ contentType: 'image/png', body: picture(size[0]!, size[1]!) });
+		}
 		const file = normalize(decodeURIComponent(url.pathname).slice(1));
 		return isInside(ROOT, file) && existsSync(file)
 			? route.fulfill({ path: file })
 			: route.fulfill({ status: 404 });
 	});
 	await page.addInitScript(installStandIns, savedState);
+	await page.addInitScript((items) => items.forEach(([name, value]) => localStorage.setItem(name, value)), storage);
 	await page.addInitScript(() => {
 		const left: string[] = [];
 		(window as unknown as PageWindow).left = left;
@@ -433,6 +492,100 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 			editable
 				.locator('img')
 				.evaluateAll((images) => images.filter((image) => (image as HTMLImageElement).naturalWidth > 0).length),
+		async reportChangedImageFiles() {
+			await page.evaluate(() => window.postMessage({ type: 'imagesChanged' }, '*'));
+			await page.waitForTimeout(3 * PICTURE_DELAY_MS);
+			await failOnPageError();
+		},
+		async resize(width, height) {
+			await page.setViewportSize({ width, height });
+			await failOnPageError();
+		},
+		async setHidden(hidden) {
+			await page.evaluate((display) => { document.body.style.display = display; }, hidden ? 'none' : '');
+			await failOnPageError();
+		},
+		blockedImages: () => page.evaluate(() => (window as unknown as PageWindow).blockedImages),
+		kept: () =>
+			page.evaluate(() => ({ state: (window as unknown as PageWindow).savedState, storage: Object.entries(localStorage) })),
+		imageSize: () =>
+			editable.locator('.cm-image').first().evaluate((image) => {
+				const line = image.closest('.cm-line')!;
+				const { paddingLeft, paddingRight } = getComputedStyle(line);
+				const { width, height } = image.getBoundingClientRect();
+				return {
+					width,
+					height,
+					room: line.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight),
+				};
+			}),
+		async laterLoads() {
+			await page.waitForTimeout(4 * PICTURE_DELAY_MS);
+			return page.evaluate(async (milliseconds) => {
+				// Not the `load` events: an element that was taken out again meanwhile reports none to the page.
+				let loads = 0;
+				const source = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')!;
+				Object.defineProperty(HTMLImageElement.prototype, 'src', {
+					...source,
+					set(address: string) {
+						loads++;
+						source.set!.call(this, address);
+					},
+				});
+				await new Promise((resolve) => setTimeout(resolve, milliseconds));
+				Object.defineProperty(HTMLImageElement.prototype, 'src', source);
+				return loads;
+			}, 4 * PICTURE_DELAY_MS);
+		},
+		webBoxes: () => editable.locator('.cm-image-box .cm-image-server').allTextContents(),
+		webBoxActions: () => editable.locator('.cm-image-box .cm-image-action').allTextContents(),
+		namedPages: () => [...named],
+		async scrollToTop(line) {
+			// A picture that comes into view while scrolling is loaded late and moves the line again.
+			for (let i = 0; i < 4; i++) {
+				await editable.getByText(line, { exact: true }).evaluate((element) => element.scrollIntoView({ block: 'start' }));
+				await page.waitForTimeout(2 * PICTURE_DELAY_MS);
+			}
+			await failOnPageError();
+		},
+		async scrollToEnd() {
+			// The text gets longer while its lines are drawn and measured.
+			for (let i = 0; i < 4; i++) {
+				await page.locator('.cm-scroller').evaluate((element) => { element.scrollTop = element.scrollHeight; });
+				await page.waitForTimeout(2 * PICTURE_DELAY_MS);
+			}
+			await failOnPageError();
+		},
+		async changeImageFiles(line) {
+			const askedBefore = picturesAsked;
+			const furthest = await page.evaluate(
+				async ({ text, milliseconds }) => {
+					const top = () => {
+						const found = Array.from(document.querySelectorAll('.cm-line')).find(({ textContent }) => textContent === text);
+						return found ? found.getBoundingClientRect().top : Infinity;
+					};
+					const [before, start] = [top(), performance.now()];
+					let moved = 0;
+					window.postMessage({ type: 'imagesChanged' }, '*');
+					while (performance.now() - start < milliseconds) {
+						await new Promise((resolve) => requestAnimationFrame(resolve));
+						moved = Math.max(moved, Math.abs(top() - before));
+					}
+					return moved;
+				},
+				{ text: line, milliseconds: 4 * PICTURE_DELAY_MS },
+			);
+			await failOnPageError();
+			return { asked: picturesAsked - askedBefore, furthest };
+		},
+		async clickFirstWebBox() {
+			await editable.locator('.cm-image-box').first().click();
+			await failOnPageError();
+		},
+		async clickImage() {
+			await editable.locator('.cm-image').click();
+			await failOnPageError();
+		},
 		log: (line) => page.evaluate((text) => console.log(text), line),
 		logLines: () => page.evaluate(() => (window as unknown as PageWindow).logged),
 		close: () => page.close(),
@@ -455,19 +608,21 @@ function installStandIns(savedState: unknown): void {
 	});
 	// Images may be blocked on purpose; without scripts, styles and fonts the editor is broken.
 	w.blocked = [];
+	w.blockedImages = [];
 	window.addEventListener('securitypolicyviolation', ({ effectiveDirective, blockedURI }) => {
 		if (/^(script|style|font)-src/.test(effectiveDirective)) {
 			w.blocked.push(`${effectiveDirective} ${blockedURI}`);
 		}
+		if (effectiveDirective === 'img-src') w.blockedImages.push(blockedURI);
 	});
-	let state: unknown = savedState ?? undefined;
+	w.savedState = savedState ?? undefined;
 	w.acquireVsCodeApi = () => ({
 		postMessage: (message: PostedMessage) => {
 			w.posted.push(message);
 		},
-		getState: () => state,
+		getState: () => w.savedState,
 		setState: (newState: unknown) => {
-			state = newState;
+			w.savedState = newState;
 		},
 	});
 

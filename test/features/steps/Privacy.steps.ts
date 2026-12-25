@@ -1,10 +1,10 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect } from 'vitest';
-import { closeBrowser, type EditorPage, openEditorPage, type Part } from '../../browser/editorPage';
+import { closeBrowser, type EditorPage, type Kept, openEditorPage, type Part } from '../../browser/editorPage';
 import { CONTROL_LINE, type LoggedAction, type LoggedActions } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
-import { readObservations } from '../../support/observed';
+import { readObservations, readWindowObservations } from '../../support/observed';
 
 const feature = await loadFeature('features/Privacy.feature');
 
@@ -50,16 +50,58 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 
 	defineSteps(({ Given, When, Then, And }) => {
 		Given('a document that holds {string}', (_ctx, text: string) => {
-			content = text;
+			content = text.replaceAll('\\n', '\n').replaceAll('¦', '|');
 		});
-		When('it is shown in the formatted view', async () => {
-			page = await openEditorPage(builtPageHtml());
+		const show = async (kept?: Kept) => {
+			page = await openEditorPage(builtPageHtml(), kept?.state, kept?.storage);
 			await page.receive(`${content}\n`);
 			// Time for an image or a font to be asked for.
 			await new Promise((resolve) => setTimeout(resolve, 500));
+		};
+		When('it is shown in the formatted view', () => show());
+		And('it is closed and shown again', async () => {
+			const kept = await page!.kept();
+			await page!.close();
+			await show(kept);
 		});
-		Then('no request left the page', () => {
+		const noRequest = async () => {
+			await new Promise((resolve) => setTimeout(resolve, 200));
 			expect(page!.outsideRequests()).toEqual([]);
+		};
+		Then('no request left the page', noRequest);
+		And('no request left the page', noRequest);
+		let boxesInWindow: string[];
+		Given('a document with an image from {string}, opened with the installed package', (_ctx, _server: string) => {
+			boxesInWindow = readWindowObservations().images!.webBoxes;
+		});
+		Then('the window shows a box that names {string}', (_ctx, server: string) => {
+			expect(boxesInWindow).toEqual([server]);
+		});
+		const boxesName = async (_ctx: unknown, servers: string) => {
+			await expect.poll(() => page!.webBoxes()).toEqual(servers.split(', '));
+		};
+		Then('boxes name the servers {string}', boxesName);
+		And('boxes name the servers {string}', boxesName);
+		const clickBox = () => page!.clickFirstWebBox();
+		When('the first box is clicked', clickBox);
+		And('the first box is clicked', clickBox);
+		And('{string} is typed at its end', async (_ctx, keys: string) => {
+			await page!.type(keys.replaceAll('\\n', '\n'));
+		});
+		Then('the page asked for {string}', async (_ctx, addresses: string) => {
+			await expect.poll(() => page!.outsideRequests()).toEqual(addresses.split(', '));
+		});
+		When('another program changes the document to {string}', (_ctx, text: string) => page!.receive(`${text}\n`));
+		Then('the box names {string} now', boxesName);
+		When('the image files change', () => page!.reportChangedImageFiles());
+		Then('the page asked for nothing more than {string}', (_ctx, addresses: string) => {
+			expect(page!.outsideRequests()).toEqual(addresses.split(', '));
+		});
+		And('no request named the page it came from', () => {
+			expect(page!.namedPages()).toEqual([]);
+		});
+		And('a box says {string}', async (_ctx, text: string) => {
+			await expect.poll(() => page!.webBoxActions()).toEqual([text]);
 		});
 		And('the view posted no change', async () => {
 			const changes = (await page!.postedMessages()).filter(({ type }) => type === 'webviewChanged');

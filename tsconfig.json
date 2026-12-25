@@ -13,5 +13,6 @@
 		"src/**/*.js",
 		"./node_modules/vscode/vscode.d.ts",
 		"./node_modules/vscode/lib/*"
-	]
+	],
+	"exclude": ["src/imageAddress.ts"]
 }

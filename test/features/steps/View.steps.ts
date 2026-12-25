@@ -5,6 +5,7 @@ import type { ChangedOutside, OpenedAndClosed } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
 import { readObservations, readWindowObservations } from '../../support/observed';
+import { drawing, embedded } from '../../support/picture';
 import { paragraphs } from '../../support/samples';
 import type { Switch } from '../../window/observations';
 
@@ -18,7 +19,8 @@ let typed: NonNullable<ReturnType<typeof readWindowObservations>['typed']>;
 let switched: Switch | undefined;
 
 /** A cell of an examples table holds `\n` as two characters. */
-const lines = (cell: string) => cell.replaceAll('\\n', '\n').replaceAll('\\t', '\t').replaceAll('·', ' ').replaceAll('¦', '|');
+const DRAWING = `data:image/svg+xml;base64,${Buffer.from(drawing(100, 20)).toString('base64')}`;
+const lines = (cell: string) => cell.replaceAll('\\n', '\n').replaceAll('\\t', '\t').replaceAll('·', ' ').replaceAll('¦', '|').replaceAll('EMBEDDED', embedded(40, 20)).replaceAll('DRAWING', DRAWING);
 
 describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
 	AfterEachScenario(async () => {
@@ -83,6 +85,18 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 		Then('the active view of the same document is {string}', (_ctx, view: string) => {
 			expect(switched).toMatchObject({ to: view, activeFile: 'a.md' });
+		});
+
+		let other: NonNullable<ReturnType<typeof readWindowObservations>['otherLanguage']>;
+		Given('{string} in the plain-text editor, with the language {string}', (_ctx, file: string, language: string) => {
+			other = readWindowObservations().otherLanguage!;
+			expect(other).toMatchObject({ file, language });
+		});
+		When('the user presses {string} twice', (_ctx, using: string) => {
+			expect(other.switches.map((s) => s.with)).toEqual([using, using]);
+		});
+		Then('{string} is shown first in the {string} and then in the {string}', (_ctx, file: string, first: string, second: string) => {
+			expect(other.switches).toMatchObject([{ to: first, activeFile: file }, { to: second, activeFile: file }]);
 		});
 
 		let openedView: string | undefined;
@@ -167,6 +181,116 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		Then('the editor holds exactly {string}', async (_ctx, text: string) => {
 			expect(await page!.editorText()).toBe(lines(text));
 		});
+		Then('the view shows {any} pictures', async (_ctx, count: string) => {
+			await expect.poll(() => page!.shownImages()).toBe(Number(count));
+		});
+		const asWideAsText = async () => {
+			// The size that is kept counts, not the one of the first moment.
+			await page!.laterLoads();
+			const { width, room } = await page!.imageSize();
+			expect(Math.abs(width - room)).toBeLessThan(2);
+		};
+		And('the picture is as wide as the text', asWideAsText);
+		Then('the picture is still as wide as the text', asWideAsText);
+		Given('a window of {number} by {number} pixels shows the Markdown {string}', async (_ctx, width: number, height: number, text: string) => {
+			page = await openEditorPage(builtPageHtml());
+			await page.resize(width, height);
+			await page.receive(`${lines(text)}\n`);
+		});
+		Given(
+			'a window of {number} by {number} pixels shows {number} long paragraphs above the Markdown {string}',
+			async (_ctx, width: number, height: number, count: number, text: string) => {
+				page = await openEditorPage(builtPageHtml());
+				await page.resize(width, height);
+				await page.receive(`${`${'some words '.repeat(30)}\n\n`.repeat(count)}${lines(text)}\n`);
+			},
+		);
+		Given('the view is hidden while the Markdown {string} arrives', async (_ctx, text: string) => {
+			page = await openEditorPage(builtPageHtml());
+			await page.setHidden(true);
+			await page.receive(`${lines(text)}\n`);
+			await page.laterLoads();
+		});
+		When('the view is scrolled to its end', () => page!.scrollToEnd());
+		When('the view is shown again', () => page!.setHidden(false));
+		When('the window is made {number} by {number} pixels', (_ctx, width: number, height: number) => page!.resize(width, height));
+		When('the image files change', () => page!.reportChangedImageFiles());
+		Then('the view shows a picture of {string} pixels', async (_ctx, size: string) => {
+			const [width, height] = size.split('x').map(Number);
+			await expect.poll(() => page!.imageSize()).toMatchObject({ width, height });
+		});
+		Then('the picture is {any} by {any} pixels', async (_ctx, width: string, height: string) => {
+			await expect.poll(async () => {
+				const size = await page!.imageSize();
+				return [size.width, size.height].map((pixels) => Math.round(pixels * 10) / 10);
+			}).toEqual([Number(width), Number(height)]);
+		});
+		Then('the picture is still there', async () => {
+			expect(await page!.shownImages()).toBe(1);
+		});
+		And('the picture is {number} to {number} in shape', async (_ctx, wide: number, high: number) => {
+			const { width, height } = await page!.imageSize();
+			expect(width / height).toBeCloseTo(wide / high, 1);
+		});
+		And('no picture is loaded again', async () => {
+			expect(await page!.laterLoads()).toBe(0);
+		});
+		And('opening it has not changed the text {string}', async (_ctx, text: string) => {
+			expect(await page!.editorText()).toBe(`${lines(text)}\n`);
+			expect((await page!.postedMessages()).filter(({ type }) => type === 'webviewChanged')).toEqual([]);
+		});
+		let images: NonNullable<ReturnType<typeof readWindowObservations>['images']>;
+		Given('a document in the folder "docs" of the workspace, opened with the installed package', () => {
+			images = readWindowObservations().images!;
+			expect(images, 'observation of the images').toBeDefined();
+		});
+		const windowShows = (_ctx: unknown, address: string, shown: string) => {
+			expect(images.widths[address], address).toBeDefined();
+			expect(images.widths[address]! > 0 ? 'picture' : 'no picture').toBe(shown === 'picture' ? shown : 'no picture');
+			expect(images.asMarkdown.includes(address), `${address} shows as Markdown`).toBe(shown === 'Markdown');
+		};
+		Then('the window shows the image {string} as {string}', windowShows);
+		And('the window shows the image {string} as {string}', windowShows);
+		When('another program writes a new picture into the file of {string}', (_ctx, address: string) => {
+			expect(images.written[address]!.width).not.toBe(images.widths[address]);
+		});
+		Then('the window shows the new picture of {string} within one second', (_ctx, address: string) => {
+			const { width, shownWidth, milliseconds } = images.written[address]!;
+			expect(shownWidth).toBe(width);
+			expect(milliseconds).toBeLessThan(1000);
+		});
+
+		let pasted: NonNullable<ReturnType<typeof readWindowObservations>['pastedPlain']>;
+		Given('a text with formatting on the clipboard: {string} from {string}', (_ctx, text: string, html: string) => {
+			pasted = readWindowObservations().pastedPlain!;
+			expect(pasted).toMatchObject({ clipboardText: text, clipboardHtml: html });
+		});
+		When('{string} is pressed at the end of {string} in VS Code, and the document is saved', (_ctx, key: string, text: string) => {
+			expect(pasted).toMatchObject({ key, openedText: text });
+		});
+		Then('the pasted file holds the line {string}', (_ctx, line: string) => {
+			fileHoldsLine(pasted.bytesAfterSaving, line);
+		});
+
+		Given('the formatted view holds six pictures, each below a line of text', async () => {
+			page = await openEditorPage(builtPageHtml());
+			const blocks = [1, 2, 3, 4, 5, 6].map((n) => `line ${n}\n\n![a](/images/40x${300 + n}.png)\n`);
+			await page.receive(blocks.join('\n'));
+			await expect.poll(() => page!.shownImages()).toBeGreaterThan(0);
+		});
+		When('the line {string} is scrolled to the top', async (_ctx, text: string) => {
+			await page!.scrollToTop(text);
+		});
+		Then('the line {string} does not move when an image file changes', async (_ctx, text: string) => {
+			const { asked, furthest } = await page!.changeImageFiles(text);
+			expect(asked, 'pictures asked for again').toBeGreaterThan(0);
+			expect(furthest).toBeLessThan(2);
+		});
+		Then('the picture is there again', async () => {
+			await expect.poll(() => page!.shownImages()).toBe(1);
+		});
+		When('the picture is clicked', () => page!.clickImage());
+		When('the end of the line {string} is clicked', (_ctx, text: string) => page!.clickLine(text));
 		const viewShows = async (_ctx: unknown, shown: string) => {
 			// The text ends with a newline, which the view shows as one more line.
 			await expect.poll(async () => (await page!.shownText()).replace(/\n$/, '')).toBe(lines(shown));

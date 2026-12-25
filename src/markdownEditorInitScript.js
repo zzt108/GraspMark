@@ -13,7 +13,10 @@ const post = (/** @type {import('./messages').MessageFromPage} */ message) => vs
 let editor;
 try {
 	// The editor's script sets it.
-	editor = /** @type {any} */ (window).createMarkdownEditor(document.querySelector('#editor'), post);
+	const place = /** @type {HTMLElement} */ (document.querySelector('#editor'));
+	/** @type {import('./imageAddress').ImageFolders} */
+	const folders = { document: place.dataset.documentFolder, workspace: place.dataset.workspaceFolder };
+	editor = /** @type {any} */ (window).createMarkdownEditor(place, post, folders);
 } catch {
 	// Without the error object: it can hold document text.
 	console.error('Graspmark: the editor failed to start');

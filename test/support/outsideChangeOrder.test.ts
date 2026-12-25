@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { DocumentSync } from '../../src/documentSync.ts';
-import type { MessageFromPage, MessageToPage } from '../../src/messages.ts';
+import type { MessageFromPage, TextMessage } from '../../src/messages.ts';
 import { applyChanges, type Joined } from '../../src/outsideChange.ts';
 import { PageText } from '../../src/pageText.ts';
 import { COLLECT_MS } from '../../src/pageSync.ts';
@@ -102,7 +102,7 @@ class Page {
 	private isLoaded = false;
 	private closed = false;
 	private readonly toHost: MessageFromPage[] = [];
-	private toPage: MessageToPage[] = [];
+	private toPage: TextMessage[] = [];
 	private pageText!: PageText;
 	private readonly view: ReturnType<DocumentSync['addView']>;
 	private lastTyped: string | undefined;

@@ -32,6 +32,11 @@ export interface Observations {
 	editedUnaware?: EditedUnaware;
 	/** Missing only when the probe failed. */
 	loggedActions?: LoggedActions;
+	imageFilesChanged?: ImageFilesChanged;
+	/** The same for a document outside the workspace. */
+	imageFilesChangedOutside?: ImageFilesChanged;
+	imageFilesOutside?: EachImageFile;
+	readableFolders?: ReadableFolders;
 	/** Set when the probe itself failed; never a result of the code under test. */
 	harnessError?: string;
 }
@@ -75,6 +80,32 @@ export const answersKey = (answers: string, timing: string): string => `${answer
 
 /** The text of every edit, and the name of its file, contain this. */
 export const SECRET = 'secret-4711';
+
+/** Image files written beside a document while its view is open, and after it was closed. */
+export interface ImageFilesChanged {
+	/** The messages `imagesChanged` after three files were written at once. */
+	sentAfterThree: number;
+	/** After a file of another kind was written. */
+	sentAfterOther: number;
+	/** After an image two folders below the document. */
+	sentAfterDeeper: number;
+	sentAfterClosing: number;
+}
+
+/** Image files written one after the other directly beside a document outside the workspace. */
+export interface EachImageFile {
+	/** The files for which no message `imagesChanged` came. */
+	unreported: string[];
+	/** Whether a message came after a file was deleted. */
+	deletionReported: boolean;
+}
+
+/** The folders that the page may read, by name; a folder that is not expected with its path. */
+export interface ReadableFolders {
+	inWorkspace: string[];
+	outside: string[];
+	untitled: string[];
+}
 
 /** A text on its way to the page, with the number of the view's last edit that is in it. */
 export interface SentText {
@@ -178,6 +209,8 @@ export const CONTROL_LINE = 'control line without document text';
 
 /** Stands for the address that VS Code gives to the files of a page. */
 export const PAGE_ORIGIN = 'https://graspmark.test';
+/** The path of the workspace folder in the page of the fast tests. */
+export const DOCUMENT_FOLDER = '/work/';
 /** What `webview.cspSource` is in VS Code 1.151.1; `'self'` covers `PAGE_ORIGIN`. */
 export const CSP_SOURCE = "'self' https://*.vscode-cdn.net";
 

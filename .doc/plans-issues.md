@@ -60,26 +60,29 @@ Finished on 2026-12-24: [feature folder](<26-12-24 Outside changes/spec.md>). Wh
 - (R) Every formatted view refreshes when any file is saved.
 - From Milestone 0b, accepted: a save in the few milliseconds between the start of a page that is loaded again and its `initialized` message can still give it an older text. From reading the code.
 
-### [ ] Milestone 1c: [Backups and leftovers](project-starting-spec.md#1-safe-files)
+### [x] Milestone 1c: [Backups and leftovers](project-starting-spec.md#1-safe-files)
 
-- (R) Backups are built here but have no check.
+Finished on 2026-12-25: [feature folder](<26-12-25 Backups and leftovers/spec.md>). What is still open is under Issues.
+
+- Decided 2026-12-25: no backup is built. Git and VS Code's Local History are enough. Design: [feature folder](<26-12-25 Backups and leftovers/spec.md>).
+- Decided 2026-12-25: images from the computer are drawn too, without a click.
 - Decided 2026-12-22: images from the web, blocked since Milestone 0b, load here after a click. Needs a check.
 - Decided 2026-12-23: images embedded in the text (`data:`) are drawn again here. Since Milestone 1a every image shows as source.
 - From Milestone 0b: no test checks pasting as plain text (`plainPaste`).
 - From Milestone 0b: `src/messages.ts` holds the types of the messages, but the build does not check the page's script against them; only the editor does.
 - From Milestone 0b: that images from `*.vscode-cdn.net` are blocked was seen in Chromium, not with a real image inside VS Code. Check it together with loading images after a click.
 
-### [ ] Milestone 1d: Joining unsaved changes with the file on disk
-
-- Decided 2026-12-24, in Phase 1 of Milestone 1b: when the user has unsaved changes and another program writes the file, the two are joined automatically if they do not touch the same part, else the user is asked. After the backups of 1c, because the unsaved text has to be thrown away for a moment.
-- Trials, first design and its open risks: `facts.md` (2, 3, 9, 10) and `roast.md` (E) in the [feature folder of 1b](<26-12-24 Outside changes/roast.md>).
-
 ### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
 
-- Needs only Milestones 1a to 1d.
+- Decided 2026-12-25: comes directly after Milestone 1c, before 1d. Needs only Milestones 1a to 1c.
 - Open question: do any diagrams use `!include` with local files? Assumed: no.
 - (R) Licence: `@plantuml/core` is MIT, but its layout file `viz-global.js` contains Graphviz (EPL 1.0) and Expat. The EPL may conflict with GPLv3. Fine for personal use; settle it before giving the `.vsix` to anyone.
 - (R) No check covers comments on a diagram with the two-diagram preview.
+
+### [ ] Milestone 1d: Joining unsaved changes with the file on disk
+
+- Decided 2026-12-24, in Phase 1 of Milestone 1b: when the user has unsaved changes and another program writes the file, the two are joined automatically if they do not touch the same part, else the user is asked. The unsaved text has to be thrown away for a moment, and 1c builds no backups (2026-12-25), so this milestone needs a temporary copy of its own.
+- Trials, first design and its open risks: `facts.md` (2, 3, 9, 10) and `roast.md` (E) in the [feature folder of 1b](<26-12-24 Outside changes/roast.md>).
 
 ### [ ] Milestone 3: [Comments and Claude in the plain-text editor](project-starting-spec.md#3-comments-and-claude-in-the-plain-text-editor)
 
@@ -116,7 +119,38 @@ From the design of Milestone 1a: editing a table in its cells, tables drawn insi
 
 The user's wish after the manual check of Milestone 1a: change the text size of the formatted view with Ctrl+mouse wheel and/or toolbar buttons. Today the view has no size control of its own, and its text does not follow `editor.fontSize`; only the zoom of the whole VS Code window (Ctrl+= and Ctrl+-) changes it.
 
+### A Send button in the formatted view (2026-12-25)
+
+The user's wish after answering Claude's questions in a file for the first time: one button that says "filled in, the answer can go back to Claude", instead of saving and writing "done" in the chat. Belongs to sketch B of the [long-term goals](<26-12-25 Long-term goals/roast.md>).
+
+### More colours in the formatted view (2026-12-25)
+
+The user's wish from the same file. Decided (user, 2026-12-25): the view gives the colours by itself (headings, ticked boxes, notes), and the file does not change. Colours that the writer gives to a text are out: Markdown has no sign for them.
+
 ## Issues
+
+### Smaller rough edges of images (2026-12-25)
+
+Found in the re-review of Milestone 1c. All low.
+
+- A missing picture whose Markdown fills several lines: the text below moves for a moment when any image file changes.
+- A document outside a workspace: a folder that is created after the view was opened, or that is a link, is not watched. One watcher for each folder, without an upper limit; the cost with thousands of folders was not measured.
+- Old HTML names without `;` in an address are read as a sign: `a.png?x=1&copyright;y` asks for `?x=1©right;y`.
+- An SVG without a size of its own stays 300 pixels wide when the text is between 298 and 302 pixels wide at its first arrival.
+- From reading only: three or more pictures directly side by side can lose their place for a moment when an image file changes.
+- From reading only: other content under the same address, without a report (from the web, or in a folder that is not watched), keeps the old width; a click below it can reach the wrong line.
+- From reading only: the `error` event of an old address that arrives just after the new one was set could mark the new one as failed.
+
+### Two files of the images are not in the best place (2026-12-25)
+
+Found in the structure review of Milestone 1c. Low.
+
+- `src/imageAddress.ts`, `src/pageText.ts` and `src/outsideChange.ts` are used only by the page but lie in `src/`, so `scripts/editorBuild.ts`, `tsconfig.json` and the steps of `Package` list them by hand. Move them to `src/editor/` when Milestone 2 adds the next file of the page.
+- The watching of image files in `src/markdownEditor.ts` can move to a file of its own when the folders that are not watched are taken up.
+
+### Slow tests that type can fail while the computer is in use (2026-12-25)
+
+One of three runs of the same code lost the typed letter in two examples of `File.OutsideChangeKept`; the user had another VS Code open then. The next two runs, with nobody at the computer, were green. In a later run on the same day nothing was pasted in "Ctrl+Shift+V in VS Code pastes only the text" (`View.ShortcutsWork`). The cause is not proven; the window may have lost the focus.
 
 ### [Fixed in Milestone 0b] A reopened formatted view can overwrite newer text with old text (2026-12-22)
 
