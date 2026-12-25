@@ -14,6 +14,8 @@ const RUN_LIMIT_MS = 120000;
 const STEP_LIMIT_MS = 20000;
 /** For the answer to one key event; normally a few milliseconds. */
 const KEY_LIMIT_MS = 2000;
+/** For the Explorer to open and take the focus. */
+const EXPLORER_LIMIT_MS = 10000;
 
 const EXPLORER_FILE = 'a.md';
 /** The text of the files that are typed into. */
@@ -43,9 +45,13 @@ function install(executable: string, args: string[]): void {
 }
 
 const OTHER_LANGUAGE_FILE = 'SKILL.md';
+const NOTEBOOK_FILE = 'cells.ipynb';
 const SWITCH_KEYS = ['Shift', 'Alt', 'V'];
-/** VS Code's own key. */
+/** VS Code's own keys. */
 const EXPLORER_KEYS = ['Control', 'Shift', 'E'];
+const OUTPUT_KEYS = ['Control', 'Shift', 'U'];
+/** As people write it: "Ctrl+Shift+E". */
+const nameOf = (keys: string[]) => keys.join('+').replace('Control', 'Ctrl');
 
 /** The page of the formatted view: VS Code puts it into a frame inside a frame. */
 const formatted = (page: Page): FrameLocator =>
@@ -130,7 +136,10 @@ async function switchOtherLanguage(page: Page, seen: WindowObservations): Promis
 	seen.otherLanguage = { file: OTHER_LANGUAGE_FILE, language: language.trim(), switches };
 }
 
-/** The file is open already: VS Code was started with it. Leaves no tab open. */
+/**
+ * The file is open already: VS Code was started with it. Has to come first, because no Markdown file
+ * may be selected in the Explorer. Leaves no tab open.
+ */
 async function switchFromExplorer(page: Page, seen: WindowObservations): Promise<void> {
 	await page.locator('.tabs-container .tab.active').filter({ hasText: OTHER_LANGUAGE_FILE }).waitFor();
 	const openedIn = await viewAfterWaiting(page, 'plain text');
@@ -140,16 +149,66 @@ async function switchFromExplorer(page: Page, seen: WindowObservations): Promise
 	for (const wanted of ['formatted view', 'plain text'] as const) {
 		await pressKeys(page, EXPLORER_KEYS);
 		const explorer = page.locator('.explorer-folders-view .monaco-list:focus');
-		const explorerHasFocus = await explorer.waitFor({ timeout: KEY_LIMIT_MS }).then(() => true, () => false);
+		const explorerHasFocus = await explorer.waitFor({ timeout: EXPLORER_LIMIT_MS }).then(() => true, () => false);
+		const chosenInExplorer = await page
+			.locator('.explorer-folders-view .monaco-list-row:is(.selected, .focused) .label-name')
+			.allInnerTexts();
 		const viewBefore = await currentView(page);
 		await pressKeys(page, SWITCH_KEYS);
 		const viewAfter = await viewAfterWaiting(page, wanted);
-		outside.rounds.push({ keys: ['Ctrl+Shift+E', 'Shift+Alt+V'], explorerHasFocus, viewBefore, viewAfter });
+		const keys = [nameOf(EXPLORER_KEYS), nameOf(SWITCH_KEYS)];
+		outside.rounds.push({ keys, explorerHasFocus, chosenInExplorer, viewBefore, viewAfter });
 		// The second round would only wait.
 		if (viewAfter !== wanted) break;
 	}
 	await page.locator('.tabs-container .tab.active').click({ button: 'middle' });
 	await page.locator('.tabs-container .tab').waitFor({ state: 'detached' });
+}
+
+const tabNames = (page: Page) => page.locator('.tabs-container .tab .label-name').allInnerTexts();
+
+/** Leaves the panel closed and no tab open. */
+async function pressElsewhere(page: Page, seen: WindowObservations): Promise<void> {
+	const pressed: NonNullable<WindowObservations['pressedElsewhere']> = [];
+	seen.pressedElsewhere = pressed;
+	const key = nameOf(SWITCH_KEYS);
+	const closeTabs = async () => {
+		await pressKeys(page, ['Control', 'K']);
+		await pressKeys(page, ['Control', 'W']);
+		await page.locator('.tabs-container .tab').first().waitFor({ state: 'detached' });
+	};
+	await closeTabs();
+
+	await openFromExplorer(page, EXPLORER_FILE);
+	await viewAfterWaiting(page, 'plain text');
+	await pressKeys(page, OUTPUT_KEYS);
+	const output = page.locator('.part.panel .monaco-editor');
+	await output.locator('.view-lines').click();
+	await output.and(page.locator('.focused')).waitFor();
+	let tabsBefore = await tabNames(page);
+	await pressKeys(page, SWITCH_KEYS);
+	let viewAfter = await viewAfterWaiting(page, 'formatted view');
+	pressed.push({ file: EXPLORER_FILE, focus: 'Output panel', key, tabsBefore, tabsAfter: await tabNames(page), viewAfter });
+	await pressKeys(page, ['Control', 'J']);
+	await output.waitFor({ state: 'hidden' });
+	await closeTabs();
+
+	await openFromExplorer(page, NOTEBOOK_FILE);
+	// VS Code draws the cell in a page of its own and hides the row, so the keyboard opens it.
+	await page.locator('.notebook-editor .markdown-cell-row.focused').waitFor({ state: 'attached' });
+	await pressKeys(page, ['Control', '1']);
+	await page.keyboard.press('Enter');
+	await page.locator('.notebook-editor .markdown-cell-row .monaco-editor.focused').waitFor();
+	tabsBefore = await tabNames(page);
+	await pressKeys(page, SWITCH_KEYS);
+	// Nothing should happen, so there is nothing to wait for.
+	await page.waitForTimeout(3000);
+	viewAfter = await currentView(page);
+	pressed.push({ file: NOTEBOOK_FILE, focus: 'Markdown cell', key, tabsBefore, tabsAfter: await tabNames(page), viewAfter });
+	// Without a key of ours VS Code opens its menu: Alt+V is its access key.
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Escape');
+	await closeTabs();
 }
 
 /** Waits until the active tab has no unsaved changes. */
@@ -467,6 +526,7 @@ async function use(app: ElectronApplication, page: Page, work: string, seen: Win
 	// Only in a file that was opened from the plain-text editor, as above.
 	if (firstView === 'plain text') {
 		await switchOtherLanguage(page, seen);
+		await pressElsewhere(page, seen);
 		await typeFast(page, work, seen);
 		await undoAndRedo(page, work, seen);
 		await pressBold(page, work, seen);
@@ -510,6 +570,8 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 			writeFileSync(join(work, name), `${OPENED_TEXT}\n`);
 		}
 		writeImagesDocument(work);
+		const cells = [{ cell_type: 'markdown', metadata: {}, source: [OPENED_TEXT] }];
+		writeFileSync(join(work, NOTEBOOK_FILE), JSON.stringify({ cells, metadata: {}, nbformat: 4, nbformat_minor: 5 }));
 		const outside = join(temporary, 'window-outside');
 		mkdirSync(outside);
 		writeFileSync(join(outside, OTHER_LANGUAGE_FILE), `${OPENED_TEXT}\n`);

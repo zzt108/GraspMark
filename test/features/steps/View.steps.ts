@@ -107,12 +107,31 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		When('the user presses {string} and then {string}, twice', (_ctx, first: string, second: string) => {
 			expect(outside.rounds.map((round) => round.keys)).toEqual([[first, second], [first, second]]);
 		});
-		Then('{string} goes to the Explorer both times and does not switch the view', () => {
+		Then('{string} goes to the Explorer both times and does not switch the view', (_ctx, key: string) => {
+			expect(outside.rounds.map((round) => round.keys[0])).toEqual([key, key]);
+			// With a Markdown file selected there, a key that asks for the selected file would work too.
+			expect(outside.rounds.flatMap((round) => round.chosenInExplorer).filter((name) => /\.md$/i.test(name))).toEqual([]);
 			expect(outside.rounds.map((round) => round.explorerHasFocus)).toEqual([true, true]);
 			expect(outside.rounds.map((round) => round.viewBefore)).toEqual(['plain text', 'formatted view']);
 		});
-		And('the views after {string} are {string} and {string}', (_ctx, _key: string, first: string, second: string) => {
+		And('the views after {string} are {string} and {string}', (_ctx, key: string, first: string, second: string) => {
+			expect(outside.rounds.map((round) => round.keys[1])).toEqual([key, key]);
 			expect(outside.rounds.map((round) => round.viewAfter)).toEqual([first, second]);
+		});
+
+		let elsewhere: NonNullable<ReturnType<typeof readWindowObservations>['pressedElsewhere']>[number];
+		Given('{string} is the active tab and the focus is in the {string}', (_ctx, file: string, focus: string) => {
+			elsewhere = readWindowObservations().pressedElsewhere!.find((one) => one.focus === focus)!;
+			expect(elsewhere).toMatchObject({ file, tabsBefore: [file] });
+		});
+		When('the user presses {string} there', (_ctx, key: string) => {
+			expect(elsewhere.key).toBe(key);
+		});
+		Then('the view after it is {string}', (_ctx, view: string) => {
+			expect(elsewhere).toMatchObject({ viewAfter: view, tabsAfter: elsewhere.tabsBefore });
+		});
+		Then('{string} is still the only tab', (_ctx, file: string) => {
+			expect(elsewhere.tabsAfter).toEqual([file]);
 		});
 
 		let openedView: string | undefined;

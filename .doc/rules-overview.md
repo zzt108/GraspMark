@@ -58,7 +58,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
 | View.Opens | A Markdown file can be opened in the formatted view in a real VS Code. | ✅ | 2 | 2 |  | View.feature |
-| View.SwitchCommands | The switch opens the other view of the same document. | ✅ | 3 | 6 |  | View.feature |
+| View.SwitchCommands | The switch opens the other view of the same document, also when the focus is outside the text. | ✅ | 5 | 8 |  | View.feature |
 | View.PlainTextByDefault | A Markdown file opens in the plain-text editor unless the user chooses the formatted view. | ✅ | 1 | 1 |  | View.feature |
 | View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view within one second. | ✅ | 9 | 12 |  | View.feature |
 | View.MarksAtCursor | The signs of a formatting are visible only where the cursor is. | ✅ | 6 | 25 |  | View.feature |

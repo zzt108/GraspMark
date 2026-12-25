@@ -133,6 +133,27 @@ The user's wish from the same file. Decided (user, 2026-12-25): the view gives t
 
 ## Issues
 
+### A click into a drawn table puts the cursor in another place (2026-12-25)
+
+Reported by the user while the follow-ups of the switch key were made: bad for selecting and for editing.
+
+- **Actual:** the cursor lands somewhere else in the cell than where the mouse was clicked.
+- **Expected:** the cursor lands at the letter that was clicked, and dragging selects from there.
+- **Cause** (from reading `src/editor/tables.js`): a click anywhere in a cell sends the cursor to one fixed place of that cell, `content.cursor`; the place of the mouse is not used. The table then turns into its source, so the text also moves under the mouse, and a drag does not start a selection.
+
+### "Cancel" at the save question still opens the formatted view (2026-12-25)
+
+Found in the QA review of the switch key; older than it. With unsaved changes the switch asks whether to save. After "Cancel" the other view opens anyway, in a second tab. Cause: `src/extension.ts` does not look at whether the tab was closed.
+
+### Smaller rough edges of the switch key (2026-12-25)
+
+Found in the reviews of the switch key. All low.
+
+- VS Code's own Markdown preview is the active tab: Shift+Alt+V shows "The active tab is not a Markdown file." VS Code does not tell an extension which file the preview shows.
+- From reading only: the merge editor and a comparison of several files show the same message.
+- Which files are ours is written in three ways in `package.json` and `src/extension.ts`. Put them together only when a second ending such as `.markdown` is wanted.
+- The example with the notebook waits a fixed 3 seconds to see that nothing happens.
+
 ### Smaller rough edges of images (2026-12-25)
 
 Found in the re-review of Milestone 1c. All low.

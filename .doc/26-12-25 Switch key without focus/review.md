@@ -173,3 +173,33 @@ stop
 - The merge editor, windows split off from the main one, and a diff from Git.
 - The key in the text of comments, chat and similar input fields.
 - Test quality and DRY/SOLID in depth: `test-quality.md` and `dry-solid.md`.
+
+## Re-review of the follow-ups
+
+2026-12-25. Reviewed: `git diff HEAD` (not committed) and the code that calls it.
+
+**Verdict: ready to merge.** Every accepted finding is resolved. No High or Medium finding is new. R1 is a wording fix, R2 needs no change unless the user wants it.
+
+| Finding | Result |
+| --- | --- |
+| F1 notebook | **Fixed.** `package.json:75` has `!notebookEditorFocused`; the fast check holds the clause |
+| F2 Output panel | **Fixed.** `src/extension.ts:14-21` takes the file of the active tab |
+| F3 terminal | **Fixed.** `README.md:9` and `spec.md` name the exception and the setting. The setting was tried by the author, not here |
+| F4 Markdown preview | Stays an error message, as decided; the message now says what is wrong |
+| F5 comments | **Fixed** |
+| F6 View menu | **Fixed** in `spec.md`, sections 4 and 6 |
+
+**`activeMarkdownFile()`, by reading (and `_editorInputToDto` in the bundle of VS Code 1.151.1):** the title button, a text comparison (right side), untitled Markdown, `.markdown`, "Split Editor in Group" (VS Code reports it as a text tab), split groups and a notebook tab are handled. Another extension's custom editor on a `.md` file now switches; before, it gave an error. The formatted view as active tab gives an error message, as before.
+
+### New findings
+
+| ID | Severity | Where | Input that goes wrong | Fix |
+| --- | --- | --- | --- | --- |
+| R1 | Low | `README.md:9`, `spec.md:9` | A `.markdown` file or an untitled Markdown document as the active tab, focus in the Explorer or Output panel: `Shift+Alt+V` does not switch, although the README says it works "for the Markdown file in the active tab, also when the focus is outside the text". By reading: neither matches the selector `*.md`, and `editorLangId` is not `markdown` there. `spec.md`, section 4, names `.markdown` only | Say "for a `.md` file" in that sentence |
+| R2 | Low, suspected | `src/extension.ts:14-21` | Merge editor or multi-file diff editor with the focus in a Markdown text, `Shift+Alt+V` or the title button: these tabs are neither `TabInputText` nor `TabInputTextDiff` in the stable API, so the command shows "The active tab is not a Markdown file." The old code asked for the active text editor and would probably have closed that editor and opened the file. Not tried in VS Code | None needed: not closing a merge editor is arguably better. Otherwise name it in `spec.md` |
+
+### Tests and checks
+
+`npm test`: 1716 passed, 339 skipped (`@slow`), no known failure. `npm run lint` and the type check of the tests: clean. `npm run test:all` was not run here; the author reports 2061 passed, and that the two new examples were red with the old code.
+
+The new examples cannot pass without their state: both check the tabs before the key, the focus is waited for, and a failing step of the observation turns every window example red. The notebook example waits a fixed 3 seconds (`test/window/realVsCode.ts:208`), so a very slow switch could pass falsely; the fast check of the clause does not depend on it. It stays green with the old clause and the new command, as `todo.md` says.

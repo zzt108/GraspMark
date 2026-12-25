@@ -92,3 +92,18 @@ Not measured in this project (`CLAUDE.md`, Coverage slot); the diff changes no p
 
 - No test was run. The author's slow run (2055 passed) and the reported red run are not verified. `test/out/window-observations.json` (12:58) holds the values the new example expects; I did not verify which code produced it.
 - The key on a Mac, and Alt+Shift with the Windows keyboard language.
+
+## Re-review of the follow-ups
+
+2026-12-25. `npm test`: 1716 passed, 339 skipped; lint and type check clean. The slow examples were not run here.
+
+| Finding | Result |
+| --- | --- |
+| T1 Explorer selection | **Fixed.** `chosenInExplorer` is recorded and asserted, and the order is noted on `switchFromExplorer`. The assertion would also pass if the selector matched nothing; the author reports that it showed `SKILL.md` for a file inside the folder, so it does match |
+| T2 limit | **Fixed** (`EXPLORER_LIMIT_MS`) |
+| T3 keys | **Fixed.** Both steps compare the named key; the labels come from the pressed arrays |
+| T4 view ID | **Fixed** |
+| T5 rule wording | **Fixed.** The overview shows the new wording, 5 scenarios and 8 cases |
+| T6 new step phrases | **Fixed** (`todo.md`) |
+
+New examples: see "Re-review of the follow-ups" in `review.md`.

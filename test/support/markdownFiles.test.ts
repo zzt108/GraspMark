@@ -10,7 +10,7 @@ interface Entry {
 }
 
 const { contributes } = JSON.parse(readFileSync(ROOT_PACKAGE_JSON, 'utf8')) as {
-	contributes: { menus: { 'editor/title': Entry[] }; keybindings: Entry[] };
+	contributes: { customEditors: { viewType: string }[]; menus: { 'editor/title': Entry[] }; keybindings: Entry[] };
 };
 const buttons = contributes.menus['editor/title'];
 const keys = contributes.keybindings;
@@ -32,7 +32,7 @@ describe('the buttons of the switch', () => {
 
 /** They ask for the active tab. `resource...` would belong to the place that has the focus, such as the Explorer. */
 describe('the keys of the switch', () => {
-	const TO_FORMATTED = /^\(activeEditorAvailableEditorIds =~ \/(.+)\/ \|\| editorLangId == markdown\) && !graspmark\.formattedViewActive$/;
+	const TO_FORMATTED = /^\(activeEditorAvailableEditorIds =~ \/(.+)\/ \|\| \(editorLangId == markdown && !notebookEditorFocused\)\) && !graspmark\.formattedViewActive$/;
 
 	it('are the same key for both directions', () => {
 		expect(keys.map(({ command, key, mac }) => ({ command, key, mac }))).toEqual([
@@ -41,11 +41,13 @@ describe('the keys of the switch', () => {
 		]);
 	});
 
-	it('go to the formatted view when the active tab can be opened there', () => {
+	// A Markdown cell of a notebook has the language Markdown too.
+	it('go to the formatted view when the active tab can be opened there, and leave notebooks alone', () => {
 		const pattern = TO_FORMATTED.exec(keys[0]!.when)?.[1];
 		expect(pattern, keys[0]!.when).toBeDefined();
 		const offered = new RegExp(pattern!);
-		const lists = ['graspmark.formattedView', 'default,graspmark.formattedView', 'graspmark.formattedView,default', 'default', '', 'graspmark.formattedViewer', 'my.graspmark.formattedView'];
+		const view = contributes.customEditors[0]!.viewType;
+		const lists = [view, `default,${view}`, `${view},default`, 'default', '', `${view}er`, `my.${view}`];
 		expect(lists.filter((list) => offered.test(list))).toEqual(lists.slice(0, 3));
 	});
 

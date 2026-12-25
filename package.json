@@ -72,7 +72,7 @@
 			{
 				"command": "graspmark.openFormattedView",
 				"key": "shift+alt+v",
-				"when": "(activeEditorAvailableEditorIds =~ /(^|,)graspmark\\.formattedView(,|$)/ || editorLangId == markdown) && !graspmark.formattedViewActive"
+				"when": "(activeEditorAvailableEditorIds =~ /(^|,)graspmark\\.formattedView(,|$)/ || (editorLangId == markdown && !notebookEditorFocused)) && !graspmark.formattedViewActive"
 			},
 			{
 				"command": "graspmark.openPlainText",

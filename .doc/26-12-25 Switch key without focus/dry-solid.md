@@ -66,3 +66,15 @@ Scope: `git diff main...HEAD` for `package.json`, the code in `src/` that belong
 - Whether the buttons work with `activeEditorAvailableEditorIds` (F3).
 - A question of behaviour, not of design: the key's clause asks whether the file can be opened in our view, but the command (`src/extension.ts:19`) needs an active text editor. A `.md` file shown in another extension's view would probably get the message "No active text editor." The old clause had the same gap.
 - The quality of the tests and the correctness of the change belong to Phases 5 and 4.
+
+## Re-review of the follow-ups
+
+2026-12-25.
+
+| Finding | Result |
+| --- | --- |
+| F1 comment | **Fixed** (`src/extension.ts:5`) |
+| F2 key names | **Fixed** for the recorded rounds and the new examples (`nameOf`). `switchView` (`test/window/realVsCode.ts:101-119`) still records the typed text `'Shift+Alt+V'` while it presses `SWITCH_KEYS`; small, left as it is |
+| F3 list of files | **Open on purpose** |
+
+No new finding. `isMarkdown` and `activeMarkdownFile` each have one job and one caller.

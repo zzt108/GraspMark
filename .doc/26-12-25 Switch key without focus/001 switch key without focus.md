@@ -23,3 +23,4 @@ In VS Code 1.151.1 with the package 0.1.5, in a profile of its own:
 - 2026-12-25, user: no review of the plan (Phase 1b); the QA review stays.
 - 2026-12-25, user: `Shift+Alt+V` is approved. No Phase 5 and no Phase 6. The QA review (Phase 4) starts later, in a fresh session.
 - 2026-12-25, user: Phase 5 and Phase 6 run after all, in subagents, side by side with Phase 4.
+- 2026-12-25, user, after the reviews: the key leaves notebooks alone; the command takes the file of the active tab, so program code changes after all; the README names the terminal as an exception; the test is made stronger; the rule gets a new wording; the "Cancel" behaviour goes to the backlog.
