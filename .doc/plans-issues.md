@@ -52,7 +52,9 @@ Finished on 2026-12-24: [feature folder](<26-12-23 Editor replacement/spec.md>).
 - Decided 2026-12-23: a table is edited as Markdown source and shows as a table again after the edit.
 - (R) The first keystroke is lost after any save where the text already matches.
 
-### [ ] Milestone 1b: [Outside changes](project-starting-spec.md#1-safe-files)
+### [x] Milestone 1b: [Outside changes](project-starting-spec.md#1-safe-files)
+
+Finished on 2026-12-24: [feature folder](<26-12-24 Outside changes/spec.md>). What is still open is under Issues.
 
 - An outside change appears within one second, typing afterwards keeps both changes, and the user sees both versions of a conflict. Also for two formatted views of one document.
 - (R) Every formatted view refreshes when any file is saved.

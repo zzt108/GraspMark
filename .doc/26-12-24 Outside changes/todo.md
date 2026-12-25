@@ -62,7 +62,7 @@ Limits for every task:
 
 ## Part 5: fixes after the QA review
 
-Accepted by the user on 2026-12-24; numbers from `review.md`.
+Accepted by the user on 2026-12-24; numbers from `review.md` (deleted at closing, see the history of the branch).
 
 - [x] **13. Undo after a conflict (F1).** `src/editor/editor.js`: the undo history starts again at a conflict, so that nothing older can be put into the outside text.
   - Rule: `File.ConflictShowsBoth`, new examples with a replaced and with a deleted letter, undo pressed once and twice.
@@ -80,7 +80,7 @@ Accepted by the user on 2026-12-24; numbers from `review.md`.
 
 ## Part 6: tests that were missing after the test review
 
-Accepted by the user on 2026-12-24; numbers from `test-quality.md`. Only tests change.
+Accepted by the user on 2026-12-24; numbers from `test-quality.md` (deleted at closing, see the history of the branch). Only tests change.
 
 - [x] **18. The six main findings (T1 to T6).**
   - `File.OutsideChangeKept`: a document opened again after its views were closed (`@slow`). `File.ConflictShowsBoth`: one undo for two conflicts. `View.OutsideChangeShown`: a selection stays.
