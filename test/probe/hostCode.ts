@@ -475,7 +475,7 @@ async function scrollBeside(file: string, line: string): Promise<void> {
 export async function changeImageFiles(file: string): Promise<ImageFilesChanged> {
 	fs.writeFileSync(file, 'alpha\n');
 	const folder = path.join(path.dirname(file), 'images');
-	fs.mkdirSync(folder);
+	fs.mkdirSync(path.join(folder, 'deeper'), { recursive: true });
 	const write = (...names: string[]) => names.forEach((name) => fs.writeFileSync(path.join(folder, name), 'x'));
 	const page = await openStandInPage(await vscode.workspace.openTextDocument(vscode.Uri.file(file)));
 	try {
@@ -488,6 +488,9 @@ export async function changeImageFiles(file: string): Promise<ImageFilesChanged>
 		write('d.txt');
 		await sleep(SETTLE_MS);
 		const sentAfterOther = page.imagesChanged() - sentAfterThree;
+		write('deeper/f.png');
+		await sleep(SETTLE_MS);
+		const sentAfterDeeper = page.imagesChanged() - sentAfterThree - sentAfterOther;
 		// Closed while a change waits to be reported.
 		write('e.png');
 		await sleep(ANSWER_DELAY_MS);
@@ -495,7 +498,7 @@ export async function changeImageFiles(file: string): Promise<ImageFilesChanged>
 		page.dispose();
 		write('a.png');
 		await sleep(SETTLE_MS);
-		return { sentAfterThree, sentAfterOther, sentAfterClosing: page.imagesChanged() - sentBeforeClosing };
+		return { sentAfterThree, sentAfterOther, sentAfterDeeper, sentAfterClosing: page.imagesChanged() - sentBeforeClosing };
 	} finally {
 		page.dispose();
 	}

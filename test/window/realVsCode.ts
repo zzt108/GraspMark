@@ -42,6 +42,8 @@ function install(executable: string, args: string[]): void {
 	}
 }
 
+const OTHER_LANGUAGE_FILE = 'SKILL.md';
+
 /** The page of the formatted view: VS Code puts it into a frame inside a frame. */
 const formatted = (page: Page): FrameLocator =>
 	page.frameLocator('iframe.webview:visible').frameLocator('iframe#active-frame');
@@ -111,6 +113,19 @@ async function switchView(page: Page, from: View, using: SwitchWith, to: View) {
 
 function openFromExplorer(page: Page, name: string): Promise<void> {
 	return page.getByRole('treeitem', { name, exact: true }).click();
+}
+
+async function switchOtherLanguage(page: Page, seen: WindowObservations): Promise<void> {
+	await openFromExplorer(page, OTHER_LANGUAGE_FILE);
+	await page.locator('.tabs-container .tab.active').filter({ hasText: OTHER_LANGUAGE_FILE }).waitFor();
+	await viewAfterWaiting(page, 'plain text');
+	const language = await page.locator('[id="status.editor.mode"]').innerText();
+	const switches = [await switchView(page, 'plain text', 'Ctrl+Shift+E', 'formatted view')];
+	// Without the first switch the second would only wait, and end the whole run.
+	if (switches[0]!.to === 'formatted view') {
+		switches.push(await switchView(page, 'formatted view', 'Ctrl+Shift+E', 'plain text'));
+	}
+	seen.otherLanguage = { file: OTHER_LANGUAGE_FILE, language: language.trim(), switches };
 }
 
 /** Waits until the active tab has no unsaved changes. */
@@ -424,6 +439,7 @@ async function use(app: ElectronApplication, page: Page, work: string, seen: Win
 
 	// Only in a file that was opened from the plain-text editor, as above.
 	if (firstView === 'plain text') {
+		await switchOtherLanguage(page, seen);
 		await typeFast(page, work, seen);
 		await undoAndRedo(page, work, seen);
 		await pressBold(page, work, seen);
@@ -454,6 +470,7 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 		writeFileSync(join(work, EXPLORER_FILE), 'first\n');
 		for (const name of [
 			'alpha.md',
+			OTHER_LANGUAGE_FILE,
 			'fast.md',
 			'at-once.md',
 			'undo-at-once.md',

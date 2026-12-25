@@ -33,6 +33,8 @@ export interface Observations {
 	/** Missing only when the probe failed. */
 	loggedActions?: LoggedActions;
 	imageFilesChanged?: ImageFilesChanged;
+	/** The same for a document outside the workspace. */
+	imageFilesChangedOutside?: ImageFilesChanged;
 	/** Set when the probe itself failed; never a result of the code under test. */
 	harnessError?: string;
 }
@@ -77,16 +79,18 @@ export const answersKey = (answers: string, timing: string): string => `${answer
 /** The text of every edit, and the name of its file, contain this. */
 export const SECRET = 'secret-4711';
 
-/** A text on its way to the page, with the number of the view's last edit that is in it. */
 /** Image files written beside a document while its view is open, and after it was closed. */
 export interface ImageFilesChanged {
 	/** The messages `imagesChanged` after three files were written at once. */
 	sentAfterThree: number;
 	/** After a file of another kind was written. */
 	sentAfterOther: number;
+	/** After an image two folders below the document. */
+	sentAfterDeeper: number;
 	sentAfterClosing: number;
 }
 
+/** A text on its way to the page, with the number of the view's last edit that is in it. */
 export interface SentText {
 	type: 'load' | 'documentChanged';
 	text: string;

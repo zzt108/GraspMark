@@ -90,6 +90,12 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		Then('the page asked for {string}', async (_ctx, addresses: string) => {
 			await expect.poll(() => page!.outsideRequests()).toEqual(addresses.split(', '));
 		});
+		And('no request named the page it came from', () => {
+			expect(page!.namedPages()).toEqual([]);
+		});
+		And('a box says {string}', async (_ctx, text: string) => {
+			await expect.poll(() => page!.webBoxActions()).toEqual([text]);
+		});
 		And('the view posted no change', async () => {
 			const changes = (await page!.postedMessages()).filter(({ type }) => type === 'webviewChanged');
 			expect(changes).toEqual([]);

@@ -39,6 +39,29 @@ Limits for every task:
 - [x] **9. Look at it.** `npm run test:all` on the finished code. A screenshot of a document with every kind of image in the test copy of VS Code, before and after the click, shown to the user.
   - **Verification:** green, no known failure; the screenshot shows what `spec.md` section 3 describes. No guided manual check (spec 5).
 
+## Part 5: findings of the QA review
+
+The user chose on 2026-12-25 to repair all eight now. Examples first, seen failing. The slow tests run once, after task 17.
+
+- [x] **10. F1: a picture that is drawn again.** Every arrival of a picture makes the editor draw and measure its lines again. Rule `View.ImageDrawn`.
+  - **Verification:** new example: click the picture, click a line below, wait for the picture, click another line, type. Bug class: this example.
+- [x] **11. F2: the text keeps its place.** The old picture stays until the new one has arrived. Rule `View.ImageFollowsFile`, its first fast example.
+  - **Verification:** new example: a line in the middle of six pictures does not move when an image file changes. Bug class: this example.
+- [x] **12. F3: an address that ends with `/`** is not loaded, so VS Code logs no path for it.
+  - **Verification:** rows in `imageAddress.test.ts`.
+- [x] **13. F4: `&amp;` in an address** is read as `&`, as Markdown means it.
+  - **Verification:** new example of `Privacy.WebImagesAfterClick`, with the address that is asked for.
+- [x] **14. F5: no server learns where the request comes from.** Rule `Privacy.WebImagesAfterClick`.
+  - **Verification:** new step; red without `no-referrer`.
+- [x] **15. F6: a web image that could not be loaded** shows a box, and a click tries again. Rule `Privacy.WebImagesAfterClick`.
+  - **Verification:** new example: box clicked twice, asked for twice.
+- [x] **16. F8: a document outside a workspace.** Only its folder and the folders directly in it are watched.
+  - **Verification:** `imageFiles.check.ts`: a file one folder deeper is not reported (slow).
+- [x] **17. The switch works for every `.md` file.** Found by the user on 2026-12-25: Ctrl+Shift+E did nothing in `SKILL.md`, because VS Code gives it the language `skill`. The key, the buttons and the command look at the ending of the name too. Rule `View.SwitchCommands`.
+  - **Verification:** new `@slow` example with `SKILL.md`, red before the repair. Bug class: this example.
+- [x] **18. F7: texts.** Test times in `CLAUDE.md`, the comment in `test/probe/observations.ts`, `spec.md`, `README.md`, the rules overview.
+  - **Verification:** `npm run test:all` on the finished code, lint, type checks.
+
 ## Found on the way
 
 - **Clicks below a picture landed in the wrong line.** Asking the editor to measure again after loading was not enough: it saw no change of height. A loaded picture now counts as changed, so its lines are drawn and measured again. Check: the example of `View.ImageDrawn` that clicks below a picture. The test pictures arrive 150 ms late, otherwise it could pass by luck.

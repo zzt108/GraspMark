@@ -18,18 +18,24 @@ export class Images {
 		this.webAllowed = false;
 		/** Counts the changes of image files. */
 		this.version = 0;
-		/** The addresses that were loaded, and those that could not be. */
-		this.loaded = new Set();
+		/** How often a picture has arrived from each address. */
+		this.arrivals = new Map();
+		/** The addresses that could not be loaded. */
 		this.failed = new Set();
 	}
+	/** Also tries again what could not be loaded. */
 	allowWeb(view) {
 		this.webAllowed = true;
+		this.failed.clear();
 		view.dispatch({ effects: redraw.of(null) });
 	}
-	/** `outcome` is `loaded` or `failed`. */
-	ended(outcome, address, view) {
-		if (outcome.has(address)) return;
-		outcome.add(address);
+	arrived(load, view) {
+		this.arrivals.set(load, (this.arrivals.get(load) ?? 0) + 1);
+		view.dispatch({ effects: redraw.of(null) });
+	}
+	notLoaded(load, view) {
+		if (this.failed.has(load)) return;
+		this.failed.add(load);
 		view.dispatch({ effects: redraw.of(null) });
 	}
 	/** An image file has changed, or one that was missing is there. */
@@ -41,9 +47,12 @@ export class Images {
 	widget(address, description) {
 		const found = imageAddress(address, this.folders);
 		if (found.kind === 'none') return undefined;
-		if (found.kind === 'web' && !this.webAllowed) return new WebBox(this, description, found.server);
 		const load = found.kind === 'local' ? this.current(found.load) : found.load;
-		return this.failed.has(load) ? undefined : new Picture(this, description, load);
+		const failed = this.failed.has(load);
+		if (found.kind === 'web' && (failed || !this.webAllowed)) {
+			return new WebBox(this, description, found.server, failed ? TRY_AGAIN : LOAD_ALL);
+		}
+		return failed ? undefined : new Picture(this, description, found.load, load);
 	}
 	/** The browser keeps a picture under its address, so a changed file needs another one. */
 	current(address) {
@@ -54,30 +63,39 @@ export class Images {
 	}
 }
 
+const LOAD_ALL = 'Click to load all web images';
+const TRY_AGAIN = 'Could not be loaded. Click to try again';
+
 export const images = Facet.define({ combine: ([only]) => only });
 
 class Picture extends WidgetType {
-	constructor(owner, description, load) {
+	/** `address` names the picture; `load` is where its newest version is. */
+	constructor(owner, description, address, load) {
 		super();
 		this.owner = owner;
 		this.description = description;
+		this.address = address;
 		this.load = load;
-		this.loaded = owner.loaded.has(load);
+		this.arrivals = owner.arrivals.get(load);
 	}
 	/**
-	 * A picture that has loaded counts as another one. The lines below it have moved, and CodeMirror
+	 * A picture that has arrived counts as another one. The lines below it have moved, and CodeMirror
 	 * measures them again only where a drawing changes: asking with `requestMeasure` is not enough
 	 * while the text is shorter than the window. Without it a click lands in the wrong line.
+	 * Counted, because a picture that is drawn a second time can arrive late again.
 	 */
 	eq(other) {
-		return this.samePicture(other) && other.loaded === this.loaded;
+		return other.load === this.load && other.description === this.description && other.arrivals === this.arrivals;
 	}
-	samePicture(other) {
-		return other.load === this.load && other.description === this.description;
-	}
-	/** Keeps the picture that is there instead of loading it a second time. */
-	updateDOM(_picture, _view, before) {
-		return before instanceof Picture && this.samePicture(before);
+	/**
+	 * Keeps the picture that is there instead of loading it a second time. When its file has changed, the
+	 * browser shows the old one until the new one has arrived, so the text around it keeps its place.
+	 */
+	updateDOM(picture, view, before) {
+		if (!(before instanceof Picture) || before.address !== this.address) return false;
+		picture.alt = this.description;
+		if (before.load !== this.load) this.fill(picture, view);
+		return true;
 	}
 	toDOM(view) {
 		const picture = document.createElement('img');
@@ -85,10 +103,13 @@ class Picture extends WidgetType {
 		picture.alt = this.description;
 		picture.draggable = false;
 		picture.referrerPolicy = 'no-referrer';
-		picture.addEventListener('load', () => this.owner.ended(this.owner.loaded, this.load, view));
-		picture.addEventListener('error', () => this.owner.ended(this.owner.failed, this.load, view));
-		picture.src = this.load;
+		this.fill(picture, view);
 		return picture;
+	}
+	fill(picture, view) {
+		picture.onload = () => this.owner.arrived(this.load, view);
+		picture.onerror = () => this.owner.notLoaded(this.load, view);
+		picture.src = this.load;
 	}
 	/** A click puts the cursor at the image, and its Markdown shows. */
 	ignoreEvent() {
@@ -96,16 +117,19 @@ class Picture extends WidgetType {
 	}
 }
 
-/** Stands for an image from the web until the user asks for these. */
+/** Stands for an image from the web until the user asks for these, and for one that could not be loaded. */
 class WebBox extends WidgetType {
-	constructor(owner, description, server) {
+	constructor(owner, description, server, action) {
 		super();
 		this.owner = owner;
 		this.description = description;
 		this.server = server;
+		this.action = action;
 	}
 	eq(other) {
-		return other.server === this.server && other.description === this.description;
+		return (
+			other.server === this.server && other.description === this.description && other.action === this.action
+		);
 	}
 	toDOM(view) {
 		const box = document.createElement('button');
@@ -120,7 +144,7 @@ class WebBox extends WidgetType {
 		};
 		if (this.description) part('cm-image-description', this.description);
 		part('cm-image-server', this.server);
-		part('cm-image-action', 'Click to load all web images');
+		part('cm-image-action', this.action);
 		// The cursor stays where it is.
 		box.addEventListener('mousedown', (event) => event.preventDefault());
 		box.addEventListener('click', () => this.owner.allowWeb(view));

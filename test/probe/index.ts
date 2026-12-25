@@ -149,6 +149,10 @@ async function act(workFolder: string, observations: Observations): Promise<void
 		'added outside\n',
 	);
 	observations.imageFilesChanged = await changeImageFiles(path.join(editedFolder, 'with-images.md'));
+	// Beside the workspace folder, so outside of the workspace.
+	const outsideFolder = path.join(path.dirname(workFolder), 'outside-workspace');
+	fs.mkdirSync(outsideFolder);
+	observations.imageFilesChangedOutside = await changeImageFiles(path.join(outsideFolder, 'with-images.md'));
 	observations.loggedActions = await logActions(
 		path.join(editedFolder, `${SECRET}.md`),
 		`${SECRET}\n`,

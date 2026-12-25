@@ -69,6 +69,13 @@ test.each([
 	'blob:https://example.com/1',
 	'data:text/html,<b>',
 	'https://',
+	// A folder: VS Code would write its path to a log.
+	'docs/',
+	'docs/?a.png',
+	'/images/',
+	'.',
+	'..',
+	'/',
 	'//',
 ])('%j is never loaded', (address) => {
 	expect(imageAddress(address, folders)).toEqual({ kind: 'none' });

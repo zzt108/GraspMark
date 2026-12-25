@@ -55,14 +55,16 @@ No new package.
 | `https://...`, `//server/...` | web | after the click |
 | anything else (`http:`, `file:`, `C:/...`, `javascript:`), or empty | none | never, shows as source |
 
+An address that ends with `/` is a folder and is not loaded: VS Code would write its path to a log. `&amp;` and the like are read as Markdown means them.
+
 A relative address is resolved with the browser's `URL`. It counts as local only if the result still has the origin of VS Code's file addresses, so text cannot turn a local address into one from the web.
 
 ### Drawing
 
 - `images.js` is the only place that creates an `<img>`, always with `referrerpolicy="no-referrer"`.
 - While the cursor touches the image, its source shows, as with a link. A click on a picture puts the cursor there.
-- A picture is at most as wide as the text. When it has loaded, the editor draws and measures its lines again.
-- A picture that cannot be loaded shows its source.
+- A picture is at most as wide as the text. When it has loaded, the editor draws and measures its lines again, every time it arrives.
+- A picture that cannot be loaded shows its source. One from the web shows its box again, with "Could not be loaded. Click to try again".
 - Before the click, a web image shows a box: description, server name, and "Click to load all web images". The click sets one switch in the page. All web images are then drawn, also ones typed later. The switch is never saved: it is off again when the view is opened again.
 - Nothing of this changes the text or the undo history.
 
@@ -74,7 +76,7 @@ The page may read the workspace folder of the document, or the document's own fo
 
 ### A picture changes on disk
 
-The browser keeps a picture under its address (`facts.md`, trial 4). The host watches image files in the folder that the page may read (`png, jpg, jpeg, gif, webp, svg, bmp, avif, ico`). Changes within 200 ms are put together into one message `imagesChanged`, without a path. The page adds a new number to the addresses of local pictures and draws them again. The watcher ends with the view.
+The browser keeps a picture under its address (`facts.md`, trial 4). The host watches image files in the folder that the page may read (`png, jpg, jpeg, gif, webp, svg, bmp, avif, ico`). Changes within 200 ms are put together into one message `imagesChanged`, without a path. The page adds a new number to the addresses of local pictures. The old picture stays until the new one has arrived, so the text keeps its place. For a document outside a workspace only its folder and the folders directly in it are watched: it can be the home folder. The watcher ends with the view.
 
 ### The page's script
 
@@ -86,7 +88,7 @@ The browser keeps a picture under its address (`facts.md`, trial 4). The host wa
 - **SVG:** as an `<img>` it runs no scripts and loads nothing itself.
 - **An untitled document** has no folder: local images show as source.
 - **Spaces and accents** in names work as `<my image.png>` or `%20`.
-- **Large workspace:** the watcher reports image files only. Every change draws all local pictures of the view again; they can flicker.
+- **Large workspace:** the watcher reports image files only. Every change loads all local pictures of the view again.
 - **Missing picture that appears later:** the watcher draws it.
 - **Errors while drawing** go through `attempt` in `preview.js`; no address in a log.
 - **An image in a link** (`[![a](b.png)](c)`): the picture shows, the link is not opened.
@@ -104,6 +106,7 @@ Example Mapping, approved by the user on 2026-12-25. "s" means `@slow`, it needs
 | `View.ImageFollowsFile`: A picture whose file changes shows the new content within one second. | New | another program writes the file → new picture (s); a missing file is created → picture (s) | none | View |
 | `Privacy.WebImagesAfterClick`: Images from the web load only after a click. One click loads all of the document, until the view is closed. | New | two web images, opened → 0 requests, two boxes with the names of the servers; one box clicked → both requested; a web image typed after the click → requested; a web image typed without a click → 0 requests; closed and opened again → 0 requests; web image in a link, a list, a quote, a table, as a reference, as `<img>`, `//server/a.png` → 0 requests | none | Privacy |
 | `Privacy.NoNetworkRequests`: wording unchanged. | Changed examples | the two examples with web images stay; new: an embedded image → 0 requests | none | Privacy |
+| `View.SwitchCommands`: wording unchanged. | New example | `SKILL.md`, which VS Code calls "Skill", Ctrl+Shift+E twice → formatted view, plain text (s) | none | View |
 | `View.ShortcutsWork`: wording unchanged. | New example | text with formatting on the clipboard, Ctrl+Shift+V → only its text in the file (s) | none | View |
 | `Package.PageScriptChecked`: The build stops when the page's script does not fit the messages. | New | a copy of the script that posts an unknown message → the check fails; the script as it is → passes | none | Package |
 

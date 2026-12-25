@@ -2,6 +2,9 @@ import * as vscode from 'vscode';
 import { lastActiveDocument } from './activeView';
 import { MarkdownEditorProvider } from './markdownEditor';
 
+/** VS Code gives some `.md` files another language, such as `SKILL.md`. The "when" clauses in `package.json` ask the same. */
+const isMarkdown = ({ languageId, uri }: vscode.TextDocument) => languageId === 'markdown' || /\.md$/i.test(uri.path);
+
 export function activate(context: vscode.ExtensionContext) {
 	// Register our custom editor providers
 	context.subscriptions.push(MarkdownEditorProvider.register(context));
@@ -17,7 +20,7 @@ export function activate(context: vscode.ExtensionContext) {
 			vscode.window.showErrorMessage('No active text editor.');
 			return;
 		}
-		if (vscode.window.activeTextEditor?.document.languageId !== 'markdown') {
+		if (!isMarkdown(vscode.window.activeTextEditor.document)) {
 			vscode.window.showErrorMessage('Active editor is not markdown.');
 			return;
 		}

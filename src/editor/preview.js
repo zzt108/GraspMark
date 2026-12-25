@@ -271,8 +271,15 @@ const quiet = (drawing, node) => {
 	return false;
 };
 
-/** An escaped sign in an address stands for itself. */
-const unescaped = (text) => text.replace(/\\([!-/:-@[-`{-~])/g, '$1');
+/** An address as Markdown means it: an escaped sign stands for itself, and `&amp;` for `&`. */
+const meant = (text) =>
+	text.replace(/\\([!-/:-@[-`{-~])|&(?:#\d{1,7}|#x[\da-f]{1,6}|[a-z][\da-z]{1,31});/gi, (all, sign) => {
+		if (sign) return sign;
+		// The browser knows the names. The text of a `textarea` is never read as HTML elements.
+		const reader = document.createElement('textarea');
+		reader.innerHTML = all;
+		return reader.value;
+	});
 
 /** The cursor in the image shows its Markdown, and so does everything that is not drawn. */
 function image(drawing, node) {
@@ -284,7 +291,7 @@ function image(drawing, node) {
 	const oneLine = state.doc.lineAt(from).to >= to;
 	if (!address || !oneLine || drawing.touched(from, to)) return quiet(drawing, node);
 	const widget = drawing.images.widget(
-		unescaped(state.sliceDoc(address.from, address.to).replace(/^<|>$/g, '')),
+		meant(state.sliceDoc(address.from, address.to).replace(/^<|>$/g, '')),
 		state.sliceDoc(open.to, close.from)
 	);
 	if (!widget) return quiet(drawing, node);

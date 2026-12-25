@@ -84,6 +84,14 @@ export interface EditorPage {
 	shownImages(): Promise<number>;
 	/** The servers named in the boxes that stand for images from the web. */
 	webBoxes(): Promise<string[]>;
+	/** What a click on each box does, as the box says it. */
+	webBoxActions(): Promise<string[]>;
+	/** The `Referer` of every request that left the page and had one. */
+	namedPages(): string[];
+	/** Scrolls until the line is at the top and all pictures that are drawn there have loaded. */
+	scrollToTop(line: string): Promise<void>;
+	/** Reports changed image files. `furthest` is how far the line moved, in pixels, until the pictures were there. */
+	changeImageFiles(line: string): Promise<{ asked: number; furthest: number }>;
 	clickFirstWebBox(): Promise<void>;
 	clickImage(): Promise<void>;
 	/** Logs a line of its own, as the page's scripts do. */
@@ -177,14 +185,19 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 	};
 
 	const outside: string[] = [];
+	const named: string[] = [];
+	let picturesAsked = 0;
 	await page.route('**/*', async (route) => {
 		const url = new URL(route.request().url());
 		if (url.origin !== PAGE_ORIGIN) {
 			outside.push(url.href);
+			const referrer = (await route.request().allHeaders())['referer'];
+			if (referrer) named.push(referrer);
 			return route.abort();
 		}
 		if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
 		if (url.pathname.startsWith(DOCUMENT_FOLDER)) {
+			picturesAsked++;
 			// The name of a picture says its size; any other file is missing.
 			const size = /^images\/(?:.* )?(\d+)x(\d+)\.png$/.exec(decodeURIComponent(url.pathname).slice(DOCUMENT_FOLDER.length));
 			// Later than the first drawing, as a real one can be: the lines below it move.
@@ -450,6 +463,38 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 				.locator('img')
 				.evaluateAll((images) => images.filter((image) => (image as HTMLImageElement).naturalWidth > 0).length),
 		webBoxes: () => editable.locator('.cm-image-box .cm-image-server').allTextContents(),
+		webBoxActions: () => editable.locator('.cm-image-box .cm-image-action').allTextContents(),
+		namedPages: () => [...named],
+		async scrollToTop(line) {
+			// A picture that comes into view while scrolling is loaded late and moves the line again.
+			for (let i = 0; i < 4; i++) {
+				await editable.getByText(line, { exact: true }).evaluate((element) => element.scrollIntoView({ block: 'start' }));
+				await page.waitForTimeout(2 * PICTURE_DELAY_MS);
+			}
+			await failOnPageError();
+		},
+		async changeImageFiles(line) {
+			const askedBefore = picturesAsked;
+			const furthest = await page.evaluate(
+				async ({ text, milliseconds }) => {
+					const top = () => {
+						const found = Array.from(document.querySelectorAll('.cm-line')).find(({ textContent }) => textContent === text);
+						return found ? found.getBoundingClientRect().top : Infinity;
+					};
+					const [before, start] = [top(), performance.now()];
+					let moved = 0;
+					window.postMessage({ type: 'imagesChanged' }, '*');
+					while (performance.now() - start < milliseconds) {
+						await new Promise((resolve) => requestAnimationFrame(resolve));
+						moved = Math.max(moved, Math.abs(top() - before));
+					}
+					return moved;
+				},
+				{ text: line, milliseconds: 4 * PICTURE_DELAY_MS },
+			);
+			await failOnPageError();
+			return { asked: picturesAsked - askedBefore, furthest };
+		},
 		async clickFirstWebBox() {
 			await editable.locator('.cm-image-box').first().click();
 			await failOnPageError();

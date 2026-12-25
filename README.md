@@ -6,7 +6,7 @@ This is an early version. The review features are not built yet.
 
 ## Use
 
-A Markdown file opens in the plain-text editor as usual. Switch with the button in the editor title bar or with Ctrl+Shift+E (Cmd+Shift+E on a Mac).
+A Markdown file opens in the plain-text editor as usual. This holds for every `.md` file, also for those to which VS Code gives a language of its own, such as `SKILL.md`. Switch with the button in the editor title bar or with Ctrl+Shift+E (Cmd+Shift+E on a Mac).
 
 | Command | Does |
 | --- | --- |
@@ -17,8 +17,8 @@ A Markdown file opens in the plain-text editor as usual. Switch with the button 
 
 - An image from the computer or embedded in the text shows as a picture. Click it, or move the cursor into it, to see and edit its Markdown.
 - The file has to be in the workspace folder, or in the folder of the document or below it when the document is outside a workspace. An address that begins with `/` starts at the workspace folder, as in VS Code's own preview.
-- When the file of a picture changes, the view shows the new one.
-- An image from the web (`https:`) shows as a box with the name of its server. Nothing is loaded until you click a box. One click loads all web images of the document, until you close the view.
+- When the file of a picture changes, the view shows the new one. For a document outside a workspace this works for pictures in its folder and in the folders directly in it; for others, close the view and open it again.
+- An image from the web (`https:`) shows as a box with the name of its server. Nothing is loaded until you click a box. One click loads all web images of the document, until you close the view. If one cannot be loaded, its box comes back, and a click tries again.
 
 ## Getting an older text back
 
@@ -33,7 +33,7 @@ Local History does not hold:
 ## Limits
 
 - The text you edit is the text of the file: an edit changes only what you edit. The one exception is the numbers of a numbered list that gets, loses or moves an item.
-- These images show as Markdown: with a reference (`![a][ref]`), HTML (`<img>`), in a table, with an `http:` address, with Markdown over several lines, and those that cannot be loaded.
+- These images show as Markdown: with a reference (`![a][ref]`), HTML (`<img>`), in a table, with an `http:` address, with Markdown over several lines, and those from the computer that cannot be loaded.
 - Opening a document sends nothing to the network.
 - A table is edited as Markdown source and shows as a table again when the cursor leaves it. Tables inside lists and quotes always show as source.
 - Pasting inserts plain text.

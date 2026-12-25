@@ -60,6 +60,22 @@ Feature: Privacy
       When the first box is clicked
       Then the page asked for "https://example.com/a.png, https://example.org/b.png"
       And the view posted no change
+      And no request named the page it came from
+
+    Scenario: An image that could not be loaded is asked for again after another click
+      Given a document that holds "![a](https://example.com/a.png)"
+      When it is shown in the formatted view
+      And the first box is clicked
+      Then the page asked for "https://example.com/a.png"
+      And a box says "Could not be loaded. Click to try again"
+      When the first box is clicked
+      Then the page asked for "https://example.com/a.png, https://example.com/a.png"
+
+    Scenario: An address is read as Markdown means it
+      Given a document that holds "![a](https://example.com/a.png?x=1&amp;y=2&#38;z=\&amp;)"
+      When it is shown in the formatted view
+      And the first box is clicked
+      Then the page asked for "https://example.com/a.png?x=1&y=2&z=&amp;"
 
     @slow
     Scenario: VS Code shows a box for an image from the web

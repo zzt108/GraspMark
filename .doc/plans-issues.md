@@ -127,6 +127,14 @@ The user's wish from the same file. Decided (user, 2026-12-25): the view gives t
 
 ## Issues
 
+### The slow tests make `vscode://` links open in the test copy of VS Code (2026-12-25)
+
+After a slow run the registry entry `HKCU\Software\Classes\vscode\shell\open\command` names `Code.exe` in `.vscode-test/`. A link then opens there, with the user's own settings and extensions. Seen on 2026-12-25; probably VS Code writes the entry each time it starts, not checked. Wanted: the entry is the same after a run as before it.
+
+### Slow tests that type can fail while the computer is in use (2026-12-25)
+
+One of three runs of the same code lost the typed letter in two examples of `File.OutsideChangeKept`; the user had another VS Code open then. The next two runs, with nobody at the computer, were green. The cause is not proven; the window may have lost the focus.
+
 ### [Fixed in Milestone 0b] A reopened formatted view can overwrite newer text with old text (2026-12-22)
 
 Found in the review of the starting state. When VS Code restores the formatted view, `markdownEditorInitScript.js` loads the text saved in the webview state without suppressing the change event, so the view sends the old text to the host as if the user had typed it, and the host replaces the whole document. Changes made since then can be lost. The webview half was reproduced in a browser harness; the host half is from reading the code, not yet seen in VS Code.

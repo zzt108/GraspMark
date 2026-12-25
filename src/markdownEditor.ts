@@ -1,4 +1,5 @@
 import { randomBytes } from 'crypto';
+import { readdirSync } from 'fs';
 import * as vscode from 'vscode';
 import { viewLeft, viewStateChanged } from './activeView';
 import { DocumentSync } from './documentSync';
@@ -36,12 +37,28 @@ function foldersOf(document: vscode.TextDocument): DocumentFolders | undefined {
 	return { own: vscode.Uri.joinPath(document.uri, '..'), workspace };
 }
 
-/** Calls `changed` after an image file in the folder was written, created or deleted. */
-function watchImages(folder: vscode.Uri, changed: () => void): vscode.Disposable {
-	const endings = [...IMAGE_ENDINGS, ...IMAGE_ENDINGS.map((ending) => ending.toUpperCase())];
-	const watcher = vscode.workspace.createFileSystemWatcher(
-		new vscode.RelativePattern(folder, `**/*.{${endings.join(',')}}`)
-	);
+const IMAGE_FILES = `*.{${[...IMAGE_ENDINGS, ...IMAGE_ENDINGS.map((ending) => ending.toUpperCase())].join(',')}}`;
+
+/**
+ * The image files to watch. All of the workspace, which VS Code watches anyway. Outside of one only the
+ * folder of the document and those directly in it: it can be the home folder, with everything below.
+ */
+function imagePatterns({ own, workspace }: DocumentFolders): vscode.RelativePattern[] {
+	if (workspace) return [new vscode.RelativePattern(workspace, `**/${IMAGE_FILES}`)];
+	const folders = [own];
+	try {
+		for (const entry of readdirSync(own.fsPath, { withFileTypes: true })) {
+			if (entry.isDirectory()) folders.push(vscode.Uri.joinPath(own, entry.name));
+		}
+	} catch {
+		// Without the list the folder of the document is still watched.
+	}
+	return folders.map((folder) => new vscode.RelativePattern(folder, IMAGE_FILES));
+}
+
+/** Calls `changed` after an image file of the document's folders was written, created or deleted. */
+function watchImages(folders: DocumentFolders, changed: () => void): vscode.Disposable {
+	const watchers = imagePatterns(folders).map((pattern) => vscode.workspace.createFileSystemWatcher(pattern));
 	let collecting: ReturnType<typeof setTimeout> | undefined;
 	const collect = () => {
 		collecting ??= setTimeout(() => {
@@ -49,12 +66,14 @@ function watchImages(folder: vscode.Uri, changed: () => void): vscode.Disposable
 			changed();
 		}, COLLECT_IMAGES_MS);
 	};
-	watcher.onDidChange(collect);
-	watcher.onDidCreate(collect);
-	watcher.onDidDelete(collect);
+	for (const watcher of watchers) {
+		watcher.onDidChange(collect);
+		watcher.onDidCreate(collect);
+		watcher.onDidDelete(collect);
+	}
 	return new vscode.Disposable(() => {
 		if (collecting !== undefined) clearTimeout(collecting);
-		watcher.dispose();
+		for (const watcher of watchers) watcher.dispose();
 	});
 }
 
@@ -115,7 +134,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 
 		const send = (message: MessageToPage) => void webviewPanel.webview.postMessage(message);
 		const view = this.syncOf(document).addView(send);
-		const images = imageRoot && watchImages(imageRoot, () => send({ type: 'imagesChanged' }));
+		const images = folders && watchImages(folders, () => send({ type: 'imagesChanged' }));
 
 		webviewPanel.onDidDispose(() => {
 			view.close();

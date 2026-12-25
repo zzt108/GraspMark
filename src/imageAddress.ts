@@ -53,5 +53,7 @@ export function imageAddress(address: string, folders: ImageFolders): ImageAddre
 	const folder = fromWorkspace ? folders.workspace : folders.document;
 	if (!folder) return NONE;
 	const local = parsed(fromWorkspace ? `.${relative.pathname}${relative.search}` : trimmed, folder);
-	return local && local.origin === new URL(folder).origin ? { kind: 'local', load: local.href } : NONE;
+	// A folder is no image, and VS Code would write its path to a log.
+	if (!local || local.pathname.endsWith('/')) return NONE;
+	return local.origin === new URL(folder).origin ? { kind: 'local', load: local.href } : NONE;
 }

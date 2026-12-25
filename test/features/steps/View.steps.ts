@@ -86,6 +86,18 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(switched).toMatchObject({ to: view, activeFile: 'a.md' });
 		});
 
+		let other: NonNullable<ReturnType<typeof readWindowObservations>['otherLanguage']>;
+		Given('{string} in the plain-text editor, with the language {string}', (_ctx, file: string, language: string) => {
+			other = readWindowObservations().otherLanguage!;
+			expect(other).toMatchObject({ file, language });
+		});
+		When('the user presses {string} twice', (_ctx, using: string) => {
+			expect(other.switches.map((s) => s.with)).toEqual([using, using]);
+		});
+		Then('{string} is shown first in the {string} and then in the {string}', (_ctx, file: string, first: string, second: string) => {
+			expect(other.switches).toMatchObject([{ to: first, activeFile: file }, { to: second, activeFile: file }]);
+		});
+
 		let openedView: string | undefined;
 		When('{string} is opened from the Explorer', (_ctx, file: string) => {
 			const seen = readWindowObservations().openedFromExplorer;
@@ -207,6 +219,23 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			fileHoldsLine(pasted.bytesAfterSaving, line);
 		});
 
+		Given('the formatted view holds six pictures, each below a line of text', async () => {
+			page = await openEditorPage(builtPageHtml());
+			const blocks = [1, 2, 3, 4, 5, 6].map((n) => `line ${n}\n\n![a](/images/40x${300 + n}.png)\n`);
+			await page.receive(blocks.join('\n'));
+			await expect.poll(() => page!.shownImages()).toBeGreaterThan(0);
+		});
+		When('the line {string} is scrolled to the top', async (_ctx, text: string) => {
+			await page!.scrollToTop(text);
+		});
+		Then('the line {string} does not move when an image file changes', async (_ctx, text: string) => {
+			const { asked, furthest } = await page!.changeImageFiles(text);
+			expect(asked, 'pictures asked for again').toBeGreaterThan(0);
+			expect(furthest).toBeLessThan(2);
+		});
+		Then('the picture is there again', async () => {
+			await expect.poll(() => page!.shownImages()).toBe(1);
+		});
 		When('the picture is clicked', () => page!.clickImage());
 		When('the end of the line {string} is clicked', (_ctx, text: string) => page!.clickLine(text));
 		const viewShows = async (_ctx: unknown, shown: string) => {

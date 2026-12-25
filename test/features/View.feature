@@ -33,6 +33,12 @@ Feature: View
         | plain text     | Ctrl+Shift+E | formatted view |
         | formatted view | Ctrl+Shift+E | plain text     |
 
+    # VS Code has languages of its own for some `.md` files.
+    Scenario: A file that VS Code does not call Markdown
+      Given "SKILL.md" in the plain-text editor, with the language "Skill"
+      When the user presses "Ctrl+Shift+E" twice
+      Then "SKILL.md" is shown first in the "formatted view" and then in the "plain text"
+
   @slow
   Rule: View.PlainTextByDefault
     A Markdown file opens in the plain-text editor unless the user chooses the formatted view.
@@ -361,10 +367,26 @@ Feature: View
       And "x" is typed
       Then the editor holds the Markdown "![a](/images/40x300.png)\n\none\n\ntwox\n\nthree"
 
-  @slow
+    Scenario: A click below a picture that is drawn again reaches the line under the mouse
+      Given the formatted view holds the Markdown "![a](/images/40x300.png)\n\none\n\ntwo\n\nthree\n\nfour"
+      Then the view shows 1 pictures
+      When the picture is clicked
+      Then the view shows 0 pictures
+      When the end of the line "one" is clicked
+      Then the picture is there again
+      When the end of the line "two" is clicked
+      And "x" is typed
+      Then the editor holds the Markdown "![a](/images/40x300.png)\n\none\n\ntwox\n\nthree\n\nfour"
+
   Rule: View.ImageFollowsFile
     A picture whose file changes shows the new content within one second.
 
+    Scenario: The text keeps its place when an image file changes
+      Given the formatted view holds six pictures, each below a line of text
+      When the line "line 4" is scrolled to the top
+      Then the line "line 4" does not move when an image file changes
+
+    @slow
     Scenario Outline: Another program writes the file of an image
       Given a document in the folder "docs" of the workspace, opened with the installed package
       And the window shows the image "<address>" as "<before>"

@@ -30,6 +30,8 @@ export interface WindowObservations {
 	/** The view that opened when the file was clicked in the Explorer. */
 	openedFromExplorer?: { file: string; view: View };
 	switches: Switch[];
+	/** A `.md` file to which VS Code gives another language than Markdown, by the name in the status bar. */
+	otherLanguage?: { file: string; language: string; switches: Switch[] };
 	/** Typed at the end of a text in the formatted view and saved. */
 	typed?: Typed & {
 		shownText: string;

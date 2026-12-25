@@ -54,17 +54,17 @@
 				{
 					"command": "graspmark.openFormattedView",
 					"group": "navigation@-1",
-					"when": "resourceLangId == markdown && !graspmark.formattedViewActive"
+					"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && !graspmark.formattedViewActive"
 				},
 				{
 					"command": "graspmark.openPlainText",
 					"group": "navigation@-1",
-					"when": "resourceLangId == markdown && graspmark.formattedViewActive"
+					"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && graspmark.formattedViewActive"
 				},
 				{
 					"command": "markdown.showPreviewToSide",
 					"group": "navigation@1",
-					"when": "resourceLangId == markdown && graspmark.formattedViewActive"
+					"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && graspmark.formattedViewActive"
 				}
 			]
 		},
@@ -73,13 +73,13 @@
 				"command": "graspmark.openFormattedView",
 				"key": "ctrl+shift+e",
 				"mac": "cmd+shift+e",
-				"when": "resourceLangId == markdown && !graspmark.formattedViewActive"
+				"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && !graspmark.formattedViewActive"
 			},
 			{
 				"command": "graspmark.openPlainText",
 				"key": "ctrl+shift+e",
 				"mac": "cmd+shift+e",
-				"when": "resourceLangId == markdown && graspmark.formattedViewActive"
+				"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && graspmark.formattedViewActive"
 			}
 		]
 	},
