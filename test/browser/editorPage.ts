@@ -82,6 +82,10 @@ export interface EditorPage {
 	outsideRequests(): string[];
 	/** How many images of the document are loaded and shown. */
 	shownImages(): Promise<number>;
+	/** The size of the first image, and the width of the room for text in its line, in pixels. */
+	imageSize(): Promise<{ width: number; height: number; room: number }>;
+	/** Gives the pictures time to arrive, then counts how often one is loaded after that. */
+	laterLoads(): Promise<number>;
 	/** The servers named in the boxes that stand for images from the web. */
 	webBoxes(): Promise<string[]>;
 	/** What a click on each box does, as the box says it. */
@@ -462,6 +466,35 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 			editable
 				.locator('img')
 				.evaluateAll((images) => images.filter((image) => (image as HTMLImageElement).naturalWidth > 0).length),
+		imageSize: () =>
+			editable.locator('.cm-image').first().evaluate((image) => {
+				const line = image.closest('.cm-line')!;
+				const { paddingLeft, paddingRight } = getComputedStyle(line);
+				const { width, height } = image.getBoundingClientRect();
+				return {
+					width,
+					height,
+					room: line.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight),
+				};
+			}),
+		async laterLoads() {
+			await page.waitForTimeout(4 * PICTURE_DELAY_MS);
+			return page.evaluate(async (milliseconds) => {
+				// Not the `load` events: an element that was taken out again meanwhile reports none to the page.
+				let loads = 0;
+				const source = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')!;
+				Object.defineProperty(HTMLImageElement.prototype, 'src', {
+					...source,
+					set(address: string) {
+						loads++;
+						source.set!.call(this, address);
+					},
+				});
+				await new Promise((resolve) => setTimeout(resolve, milliseconds));
+				Object.defineProperty(HTMLImageElement.prototype, 'src', source);
+				return loads;
+			}, 4 * PICTURE_DELAY_MS);
+		},
 		webBoxes: () => editable.locator('.cm-image-box .cm-image-server').allTextContents(),
 		webBoxActions: () => editable.locator('.cm-image-box .cm-image-action').allTextContents(),
 		namedPages: () => [...named],

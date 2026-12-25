@@ -63,7 +63,7 @@ A relative address is resolved with the browser's `URL`. It counts as local only
 
 - `images.js` is the only place that creates an `<img>`, always with `referrerpolicy="no-referrer"`.
 - While the cursor touches the image, its source shows, as with a link. A click on a picture puts the cursor there.
-- A picture is at most as wide as the text. When it has loaded, the editor draws and measures its lines again, every time it arrives.
+- A picture is at most as wide as the text. When the first picture of an address has loaded, the editor draws and measures its lines again, once, and remembers the size. From then on every element for this address has that size before its picture arrives, so nothing below it moves. A drawing (SVG) without a size of its own stays as wide as the text.
 - A picture that cannot be loaded shows its source. One from the web shows its box again, with "Could not be loaded. Click to try again".
 - Before the click, a web image shows a box: description, server name, and "Click to load all web images". The click sets one switch in the page. All web images are then drawn, also ones typed later. The switch is never saved: it is off again when the view is opened again.
 - Nothing of this changes the text or the undo history.

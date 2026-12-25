@@ -18,8 +18,8 @@ export class Images {
 		this.webAllowed = false;
 		/** Counts the changes of image files. */
 		this.version = 0;
-		/** How often a picture has arrived from each address. */
-		this.arrivals = new Map();
+		/** How large the picture of each address is, known from its first arrival on. */
+		this.sizes = new Map();
 		/** The addresses that could not be loaded. */
 		this.failed = new Set();
 	}
@@ -29,8 +29,14 @@ export class Images {
 		this.failed.clear();
 		view.dispatch({ effects: redraw.of(null) });
 	}
-	arrived(load, view) {
-		this.arrivals.set(load, (this.arrivals.get(load) ?? 0) + 1);
+	/**
+	 * Asks for a new drawing only once for each address. The drawing can create the elements of other pictures
+	 * again, which arrive again: asking each time would never end.
+	 */
+	arrived(load, picture, view) {
+		// An element that was taken out again has no width to go by; the one in its place arrives too.
+		if (this.sizes.has(load) || !picture.isConnected) return;
+		this.sizes.set(load, sizeOf(picture));
 		view.dispatch({ effects: redraw.of(null) });
 	}
 	notLoaded(load, view) {
@@ -68,6 +74,15 @@ const TRY_AGAIN = 'Could not be loaded. Click to try again';
 
 export const images = Facet.define({ combine: ([only]) => only });
 
+/** `fills`: a drawing (SVG) without a size of its own, which the browser makes as wide as the text. */
+function sizeOf(picture) {
+	picture.removeAttribute('width');
+	picture.removeAttribute('height');
+	picture.style.width = '';
+	const { naturalWidth: width, naturalHeight: height } = picture;
+	return { width, height, fills: picture.offsetWidth > width };
+}
+
 class Picture extends WidgetType {
 	/** `address` names the picture; `load` is where its newest version is. */
 	constructor(owner, description, address, load) {
@@ -76,16 +91,15 @@ class Picture extends WidgetType {
 		this.description = description;
 		this.address = address;
 		this.load = load;
-		this.arrivals = owner.arrivals.get(load);
+		this.size = owner.sizes.get(load);
 	}
 	/**
-	 * A picture that has arrived counts as another one. The lines below it have moved, and CodeMirror
-	 * measures them again only where a drawing changes: asking with `requestMeasure` is not enough
-	 * while the text is shorter than the window. Without it a click lands in the wrong line.
-	 * Counted, because a picture that is drawn a second time can arrive late again.
+	 * A picture whose size has become known counts as another one. The lines below it have moved, and
+	 * CodeMirror measures them again only where a drawing changes: asking with `requestMeasure` is not
+	 * enough while the text is shorter than the window. Without it a click lands in the wrong line.
 	 */
 	eq(other) {
-		return other.load === this.load && other.description === this.description && other.arrivals === this.arrivals;
+		return other.load === this.load && other.description === this.description && other.size === this.size;
 	}
 	/**
 	 * Keeps the picture that is there instead of loading it a second time. When its file has changed, the
@@ -94,6 +108,7 @@ class Picture extends WidgetType {
 	updateDOM(picture, view, before) {
 		if (!(before instanceof Picture) || before.address !== this.address) return false;
 		picture.alt = this.description;
+		this.reserve(picture);
 		if (before.load !== this.load) this.fill(picture, view);
 		return true;
 	}
@@ -103,11 +118,19 @@ class Picture extends WidgetType {
 		picture.alt = this.description;
 		picture.draggable = false;
 		picture.referrerPolicy = 'no-referrer';
+		this.reserve(picture);
 		this.fill(picture, view);
 		return picture;
 	}
+	/** Gives the element the size of the picture, so that the lines below do not move when it arrives later. */
+	reserve(picture) {
+		if (!this.size) return;
+		picture.width = this.size.width;
+		picture.height = this.size.height;
+		picture.style.width = this.size.fills ? '100%' : '';
+	}
 	fill(picture, view) {
-		picture.onload = () => this.owner.arrived(this.load, view);
+		picture.onload = () => this.owner.arrived(this.load, picture, view);
 		picture.onerror = () => this.owner.notLoaded(this.load, view);
 		picture.src = this.load;
 	}

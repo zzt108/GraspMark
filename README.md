@@ -17,7 +17,7 @@ A Markdown file opens in the plain-text editor as usual. This holds for every `.
 
 - An image from the computer or embedded in the text shows as a picture. Click it, or move the cursor into it, to see and edit its Markdown.
 - The file has to be in the workspace folder, or in the folder of the document or below it when the document is outside a workspace. An address that begins with `/` starts at the workspace folder, as in VS Code's own preview.
-- When the file of a picture changes, the view shows the new one. For a document outside a workspace this works for pictures in its folder and in the folders directly in it; for others, close the view and open it again.
+- When the file of a picture changes, the view shows the new one. For a document outside a workspace this works for pictures in its folder and in the folders directly in it; if they were there when the view was opened and are not links. For others, close the view and open it again.
 - An image from the web (`https:`) shows as a box with the name of its server. Nothing is loaded until you click a box. One click loads all web images of the document, until you close the view. If one cannot be loaded, its box comes back, and a click tries again.
 
 ## Getting an older text back

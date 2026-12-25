@@ -367,8 +367,9 @@ Feature: View
       And "x" is typed
       Then the editor holds the Markdown "![a](/images/40x300.png)\n\none\n\ntwox\n\nthree"
 
-    Scenario: A click below a picture that is drawn again reaches the line under the mouse
-      Given the formatted view holds the Markdown "![a](/images/40x300.png)\n\none\n\ntwo\n\nthree\n\nfour"
+    # The second picture is wider than the text, so it is drawn smaller than it is.
+    Scenario Outline: A click below a picture that is drawn again reaches the line under the mouse
+      Given the formatted view holds the Markdown "![a](/images/<picture>.png)\n\none\n\ntwo\n\nthree\n\nfour"
       Then the view shows 1 pictures
       When the picture is clicked
       Then the view shows 0 pictures
@@ -376,7 +377,35 @@ Feature: View
       Then the picture is there again
       When the end of the line "two" is clicked
       And "x" is typed
-      Then the editor holds the Markdown "![a](/images/40x300.png)\n\none\n\ntwox\n\nthree\n\nfour"
+      Then the editor holds the Markdown "![a](/images/<picture>.png)\n\none\n\ntwox\n\nthree\n\nfour"
+
+      Examples:
+        | picture  |
+        | 40x300   |
+        | 3000x900 |
+
+    Scenario: A picture wider than the text keeps its shape
+      Given the formatted view holds the Markdown "![a](/images/3000x900.png)\n\nend"
+      Then the view shows 1 pictures
+      And the picture is as wide as the text
+      And the picture is 10 to 3 in shape
+
+    # DRAWING stands for the address of an SVG in the text that names no width and no height.
+    Scenario: A drawing without a size of its own is as wide as the text
+      Given the formatted view holds the Markdown "![a](DRAWING)\n\nend"
+      Then the view shows 1 pictures
+      And the picture is as wide as the text
+
+    Scenario Outline: Pictures directly side by side are loaded only until they are there
+      Given the formatted view holds the Markdown "<markdown>"
+      Then the view shows <pictures> pictures
+      And no picture is loaded again
+
+      Examples:
+        | markdown | pictures |
+        | ![a](/images/40x20.png)![a](/images/40x20.png)![a](/images/40x20.png) | 3 |
+        | ![a](EMBEDDED)![a](EMBEDDED)![a](EMBEDDED) | 3 |
+        | ![a](/images/40x20.png)![b](/images/20x40.png)![a](/images/40x20.png)![b](/images/20x40.png)![a](/images/40x20.png) | 5 |
 
   Rule: View.ImageFollowsFile
     A picture whose file changes shows the new content within one second.

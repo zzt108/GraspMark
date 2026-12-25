@@ -124,6 +124,10 @@ body {
 	text-indent: 0;
 	vertical-align: bottom;
 }
+.cm-image {
+	/* A picture that is wider than the text keeps its shape, also when the element has a size. */
+	height: auto;
+}
 .cm-image-box {
 	display: inline-flex;
 	flex-direction: column;

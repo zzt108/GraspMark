@@ -127,13 +127,22 @@ The user's wish from the same file. Decided (user, 2026-12-25): the view gives t
 
 ## Issues
 
+### Smaller rough edges of images (2026-12-25)
+
+Found in the re-review of Milestone 1c. All low.
+
+- A missing picture whose Markdown fills several lines: the text below moves for a moment when any image file changes.
+- A document outside a workspace: a folder that is created after the view was opened, or that is a link, is not watched. One watcher for each folder, without an upper limit; the cost with thousands of folders was not measured.
+- Old HTML names without `;` in an address are read as a sign: `a.png?x=1&copyright;y` asks for `?x=1©right;y`.
+- From reading only: the `error` event of an old address that arrives just after the new one was set could mark the new one as failed.
+
 ### The slow tests make `vscode://` links open in the test copy of VS Code (2026-12-25)
 
 After a slow run the registry entry `HKCU\Software\Classes\vscode\shell\open\command` names `Code.exe` in `.vscode-test/`. A link then opens there, with the user's own settings and extensions. Seen on 2026-12-25; probably VS Code writes the entry each time it starts, not checked. Wanted: the entry is the same after a run as before it.
 
 ### Slow tests that type can fail while the computer is in use (2026-12-25)
 
-One of three runs of the same code lost the typed letter in two examples of `File.OutsideChangeKept`; the user had another VS Code open then. The next two runs, with nobody at the computer, were green. The cause is not proven; the window may have lost the focus.
+One of three runs of the same code lost the typed letter in two examples of `File.OutsideChangeKept`; the user had another VS Code open then. The next two runs, with nobody at the computer, were green. In a later run on the same day nothing was pasted in "Ctrl+Shift+V in VS Code pastes only the text" (`View.ShortcutsWork`). The cause is not proven; the window may have lost the focus.
 
 ### [Fixed in Milestone 0b] A reopened formatted view can overwrite newer text with old text (2026-12-22)
 

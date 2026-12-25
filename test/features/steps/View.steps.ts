@@ -19,7 +19,8 @@ let typed: NonNullable<ReturnType<typeof readWindowObservations>['typed']>;
 let switched: Switch | undefined;
 
 /** A cell of an examples table holds `\n` as two characters. */
-const lines = (cell: string) => cell.replaceAll('\\n', '\n').replaceAll('\\t', '\t').replaceAll('·', ' ').replaceAll('¦', '|').replaceAll('EMBEDDED', embedded(40, 20));
+const DRAWING = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20"/>').toString('base64')}`;
+const lines = (cell: string) => cell.replaceAll('\\n', '\n').replaceAll('\\t', '\t').replaceAll('·', ' ').replaceAll('¦', '|').replaceAll('EMBEDDED', embedded(40, 20)).replaceAll('DRAWING', DRAWING);
 
 describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
 	AfterEachScenario(async () => {
@@ -182,6 +183,19 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 		Then('the view shows {any} pictures', async (_ctx, count: string) => {
 			await expect.poll(() => page!.shownImages()).toBe(Number(count));
+		});
+		And('the picture is as wide as the text', async () => {
+			// The size that is kept counts, not the one of the first moment.
+			await page!.laterLoads();
+			const { width, room } = await page!.imageSize();
+			expect(Math.abs(width - room)).toBeLessThan(2);
+		});
+		And('the picture is {number} to {number} in shape', async (_ctx, wide: number, high: number) => {
+			const { width, height } = await page!.imageSize();
+			expect(width / height).toBeCloseTo(wide / high, 1);
+		});
+		And('no picture is loaded again', async () => {
+			expect(await page!.laterLoads()).toBe(0);
 		});
 		And('opening it has not changed the text {string}', async (_ctx, text: string) => {
 			expect(await page!.editorText()).toBe(`${lines(text)}\n`);

@@ -61,6 +61,10 @@ The user chose on 2026-12-25 to repair all eight now. Examples first, seen faili
   - **Verification:** new `@slow` example with `SKILL.md`, red before the repair. Bug class: this example.
 - [x] **18. F7: texts.** Test times in `CLAUDE.md`, the comment in `test/probe/observations.ts`, `spec.md`, `README.md`, the rules overview.
   - **Verification:** `npm run test:all` on the finished code, lint, type checks.
+- [x] **19. F9: pictures side by side are loaded once.** The repair of F1 asked for a new drawing at every arrival, which never ended for three equal pictures without a space between them. Now the size of a picture is remembered, and only its first arrival asks. Rule `View.ImageDrawn`.
+  - **Verification:** new examples, red with the old `images.js`: pictures side by side are not loaded again. Also new: a wide picture keeps its shape, a drawing without a size of its own is as wide as the text. Bug class: the side-by-side examples.
+- [x] **20. F10 to F12** go into the backlog (user, 2026-12-25); `README.md` says which folders are watched outside a workspace.
+  - **Verification:** the entry in `.doc/plans-issues.md`.
 
 ## Found on the way
 
