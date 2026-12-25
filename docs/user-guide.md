@@ -1,0 +1,170 @@
+# Graspmark user guide
+
+Graspmark shows a Markdown file in VS Code as a formatted view that you can edit. The text you edit is the text of the file: nothing is converted, so an edit changes only what you edit.
+
+This guide describes what works today. Comments and the work together with Claude are planned, not built yet.
+
+- [Install](#install)
+- [Open the formatted view](#open-the-formatted-view)
+- [Write and format](#write-and-format)
+- [Lists and tasks](#lists-and-tasks)
+- [Tables](#tables)
+- [Images](#images)
+- [Changes from outside](#changes-from-outside)
+- [Getting an older text back](#getting-an-older-text-back)
+- [Privacy](#privacy)
+- [Limits](#limits)
+- [Something does not work](#something-does-not-work)
+
+## Install
+
+There is no ready-made package yet. You build it yourself, which takes a few minutes.
+
+You need VS Code 1.150 or newer, Git, and [Node.js](https://nodejs.org/) 24.5 or a newer 24.x. Graspmark is tested on Windows only.
+
+```
+git clone https://github.com/zzt108/GraspMark.git
+cd GraspMark
+npm ci
+npm run package
+```
+
+The last command writes a file named `graspmark-0.1.<number>.vsix` into the folder. Install it with its real name:
+
+```
+code --install-extension graspmark-0.1.<number>.vsix
+```
+
+You can also run "Extensions: Install from VSIX..." from VS Code's command palette (Ctrl+Shift+P). If VS Code was open, run "Developer: Reload Window" afterwards.
+
+For a newer version, run `git pull`, then the steps again from `npm ci`.
+
+## Open the formatted view
+
+A `.md` file opens in VS Code's plain-text editor as usual. To switch to the formatted view and back, use one of these:
+
+- the button in the editor title bar, at the top right
+- the key Shift+Alt+V
+- the commands "Open formatted view" and "Open plain text" in the command palette
+
+The key works for the `.md` file in the active tab, also when the focus is outside the text, for example in the Explorer. For a Markdown file with another ending, or one that is not saved yet, the focus has to be in the text.
+
+**In the terminal** the key goes to the program that runs there. To switch from the terminal too, add this to your VS Code settings (`settings.json`):
+
+```json
+"terminal.integrated.commandsToSkipShell": [
+	"graspmark.openFormattedView",
+	"graspmark.openPlainText"
+]
+```
+
+**To open every `.md` file in the formatted view,** add this to the settings:
+
+```json
+"workbench.editorAssociations": {
+	"*.md": "graspmark.formattedView"
+}
+```
+
+## Write and format
+
+The signs of Markdown, such as `**`, are hidden. They appear where the cursor is, so you can edit them too.
+
+Each formatting has a button in the toolbar, and most have a key. With text selected, it formats the selection. Used again, most take their formatting away; for a heading, choose "Paragraph". On a Mac, read Cmd for Ctrl; the keys were not tried there.
+
+| Formatting | Key |
+| --- | --- |
+| Bold | Ctrl+B or Ctrl+Q |
+| Italic | Ctrl+I |
+| Struck | Ctrl+Shift+X |
+| Code | Ctrl+Shift+C |
+| Heading 1 to 6 | Ctrl+1 to Ctrl+6 |
+| Paragraph (no heading) | Ctrl+Shift+1 |
+| Bullet list | Ctrl+Shift+B |
+| Numbered list | Ctrl+Shift+N |
+| Quote | Ctrl+Alt+Shift+B |
+| Code block | Ctrl+Alt+Shift+C |
+| Task list, link, image, table, line | toolbar only |
+
+Other keys:
+
+| Key | Does |
+| --- | --- |
+| Enter | Starts a new paragraph, or the next item of a list |
+| Shift+Enter | Starts a new line in the same paragraph or item |
+| Ctrl+Z | Undo |
+| Ctrl+Y or Ctrl+Shift+Z | Redo |
+| Ctrl+V, Ctrl+Shift+V | Paste; both insert plain text |
+| Ctrl+S | Save, as everywhere in VS Code |
+
+In front matter, HTML and code the formatting buttons do nothing, because the signs would be ordinary text there.
+
+## Lists and tasks
+
+- Enter at the end of an item starts the next one. In a numbered list the numbers below follow.
+- Enter in an empty item goes one level out, and on the outermost level it ends the list.
+- Tab moves an item one level in, Shift+Tab one level out.
+- Backspace directly behind the sign of an item removes the sign.
+- Click the box of a task to tick it, or press Ctrl+Enter in its line.
+
+## Tables
+
+A table shows as a table. Click into it, and it shows as Markdown source that you can edit. When the cursor leaves it, it is a table again.
+
+- The "Table" button inserts an empty table with two columns.
+- Tables inside lists and quotes always show as source.
+- Known problem: a click puts the cursor at the end of the cell, not where you clicked.
+
+## Images
+
+- An image from your computer, or one embedded in the text, shows as a picture. Click it, or move the cursor into it, to see and edit its Markdown.
+- The file has to be in the workspace folder. When the document is outside a workspace, the file has to be in the folder of the document or below it.
+- An address that begins with `/` starts at the workspace folder, as in VS Code's own preview.
+- When the file of a picture changes, the view shows the new one. For a document outside a workspace this works for pictures in its folder and in the folders directly in it, if those folders were there when the view was opened and are not links. For others, close the view and open it again.
+
+**Images from the web** (`https:`) show as a box with the name of the server. Nothing is loaded until you click a box. One click loads all web images of the document, until you close the view. If an image cannot be loaded, its box comes back, and a click tries again.
+
+These images show as Markdown: with a reference (`![a][ref]`), HTML (`<img>`), in a table, with an `http:` address, with Markdown over several lines, and those from the computer that cannot be loaded.
+
+## Changes from outside
+
+You can keep a file open while another program, such as Claude Code, changes it. The same holds for a second view of the same file in VS Code.
+
+- The change appears in the formatted view at once, and typing keeps it.
+- If you and the other side change the same line at the same moment, both versions stay: yours directly below the other one. Delete the one you do not want.
+- If you have unsaved changes and another program writes the file, VS Code keeps your text and warns you when you save, as in its plain-text editor.
+
+## Getting an older text back
+
+Graspmark makes no backups. Use Git, or VS Code's Local History: right-click the file in the Explorer and choose "Open Timeline". VS Code adds an entry each time it saves the file, also from the formatted view.
+
+Local History does not hold:
+
+- the text before the first save in VS Code
+- a change that only another program made
+- files above 256 KB (setting `workbench.localHistory.maxFileSize`)
+
+## Privacy
+
+- Opening a document sends nothing to the network. The only requests are for web images, after your click.
+- The text and the paths of your documents are not written to logs.
+
+## Limits
+
+- Underline is not offered: Markdown has no sign for it.
+- Pasting inserts plain text, also from Word or a web page.
+- The numbers of a numbered list change when it gets, loses or moves an item. This is the only place where an edit changes more than what you edit.
+- A file with both kinds of line ending gets one kind when it is saved, as in VS Code's plain-text editor.
+- Diagrams (PlantUML, Mermaid) and formulas show as source.
+
+## Something does not work
+
+| What you see | What to do |
+| --- | --- |
+| Shift+Alt+V does nothing | Is the focus in the terminal? See [Open the formatted view](#open-the-formatted-view). |
+| VS Code's View menu opens instead | The active tab is not a `.md` file. |
+| "The active tab is not a Markdown file." | This also appears in VS Code's own Markdown preview, which does not tell which file it shows. Go to the tab with the text and switch there. |
+| The switch asks whether to save, you choose "Cancel", and the view opens anyway | Known problem. Your text is still in the first tab. |
+| An image shows as Markdown | See [Images](#images) for what is shown as a picture. |
+
+Anything else: [open an issue](https://github.com/zzt108/GraspMark/issues). Please do not put private text from your documents into it; issues are public.

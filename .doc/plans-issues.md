@@ -123,11 +123,36 @@ The user's wish after the manual check of Milestone 1a: change the text size of 
 
 The user's wish after answering Claude's questions in a file for the first time: one button that says "filled in, the answer can go back to Claude", instead of saving and writing "done" in the chat. Belongs to sketch B of the [long-term goals](<26-12-25 Long-term goals/roast.md>).
 
+### The outline of a document in VS Code while the formatted view is open (2026-12-25)
+
+The user's wish: VS Code's Outline shows the headings of the document in the formatted view too, and a click goes there. To check first: whether VS Code lets a custom editor fill the Outline. If not, a list of headings of our own is the other way.
+
 ### More colours in the formatted view (2026-12-25)
 
 The user's wish from the same file. Decided (user, 2026-12-25): the view gives the colours by itself (headings, ticked boxes, notes), and the file does not change. Colours that the writer gives to a text are out: Markdown has no sign for them.
 
 ## Issues
+
+### A click into a drawn table puts the cursor in another place (2026-12-25)
+
+Reported by the user while the follow-ups of the switch key were made: bad for selecting and for editing.
+
+- **Actual:** the cursor lands somewhere else in the cell than where the mouse was clicked.
+- **Expected:** the cursor lands at the letter that was clicked, and dragging selects from there.
+- **Cause** (from reading `src/editor/tables.js`): a click anywhere in a cell sends the cursor to one fixed place of that cell, `content.cursor`; the place of the mouse is not used. The table then turns into its source, so the text also moves under the mouse, and a drag does not start a selection.
+
+### "Cancel" at the save question still opens the formatted view (2026-12-25)
+
+Found in the QA review of the switch key; older than it. With unsaved changes the switch asks whether to save. After "Cancel" the other view opens anyway, in a second tab. Cause: `src/extension.ts` does not look at whether the tab was closed.
+
+### Smaller rough edges of the switch key (2026-12-25)
+
+Found in the reviews of the switch key. All low.
+
+- VS Code's own Markdown preview is the active tab: Shift+Alt+V shows "The active tab is not a Markdown file." VS Code does not tell an extension which file the preview shows.
+- From reading only: the merge editor and a comparison of several files show the same message.
+- Which files are ours is written in three ways in `package.json` and `src/extension.ts`. Put them together only when a second ending such as `.markdown` is wanted.
+- The example with the notebook waits a fixed 3 seconds to see that nothing happens.
 
 ### Smaller rough edges of images (2026-12-25)
 

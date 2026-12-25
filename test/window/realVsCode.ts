@@ -14,6 +14,8 @@ const RUN_LIMIT_MS = 120000;
 const STEP_LIMIT_MS = 20000;
 /** For the answer to one key event; normally a few milliseconds. */
 const KEY_LIMIT_MS = 2000;
+/** For the Explorer to open and take the focus. */
+const EXPLORER_LIMIT_MS = 10000;
 
 const EXPLORER_FILE = 'a.md';
 /** The text of the files that are typed into. */
@@ -43,6 +45,13 @@ function install(executable: string, args: string[]): void {
 }
 
 const OTHER_LANGUAGE_FILE = 'SKILL.md';
+const NOTEBOOK_FILE = 'cells.ipynb';
+const SWITCH_KEYS = ['Shift', 'Alt', 'V'];
+/** VS Code's own keys. */
+const EXPLORER_KEYS = ['Control', 'Shift', 'E'];
+const OUTPUT_KEYS = ['Control', 'Shift', 'U'];
+/** As people write it: "Ctrl+Shift+E". */
+const nameOf = (keys: string[]) => keys.join('+').replace('Control', 'Ctrl');
 
 /** The page of the formatted view: VS Code puts it into a frame inside a frame. */
 const formatted = (page: Page): FrameLocator =>
@@ -79,7 +88,7 @@ async function viewAfterWaiting(page: Page, wanted: View): Promise<View> {
  * it. Playwright's keyboard has no time limit and would wait for ever, so this waits only a moment.
  * Whether the view was switched is judged by what is there afterwards.
  */
-async function pressSwitchKey(page: Page): Promise<void> {
+async function pressKeys(page: Page, keys: string[]): Promise<void> {
 	const answered = async (event: Promise<void>) => {
 		let timer: NodeJS.Timeout | undefined;
 		const limit = new Promise<void>((resolve) => {
@@ -88,9 +97,8 @@ async function pressSwitchKey(page: Page): Promise<void> {
 		await Promise.race([event, limit]);
 		clearTimeout(timer);
 	};
-	const keys = ['Control', 'Shift', 'E'];
 	for (const key of keys) await answered(page.keyboard.down(key));
-	for (const key of keys.reverse()) await answered(page.keyboard.up(key));
+	for (const key of [...keys].reverse()) await answered(page.keyboard.up(key));
 }
 
 async function switchView(page: Page, from: View, using: SwitchWith, to: View) {
@@ -104,7 +112,7 @@ async function switchView(page: Page, from: View, using: SwitchWith, to: View) {
 		const name = to === 'formatted view' ? /^Open formatted view/ : /^Open plain text/;
 		await page.getByRole('button', { name }).click();
 	} else {
-		await pressSwitchKey(page);
+		await pressKeys(page, SWITCH_KEYS);
 	}
 	const seen = await viewAfterWaiting(page, to);
 	const activeFile = await page.locator('.tabs-container .tab.active .label-name').innerText();
@@ -120,12 +128,87 @@ async function switchOtherLanguage(page: Page, seen: WindowObservations): Promis
 	await page.locator('.tabs-container .tab.active').filter({ hasText: OTHER_LANGUAGE_FILE }).waitFor();
 	await viewAfterWaiting(page, 'plain text');
 	const language = await page.locator('[id="status.editor.mode"]').innerText();
-	const switches = [await switchView(page, 'plain text', 'Ctrl+Shift+E', 'formatted view')];
+	const switches = [await switchView(page, 'plain text', 'Shift+Alt+V', 'formatted view')];
 	// Without the first switch the second would only wait, and end the whole run.
 	if (switches[0]!.to === 'formatted view') {
-		switches.push(await switchView(page, 'formatted view', 'Ctrl+Shift+E', 'plain text'));
+		switches.push(await switchView(page, 'formatted view', 'Shift+Alt+V', 'plain text'));
 	}
 	seen.otherLanguage = { file: OTHER_LANGUAGE_FILE, language: language.trim(), switches };
+}
+
+/**
+ * The file is open already: VS Code was started with it. Has to come first, because no Markdown file
+ * may be selected in the Explorer. Leaves no tab open.
+ */
+async function switchFromExplorer(page: Page, seen: WindowObservations): Promise<void> {
+	await page.locator('.tabs-container .tab.active').filter({ hasText: OTHER_LANGUAGE_FILE }).waitFor();
+	const openedIn = await viewAfterWaiting(page, 'plain text');
+	const outside: NonNullable<WindowObservations['outsideFolder']> = { file: OTHER_LANGUAGE_FILE, openedIn, rounds: [] };
+	seen.outsideFolder = outside;
+	await page.locator('.editor-instance .monaco-editor .view-lines').first().click();
+	for (const wanted of ['formatted view', 'plain text'] as const) {
+		await pressKeys(page, EXPLORER_KEYS);
+		const explorer = page.locator('.explorer-folders-view .monaco-list:focus');
+		const explorerHasFocus = await explorer.waitFor({ timeout: EXPLORER_LIMIT_MS }).then(() => true, () => false);
+		const chosenInExplorer = await page
+			.locator('.explorer-folders-view .monaco-list-row:is(.selected, .focused) .label-name')
+			.allInnerTexts();
+		const viewBefore = await currentView(page);
+		await pressKeys(page, SWITCH_KEYS);
+		const viewAfter = await viewAfterWaiting(page, wanted);
+		const keys = [nameOf(EXPLORER_KEYS), nameOf(SWITCH_KEYS)];
+		outside.rounds.push({ keys, explorerHasFocus, chosenInExplorer, viewBefore, viewAfter });
+		// The second round would only wait.
+		if (viewAfter !== wanted) break;
+	}
+	await page.locator('.tabs-container .tab.active').click({ button: 'middle' });
+	await page.locator('.tabs-container .tab').waitFor({ state: 'detached' });
+}
+
+const tabNames = (page: Page) => page.locator('.tabs-container .tab .label-name').allInnerTexts();
+
+/** Leaves the panel closed and no tab open. */
+async function pressElsewhere(page: Page, seen: WindowObservations): Promise<void> {
+	const pressed: NonNullable<WindowObservations['pressedElsewhere']> = [];
+	seen.pressedElsewhere = pressed;
+	const key = nameOf(SWITCH_KEYS);
+	const closeTabs = async () => {
+		await pressKeys(page, ['Control', 'K']);
+		await pressKeys(page, ['Control', 'W']);
+		await page.locator('.tabs-container .tab').first().waitFor({ state: 'detached' });
+	};
+	await closeTabs();
+
+	await openFromExplorer(page, EXPLORER_FILE);
+	await viewAfterWaiting(page, 'plain text');
+	await pressKeys(page, OUTPUT_KEYS);
+	const output = page.locator('.part.panel .monaco-editor');
+	await output.locator('.view-lines').click();
+	await output.and(page.locator('.focused')).waitFor();
+	let tabsBefore = await tabNames(page);
+	await pressKeys(page, SWITCH_KEYS);
+	let viewAfter = await viewAfterWaiting(page, 'formatted view');
+	pressed.push({ file: EXPLORER_FILE, focus: 'Output panel', key, tabsBefore, tabsAfter: await tabNames(page), viewAfter });
+	await pressKeys(page, ['Control', 'J']);
+	await output.waitFor({ state: 'hidden' });
+	await closeTabs();
+
+	await openFromExplorer(page, NOTEBOOK_FILE);
+	// VS Code draws the cell in a page of its own and hides the row, so the keyboard opens it.
+	await page.locator('.notebook-editor .markdown-cell-row.focused').waitFor({ state: 'attached' });
+	await pressKeys(page, ['Control', '1']);
+	await page.keyboard.press('Enter');
+	await page.locator('.notebook-editor .markdown-cell-row .monaco-editor.focused').waitFor();
+	tabsBefore = await tabNames(page);
+	await pressKeys(page, SWITCH_KEYS);
+	// Nothing should happen, so there is nothing to wait for.
+	await page.waitForTimeout(3000);
+	viewAfter = await currentView(page);
+	pressed.push({ file: NOTEBOOK_FILE, focus: 'Markdown cell', key, tabsBefore, tabsAfter: await tabNames(page), viewAfter });
+	// Without a key of ours VS Code opens its menu: Alt+V is its access key.
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Escape');
+	await closeTabs();
 }
 
 /** Waits until the active tab has no unsaved changes. */
@@ -396,6 +479,7 @@ async function expectCount(elements: Locator, count: number): Promise<void> {
 }
 
 async function use(app: ElectronApplication, page: Page, work: string, seen: WindowObservations): Promise<void> {
+	await switchFromExplorer(page, seen);
 	await openFromExplorer(page, EXPLORER_FILE);
 	// The first view that appears counts: a formatted view may take longer than a plain one.
 	await page.locator('.tabs-container .tab.active').waitFor();
@@ -404,7 +488,7 @@ async function use(app: ElectronApplication, page: Page, work: string, seen: Win
 	seen.openedFromExplorer = { file: EXPLORER_FILE, view: firstView };
 
 	let view = firstView;
-	for (const using of ['button', 'button', 'Ctrl+Shift+E', 'Ctrl+Shift+E'] as const) {
+	for (const using of ['button', 'button', 'Shift+Alt+V', 'Shift+Alt+V'] as const) {
 		const to: View = view === 'plain text' ? 'formatted view' : 'plain text';
 		const switched = await switchView(page, view, using, to);
 		seen.switches.push(switched);
@@ -442,6 +526,7 @@ async function use(app: ElectronApplication, page: Page, work: string, seen: Win
 	// Only in a file that was opened from the plain-text editor, as above.
 	if (firstView === 'plain text') {
 		await switchOtherLanguage(page, seen);
+		await pressElsewhere(page, seen);
 		await typeFast(page, work, seen);
 		await undoAndRedo(page, work, seen);
 		await pressBold(page, work, seen);
@@ -485,6 +570,11 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 			writeFileSync(join(work, name), `${OPENED_TEXT}\n`);
 		}
 		writeImagesDocument(work);
+		const cells = [{ cell_type: 'markdown', metadata: {}, source: [OPENED_TEXT] }];
+		writeFileSync(join(work, NOTEBOOK_FILE), JSON.stringify({ cells, metadata: {}, nbformat: 4, nbformat_minor: 5 }));
+		const outside = join(temporary, 'window-outside');
+		mkdirSync(outside);
+		writeFileSync(join(outside, OTHER_LANGUAGE_FILE), `${OPENED_TEXT}\n`);
 		install(executable, folders);
 		const env = { ...process.env } as Record<string, string>;
 		delete env.ELECTRON_RUN_AS_NODE;
@@ -500,6 +590,7 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 				env,
 				args: [
 					work,
+					join(outside, OTHER_LANGUAGE_FILE),
 					...folders,
 					'--no-sandbox',
 					'--disable-gpu-sandbox',

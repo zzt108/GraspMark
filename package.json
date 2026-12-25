@@ -71,15 +71,13 @@
 		"keybindings": [
 			{
 				"command": "graspmark.openFormattedView",
-				"key": "ctrl+shift+e",
-				"mac": "cmd+shift+e",
-				"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && !graspmark.formattedViewActive"
+				"key": "shift+alt+v",
+				"when": "(activeEditorAvailableEditorIds =~ /(^|,)graspmark\\.formattedView(,|$)/ || (editorLangId == markdown && !notebookEditorFocused)) && !graspmark.formattedViewActive"
 			},
 			{
 				"command": "graspmark.openPlainText",
-				"key": "ctrl+shift+e",
-				"mac": "cmd+shift+e",
-				"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && graspmark.formattedViewActive"
+				"key": "shift+alt+v",
+				"when": "graspmark.formattedViewActive"
 			}
 		]
 	},

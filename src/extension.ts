@@ -2,8 +2,23 @@ import * as vscode from 'vscode';
 import { lastActiveDocument } from './activeView';
 import { MarkdownEditorProvider } from './markdownEditor';
 
-/** VS Code gives some `.md` files another language, such as `SKILL.md`. The "when" clauses in `package.json` ask the same. */
-const isMarkdown = ({ languageId, uri }: vscode.TextDocument) => languageId === 'markdown' || /\.md$/i.test(uri.path);
+/** VS Code gives some `.md` files another language, such as `SKILL.md`. The "when" clauses of the buttons in `package.json` ask the same. */
+const isMarkdown = (uri: vscode.Uri) =>
+	/\.md$/i.test(uri.path) ||
+	vscode.workspace.textDocuments.some((d) => d.languageId === 'markdown' && d.uri.toString() === uri.toString());
+
+/**
+ * The Markdown file of the active tab; of a comparison the right side. `vscode.window.activeTextEditor`
+ * would be the Output panel when that was used last.
+ */
+function activeMarkdownFile(): vscode.Uri | undefined {
+	const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+	let uri: vscode.Uri | undefined;
+	if (input instanceof vscode.TabInputText) uri = input.uri;
+	else if (input instanceof vscode.TabInputTextDiff) uri = input.modified;
+	else if (input instanceof vscode.TabInputCustom && input.viewType !== MarkdownEditorProvider.viewType) uri = input.uri;
+	return uri && isMarkdown(uri) ? uri : undefined;
+}
 
 export function activate(context: vscode.ExtensionContext) {
 	// Register our custom editor providers
@@ -15,18 +30,15 @@ export function activate(context: vscode.ExtensionContext) {
 	}
 
 	registerCommand('graspmark.openFormattedView', async (uri: vscode.Uri) => {
-		// Sanity check. These cases shouldn't happen
-		if (vscode.window.activeTextEditor === undefined) {
-			vscode.window.showErrorMessage('No active text editor.');
-			return;
-		}
-		if (!isMarkdown(vscode.window.activeTextEditor.document)) {
-			vscode.window.showErrorMessage('Active editor is not markdown.');
+		const file = activeMarkdownFile();
+		// From the command palette, or in VS Code's Markdown preview, which does not tell its file.
+		if (file === undefined) {
+			vscode.window.showErrorMessage('The active tab is not a Markdown file.');
 			return;
 		}
 
-		// Set URI to active editor if not provided
-		uri = uri ?? vscode.window.activeTextEditor?.document.uri;
+		// The button gives the file, the key does not.
+		uri = uri ?? file;
 
 		vscode.commands.executeCommand('workbench.action.closeActiveEditor').then(() => {
 			vscode.commands.executeCommand('vscode.openWith', uri, MarkdownEditorProvider.viewType);

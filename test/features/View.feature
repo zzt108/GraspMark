@@ -19,7 +19,7 @@ Feature: View
 
   @slow
   Rule: View.SwitchCommands
-    The switch opens the other view of the same document.
+    The switch opens the other view of the same document, also when the focus is outside the text.
 
     Scenario Outline: Switching the view of a document
       Given the active view of a document is "<from>"
@@ -30,14 +30,33 @@ Feature: View
         | from           | with         | to             |
         | plain text     | button       | formatted view |
         | formatted view | button       | plain text     |
-        | plain text     | Ctrl+Shift+E | formatted view |
-        | formatted view | Ctrl+Shift+E | plain text     |
+        | plain text     | Shift+Alt+V  | formatted view |
+        | formatted view | Shift+Alt+V  | plain text     |
 
     # VS Code has languages of its own for some `.md` files.
     Scenario: A file that VS Code does not call Markdown
       Given "SKILL.md" in the plain-text editor, with the language "Skill"
-      When the user presses "Ctrl+Shift+E" twice
+      When the user presses "Shift+Alt+V" twice
       Then "SKILL.md" is shown first in the "formatted view" and then in the "plain text"
+
+    # Ctrl+Shift+E belongs to VS Code. A file outside the opened folder is not selected in the Explorer.
+    Scenario: The focus is in the Explorer
+      Given "SKILL.md" outside the opened folder, in the plain-text editor
+      When the user presses "Ctrl+Shift+E" and then "Shift+Alt+V", twice
+      Then "Ctrl+Shift+E" goes to the Explorer both times and does not switch the view
+      And the views after "Shift+Alt+V" are "formatted view" and "plain text"
+
+    # VS Code counts the Output panel as a text editor too.
+    Scenario: The focus is in the Output panel
+      Given "a.md" is the active tab and the focus is in the "Output panel"
+      When the user presses "Shift+Alt+V" there
+      Then the view after it is "formatted view"
+
+    # The cell has the language Markdown, but it is not a file.
+    Scenario: The focus is in a Markdown cell of a notebook
+      Given "cells.ipynb" is the active tab and the focus is in the "Markdown cell"
+      When the user presses "Shift+Alt+V" there
+      Then "cells.ipynb" is still the only tab
 
   @slow
   Rule: View.PlainTextByDefault
