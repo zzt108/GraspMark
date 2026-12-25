@@ -18,8 +18,8 @@ Specification: `spec.md`. Approved by the user on 2026-12-25. Every example goes
   - **Verification:** `npm run test:all` (about 2.5 minutes, asked for before).
 - [x] **7. Texts:** `docs/user-guide.md`, `rules:overview`, the entry in `.doc/plans-issues.md`.
   - **Verification:** `npm test`, lint, type check, `npm run check:page`.
-- [ ] **8. Guided manual check** (done by Claude in the test copy of VS Code, agreed with the user): a drag in a table and one from above, in a light and a dark theme.
+- [x] **8. Guided manual check** (done by Claude in the test copy of VS Code, agreed with the user): a drag in a table and one from above, in a light and a dark theme.
   - **Verification:** screenshots in the chat, the result in `manual-check.md`.
-  - **Open:** ran on 2026-12-25; the selection in a drawn table has another blue than the one in the text. The user decides about the colour.
+  - **Result** (2026-12-25): the selection in a drawn table had another blue than the one in the text. By the user's decision both now have the selection colour of VS Code's theme; two examples in `View.ThemeColours` keep it. Ran again, in order.
 - **Bug class** ("the mouse lands elsewhere than the letter under it"): examples 1, 2, 6, 9 and 11, from tasks 2, 3 and 5.
 - **Note on touch:** a tap, like the right button, puts the cursor at the letter without CodeMirror's selecting. CodeMirror ignores the mouse for two seconds after a touch in the text, so a tap into a table right after one would have done nothing.

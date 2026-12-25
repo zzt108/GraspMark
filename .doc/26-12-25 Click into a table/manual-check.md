@@ -11,4 +11,6 @@ Setup (2026-12-25): the test copy of VS Code 1.151.1 from `.vscode-test/` with i
 
 Step 1 in the dark and step 2 in the light theme ran as well; their pictures were taken but not looked at one by one.
 
-**Finding:** the system colour `Highlight` is not the colour that the browser gives to selected text. The specification names `Highlight`, so the user decides.
+**Finding:** the system colour `Highlight` is not the colour that the browser gives to selected text. The specification names `Highlight`, so the user decided: both get the selection colour of VS Code's theme.
+
+**Second run** (2026-12-25, `graspmark-0.1.7.vsix` with that change): in step 2 the text and the cells have the same blue, in the light and in the dark theme. OK.

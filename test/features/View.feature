@@ -1000,3 +1000,13 @@ Feature: View
         | cursor         | --vscode-editorCursor-foreground |
         | text           | --vscode-editor-foreground       |
         | toolbar button | --vscode-editor-foreground       |
+
+    Scenario Outline: Selected letters have the same colour in the text and in a drawn table
+      Given the formatted view holds the Markdown "a\n\n| b |\n| - |\n| c |"
+      When the theme gives "--vscode-editor-selectionBackground" a colour of its own
+      Then the <part> has that colour
+
+      Examples:
+        | part                     |
+        | selected text            |
+        | selected text of a table |

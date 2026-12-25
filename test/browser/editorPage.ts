@@ -193,7 +193,7 @@ export interface Tried {
 	undone: string;
 }
 
-export type ColouredPart = 'cursor' | 'text' | 'toolbar button';
+export type ColouredPart = 'cursor' | 'text' | 'toolbar button' | 'selected text' | 'selected text of a table';
 
 /** The parts of the view that catch their own errors. */
 export type Part =
@@ -564,6 +564,11 @@ export async function openEditorPage(html: string, savedState?: unknown, storage
 			);
 		},
 		colourOf(part) {
+			const selected = { 'selected text': ['.cm-line', '::selection'], 'selected text of a table': ['.cm-table td', '::highlight(table-selection)'] };
+			if (part === 'selected text' || part === 'selected text of a table') {
+				const [element, pseudo] = selected[part] as [string, string];
+				return page.locator(element).first().evaluate((found, name) => getComputedStyle(found, name).backgroundColor, pseudo);
+			}
 			const selector = part === 'toolbar button' ? '[role="toolbar"] button' : '.cm-content';
 			return page.locator(selector).first().evaluate(
 				(element, name) => getComputedStyle(element)[name],

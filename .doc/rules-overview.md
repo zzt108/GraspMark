@@ -69,4 +69,4 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | View.EnterWorks | Enter and Shift+Enter write what fits the place of the cursor. | ✅ | 4 | 49 |  | View.feature |
 | View.ToolbarWorks | Every button of the toolbar writes its Markdown, and the formatting buttons take it away again. | ✅ | 11 | 63 |  | View.feature |
 | View.ShortcutsWork | Each keyboard shortcut of the formatted view does what it is for. | ✅ | 6 | 26 |  | View.feature |
-| View.ThemeColours | The formatted view takes its colours from VS Code's theme. | ✅ | 1 | 3 |  | View.feature |
+| View.ThemeColours | The formatted view takes its colours from VS Code's theme. | ✅ | 2 | 5 |  | View.feature |
