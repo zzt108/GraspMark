@@ -123,7 +123,7 @@ The user's wish after answering Claude's questions in a file for the first time:
 
 ### More colours in the formatted view (2026-12-25)
 
-The user's wish from the same file. Open: colours that the view gives by itself (headings, ticked boxes, notes), or colours that the writer gives to a text, for which Markdown has no sign.
+The user's wish from the same file. Decided (user, 2026-12-25): the view gives the colours by itself (headings, ticked boxes, notes), and the file does not change. Colours that the writer gives to a text are out: Markdown has no sign for them.
 
 ## Issues
 
