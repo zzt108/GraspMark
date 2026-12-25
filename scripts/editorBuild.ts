@@ -58,6 +58,7 @@ function hashInputs(root: string): string {
 	const inputs = [
 		...sources,
 		// What the editor takes from the host's folder.
+		'src/doneBox.ts',
 		'src/imageAddress.ts',
 		'src/outsideChange.ts',
 		'src/pageText.ts',

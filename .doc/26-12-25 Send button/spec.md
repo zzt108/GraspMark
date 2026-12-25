@@ -78,7 +78,7 @@ A ticked box always wins over the last two rows, so two views of one file agree.
 - **Claude writes the file while the user has unsaved text:** VS Code keeps the user's text, refuses to save, and does not tell the view. A countdown goes on, and the bar then says "Not saved yet". This can also happen when Claude writes its state line while the user corrects an answer that was just sent. Milestone 1d.
 - **Two views of one file:** the tick of one stops the countdown of the other, and both say "Sent".
 - **Changes in the plain-text editor** after sending do not empty the box. The bar says "Not saved yet" until they are saved.
-- **Closing the view, or switching it to the plain-text editor,** during the countdown sends nothing. Opened again, it says "Not sent yet".
+- **Closing the view, or switching it to the plain-text editor,** during the countdown sends nothing. Opened again, it says "Not sent yet". A tab that was opened with one click (its name is in italics) would be closed by the next file that is opened, so "Send" makes it a lasting tab (user, 2026-12-25, after the manual check).
 - **Before the first text** the bar is not there. A page that is loaded again gets the save state anew; a running countdown is gone.
 - **A formatter on save** may change the document; that is a change from outside before the save ends.
 - **The save hangs or takes long:** typing goes on; the bar says "Sending" until the save has ended.

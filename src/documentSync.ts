@@ -12,6 +12,15 @@ interface PageEdit {
 	outside: number;
 }
 
+/** The numbers of the page's last edit and of the newest outside change that it knows. */
+export interface KnownByPage {
+	edit: number;
+	outside: number;
+}
+
+/** `changed`: the document holds something newer than the page knew. */
+export type HostChangeResult = 'written' | 'changed' | 'failed';
+
 export interface SyncedDocument {
 	/** The text, with `\n` as line ending. */
 	readText(): string;
@@ -40,6 +49,10 @@ export class DocumentSync {
 		return {
 			pageLoaded: () => void view.pageLoaded(this.queue.whenEmpty()),
 			pageEdited: (edit: PageEdit) => this.queue.write(view, edit),
+			/** A change by the host itself. All pages get it as a change from outside. */
+			changeText: (known: KnownByPage, change: (text: string) => string | undefined) =>
+				this.queue.alone(() => this.changeByHost(view, known, change)),
+			whenWritten: () => this.queue.alone(async () => undefined),
 			close: () => {
 				view.close();
 				// Until then the view counts outside changes for the text that waits.
@@ -80,6 +93,22 @@ export class DocumentSync {
 		} finally {
 			this.writing = undefined;
 		}
+	}
+
+	private async changeByHost(
+		view: PageSync,
+		known: KnownByPage,
+		change: (text: string) => string | undefined,
+	): Promise<HostChangeResult> {
+		const lastEdit = view.compareEdit(known.edit);
+		if (!view.isUpToDate(known.outside) || lastEdit === 'newer is') return 'changed';
+		const before = this.document.readText();
+		const text = change(before);
+		if (lastEdit === 'older is' || text === undefined) return 'failed';
+		if (text === before) return 'written';
+		const accepted = await this.document.replaceText(text).catch(() => false);
+		if (accepted) return 'written';
+		return this.document.readText() === before ? 'failed' : 'changed';
 	}
 
 	private forgetClosedViews(): void {

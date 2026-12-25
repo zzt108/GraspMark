@@ -106,6 +106,19 @@ export interface WindowObservations {
 		/** The saved text after the click and after the drag. */
 		bytesAfterSaving: [string, string];
 	};
+	/** Question files, answered at the start and sent. */
+	sentFile?: {
+		before: string;
+		answer: string;
+		secondAnswer: string;
+		first: { bar: string; file: string };
+		/** `changedBar` is the bar after the second answer, before it was sent. */
+		second: { changedBar: string; file: string };
+		/** Another file was opened during the countdown. */
+		inBackground: { wasPreview: boolean; before: string; after: string };
+		/** Another program wrote the file during the countdown. */
+		crossed: { bar: string; written: string; file: string };
+	};
 	/** Set when the harness failed; never a result of the code under test. */
 	harnessError?: string;
 }

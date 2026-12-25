@@ -10,7 +10,7 @@ import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
 import { picture } from '../support/picture.ts';
 import type { SwitchWith, View, WindowObservations } from './observations.ts';
 
-const RUN_LIMIT_MS = 120000;
+const RUN_LIMIT_MS = 180000;
 const STEP_LIMIT_MS = 20000;
 /** For the answer to one key event; normally a few milliseconds. */
 const KEY_LIMIT_MS = 2000;
@@ -22,6 +22,8 @@ const EXPLORER_FILE = 'a.md';
 const OPENED_TEXT = 'alpha';
 const FAST_KEYS = 'xyz';
 
+const BEHIND_FILE = 'question-behind.md';
+
 const SETTINGS = {
 	'chat.disableAIFeatures': true,
 	'extensions.autoCheckUpdates': false,
@@ -29,6 +31,8 @@ const SETTINGS = {
 	'telemetry.telemetryLevel': 'off',
 	'update.mode': 'none',
 	'window.dialogStyle': 'custom',
+	// Opened at once in the formatted view, its tab is one that the next file replaces.
+	'workbench.editorAssociations': { [`*${BEHIND_FILE}`]: 'graspmark.formattedView' },
 	'workbench.startupEditor': 'none',
 };
 
@@ -341,6 +345,67 @@ async function writeByProgram(page: Page, work: string, seen: WindowObservations
 	};
 }
 
+const QUESTION_FILES = ['question.md', BEHIND_FILE, 'question-crossed.md'] as const;
+const QUESTION_TEXT = 'question\r\n\r\n- [ ] done <!-- graspmark:send -->\r\n';
+
+async function sendQuestions(page: Page, work: string, seen: WindowObservations): Promise<void> {
+	const [name, behind, crossed] = QUESTION_FILES;
+	const fileText = (file: string) => readFileSync(join(work, file), 'utf8');
+	const bar = () => formatted(page).locator('.graspmark-send');
+	const button = (label: string) => bar().getByRole('button', { name: label, exact: true });
+	const says = async (text: string) => {
+		await bar().getByText(text, { exact: true }).waitFor();
+		return bar().innerText();
+	};
+	const openToAnswer = async (file: string) => {
+		await openFromExplorer(page, file);
+		if (file !== BEHIND_FILE) {
+			await viewAfterWaiting(page, 'plain text');
+			await page.getByRole('button', { name: /^Open formatted view/ }).click();
+		}
+		await formatted(page).locator('.cm-content').getByText('question').click();
+		await page.keyboard.press('Control+Home');
+	};
+
+	const answer = 'yes ';
+	const secondAnswer = 'no ';
+	await openToAnswer(name);
+	await page.keyboard.type(answer);
+	await button('Send').click();
+	const first = { bar: await says('Sent'), file: fileText(name) };
+	await page.keyboard.type(secondAnswer);
+	const changedBar = await says('Changed after sending');
+	await button('Send').click();
+	await says('Sent');
+	const second = { changedBar, file: fileText(name) };
+
+	// Opened with one click and not typed in: without "Send" the next file would replace its tab.
+	await openToAnswer(behind);
+	// VS Code writes the name of a tab that the next file replaces in italics.
+	const wasPreview = (await page.locator('.tabs-container .tab.active .italic').count()) > 0;
+	await button('Send').click();
+	await openFromExplorer(page, EXPLORER_FILE);
+	const end = Date.now() + STEP_LIMIT_MS;
+	while (fileText(behind) === QUESTION_TEXT && Date.now() < end) await page.waitForTimeout(100);
+	const inBackground = { wasPreview, before: QUESTION_TEXT, after: fileText(behind) };
+
+	await openToAnswer(crossed);
+	await page.keyboard.type(answer);
+	await button('Send').click();
+	const written = QUESTION_TEXT.replace('question', 'new question');
+	writeFileSync(join(work, crossed), written);
+	const crossedBar = await says('Not saved yet');
+	seen.sentFile = {
+		before: QUESTION_TEXT,
+		answer,
+		secondAnswer,
+		first,
+		second,
+		inBackground,
+		crossed: { bar: crossedBar, written, file: fileText(crossed) },
+	};
+}
+
 async function typeInTwoViews(page: Page, work: string, seen: WindowObservations): Promise<void> {
 	const name = 'two-views.md';
 	await openAtEndOfText(page, name);
@@ -577,6 +642,7 @@ async function use(app: ElectronApplication, page: Page, work: string, seen: Win
 		await pastePlain(app, page, work, seen);
 		await clickTable(page, work, seen);
 		await showImages(page, work, seen);
+		await sendQuestions(page, work, seen);
 		// Last, because it leaves a second group open.
 		await typeInTwoViews(page, work, seen);
 	}
@@ -614,6 +680,7 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 		]) {
 			writeFileSync(join(work, name), `${OPENED_TEXT}\n`);
 		}
+		for (const name of QUESTION_FILES) writeFileSync(join(work, name), QUESTION_TEXT);
 		writeImagesDocument(work);
 		const cells = [{ cell_type: 'markdown', metadata: {}, source: [OPENED_TEXT] }];
 		writeFileSync(join(work, NOTEBOOK_FILE), JSON.stringify({ cells, metadata: {}, nbformat: 4, nbformat_minor: 5 }));

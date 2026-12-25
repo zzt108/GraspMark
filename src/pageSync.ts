@@ -56,6 +56,12 @@ export class PageSync {
 		return outside >= this.outsideChanges;
 	}
 
+	/** Whether this edit is the last one of the view that is in the document, or an older or a newer one is. */
+	compareEdit(edit: number): 'last' | 'older is' | 'newer is' {
+		if (edit === this.lastWritten) return 'last';
+		return edit > this.lastWritten ? 'older is' : 'newer is';
+	}
+
 	get isClosed(): boolean {
 		return this.closed;
 	}

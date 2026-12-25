@@ -37,6 +37,7 @@ export interface Observations {
 	imageFilesChangedOutside?: ImageFilesChanged;
 	imageFilesOutside?: EachImageFile;
 	readableFolders?: ReadableFolders;
+	changedWhileSaving?: ChangedWhileSaving;
 	/** Set when the probe itself failed; never a result of the code under test. */
 	harnessError?: string;
 }
@@ -158,6 +159,18 @@ export interface WrittenByProgram {
 	postedText: string;
 	/** The bytes of the file after saving, as base64. */
 	bytesAfterSaving: string;
+}
+
+/** A document with a ticked done box, changed while it was saved. */
+export interface ChangedWhileSaving {
+	/** VS Code's mark for unsaved changes when the save was over. */
+	markedAsChanged: boolean;
+	/** Whether the file had the text of the document then. */
+	fileHasText: boolean;
+	/** What the page was told then. */
+	saidSaved: boolean;
+	/** The page asked for a second save: the file has the text, and the page was told so. */
+	savedAgain: boolean;
 }
 
 /** Two views of one document; each posts a text, the second one after it got the first one's. */

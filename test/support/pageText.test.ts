@@ -37,3 +37,21 @@ it('posts the joined text again when an edit was not in the outside change', () 
 	page.receive({ type: 'documentChanged', text: 'a\nc\n', edit: 0, outside: 1 });
 	expect(posted).toEqual([{ type: 'webviewChanged', text: 'ab\nc\n', edit: 2, outside: 1 }]);
 });
+
+it('names its last edit and the outside change that it knows when it sends', () => {
+	const { page, posted } = pageWithOneEdit();
+	page.receive({ type: 'documentChanged', text: 'ab\nc\n', edit: 1, outside: 1 });
+	expect(page.isWaiting).toBe(false);
+	page.send();
+	expect(posted).toEqual([{ type: 'send', edit: 1, outside: 1 }]);
+});
+
+it('posts a waiting text once more before it sends, because the edit may have been refused', () => {
+	const { page, posted } = pageWithOneEdit();
+	expect(page.isWaiting).toBe(true);
+	page.send();
+	expect(posted).toEqual([
+		{ type: 'webviewChanged', text: 'ab\n', edit: 2, outside: 0 },
+		{ type: 'send', edit: 2, outside: 0 },
+	]);
+});

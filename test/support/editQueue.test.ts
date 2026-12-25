@@ -126,4 +126,48 @@ describe('EditQueue', () => {
 		await finish();
 		expect(empty).toBe(true);
 	});
+
+	it('runs a lone task after the edits that waited before it, and before later ones', async () => {
+		const { queue, started, finish } = controlledQueue();
+		queue.write('A', 'a');
+		queue.write('A', 'ab');
+		let endTask!: () => void;
+		const task = queue.alone(() => {
+			started.push('task');
+			return new Promise<string>((resolve) => (endTask = () => resolve('result')));
+		});
+		queue.write('B', 'b');
+		await finish();
+		expect(started).toEqual(['A a', 'A ab']);
+		await finish();
+		expect(started).toEqual(['A a', 'A ab', 'task']);
+		endTask();
+		expect(await task).toBe('result');
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(started).toEqual(['A a', 'A ab', 'task', 'B b']);
+	});
+
+	it('runs two lone tasks one after the other and goes on after one that fails', async () => {
+		const { queue, started, finish } = controlledQueue();
+		queue.write('A', 'a');
+		const first = queue.alone(async () => Promise.reject(new Error('failed')));
+		const second = queue.alone(async () => 'second');
+		const failed = expect(first).rejects.toThrow('failed');
+		queue.write('B', 'b');
+		await finish();
+		await failed;
+		expect(await second).toBe('second');
+		expect(started).toEqual(['A a', 'B b']);
+	});
+
+	it('is not empty while a lone task runs', async () => {
+		const { queue } = controlledQueue();
+		let endTask!: () => void;
+		const order: string[] = [];
+		const task = queue.alone(() => new Promise<void>((resolve) => (endTask = resolve))).then(() => order.push('task'));
+		const empty = queue.whenEmpty().then(() => order.push('empty'));
+		endTask();
+		await Promise.all([task, empty]);
+		expect(order).toEqual(['task', 'empty']);
+	});
 });

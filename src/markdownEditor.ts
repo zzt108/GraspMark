@@ -2,8 +2,8 @@ import { randomBytes } from 'crypto';
 import { readdirSync } from 'fs';
 import * as vscode from 'vscode';
 import { viewLeft, viewStateChanged } from './activeView';
-import { DocumentSync } from './documentSync';
 import type { MessageFromPage, MessageToPage } from './messages';
+import { OpenDocument } from './openDocument';
 import { pageHtml } from './pageHtml';
 import { smallestChange } from './textChange';
 
@@ -80,6 +80,22 @@ function watchImages(folders: DocumentFolders, changed: () => void): vscode.Disp
 const withLineEndings = (text: string, lineEnding: '\n' | '\r\n') =>
 	text.replace(/\r\n|\r|\n/g, lineEnding);
 
+/** A tab that was opened with one click is replaced by the next file; this makes it a lasting one. */
+function keepTabOpen(document: vscode.TextDocument, { viewColumn }: vscode.WebviewPanel): void {
+	const group = vscode.window.tabGroups.all.find((candidate) => candidate.viewColumn === viewColumn);
+	if (!group?.activeTab?.isPreview) return;
+	const options = { viewColumn, preview: false };
+	void vscode.commands.executeCommand('vscode.openWith', document.uri, MarkdownEditorProvider.viewType, options);
+}
+
+/** Whether the file on the disk has the text of the document. */
+async function matchesFile(document: vscode.TextDocument): Promise<boolean> {
+	const bytes = await vscode.workspace.fs.readFile(document.uri);
+	const saved = await vscode.workspace.decode(bytes, { encoding: document.encoding });
+	// VS Code gives mixed line endings one form when it opens a file.
+	return withLineEndings(saved, '\n') === withLineEndings(document.getText(), '\n');
+}
+
 export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 	public static register(context: vscode.ExtensionContext): vscode.Disposable {
 		const provider = new MarkdownEditorProvider(context);
@@ -96,7 +112,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 	static readonly viewType = 'graspmark.formattedView';
 
 	/** One per document, not per view: two views can show the same document. */
-	private readonly syncs = new Map<vscode.TextDocument, DocumentSync>();
+	private readonly openDocuments = new Map<vscode.TextDocument, OpenDocument>();
 
 	// The tests replace the two functions, to refuse an edit and to see the message.
 	constructor(
@@ -133,27 +149,23 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		webviewPanel.onDidChangeViewState((e) => viewStateChanged(document, e.webviewPanel));
 
 		const send = (message: MessageToPage) => void webviewPanel.webview.postMessage(message);
-		const view = this.syncOf(document).addView(send);
+		const page = this.openDocument(document).addPage(send);
 		const images = folders && watchImages(folders, () => send({ type: 'imagesChanged' }));
 
 		webviewPanel.onDidDispose(() => {
-			view.close();
+			page.close();
 			images?.dispose();
 			viewLeft(webviewPanel);
 		});
 
 		webviewPanel.webview.onDidReceiveMessage((message: MessageFromPage) => {
-			switch (message.type) {
-				case 'webviewChanged':
-					view.pageEdited(message);
-					return;
-				case 'initialized':
-					console.log(PAGE_READY_LINE);
-					view.pageLoaded();
-					return;
-				case 'plainPaste':
-					vscode.commands.executeCommand('editor.action.clipboardPasteAction');
+			if (message.type === 'plainPaste') {
+				vscode.commands.executeCommand('editor.action.clipboardPasteAction');
+				return;
 			}
+			if (message.type === 'keepOpen') return keepTabOpen(document, webviewPanel);
+			if (message.type === 'initialized') console.log(PAGE_READY_LINE);
+			page.receive(message);
 		});
 	}
 
@@ -175,27 +187,37 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		});
 	}
 
-	private syncOf(document: vscode.TextDocument): DocumentSync {
-		const known = this.syncs.get(document);
+	private openDocument(document: vscode.TextDocument): OpenDocument {
+		const known = this.openDocuments.get(document);
 		if (known) return known;
-		const sync = new DocumentSync(
+		const opened = new OpenDocument(
 			{
 				// The page knows only \n.
 				readText: () => withLineEndings(document.getText(), '\n'),
 				replaceText: (text) => this.updateTextDocument(document, text),
+				isDirty: () => document.isDirty,
+				matchesFile: () => matchesFile(document),
+				save: async () => document.save(),
 			},
 			() => void this.showError(REFUSED_MESSAGE),
 			() => {
 				changes.dispose();
-				this.syncs.delete(document);
+				this.openDocuments.delete(document);
 			}
 		);
-		const changes = vscode.workspace.onDidChangeTextDocument((e) => {
-			// Without a change in it, the event only says that the unsaved mark has changed.
-			if (e.document === document && e.contentChanges.length > 0) sync.documentChanged();
-		});
-		this.syncs.set(document, sync);
-		return sync;
+		const changes = vscode.Disposable.from(
+			vscode.workspace.onDidChangeTextDocument((e) => {
+				if (e.document !== document) return;
+				// Without a change in it, the event only says that the unsaved mark has changed.
+				if (e.contentChanges.length > 0) opened.textChanged();
+				else opened.markChanged();
+			}),
+			vscode.workspace.onDidSaveTextDocument((saved) => {
+				if (saved === document) opened.markChanged();
+			})
+		);
+		this.openDocuments.set(document, opened);
+		return opened;
 	}
 
 	// Save new content to the text document. Only the queue of the document calls this.
