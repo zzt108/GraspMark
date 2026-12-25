@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { ROOT_PACKAGE_JSON } from './paths';
 
 interface Entry {
+	key?: string;
+	mac?: string;
 	command: string;
 	when: string;
 }
@@ -10,19 +12,44 @@ interface Entry {
 const { contributes } = JSON.parse(readFileSync(ROOT_PACKAGE_JSON, 'utf8')) as {
 	contributes: { menus: { 'editor/title': Entry[] }; keybindings: Entry[] };
 };
-const entries = [...contributes.menus['editor/title'], ...contributes.keybindings];
+const buttons = contributes.menus['editor/title'];
+const keys = contributes.keybindings;
 const CONDITION = /^\(resourceLangId == markdown \|\| resourceExtname =~ \/(.+)\/(i?)\) && !?graspmark\.formattedViewActive$/;
 
 /** VS Code gives some `.md` files another language, such as `SKILL.md`. */
-describe('the buttons and keys of the switch', () => {
-	it('are three buttons and two keys', () => {
-		expect(entries).toHaveLength(5);
+describe('the buttons of the switch', () => {
+	it('are three', () => {
+		expect(buttons).toHaveLength(3);
 	});
 
-	it.each(entries)('$command looks at the ending of the name too: $when', ({ when }) => {
+	it.each(buttons)('$command looks at the ending of the name too: $when', ({ when }) => {
 		const [, pattern, flags] = CONDITION.exec(when) ?? [];
 		expect(pattern, when).toBeDefined();
 		const ending = new RegExp(pattern!, flags);
 		expect(['.md', '.MD', '.mdx', '.amd', '.txt'].filter((name) => ending.test(name))).toEqual(['.md', '.MD']);
+	});
+});
+
+/** They ask for the active tab. `resource...` would belong to the place that has the focus, such as the Explorer. */
+describe('the keys of the switch', () => {
+	const TO_FORMATTED = /^\(activeEditorAvailableEditorIds =~ \/(.+)\/ \|\| editorLangId == markdown\) && !graspmark\.formattedViewActive$/;
+
+	it('are the same key for both directions', () => {
+		expect(keys.map(({ command, key, mac }) => ({ command, key, mac }))).toEqual([
+			{ command: 'graspmark.openFormattedView', key: 'shift+alt+v', mac: undefined },
+			{ command: 'graspmark.openPlainText', key: 'shift+alt+v', mac: undefined },
+		]);
+	});
+
+	it('go to the formatted view when the active tab can be opened there', () => {
+		const pattern = TO_FORMATTED.exec(keys[0]!.when)?.[1];
+		expect(pattern, keys[0]!.when).toBeDefined();
+		const offered = new RegExp(pattern!);
+		const lists = ['graspmark.formattedView', 'default,graspmark.formattedView', 'graspmark.formattedView,default', 'default', '', 'graspmark.formattedViewer', 'my.graspmark.formattedView'];
+		expect(lists.filter((list) => offered.test(list))).toEqual(lists.slice(0, 3));
+	});
+
+	it('go to the plain text whenever the formatted view is active', () => {
+		expect(keys[1]!.when).toBe('graspmark.formattedViewActive');
 	});
 });

@@ -30,14 +30,21 @@ Feature: View
         | from           | with         | to             |
         | plain text     | button       | formatted view |
         | formatted view | button       | plain text     |
-        | plain text     | Ctrl+Shift+E | formatted view |
-        | formatted view | Ctrl+Shift+E | plain text     |
+        | plain text     | Shift+Alt+V  | formatted view |
+        | formatted view | Shift+Alt+V  | plain text     |
 
     # VS Code has languages of its own for some `.md` files.
     Scenario: A file that VS Code does not call Markdown
       Given "SKILL.md" in the plain-text editor, with the language "Skill"
-      When the user presses "Ctrl+Shift+E" twice
+      When the user presses "Shift+Alt+V" twice
       Then "SKILL.md" is shown first in the "formatted view" and then in the "plain text"
+
+    # Ctrl+Shift+E belongs to VS Code. A file outside the opened folder is not selected in the Explorer.
+    Scenario: The focus is in the Explorer
+      Given "SKILL.md" outside the opened folder, in the plain-text editor
+      When the user presses "Ctrl+Shift+E" and then "Shift+Alt+V", twice
+      Then "Ctrl+Shift+E" goes to the Explorer both times and does not switch the view
+      And the views after "Shift+Alt+V" are "formatted view" and "plain text"
 
   @slow
   Rule: View.PlainTextByDefault

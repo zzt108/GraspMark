@@ -99,6 +99,22 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(other.switches).toMatchObject([{ to: first, activeFile: file }, { to: second, activeFile: file }]);
 		});
 
+		let outside: NonNullable<ReturnType<typeof readWindowObservations>['outsideFolder']>;
+		Given('{string} outside the opened folder, in the plain-text editor', (_ctx, file: string) => {
+			outside = readWindowObservations().outsideFolder!;
+			expect(outside).toMatchObject({ file, openedIn: 'plain text' });
+		});
+		When('the user presses {string} and then {string}, twice', (_ctx, first: string, second: string) => {
+			expect(outside.rounds.map((round) => round.keys)).toEqual([[first, second], [first, second]]);
+		});
+		Then('{string} goes to the Explorer both times and does not switch the view', () => {
+			expect(outside.rounds.map((round) => round.explorerHasFocus)).toEqual([true, true]);
+			expect(outside.rounds.map((round) => round.viewBefore)).toEqual(['plain text', 'formatted view']);
+		});
+		And('the views after {string} are {string} and {string}', (_ctx, _key: string, first: string, second: string) => {
+			expect(outside.rounds.map((round) => round.viewAfter)).toEqual([first, second]);
+		});
+
 		let openedView: string | undefined;
 		When('{string} is opened from the Explorer', (_ctx, file: string) => {
 			const seen = readWindowObservations().openedFromExplorer;

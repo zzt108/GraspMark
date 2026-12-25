@@ -1,6 +1,6 @@
 /** What Playwright saw in VS Code with the installed package. It holds no judgement. */
 export type View = 'plain text' | 'formatted view' | 'neither';
-export type SwitchWith = 'button' | 'Ctrl+Shift+E';
+export type SwitchWith = 'button' | 'Shift+Alt+V';
 
 export interface Switch {
 	from: View;
@@ -32,6 +32,12 @@ export interface WindowObservations {
 	switches: Switch[];
 	/** A `.md` file to which VS Code gives another language than Markdown, by the name in the status bar. */
 	otherLanguage?: { file: string; language: string; switches: Switch[] };
+	/** A file outside the opened folder. In each round the first key goes to the Explorer, the second switches. */
+	outsideFolder?: {
+		file: string;
+		openedIn: View;
+		rounds: { keys: string[]; explorerHasFocus: boolean; viewBefore: View; viewAfter: View }[];
+	};
 	/** Typed at the end of a text in the formatted view and saved. */
 	typed?: Typed & {
 		shownText: string;

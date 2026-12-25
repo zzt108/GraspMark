@@ -6,7 +6,7 @@ This is an early version. The review features are not built yet.
 
 ## Use
 
-A Markdown file opens in the plain-text editor as usual. This holds for every `.md` file, also for those to which VS Code gives a language of its own, such as `SKILL.md`. Switch with the button in the editor title bar or with Ctrl+Shift+E (Cmd+Shift+E on a Mac).
+A Markdown file opens in the plain-text editor as usual. This holds for every `.md` file, also for those to which VS Code gives a language of its own, such as `SKILL.md`. Switch with the button in the editor title bar or with Shift+Alt+V. The key works wherever the focus is, as long as a Markdown file is in the active tab.
 
 | Command | Does |
 | --- | --- |
