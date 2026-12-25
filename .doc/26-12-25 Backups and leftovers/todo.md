@@ -65,6 +65,12 @@ The user chose on 2026-12-25 to repair all eight now. Examples first, seen faili
   - **Verification:** new examples, red with the old `images.js`: pictures side by side are not loaded again. Also new: a wide picture keeps its shape, a drawing without a size of its own is as wide as the text. Bug class: the side-by-side examples.
 - [x] **20. F10 to F12** go into the backlog (user, 2026-12-25); `README.md` says which folders are watched outside a workspace.
   - **Verification:** the entry in `.doc/plans-issues.md`.
+- [x] **21. SVG drawings without a size of their own** (C1 to C3 of `dry-solid.md`): the size is measured without the limit to the width of the text. Rule `View.ImageDrawn`.
+  - **Verification:** two new examples, red before the repair: a window from narrow to wide, a click below a tall drawing. Bug class: these examples.
+- [x] **22. The gaps T1 to T12 of `test-quality.md`** (user, 2026-12-25: all of them now). T12 names a duplicated step; it stays, because a step text may occur only once in a scenario.
+  - **Verification:** each new check turns red when the program is broken in the way the finding describes; `npm run test:all`.
+- [x] **23. C4, C5, S1 and S2 of `dry-solid.md`** go into the backlog (user, 2026-12-25).
+  - **Verification:** the entries in `.doc/plans-issues.md`.
 
 ## Found on the way
 

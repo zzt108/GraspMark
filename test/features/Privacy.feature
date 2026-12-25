@@ -71,6 +71,23 @@ Feature: Privacy
       When the first box is clicked
       Then the page asked for "https://example.com/a.png, https://example.com/a.png"
 
+    Scenario: The box names the server that it asks after another program changed the address
+      Given a document that holds "![a](https://example.com/a.png)"
+      When it is shown in the formatted view
+      Then boxes name the servers "example.com"
+      When another program changes the document to "![a](https://other.org/a.png)"
+      Then the box names "other.org" now
+      When the first box is clicked
+      Then the page asked for "https://other.org/a.png"
+
+    Scenario: A changed image file does not ask the web again
+      Given a document that holds "![a](https://example.com/a.png)"
+      When it is shown in the formatted view
+      And the first box is clicked
+      Then the page asked for "https://example.com/a.png"
+      When the image files change
+      Then the page asked for nothing more than "https://example.com/a.png"
+
     Scenario: An address is read as Markdown means it
       Given a document that holds "![a](https://example.com/a.png?x=1&amp;y=2&#38;z=\&amp;)"
       When it is shown in the formatted view
@@ -122,4 +139,4 @@ Feature: Privacy
         | ![a](/\\example.com/a.png)                                       |
         | ![a](HTTPS://example.com/a.png)                                  |
         | ![a](http://example.com/a.png)                                   |
-        | ![https://example.com/b.png](images/40x20.png)                   |
+        | ![https://example.com/b.png](/images/40x20.png)                  |

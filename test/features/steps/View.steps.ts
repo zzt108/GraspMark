@@ -5,7 +5,7 @@ import type { ChangedOutside, OpenedAndClosed } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
 import { readObservations, readWindowObservations } from '../../support/observed';
-import { embedded } from '../../support/picture';
+import { drawing, embedded } from '../../support/picture';
 import { paragraphs } from '../../support/samples';
 import type { Switch } from '../../window/observations';
 
@@ -19,7 +19,7 @@ let typed: NonNullable<ReturnType<typeof readWindowObservations>['typed']>;
 let switched: Switch | undefined;
 
 /** A cell of an examples table holds `\n` as two characters. */
-const DRAWING = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20"/>').toString('base64')}`;
+const DRAWING = `data:image/svg+xml;base64,${Buffer.from(drawing(100, 20)).toString('base64')}`;
 const lines = (cell: string) => cell.replaceAll('\\n', '\n').replaceAll('\\t', '\t').replaceAll('·', ' ').replaceAll('¦', '|').replaceAll('EMBEDDED', embedded(40, 20)).replaceAll('DRAWING', DRAWING);
 
 describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
@@ -184,11 +184,30 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		Then('the view shows {any} pictures', async (_ctx, count: string) => {
 			await expect.poll(() => page!.shownImages()).toBe(Number(count));
 		});
-		And('the picture is as wide as the text', async () => {
+		const asWideAsText = async () => {
 			// The size that is kept counts, not the one of the first moment.
 			await page!.laterLoads();
 			const { width, room } = await page!.imageSize();
 			expect(Math.abs(width - room)).toBeLessThan(2);
+		};
+		And('the picture is as wide as the text', asWideAsText);
+		Then('the picture is still as wide as the text', asWideAsText);
+		Given('a window of {number} by {number} pixels shows the Markdown {string}', async (_ctx, width: number, height: number, text: string) => {
+			page = await openEditorPage(builtPageHtml());
+			await page.resize(width, height);
+			await page.receive(`${lines(text)}\n`);
+		});
+		When('the window is made {number} by {number} pixels', (_ctx, width: number, height: number) => page!.resize(width, height));
+		When('the image files change', () => page!.reportChangedImageFiles());
+		Then('the view shows a picture of {string} pixels', async (_ctx, size: string) => {
+			const [width, height] = size.split('x').map(Number);
+			await expect.poll(() => page!.imageSize()).toMatchObject({ width, height });
+		});
+		Then('the picture is {any} by {any} pixels', async (_ctx, width: string, height: string) => {
+			await expect.poll(() => page!.imageSize()).toMatchObject({ width: Number(width), height: Number(height) });
+		});
+		Then('the picture is still there', async () => {
+			expect(await page!.shownImages()).toBe(1);
 		});
 		And('the picture is {number} to {number} in shape', async (_ctx, wide: number, high: number) => {
 			const { width, height } = await page!.imageSize();
@@ -208,7 +227,8 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 		const windowShows = (_ctx: unknown, address: string, shown: string) => {
 			expect(images.widths[address], address).toBeDefined();
-			expect(images.widths[address]! > 0 ? 'picture' : 'Markdown').toBe(shown);
+			expect(images.widths[address]! > 0 ? 'picture' : 'no picture').toBe(shown === 'picture' ? shown : 'no picture');
+			expect(images.asMarkdown.includes(address), `${address} shows as Markdown`).toBe(shown === 'Markdown');
 		};
 		Then('the window shows the image {string} as {string}', windowShows);
 		And('the window shows the image {string} as {string}', windowShows);

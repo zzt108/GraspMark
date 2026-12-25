@@ -225,8 +225,11 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		});
 
 		let commands: string[];
+		const { scripts } = JSON.parse(readFileSync(ROOT_PACKAGE_JSON, 'utf8')) as { scripts: Record<string, string> };
+		And('{string} is the command {string}', (_ctx, name: string, command: string) => {
+			expect(scripts[name]).toBe(command);
+		});
 		Given('the build commands {string}', (_ctx, names: string) => {
-			const { scripts } = JSON.parse(readFileSync(ROOT_PACKAGE_JSON, 'utf8')) as { scripts: Record<string, string> };
 			commands = names.split(', ').map((name) => scripts[name]!);
 		});
 		Then('each of them runs {string} before anything else', (_ctx, check: string) => {

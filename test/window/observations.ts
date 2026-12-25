@@ -67,6 +67,8 @@ export interface WindowObservations {
 	images?: {
 		/** The width of the picture that was shown for each address; 0 when its Markdown was shown. */
 		widths: Record<string, number>;
+		/** The addresses of the images whose Markdown was shown. */
+		asMarkdown: string[];
 		/** The servers named in the boxes for images from the web. */
 		webBoxes: string[];
 		/** After another program wrote the file of this address: the width in the file and in the view, and the time. */

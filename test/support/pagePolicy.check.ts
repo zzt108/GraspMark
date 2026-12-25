@@ -23,6 +23,13 @@ test('a style sheet from another address is not loaded', async () => {
 	);
 });
 
+// The computer itself, because the browser turns `http:` into `https:` for other servers.
+test('an image from an address that is not https is not loaded', async () => {
+	const blocked = await openEditorPage(pageWith('<img src="http://127.0.0.1/a.png">'));
+	expect(blocked.outsideRequests()).toEqual([]);
+	expect(await blocked.blockedImages()).toEqual(['http://127.0.0.1/a.png']);
+});
+
 test('an image inside the document text is shown', async () => {
 	const page = await openEditorPage(builtPageHtml());
 	await page.receive(`![dot](${ONE_PIXEL})\n`);

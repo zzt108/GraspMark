@@ -36,7 +36,7 @@ export class Images {
 	arrived(load, picture, view) {
 		// An element that was taken out again has no width to go by; the one in its place arrives too.
 		if (this.sizes.has(load) || !picture.isConnected) return;
-		this.sizes.set(load, sizeOf(picture));
+		this.sizes.set(load, measured(picture));
 		view.dispatch({ effects: redraw.of(null) });
 	}
 	notLoaded(load, view) {
@@ -74,13 +74,24 @@ const TRY_AGAIN = 'Could not be loaded. Click to try again';
 
 export const images = Facet.define({ combine: ([only]) => only });
 
-/** `fills`: a drawing (SVG) without a size of its own, which the browser makes as wide as the text. */
-function sizeOf(picture) {
+/**
+ * Takes away the size that the element was given and measures its picture. `fills`: a drawing (SVG) without a
+ * size of its own, which the browser makes as wide as the text.
+ */
+function measured(picture) {
 	picture.removeAttribute('width');
 	picture.removeAttribute('height');
 	picture.style.width = '';
-	const { naturalWidth: width, naturalHeight: height } = picture;
-	return { width, height, fills: picture.offsetWidth > width };
+	// Without the limit to the width of the text only such a drawing differs from its natural size.
+	picture.style.maxWidth = 'none';
+	const { naturalWidth, naturalHeight, offsetWidth, offsetHeight } = picture;
+	picture.style.maxWidth = '';
+	// Not exactly: the browser may round the two in different ways.
+	const fills = Math.abs(offsetWidth - naturalWidth) > 2;
+	// The natural size of a tall drawing is a few pixels wide and rounded, so its shape is not exact.
+	return fills
+		? { width: offsetWidth, height: offsetHeight, fills }
+		: { width: naturalWidth, height: naturalHeight, fills };
 }
 
 class Picture extends WidgetType {

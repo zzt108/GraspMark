@@ -7,7 +7,7 @@ import { isAbsolute, normalize, relative } from 'node:path';
 import { type Browser, chromium } from 'playwright';
 import { DOCUMENT_FOLDER, PAGE_ORIGIN } from '../probe/observations.ts';
 import { ROOT } from '../support/paths.ts';
-import { picture } from '../support/picture.ts';
+import { drawing, picture } from '../support/picture.ts';
 
 export interface PostedMessage {
 	type: string;
@@ -86,6 +86,14 @@ export interface EditorPage {
 	imageSize(): Promise<{ width: number; height: number; room: number }>;
 	/** Gives the pictures time to arrive, then counts how often one is loaded after that. */
 	laterLoads(): Promise<number>;
+	/** Tells the page that image files have changed, and gives the pictures time to arrive again. */
+	reportChangedImageFiles(): Promise<void>;
+	/** Gives the window another size. */
+	resize(width: number, height: number): Promise<void>;
+	/** The addresses of the images that the policy of the page blocked. */
+	blockedImages(): Promise<string[]>;
+	/** What the page has kept for the next time it is opened. */
+	kept(): Promise<Kept>;
 	/** The servers named in the boxes that stand for images from the web. */
 	webBoxes(): Promise<string[]>;
 	/** What a click on each box does, as the box says it. */
@@ -105,14 +113,22 @@ export interface EditorPage {
 	close(): Promise<void>;
 }
 
+/** `state` is what VS Code gives back to a restored view, `storage` the `localStorage`. */
+export interface Kept {
+	state: unknown;
+	storage: [string, string][];
+}
+
 /** What the page's scripts and this file share on `window`. */
 interface PageWindow extends Window {
+	savedState: unknown;
 	/** The editor of the page, caught when the page's script created it. */
 	editor: { text(): string };
 	acquireVsCodeApi(): unknown;
 	posted: PostedMessage[];
 	logged: string[];
 	blocked: string[];
+	blockedImages: string[];
 	left: string[];
 }
 
@@ -157,7 +173,7 @@ export type Part =
 	| 'posting a typed change';
 
 /** `html` is the page from the source (`builtPageHtml`) or from the probe (`pageHtml` of the observations). */
-export async function openEditorPage(html: string, savedState?: unknown): Promise<EditorPage> {
+export async function openEditorPage(html: string, savedState?: unknown, storage: Kept['storage'] = []): Promise<EditorPage> {
 	const page = await (await (browser ??= chromium.launch())).newPage();
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
@@ -202,13 +218,18 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 		if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
 		if (url.pathname.startsWith(DOCUMENT_FOLDER)) {
 			picturesAsked++;
-			// The name of a picture says its size; any other file is missing.
-			const size = /^images\/(?:.* )?(\d+)x(\d+)\.png$/.exec(decodeURIComponent(url.pathname).slice(DOCUMENT_FOLDER.length));
+			// The name of a picture says its size, "40x300 to 80x100" also the one after a change. For an SVG it is
+			// only the shape: it names no size. Any other file is missing.
+			const named = /^images\/(?:.*? )??(\d+)x(\d+)(?: to (\d+)x(\d+))?\.(png|svg)$/.exec(
+				decodeURIComponent(url.pathname).slice(DOCUMENT_FOLDER.length),
+			);
+			const size = named && (named[3] && url.searchParams.has('graspmark') ? named.slice(3, 5) : named.slice(1, 3)).map(Number);
 			// Later than the first drawing, as a real one can be: the lines below it move.
 			await new Promise((resolve) => setTimeout(resolve, PICTURE_DELAY_MS));
-			return size
-				? route.fulfill({ contentType: 'image/png', body: picture(Number(size[1]), Number(size[2])) })
-				: route.fulfill({ status: 404 });
+			if (!named || !size) return route.fulfill({ status: 404 });
+			return named[5] === 'svg'
+				? route.fulfill({ contentType: 'image/svg+xml', body: drawing(size[0]!, size[1]!) })
+				: route.fulfill({ contentType: 'image/png', body: picture(size[0]!, size[1]!) });
 		}
 		const file = normalize(decodeURIComponent(url.pathname).slice(1));
 		return isInside(ROOT, file) && existsSync(file)
@@ -216,6 +237,7 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 			: route.fulfill({ status: 404 });
 	});
 	await page.addInitScript(installStandIns, savedState);
+	await page.addInitScript((items) => items.forEach(([name, value]) => localStorage.setItem(name, value)), storage);
 	await page.addInitScript(() => {
 		const left: string[] = [];
 		(window as unknown as PageWindow).left = left;
@@ -466,6 +488,18 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 			editable
 				.locator('img')
 				.evaluateAll((images) => images.filter((image) => (image as HTMLImageElement).naturalWidth > 0).length),
+		async reportChangedImageFiles() {
+			await page.evaluate(() => window.postMessage({ type: 'imagesChanged' }, '*'));
+			await page.waitForTimeout(3 * PICTURE_DELAY_MS);
+			await failOnPageError();
+		},
+		async resize(width, height) {
+			await page.setViewportSize({ width, height });
+			await failOnPageError();
+		},
+		blockedImages: () => page.evaluate(() => (window as unknown as PageWindow).blockedImages),
+		kept: () =>
+			page.evaluate(() => ({ state: (window as unknown as PageWindow).savedState, storage: Object.entries(localStorage) })),
 		imageSize: () =>
 			editable.locator('.cm-image').first().evaluate((image) => {
 				const line = image.closest('.cm-line')!;
@@ -558,19 +592,21 @@ function installStandIns(savedState: unknown): void {
 	});
 	// Images may be blocked on purpose; without scripts, styles and fonts the editor is broken.
 	w.blocked = [];
+	w.blockedImages = [];
 	window.addEventListener('securitypolicyviolation', ({ effectiveDirective, blockedURI }) => {
 		if (/^(script|style|font)-src/.test(effectiveDirective)) {
 			w.blocked.push(`${effectiveDirective} ${blockedURI}`);
 		}
+		if (effectiveDirective === 'img-src') w.blockedImages.push(blockedURI);
 	});
-	let state: unknown = savedState ?? undefined;
+	w.savedState = savedState ?? undefined;
 	w.acquireVsCodeApi = () => ({
 		postMessage: (message: PostedMessage) => {
 			w.posted.push(message);
 		},
-		getState: () => state,
+		getState: () => w.savedState,
 		setState: (newState: unknown) => {
-			state = newState;
+			w.savedState = newState;
 		},
 	});
 

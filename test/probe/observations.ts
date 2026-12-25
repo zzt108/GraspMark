@@ -35,6 +35,8 @@ export interface Observations {
 	imageFilesChanged?: ImageFilesChanged;
 	/** The same for a document outside the workspace. */
 	imageFilesChangedOutside?: ImageFilesChanged;
+	imageFilesOutside?: EachImageFile;
+	readableFolders?: ReadableFolders;
 	/** Set when the probe itself failed; never a result of the code under test. */
 	harnessError?: string;
 }
@@ -88,6 +90,21 @@ export interface ImageFilesChanged {
 	/** After an image two folders below the document. */
 	sentAfterDeeper: number;
 	sentAfterClosing: number;
+}
+
+/** Image files written one after the other directly beside a document outside the workspace. */
+export interface EachImageFile {
+	/** The files for which no message `imagesChanged` came. */
+	unreported: string[];
+	/** Whether a message came after a file was deleted. */
+	deletionReported: boolean;
+}
+
+/** The folders that the page may read, by name; a folder that is not expected with its path. */
+export interface ReadableFolders {
+	inWorkspace: string[];
+	outside: string[];
+	untitled: string[];
 }
 
 /** A text on its way to the page, with the number of the view's last edit that is in it. */

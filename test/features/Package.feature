@@ -110,3 +110,4 @@ Feature: Package
     Scenario: Every build starts with the check
       Given the build commands "webpack, vscode:prepublish"
       Then each of them runs "check:page" before anything else
+      And "check:page" is the command "tsc -p tsconfig.page.json"

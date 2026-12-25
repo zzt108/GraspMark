@@ -134,7 +134,16 @@ Found in the re-review of Milestone 1c. All low.
 - A missing picture whose Markdown fills several lines: the text below moves for a moment when any image file changes.
 - A document outside a workspace: a folder that is created after the view was opened, or that is a link, is not watched. One watcher for each folder, without an upper limit; the cost with thousands of folders was not measured.
 - Old HTML names without `;` in an address are read as a sign: `a.png?x=1&copyright;y` asks for `?x=1©right;y`.
+- From reading only: three or more pictures directly side by side can lose their place for a moment when an image file changes.
+- From reading only: other content under the same address, without a report (from the web, or in a folder that is not watched), keeps the old width; a click below it can reach the wrong line.
 - From reading only: the `error` event of an old address that arrives just after the new one was set could mark the new one as failed.
+
+### Two files of the images are not in the best place (2026-12-25)
+
+Found in the structure review of Milestone 1c. Low.
+
+- `src/imageAddress.ts`, `src/pageText.ts` and `src/outsideChange.ts` are used only by the page but lie in `src/`, so `scripts/editorBuild.ts`, `tsconfig.json` and the steps of `Package` list them by hand. Move them to `src/editor/` when Milestone 2 adds the next file of the page.
+- The watching of image files in `src/markdownEditor.ts` can move to a file of its own when the folders that are not watched are taken up.
 
 ### The slow tests make `vscode://` links open in the test copy of VS Code (2026-12-25)
 

@@ -1,6 +1,6 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect } from 'vitest';
-import { closeBrowser, type EditorPage, openEditorPage, type Part } from '../../browser/editorPage';
+import { closeBrowser, type EditorPage, type Kept, openEditorPage, type Part } from '../../browser/editorPage';
 import { CONTROL_LINE, type LoggedAction, type LoggedActions } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
@@ -52,16 +52,17 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		Given('a document that holds {string}', (_ctx, text: string) => {
 			content = text.replaceAll('\\n', '\n').replaceAll('¦', '|');
 		});
-		const show = async () => {
-			page = await openEditorPage(builtPageHtml());
+		const show = async (kept?: Kept) => {
+			page = await openEditorPage(builtPageHtml(), kept?.state, kept?.storage);
 			await page.receive(`${content}\n`);
 			// Time for an image or a font to be asked for.
 			await new Promise((resolve) => setTimeout(resolve, 500));
 		};
-		When('it is shown in the formatted view', show);
+		When('it is shown in the formatted view', () => show());
 		And('it is closed and shown again', async () => {
+			const kept = await page!.kept();
 			await page!.close();
-			await show();
+			await show(kept);
 		});
 		const noRequest = async () => {
 			await new Promise((resolve) => setTimeout(resolve, 200));
@@ -89,6 +90,12 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 		Then('the page asked for {string}', async (_ctx, addresses: string) => {
 			await expect.poll(() => page!.outsideRequests()).toEqual(addresses.split(', '));
+		});
+		When('another program changes the document to {string}', (_ctx, text: string) => page!.receive(`${text}\n`));
+		Then('the box names {string} now', boxesName);
+		When('the image files change', () => page!.reportChangedImageFiles());
+		Then('the page asked for nothing more than {string}', (_ctx, addresses: string) => {
+			expect(page!.outsideRequests()).toEqual(addresses.split(', '));
 		});
 		And('no request named the page it came from', () => {
 			expect(page!.namedPages()).toEqual([]);

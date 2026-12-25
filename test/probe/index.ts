@@ -2,7 +2,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
 	answerEdits,
+	changeEachImageFile,
 	changeImageFiles,
+	listReadableFolders,
 	changeOutside,
 	editInTwoViews,
 	editThroughHost,
@@ -153,6 +155,11 @@ async function act(workFolder: string, observations: Observations): Promise<void
 	const outsideFolder = path.join(path.dirname(workFolder), 'outside-workspace');
 	fs.mkdirSync(outsideFolder);
 	observations.imageFilesChangedOutside = await changeImageFiles(path.join(outsideFolder, 'with-images.md'));
+	observations.imageFilesOutside = await changeEachImageFile(path.join(outsideFolder, 'with-each-kind.md'));
+	observations.readableFolders = await listReadableFolders(
+		path.join(editedFolder, 'readable.md'),
+		path.join(outsideFolder, 'readable.md'),
+	);
 	observations.loggedActions = await logActions(
 		path.join(editedFolder, `${SECRET}.md`),
 		`${SECRET}\n`,

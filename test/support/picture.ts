@@ -25,5 +25,9 @@ export function picture(width: number, height: number, [red, green, blue] = [70,
 	]);
 }
 
+/** An SVG that names its shape but no size of its own. */
+export const drawing = (width: number, height: number): string =>
+	`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#4682b4"/></svg>`;
+
 export const embedded = (width: number, height: number): string =>
 	`data:image/png;base64,${picture(width, height).toString('base64')}`;

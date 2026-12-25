@@ -337,13 +337,15 @@ async function showImages(page: Page, work: string, seen: WindowObservations): P
 	await page.waitForTimeout(1000);
 	const widths: Record<string, number> = {};
 	for (const { address } of [...IMAGES, MISSING_IMAGE]) widths[address] = await widthOf(address);
+	const text = await viewText(content);
+	const asMarkdown = [...IMAGES, MISSING_IMAGE].map(({ address }) => address).filter((address) => text.includes(`](${address})`));
 	const webBoxes = await content.locator('.cm-image-box .cm-image-server').allTextContents();
 	const written: NonNullable<WindowObservations['images']>['written'] = {};
 	for (const [{ address, file }, width] of [[IMAGES[0]!, 50], [MISSING_IMAGE, 51]] as const) {
 		writeFileSync(join(work, file), picture(width, 20));
 		written[address] = await waitForWidth(address, width);
 	}
-	seen.images = { widths, webBoxes, written };
+	seen.images = { widths, asMarkdown, webBoxes, written };
 }
 
 /** Uses the real clipboard for a moment and puts back what it held, except copied files. */

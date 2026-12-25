@@ -324,6 +324,7 @@ Feature: View
         | ![a](file:///c:/40x20.png)                    | 0        | ![a](file:///c:/40x20.png) |
         | ![a](\n/images/40x20.png)                     | 0        | ![a](\n/images/40x20.png) |
         | ![a]()                                        | 0        | ![a]() |
+        | ![https://example.com/b.png](/images/40x20.png) | 1      |       |
 
     @slow
     Scenario Outline: What VS Code shows for an image file
@@ -396,6 +397,24 @@ Feature: View
       Then the view shows 1 pictures
       And the picture is as wide as the text
 
+    Scenario: A drawing without a size of its own follows the window from narrow to wide
+      Given a window of 250 by 600 pixels shows the Markdown "![a](/images/100x20.svg)\n\nend"
+      Then the view shows 1 pictures
+      And the picture is as wide as the text
+      When the window is made 1000 by 600 pixels
+      Then the picture is still as wide as the text
+
+    Scenario: A click below a tall drawing that is drawn again reaches the line under the mouse
+      Given a window of 400 by 4000 pixels shows the Markdown "![a](/images/100x800.svg)\n\none\n\ntwo\n\nthree\n\nfour"
+      Then the view shows 1 pictures
+      When the picture is clicked
+      Then the view shows 0 pictures
+      When the end of the line "one" is clicked
+      Then the picture is there again
+      When the end of the line "two" is clicked
+      And "x" is typed
+      Then the editor holds the Markdown "![a](/images/100x800.svg)\n\none\n\ntwox\n\nthree\n\nfour"
+
     Scenario Outline: Pictures directly side by side are loaded only until they are there
       Given the formatted view holds the Markdown "<markdown>"
       Then the view shows <pictures> pictures
@@ -414,6 +433,23 @@ Feature: View
       Given the formatted view holds six pictures, each below a line of text
       When the line "line 4" is scrolled to the top
       Then the line "line 4" does not move when an image file changes
+
+    Scenario Outline: The new picture has another size
+      Given the formatted view holds the Markdown "![a](</images/<before> to <after>.png>)\n\nend"
+      Then the view shows a picture of "<before>" pixels
+      When the image files change
+      Then the picture is <width> by <height> pixels
+
+      Examples:
+        | before  | after  | width | height |
+        | 40x300  | 80x100 | 80    | 100    |
+        | 200x100 | 40x300 | 40    | 300    |
+
+    Scenario: An embedded picture stays when an image file changes
+      Given the formatted view holds the Markdown "![a](EMBEDDED)\n\nend"
+      Then the view shows 1 pictures
+      When the image files change
+      Then the picture is still there
 
     @slow
     Scenario Outline: Another program writes the file of an image
