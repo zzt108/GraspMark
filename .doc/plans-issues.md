@@ -62,7 +62,8 @@ Finished on 2026-12-24: [feature folder](<26-12-24 Outside changes/spec.md>). Wh
 
 ### [ ] Milestone 1c: [Backups and leftovers](project-starting-spec.md#1-safe-files)
 
-- (R) Backups are built here but have no check.
+- Decided 2026-12-25: no backup is built. Git and VS Code's Local History are enough. Design: [feature folder](<26-12-25 Backups and leftovers/spec.md>).
+- Decided 2026-12-25: images from the computer are drawn too, without a click.
 - Decided 2026-12-22: images from the web, blocked since Milestone 0b, load here after a click. Needs a check.
 - Decided 2026-12-23: images embedded in the text (`data:`) are drawn again here. Since Milestone 1a every image shows as source.
 - From Milestone 0b: no test checks pasting as plain text (`plainPaste`).
@@ -71,7 +72,7 @@ Finished on 2026-12-24: [feature folder](<26-12-24 Outside changes/spec.md>). Wh
 
 ### [ ] Milestone 1d: Joining unsaved changes with the file on disk
 
-- Decided 2026-12-24, in Phase 1 of Milestone 1b: when the user has unsaved changes and another program writes the file, the two are joined automatically if they do not touch the same part, else the user is asked. After the backups of 1c, because the unsaved text has to be thrown away for a moment.
+- Decided 2026-12-24, in Phase 1 of Milestone 1b: when the user has unsaved changes and another program writes the file, the two are joined automatically if they do not touch the same part, else the user is asked. The unsaved text has to be thrown away for a moment, and 1c builds no backups (2026-12-25), so this milestone needs a temporary copy of its own.
 - Trials, first design and its open risks: `facts.md` (2, 3, 9, 10) and `roast.md` (E) in the [feature folder of 1b](<26-12-24 Outside changes/roast.md>).
 
 ### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
