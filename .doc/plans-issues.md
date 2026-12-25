@@ -123,6 +123,10 @@ The user's wish after the manual check of Milestone 1a: change the text size of 
 
 The user's wish after answering Claude's questions in a file for the first time: one button that says "filled in, the answer can go back to Claude", instead of saving and writing "done" in the chat. Belongs to sketch B of the [long-term goals](<26-12-25 Long-term goals/roast.md>).
 
+### The outline of a document in VS Code while the formatted view is open (2026-12-25)
+
+The user's wish: VS Code's Outline shows the headings of the document in the formatted view too, and a click goes there. To check first: whether VS Code lets a custom editor fill the Outline. If not, a list of headings of our own is the other way.
+
 ### More colours in the formatted view (2026-12-25)
 
 The user's wish from the same file. Decided (user, 2026-12-25): the view gives the colours by itself (headings, ticked boxes, notes), and the file does not change. Colours that the writer gives to a text are out: Markdown has no sign for them.
