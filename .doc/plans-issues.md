@@ -60,7 +60,9 @@ Finished on 2026-12-24: [feature folder](<26-12-24 Outside changes/spec.md>). Wh
 - (R) Every formatted view refreshes when any file is saved.
 - From Milestone 0b, accepted: a save in the few milliseconds between the start of a page that is loaded again and its `initialized` message can still give it an older text. From reading the code.
 
-### [ ] Milestone 1c: [Backups and leftovers](project-starting-spec.md#1-safe-files)
+### [x] Milestone 1c: [Backups and leftovers](project-starting-spec.md#1-safe-files)
+
+Finished on 2026-12-25: [feature folder](<26-12-25 Backups and leftovers/spec.md>). What is still open is under Issues.
 
 - Decided 2026-12-25: no backup is built. Git and VS Code's Local History are enough. Design: [feature folder](<26-12-25 Backups and leftovers/spec.md>).
 - Decided 2026-12-25: images from the computer are drawn too, without a click.
@@ -145,10 +147,6 @@ Found in the structure review of Milestone 1c. Low.
 
 - `src/imageAddress.ts`, `src/pageText.ts` and `src/outsideChange.ts` are used only by the page but lie in `src/`, so `scripts/editorBuild.ts`, `tsconfig.json` and the steps of `Package` list them by hand. Move them to `src/editor/` when Milestone 2 adds the next file of the page.
 - The watching of image files in `src/markdownEditor.ts` can move to a file of its own when the folders that are not watched are taken up.
-
-### The slow tests make `vscode://` links open in the test copy of VS Code (2026-12-25)
-
-After a slow run the registry entry `HKCU\Software\Classes\vscode\shell\open\command` names `Code.exe` in `.vscode-test/`. A link then opens there, with the user's own settings and extensions. Seen on 2026-12-25; probably VS Code writes the entry each time it starts, not checked. Wanted: the entry is the same after a run as before it.
 
 ### Slow tests that type can fail while the computer is in use (2026-12-25)
 
