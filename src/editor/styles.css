@@ -166,6 +166,17 @@ body {
 	padding: 4px 0;
 }
 
+/* While the mouse selects, `tableMouse.js` colours the letters; the browser would colour whole tables. */
+.cm-table ::selection {
+	background: transparent;
+	color: inherit;
+}
+
+::highlight(table-selection) {
+	background-color: Highlight;
+	color: HighlightText;
+}
+
 .cm-table table {
 	border-collapse: collapse;
 }

@@ -109,11 +109,12 @@ In front matter, HTML and code the formatting buttons do nothing, because the si
 
 ## Tables
 
-A table shows as a table. Click into it, and it shows as Markdown source that you can edit. When the cursor leaves it, it is a table again.
+A table shows as a table. Click into it, and it shows as Markdown source that you can edit, with the cursor at the letter you clicked. When the cursor leaves it, it is a table again.
 
 - The "Table" button inserts an empty table with two columns.
 - Tables inside lists and quotes always show as source.
-- Known problem: a click puts the cursor at the end of the cell, not where you clicked.
+- Drag to select, also over several cells or from the text into the table. The table turns into its source when you release the button. What you copy is the Markdown source.
+- A selection over several cells contains the `|` signs between them. Typing over it breaks the table; Ctrl+Z brings it back.
 
 ## Images
 

@@ -9,6 +9,7 @@ import { Images, images } from './images.js';
 import { mouse } from './mouse.js';
 import { parseWholly, preview } from './preview.js';
 import { paragraphKey, shortcutKeymap } from './shortcuts.js';
+import { tableMouse } from './tableMouse.js';
 import { drawnTables } from './tables.js';
 import { toolbarPanel } from './toolbar.js';
 import './styles.css';
@@ -49,6 +50,7 @@ function createMarkdownEditor(parent, post, folders) {
 		paragraphKey,
 		mouse,
 		drawnTables,
+		tableMouse,
 		keymap.of(keptFromVsCode([...writingKeymap, ...shortcutKeymap, ...undoKeymap, ...standardKeymap])),
 		// Without the package's own keys and helpers: they would change text that the user did not type.
 		markdown({ base: markdownLanguage, addKeymap: false, completeHTMLTags: false, pasteURLAsLink: false }),

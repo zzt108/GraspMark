@@ -66,6 +66,33 @@ export interface EditorPage {
 	setCursor(at: number): Promise<void>;
 	headerAlignments(): Promise<string[]>;
 	clickCell(text: string): Promise<void>;
+	/** Moves the mouse to a place of the shown text, written as in "qu^ick"; the text stands in one piece there. */
+	mouseTo(marked: string): Promise<void>;
+	/** Moves the mouse to the right of the table, at the height of this text. */
+	mouseBesideTable(text: string): Promise<void>;
+	/** Moves the mouse into a cell of the first drawn table; both numbers start at 1. */
+	mouseToCell(row: number, column: number): Promise<void>;
+	mouseBy(x: number, y: number): Promise<void>;
+	mouseDown(button?: 'left' | 'right', clicks?: number): Promise<void>;
+	/** Returns only after the page has scrolled. */
+	mouseUp(button?: 'left' | 'right', clicks?: number): Promise<void>;
+	holdKey(key: string): Promise<void>;
+	releaseKey(key: string): Promise<void>;
+	/** A tap of a finger. */
+	tap(marked: string): Promise<void>;
+	/** The selected part of the Markdown text, also where it is drawn. */
+	selectedMarkdown(): Promise<string>;
+	/** The parts of drawn tables that are coloured as selected. */
+	colouredInTables(): Promise<string[]>;
+	/** Scrolls until this row of a drawn table is in the middle. */
+	scrollToRow(firstCell: string): Promise<void>;
+	/** How far the shown text is from the height of the mouse, in pixels. */
+	distanceFromMouse(text: string): Promise<number>;
+	/** Moves the mouse to the right edge of the first line, which wraps. */
+	mouseBehindFirstLine(): Promise<void>;
+	/** How far the cursor is from the height of the mouse, in pixels. */
+	cursorFromMouse(): Promise<number>;
+	loseFocus(): Promise<void>;
 	/** Clicks behind the text of the line. */
 	clickLine(text: string): Promise<void>;
 	/** Sets a variable of VS Code's theme, as VS Code does for a webview. */
@@ -276,6 +303,26 @@ export async function openEditorPage(html: string, savedState?: unknown, storage
 		await failOnPageError();
 	};
 	const focused = () => editable.evaluate((element) => element.contains(document.activeElement));
+	/** Where the mouse was moved to last. */
+	let mouse = { x: 0, y: 0 };
+	/** The point just beside the `^` in the first shown piece of text that holds the rest, on its letter. */
+	const placeOf = (marked: string) =>
+		editable.evaluate((element, wanted) => {
+			const at = wanted.indexOf('^');
+			const text = wanted.replace('^', '');
+			const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+			for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+				const start = node.data.indexOf(text);
+				if (start < 0) continue;
+				const letter = document.createRange();
+				const last = at === text.length;
+				letter.setStart(node, start + at - (last ? 1 : 0));
+				letter.setEnd(node, start + at + (last ? 0 : 1));
+				const box = letter.getBoundingClientRect();
+				return { x: last ? box.right - 1 : box.left + 1, y: box.top + box.height / 2 };
+			}
+			throw new Error('The view does not show the text.');
+		}, marked);
 	const opened: EditorPage = {
 		async receive(text, edit) {
 			const posted = await page.evaluate(() => (window as unknown as PageWindow).posted.length);
@@ -411,8 +458,98 @@ export async function openEditorPage(html: string, savedState?: unknown, storage
 		headerAlignments: () =>
 			editable.locator('th').evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).textAlign)),
 		async clickCell(text) {
-			await editable.locator('th, td').getByText(text, { exact: true }).click();
+			await opened.mouseTo(`${text}^`);
+			await opened.mouseDown();
+			await opened.mouseUp();
+		},
+		async mouseTo(marked) {
+			mouse = await placeOf(marked);
+			await page.mouse.move(mouse.x, mouse.y, { steps: 4 });
 			await failOnPageError();
+		},
+		async mouseBesideTable(text) {
+			const { y } = await placeOf(`^${text}`);
+			const table = (await editable.locator('table').first().boundingBox())!;
+			mouse = { x: table.x + table.width + 60, y };
+			await page.mouse.move(mouse.x, mouse.y, { steps: 4 });
+			await failOnPageError();
+		},
+		async mouseToCell(row, column) {
+			const cell = editable.locator('table').first().locator('tr').nth(row - 1).locator('th, td').nth(column - 1);
+			const box = (await cell.boundingBox())!;
+			mouse = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+			await page.mouse.move(mouse.x, mouse.y);
+		},
+		async mouseBy(x, y) {
+			mouse = { x: mouse.x + x, y: mouse.y + y };
+			await page.mouse.move(mouse.x, mouse.y);
+			await failOnPageError();
+		},
+		async mouseDown(button = 'left', clicks = 1) {
+			await page.mouse.down({ button, clickCount: clicks });
+			await failOnPageError();
+		},
+		async mouseUp(button = 'left', clicks = 1) {
+			await page.mouse.up({ button, clickCount: clicks });
+			// The editor scrolls in the next frames, and reports its new focus a moment later.
+			await page.waitForTimeout(100);
+			await failOnPageError();
+		},
+		holdKey: (key) => page.keyboard.down(key),
+		releaseKey: (key) => page.keyboard.up(key),
+		async tap(marked) {
+			const { x, y } = await placeOf(marked);
+			const session = await page.context().newCDPSession(page);
+			await session.send('Input.emulateTouchFromMouseEvent', { type: 'mousePressed', x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1 });
+			await session.send('Input.emulateTouchFromMouseEvent', { type: 'mouseReleased', x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1 });
+			await page.waitForTimeout(400);
+			await failOnPageError();
+		},
+		selectedMarkdown: () =>
+			page.evaluate(() => {
+				const content = document.querySelector('.cm-content') as unknown as {
+					cmTile: { root: { view: { state: { selection: { main: { from: number; to: number } }; sliceDoc(from: number, to: number): string } } } };
+				};
+				const { state } = content.cmTile.root.view;
+				return state.sliceDoc(state.selection.main.from, state.selection.main.to);
+			}),
+		colouredInTables: () =>
+			page.evaluate(() => {
+				const { highlights } = CSS as unknown as { highlights: Map<string, Set<Range>> };
+				return [...(highlights.get('table-selection') ?? [])].map((range) => range.toString());
+			}),
+		async scrollToRow(firstCell) {
+			for (let i = 0; i < 20 && !(await editable.locator('table').count()); i++) {
+				await page.mouse.move(300, 300);
+				await page.mouse.wheel(0, 300);
+				await page.waitForTimeout(50);
+			}
+			await editable
+				.locator('td')
+				.getByText(firstCell, { exact: true })
+				.evaluate((cell) => cell.scrollIntoView({ block: 'center' }));
+			await page.waitForTimeout(100);
+		},
+		distanceFromMouse: async (text) => Math.abs((await placeOf(`^${text}`)).y - mouse.y),
+		async mouseBehindFirstLine() {
+			const line = (await editable.locator('.cm-line').first().boundingBox())!;
+			mouse = { x: line.x + line.width - 2, y: (await placeOf('^word')).y };
+			await page.mouse.move(mouse.x, mouse.y);
+		},
+		cursorFromMouse: () =>
+			editable.evaluate((element, mouseY) => {
+				const { view } = (element as unknown as { cmTile: { root: { view: {
+					state: { selection: { main: { head: number; assoc: number } } };
+					coordsAtPos(pos: number, side: number): { top: number; bottom: number };
+				} } } }).cmTile.root;
+				const { head, assoc } = view.state.selection.main;
+				const box = view.coordsAtPos(head, assoc || 1);
+				return Math.abs((box.top + box.bottom) / 2 - mouseY);
+			}, mouse.y),
+		async loseFocus() {
+			await editable.evaluate((element) => (element as HTMLElement).blur());
+			// The editor reports it a moment later, and draws its tables then.
+			await page.waitForTimeout(100);
 		},
 		async clickLine(text) {
 			const line = editable.locator('.cm-line').filter({ hasText: text }).last();

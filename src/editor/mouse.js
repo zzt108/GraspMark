@@ -1,12 +1,14 @@
 /**
  * Whether the mouse button is down on the text. While it is, no drawing changes: the text would move
- * under the mouse, and a click would select letters.
+ * under the mouse, and a click would select letters. A key ends it early: what is typed belongs at the
+ * cursor, and a drawing would keep it out.
  */
 import { StateEffect, StateField } from '@codemirror/state';
 import { ViewPlugin } from '@codemirror/view';
 
 const changed = StateEffect.define();
 
+const MODIFIERS = ['Shift', 'Control', 'Alt', 'Meta'];
 const ENDS = ['mouseup', 'drop', 'dragend'];
 
 export const mouseHeld = StateField.define({
@@ -34,6 +36,9 @@ const watcher = ViewPlugin.fromClass(
 		eventHandlers: {
 			mousedown(event, view) {
 				if (event.button === 0) view.dispatch({ effects: changed.of(true) });
+			},
+			keydown(event) {
+				if (!MODIFIERS.includes(event.key)) this.release();
 			},
 		},
 	}

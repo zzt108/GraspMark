@@ -137,7 +137,9 @@ Asked by the user while answering a question file in the formatted view: a butto
 
 ## Issues
 
-### A click into a drawn table puts the cursor in another place (2026-12-25)
+### [Fixed in PR 7] A click into a drawn table puts the cursor in another place (2026-12-25)
+
+Specification and tasks: [Click into a table](<26-12-25 Click into a table/spec.md>).
 
 Reported by the user while the follow-ups of the switch key were made: bad for selecting and for editing.
 

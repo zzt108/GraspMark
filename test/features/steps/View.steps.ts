@@ -472,6 +472,105 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(await page!.postedMessages()).toContainEqual({ type });
 		});
 
+
+		const clickAt = async (marked: string, button: 'left' | 'right' = 'left', times = 1) => {
+			await page!.mouseTo(lines(marked));
+			for (let click = 1; click <= times; click++) {
+				await page!.mouseDown(button, click);
+				await page!.mouseUp(button, click);
+			}
+		};
+		const clickWithKey = async (key: string, at: string) => {
+			await page!.holdKey(key);
+			await clickAt(at);
+			await page!.releaseKey(key);
+		};
+		const presses: Record<string, (at: string) => Promise<void>> = {
+			clicks: (at) => clickAt(at),
+			'clicks 2 times': (at) => clickAt(at, 'left', 2),
+			'clicks 3 times': (at) => clickAt(at, 'left', 3),
+			'clicks with Ctrl': (at) => clickWithKey('Control', at),
+			'clicks with Shift': (at) => clickWithKey('Shift', at),
+			'clicks the right button': (at) => clickAt(at, 'right'),
+			'is a finger that taps': (at) => page!.tap(at),
+		};
+		const press = (_ctx: unknown, way: string, at: string) => presses[way]!(at);
+		When('the mouse {any} at {string}', press);
+		And('the mouse {any} at {string}', press);
+		When('the mouse clicks into the cell {any} of row {any}', async (_ctx, column: string, row: string) => {
+			await page!.mouseToCell(Number(row), Number(column));
+			await page!.mouseDown();
+			await page!.mouseUp();
+		});
+		const besideTable = (_ctx: unknown, text: string) => page!.mouseBesideTable(text);
+		When('the mouse is moved beside the table, to the height of {string}', besideTable);
+		And('the mouse is moved beside the table, to the height of {string}', besideTable);
+		And('the button is pressed and released', async () => {
+			await page!.mouseDown();
+			await page!.mouseUp();
+		});
+		When('the button is pressed at {string}', async (_ctx, at: string) => {
+			await page!.mouseTo(lines(at));
+			await page!.mouseDown();
+		});
+		And('the mouse is moved to {string}', (_ctx, at: string) => page!.mouseTo(lines(at)));
+		And('the button is released', () => page!.mouseUp());
+		When('the button is released', () => page!.mouseUp());
+		When('the mouse drags from {string} to {string}', async (_ctx, from: string, to: string) => {
+			await page!.mouseTo(from);
+			await page!.mouseDown();
+			await page!.mouseTo(to);
+			await page!.mouseUp();
+		});
+		const selectedMarkdown = async (_ctx: unknown, text: string) => {
+			expect(await page!.selectedMarkdown()).toBe(lines(text));
+		};
+		Then('the selected Markdown is {string}', selectedMarkdown);
+		And('the selected Markdown is {string}', selectedMarkdown);
+		And('the coloured letters of the table are {string}', async (_ctx, letters: string) => {
+			expect((await page!.colouredInTables()).join('')).toBe(lines(letters));
+		});
+		And('the view loses its focus', () => page!.loseFocus());
+		let tableClicked: NonNullable<ReturnType<typeof readWindowObservations>['tableClicked']>;
+		const savedText = (after: 0 | 1) => Buffer.from(tableClicked.bytesAfterSaving[after], 'base64').toString();
+		Given('a document with the text {string}, opened in the window', (_ctx, text: string) => {
+			tableClicked = readWindowObservations().tableClicked!;
+			expect(tableClicked, 'observation of the clicked table').toMatchObject({ openedText: `${lines(text)}\n` });
+		});
+		When('{string} is typed after a click in the middle of {string}', (_ctx, keys: string, word: string) => {
+			expect(savedText(0)).toBe(tableClicked.openedText.replace(word, `${word.slice(0, 3)}${keys}${word.slice(3)}`));
+		});
+		And('{string} is typed after a drag over {string} in {string}', (_ctx, keys: string, dragged: string, word: string) => {
+			expect(savedText(1)).toBe(savedText(0).replace(word, word.replace(dragged, keys)));
+		});
+		Then('the table was drawn until each release', () => {
+			const all = { before: true, pressed: true };
+			expect(tableClicked.drawn).toEqual([all, all]);
+		});
+		And('the saved text is {string}', (_ctx, text: string) => {
+			expect(savedText(1)).toBe(`${lines(text)}\n`);
+		});
+		Given('a paragraph that wraps, above a table', async () => {
+			page = await openEditorPage(builtPageHtml());
+			await page.receive(`${'word '.repeat(80)}\n\n| a |\n| - |\n| 1 |\n`);
+		});
+		When('the mouse clicks behind the first line of the paragraph', async () => {
+			await page!.mouseBehindFirstLine();
+			await page!.mouseDown();
+			await page!.mouseUp();
+		});
+		Then('the cursor is at the height of the mouse', async () => {
+			expect(await page!.cursorFromMouse()).toBeLessThan(5);
+		});
+		Given('a table of 200 rows with long links, between paragraphs', async () => {
+			const rows = Array.from({ length: 200 }, (_, i) => `| word${i} | [link](https://example.com/${'long/'.repeat(30)}${i}) |`);
+			page = await openEditorPage(builtPageHtml());
+			await page.receive(`${'text\n\n'.repeat(30)}\n\n| a | b |\n| - | - |\n${rows.join('\n')}\n\n${'text\n\n'.repeat(30)}\n`);
+		});
+		And('the row {string} of the table is in the middle of the window', (_ctx, row: string) => page!.scrollToRow(row));
+		And('the text {string} is within 2 pixels of the height of the mouse', async (_ctx, text: string) => {
+			expect(await page!.distanceFromMouse(text)).toBeLessThanOrEqual(2);
+		});
 	});
 
 	registerAllScenarios(feature, Rule);

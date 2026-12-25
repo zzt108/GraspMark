@@ -98,6 +98,14 @@ export interface WindowObservations {
 	};
 	/** Text with formatting on the clipboard, Ctrl+Shift+V at the end of the text, saved. */
 	pastedPlain?: { openedText: string; clipboardText: string; clipboardHtml: string; key: string; bytesAfterSaving: string };
+	/** A click at a letter of a drawn table and a letter typed, then a drag there and a letter typed, saved. */
+	tableClicked?: {
+		openedText: string;
+		/** Whether the table was drawn before each press and while the button was down. */
+		drawn: { before: boolean; pressed: boolean }[];
+		/** The saved text after the click and after the drag. */
+		bytesAfterSaving: [string, string];
+	};
 	/** Set when the harness failed; never a result of the code under test. */
 	harnessError?: string;
 }
