@@ -131,6 +131,10 @@ The user's wish: VS Code's Outline shows the headings of the document in the for
 
 The user's wish from the same file. Decided (user, 2026-12-25): the view gives the colours by itself (headings, ticked boxes, notes), and the file does not change. Colours that the writer gives to a text are out: Markdown has no sign for them.
 
+### A copy button on fenced code blocks (2026-12-25)
+
+Asked by the user while answering a question file in the formatted view: a button or an action that copies the text of a fenced code block (between the ``` lines) to the clipboard, without the fences.
+
 ## Issues
 
 ### A click into a drawn table puts the cursor in another place (2026-12-25)
