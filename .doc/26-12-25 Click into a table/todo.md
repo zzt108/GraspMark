@@ -23,3 +23,18 @@ Specification: `spec.md`. Approved by the user on 2026-12-25. Every example goes
   - **Result** (2026-12-25): the selection in a drawn table had another blue than the one in the text. By the user's decision both now have the selection colour of VS Code's theme; two examples in `View.ThemeColours` keep it. Ran again, in order.
 - **Bug class** ("the mouse lands elsewhere than the letter under it"): examples 1, 2, 6, 9 and 11, from tasks 2, 3 and 5.
 - **Note on touch:** a tap, like the right button, puts the cursor at the letter without CodeMirror's selecting. CodeMirror ignores the mouse for two seconds after a touch in the text, so a tap into a table right after one would have done nothing.
+
+## Follow-ups of the QA review (`review.md`, chosen by the user on 2026-12-25)
+
+- [x] **9. F1: the second press of a double click on a drawing** (`tableMouse.js`): it selects at the place of the first press and never reaches the drawing under the mouse, such as a task box.
+  - **Verification:** an example with a task list and one with bullets below a table of six rows, red before the change. Bug class: these two examples.
+  - **Result:** both examples; without the change 3 red.
+- [x] **10. F3: the colour of a selection without the focus** (`styles.css`, `tableMouse.js`): the browser's colour is off in a drawn table only while the button is down.
+  - **Verification:** an example, red before the change.
+  - **Result:** red with the old rule in `styles.css`, green now.
+- [x] **11. F4: an example for each of the seven parts without a test.**
+  - **Verification:** breaking each part turns its example red.
+  - **Result:** each of the seven, broken alone in a copy: its own example red, all others green.
+- [x] **12. F2 into the backlog; all tests with VS Code** (`npm run test:all`).
+- [x] **13. N1 and N2 of the re-review:** a click by a key is not stopped after such a double click; an example for the upper side of the 5-pixel limit.
+  - **Verification:** both examples red with the fault, green without.

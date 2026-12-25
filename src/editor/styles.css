@@ -174,7 +174,7 @@ body {
 }
 
 /* While the mouse selects, `tableMouse.js` colours the letters like selected text; the browser would colour whole tables. */
-.cm-table ::selection {
+.cm-mouse-held .cm-table ::selection {
 	background: transparent;
 	color: inherit;
 }

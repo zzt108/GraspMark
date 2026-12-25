@@ -33,6 +33,8 @@ The exception is F1: near the start of a document, the second press of a double 
 
 ### F1, medium: the second press of a double click can tick a task
 
+**Status after follow-ups: fixed** (see the re-review below).
+
 `src/editor/tableMouse.js:143` (the kept place), `src/editor/preview.js:49` (the signs of a list keep every event from CodeMirror).
 
 After the first click the table shows as source, which is lower than the drawn table. Near the start of the document the page cannot scroll far enough, so the lines below move up under the mouse. The kept place only helps when CodeMirror gets the second press. A bullet or a task box keeps it.
@@ -48,17 +50,23 @@ Reproduced in Chromium. `origin/main` ticks the task as well, so it is not a reg
 
 ### F2, low: a double click on a sign selects nothing
 
+**Status after follow-ups: in the backlog** (`.doc/plans-issues.md`).
+
 `src/editor/tableMouse.js:74`: `wordAt` knows only letters and digits.
 
 Input: the cells `✅`, `yes → no` and `...`; a double click on `✅`, `→` or `...`. Result: only a cursor. In a paragraph CodeMirror selects `→` and `...` (tried). Reproduced.
 
 ### F3, low: a selection without the focus
 
+**Status after follow-ups: fixed.**
+
 `src/editor/styles.css:177` switches the browser's colour off in drawn tables at all times, but the own colour exists only while the button is down.
 
 Input: `above`, a table, `below`; drag from `ab|ove` to `bel|ow`, then the view loses the focus. The table is drawn again. The text above and below is coloured, the table between them is not, although it is selected. On `origin/main` it was coloured. Reproduced with screenshots.
 
 ### F4, low: parts without a test
+
+**Status after follow-ups: fixed, except the upper bound of `STILL`** (see N2).
 
 Each of these changes, made in a copy, left `View.TableClicked` and `View.ThemeColours` green (179 passed):
 
@@ -145,3 +153,47 @@ stop
 ## Checked by the main session
 
 F1 reproduced again with the table of 6 rows: with tasks below, the first task is ticked; with bullets, nothing is selected.
+
+## Re-review after follow-ups (2026-12-25)
+
+Reviewed: the uncommitted diff with the code that calls it.
+
+**Verdict: good to commit.** F1, F3 and F4 are resolved, apart from a small rest of F4. The fix of F1 brought one new low finding, N1.
+
+F1 was tried with a double and a triple click on the table of 6 rows, with these below it: task list, rules, code blocks, web images, missing images, another table, quote with links. Every double click selected `ab5`, every triple click the line, and the text did not change. A single click on a task box right after a table click still toggles it.
+
+### N1, low: after such a double click, a click without a mouse press is swallowed
+
+`src/editor/tableMouse.js:131-143`: `taken` is set when a drawing gets the second press, and only the next `mousedown` inside the editor clears it. A `click` that has no `mousedown` before it is stopped until then.
+
+Input: the document of F1, double click on `ab5`, then one of these: Enter on the focused Bold button, `.click()` on that button, or Space on a focused task box. Result: nothing happens. After a single click in place of the double click all three work. Reproduced in Chromium. Screen readers and other assistive tools also send such clicks (not tried).
+
+Possible fix: stop the click only when it comes from the mouse (`event.detail > 0`), with an example.
+
+### N2, low: nothing fails when `STILL` is too large
+
+`test/features/View.feature`, "The mouse shakes a little during a double click": it moves 3 pixels, so it fails for a `STILL` below 3. No example drags after a double click in a table, so `STILL = 500` should stay green, and dragging word by word would be untested. Read, not run.
+
+### Notes, not counted as findings
+
+- The second press on a drawing starts no drag, so dragging word by word does not work from there. Read.
+- Chromium counts a second click by time and place, not by what is under the mouse. A quick click elsewhere starts at 1 and toggles a task box as usual. If the wheel is turned between two quick clicks at the same point, a box that arrives there may not toggle. Read; Playwright sets the click count itself, so this cannot be tried there.
+- After an outside change between the two clicks the kept place is forgotten, so a drawing under the mouse gets the second press as before this branch. Read.
+
+The examples are meaningful. F1, the Bug class case, has its two examples (tasks and bullets), and F3 has its example.
+
+### Test results
+
+- Fast tests: 747 + 1,189 = 1,936 passed, 344 skipped (the `@slow` ones), no failures.
+- Lint and type check of the tests: no errors.
+- Slow tests, `package`, `webpack`: not run here; `test:all` passed on this code before this re-review (2,286 passed, no known failures).
+
+### Not checked
+
+- The claim in `todo.md` that each of the seven parts, broken alone, turns its own example red: not repeated.
+- Nothing inside VS Code, no real mouse, touch, pen or screen reader.
+
+### After the re-review (main session)
+
+- N1 fixed: only a click by the mouse is stopped (`event.detail > 0`). The new example "A button still answers the keyboard after such a double click" was red before the fix.
+- N2 closed: the new example "A drag after a double click selects whole words" is red with `STILL = 500`.

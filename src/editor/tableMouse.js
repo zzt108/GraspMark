@@ -110,6 +110,15 @@ function lineToMouse(view, pos, mouseY) {
 	view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'start', yMargin }) });
 }
 
+function stop(event) {
+	event.preventDefault();
+	event.stopPropagation();
+}
+
+/** Whether this is a drawing in the text, such as the box of a task, but not a cell of a table. */
+const onDrawing = (view, target) =>
+	view.contentDOM.contains(target) && !!target.closest('[contenteditable="false"]') && !target.closest(CELL);
+
 const tableMouseState = ViewPlugin.fromClass(
 	class {
 		constructor(view) {
@@ -118,11 +127,25 @@ const tableMouseState = ViewPlugin.fromClass(
 			this.kept = undefined;
 			/** Where the mouse is with its button down, when it was pressed in a drawn table. */
 			this.end = undefined;
-			this.forget = (event) => {
-				if (event.button === 0 && event.detail <= 1) this.kept = undefined;
+			/** Whether the press belonged to the table, although something else is under the mouse now. */
+			this.taken = false;
+			this.press = (event) => {
+				this.taken = false;
+				if (event.button !== 0) return;
+				if (event.detail <= 1) this.kept = undefined;
+				if (!this.kept || !onDrawing(view, event.target)) return;
+				// The text has moved under the mouse, and a drawing would keep the press for itself.
+				this.taken = true;
+				stop(event);
+				view.dispatch({ selection: clicked(view.state, this.kept, event.detail), userEvent: 'select.pointer' });
 			};
-			// Also a press that never reaches CodeMirror, such as one beside a table.
-			this.dom.addEventListener('mousedown', this.forget, true);
+			this.click = (event) => {
+				// A click by a key or a screen reader has no count of presses.
+				if (this.taken && event.detail > 0) stop(event);
+			};
+			// Before all others: also a press that never reaches CodeMirror, such as one beside a table.
+			this.dom.addEventListener('mousedown', this.press, true);
+			this.dom.addEventListener('click', this.click, true);
 		}
 		update(update) {
 			if (!update.docChanged) return;
@@ -130,7 +153,8 @@ const tableMouseState = ViewPlugin.fromClass(
 			if (this.end) this.end = { ...this.end, pos: update.changes.mapPos(this.end.pos) };
 		}
 		destroy() {
-			this.dom.removeEventListener('mousedown', this.forget, true);
+			this.dom.removeEventListener('mousedown', this.press, true);
+			this.dom.removeEventListener('click', this.click, true);
 			if (window.Highlight) CSS.highlights.delete(SELECTED);
 		}
 	}
@@ -210,4 +234,9 @@ const released = EditorView.updateListener.of(({ view, startState, state }) => {
 	lineToMouse(view, pos, y);
 });
 
-export const tableMouse = [tableMouseState, mouseSelection, otherPresses, released];
+/** For `styles.css`. */
+const heldClass = EditorView.editorAttributes.compute([mouseHeld], (state) =>
+	state.field(mouseHeld) ? { class: 'cm-mouse-held' } : {}
+);
+
+export const tableMouse = [tableMouseState, heldClass, mouseSelection, otherPresses, released];

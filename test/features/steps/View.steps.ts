@@ -509,19 +509,56 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await page!.mouseDown();
 			await page!.mouseUp();
 		});
-		When('the button is pressed at {string}', async (_ctx, at: string) => {
+		const pressAt = async (_ctx: unknown, at: string) => {
 			await page!.mouseTo(lines(at));
 			await page!.mouseDown();
-		});
+		};
+		When('the button is pressed at {string}', pressAt);
+		And('the button is pressed at {string}', pressAt);
 		And('the mouse is moved to {string}', (_ctx, at: string) => page!.mouseTo(lines(at)));
 		And('the button is released', () => page!.mouseUp());
 		When('the button is released', () => page!.mouseUp());
-		When('the mouse drags from {string} to {string}', async (_ctx, from: string, to: string) => {
+		const drag = async (_ctx: unknown, from: string, to: string) => {
 			await page!.mouseTo(from);
 			await page!.mouseDown();
 			await page!.mouseTo(to);
 			await page!.mouseUp();
+		};
+		When('the mouse drags from {string} to {string}', drag);
+		And('the mouse drags from {string} to {string}', drag);
+		And('the button is pressed for the second time, moved by 3 pixels and released', async () => {
+			await page!.mouseDown('left', 2);
+			await page!.mouseBy(3, 0);
+			await page!.mouseUp('left', 2);
 		});
+		And('Enter is pressed on the button {string}', (_ctx, name: string) => page!.pressOnButton(name, 'Enter'));
+		And('the button is pressed for the second time and the mouse moved to {string}', async (_ctx, to: string) => {
+			await page!.mouseDown('left', 2);
+			await page!.mouseTo(to);
+		});
+		And('the second click of a double click lands at {string}', async (_ctx, at: string) => {
+			await page!.mouseTo(at);
+			await page!.mouseDown('left', 2);
+			await page!.mouseUp('left', 2);
+		});
+		And('100 lines come from outside above the table', async () => {
+			await page!.receive(`${'new\n'.repeat(100)}${await page!.editorText()}`);
+		});
+		Given('a table of three rows far below the first line', async () => {
+			page = await openEditorPage(builtPageHtml());
+			await page.receive(`first\n\n${'text\n\n'.repeat(200)}| a |\n| - |\n| quick |\n| 2 |\n\nend\n`);
+			expect(await page.tableCells(), 'tables in the page').toEqual([]);
+		});
+		And('the wheel is turned until {string} is shown', (_ctx, text: string) => page!.wheelTo(text));
+		Then('the selected Markdown ends with {string}', async (_ctx, end: string) => {
+			const selected = await page!.selectedMarkdown();
+			expect(selected.slice(0, 2)).toBe('st');
+			expect(selected.slice(-lines(end).length)).toBe(lines(end));
+		});
+		Then('the browser gives selected letters of the table no colour', async () => {
+			expect(await page!.colourOf('text of a table, by the browser')).toBe('rgba(0, 0, 0, 0)');
+		});
+		When('the mouse is moved to {string}', (_ctx, at: string) => page!.mouseTo(lines(at)));
 		const selectedMarkdown = async (_ctx: unknown, text: string) => {
 			expect(await page!.selectedMarkdown()).toBe(lines(text));
 		};
@@ -568,9 +605,11 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await page.receive(`${'text\n\n'.repeat(30)}\n\n| a | b |\n| - | - |\n${rows.join('\n')}\n\n${'text\n\n'.repeat(30)}\n`);
 		});
 		And('the row {string} of the table is in the middle of the window', (_ctx, row: string) => page!.scrollToRow(row));
-		And('the text {string} is within 2 pixels of the height of the mouse', async (_ctx, text: string) => {
+		const underMouse = async (_ctx: unknown, text: string) => {
 			expect(await page!.distanceFromMouse(text)).toBeLessThanOrEqual(2);
-		});
+		};
+		Then('the text {string} is within 2 pixels of the height of the mouse', underMouse);
+		And('the text {string} is within 2 pixels of the height of the mouse', underMouse);
 	});
 
 	registerAllScenarios(feature, Rule);

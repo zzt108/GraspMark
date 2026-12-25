@@ -63,7 +63,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view within one second. | ✅ | 9 | 12 |  | View.feature |
 | View.MarksAtCursor | The signs of a formatting are visible only where the cursor is. | ✅ | 6 | 25 |  | View.feature |
 | View.TableDrawn | A table shows as a table, as source while it is edited, and as a table again afterwards. | ✅ | 13 | 17 |  | View.feature |
-| View.TableClicked | A click in a drawn table puts the cursor at the clicked letter, and dragging selects from there. | ✅ | 17 | 36 |  | View.feature |
+| View.TableClicked | A click in a drawn table puts the cursor at the clicked letter, and dragging selects from there. | ✅ | 27 | 47 |  | View.feature |
 | View.ImageDrawn | An image from the computer or embedded in the text shows as a picture, and as its Markdown while the cursor is in it. | ✅ | 13 | 40 |  | View.feature |
 | View.ImageFollowsFile | A picture whose file changes shows the new content within one second. | ✅ | 5 | 9 |  | View.feature |
 | View.EnterWorks | Enter and Shift+Enter write what fits the place of the cursor. | ✅ | 4 | 49 |  | View.feature |

@@ -471,6 +471,86 @@ Feature: View
       And the mouse clicks 2 times at "t^wo"
       Then the selected Markdown is "two"
 
+    Scenario Outline: The second press of a double click belongs to the table, whatever is under the mouse then
+      Given the formatted view holds the Markdown "| a | b |\n| - | - |\n| ab0 | c |\n| ab1 | c |\n| ab2 | c |\n| ab3 | c |\n| ab4 | c |\n| ab5 | c |\n\n<list>"
+      When the mouse clicks 2 times at "a^b5"
+      Then the selected Markdown is "ab5"
+      And the editor holds the Markdown "| a | b |\n| - | - |\n| ab0 | c |\n| ab1 | c |\n| ab2 | c |\n| ab3 | c |\n| ab4 | c |\n| ab5 | c |\n\n<list>"
+
+      Examples:
+        | list                                   |
+        | - [ ] one\n- [ ] two\n- [ ] three      |
+        | - one\n- two\n- three\n- four\n- five |
+
+    Scenario: The mouse shakes a little during a double click
+      Given the formatted view holds the Markdown "one two\n\n| a | b |\n| - | - |\n| [long](https://example.com/a/very/long/address/that/goes/on) and | quick brown |"
+      When the mouse clicks at "qui^ck"
+      And the button is pressed for the second time, moved by 3 pixels and released
+      Then the selected Markdown is "quick"
+
+    Scenario: A button still answers the keyboard after such a double click
+      Given the formatted view holds the Markdown "| a | b |\n| - | - |\n| ab0 | c |\n| ab1 | c |\n| ab2 | c |\n| ab3 | c |\n| ab4 | c |\n| ab5 | c |\n\n- [ ] one\n- [ ] two\n- [ ] three"
+      When the mouse clicks 2 times at "a^b5"
+      And Enter is pressed on the button "Bold"
+      Then the editor holds the Markdown "| a | b |\n| - | - |\n| ab0 | c |\n| ab1 | c |\n| ab2 | c |\n| ab3 | c |\n| ab4 | c |\n| **ab5** | c |\n\n- [ ] one\n- [ ] two\n- [ ] three"
+
+    Scenario: A drag after a double click selects whole words
+      Given the formatted view holds the Markdown "above\n\n| a |\n| - |\n| one two three |"
+      When the mouse clicks at "o^ne"
+      And the button is pressed for the second time and the mouse moved to "tw^o"
+      And the button is released
+      Then the selected Markdown is "one two"
+
+    Scenario: A change from outside between the two clicks
+      Given the formatted view holds the Markdown "| a |\n| - |\n| quick |"
+      When the mouse clicks at "qui^ck"
+      And the view receives the Markdown "some fresh words"
+      And the second click of a double click lands at "fre^sh"
+      Then the selected Markdown is "fresh"
+
+    Scenario: A change from outside makes the text shorter while the button is down
+      Given the formatted view holds the Markdown "| a |\n| - |\n| quick |\n| last |"
+      When the button is pressed at "q^uick"
+      And the view receives the Markdown "| a |\n| - |\n| quick |"
+      And the mouse is moved to "las^t"
+      And the button is released
+      Then the selected Markdown is "uick |\n"
+
+    Scenario: The clicked line stays under the mouse when lines come from outside while the button is down
+      Given a table of 200 rows with long links, between paragraphs
+      And the row "word120" of the table is in the middle of the window
+      When the button is pressed at "wor^d120"
+      And 100 lines come from outside above the table
+      And the button is released
+      Then the text "word120" is within 2 pixels of the height of the mouse
+
+    Scenario: A drag in a selection of a view without focus
+      Given the formatted view holds the Markdown "above\n\n| a |\n| - |\n| quick |"
+      When the mouse clicks at "ab^ove"
+      And all of the text is selected
+      And the view loses its focus
+      And the mouse drags from "q^uick" to "qui^ck"
+      Then the selected Markdown is "ui"
+
+    Scenario: A drag into a table that was far away at the press
+      Given a table of three rows far below the first line
+      When the button is pressed at "fir^st"
+      And the wheel is turned until "quick" is shown
+      And the mouse is moved to "qui^ck"
+      And the button is released
+      Then the selected Markdown ends with "| - |\n| qui"
+
+    Scenario: The browser colours no letters of a table while the button is down, and all of them without the focus
+      Given the formatted view holds the Markdown "above\n\n| a |\n| - |\n| quick |\n\nbelow"
+      When the theme gives "--vscode-editor-selectionBackground" a colour of its own
+      And the button is pressed at "ab^ove"
+      And the mouse is moved to "qui^ck"
+      Then the browser gives selected letters of the table no colour
+      When the mouse is moved to "bel^ow"
+      And the button is released
+      And the view loses its focus
+      Then the text of a table, by the browser has that colour
+
     @slow
     Scenario: A click and a drag in the window of VS Code
       Given a document with the text "alpha\n\n| a | b |\n| - | - |\n| quick | brown |", opened in the window
