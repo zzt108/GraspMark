@@ -71,4 +71,4 @@ Changed since December 2026:
 - No network requests, except for images from the web after a click. The web font is gone.
 - Document text and paths are not written to logs.
 - The package contains only the files the extension needs.
-- Automatic tests.
+- More than 2,200 automatic tests, and counting.
