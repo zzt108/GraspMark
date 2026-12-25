@@ -2,45 +2,52 @@
 
 Review Markdown together with Claude. Graspmark is a VS Code extension that shows a Markdown file as a formatted view you can edit, next to VS Code's own plain-text editor. Its goal is to make it easier for people and AI to communicate, and to reduce cognitive debt.
 
-This is an early version. The review features are not built yet.
+**This is an early version.** The formatted view works. The review features, comments and the work together with Claude, are planned and not built yet.
+
+## What it does
+
+- **You edit the Markdown itself and see it formatted.** Nothing is converted, so an edit changes only what you edit.
+- Signs such as `**` show only where the cursor is. A toolbar and keys for headings, lists, tasks, quotes, code, links, images and tables.
+- Tables show as tables, images as pictures.
+- **A file that another program changes, such as Claude Code, is up to date at once,** and your typing is kept.
+- **Private:** opening a document sends nothing to the network. Images from the web load only after a click.
+- The plain-text editor stays the default. The formatted view opens when you ask for it.
+
+## Install
+
+There is no ready-made package yet. With VS Code 1.150 or newer and Node.js 24.5 or a newer 24.x:
+
+```
+git clone https://github.com/zzt108/GraspMark.git
+cd GraspMark
+npm ci
+npm run package
+code --install-extension graspmark-0.1.<number>.vsix
+```
+
+`npm run package` writes the `.vsix` file; use its real name in the last line. Graspmark is tested on Windows only.
 
 ## Use
 
-A Markdown file opens in the plain-text editor as usual. This holds for every `.md` file, also for those to which VS Code gives a language of its own, such as `SKILL.md`. Switch with the button in the editor title bar or with Shift+Alt+V. The key works for the `.md` file in the active tab, also when the focus is outside the text, for example in the Explorer. The exception is the terminal, which gets the key itself. To switch from there too, add `graspmark.openFormattedView` and `graspmark.openPlainText` to the VS Code setting `terminal.integrated.commandsToSkipShell`.
+Open a `.md` file and switch with the button in the editor title bar or with **Shift+Alt+V**. The same key goes back to the plain text. It works in the Explorer too, but not in the terminal, which gets the key itself.
 
 | Command | Does |
 | --- | --- |
 | Open formatted view | Shows the active Markdown file in the formatted view |
 | Open plain text | Returns to the plain-text editor |
 
-## Images
+Graspmark makes no backups. Use Git or VS Code's Local History.
 
-- An image from the computer or embedded in the text shows as a picture. Click it, or move the cursor into it, to see and edit its Markdown.
-- The file has to be in the workspace folder, or in the folder of the document or below it when the document is outside a workspace. An address that begins with `/` starts at the workspace folder, as in VS Code's own preview.
-- When the file of a picture changes, the view shows the new one. For a document outside a workspace this works for pictures in its folder and in the folders directly in it; if they were there when the view was opened and are not links. For others, close the view and open it again.
-- An image from the web (`https:`) shows as a box with the name of its server. Nothing is loaded until you click a box. One click loads all web images of the document, until you close the view. If one cannot be loaded, its box comes back, and a click tries again.
+The [user guide](https://github.com/zzt108/GraspMark/blob/main/docs/user-guide.md) has the rest: all keys, lists, tables, images, how to use the key from the terminal, how to get an older text back, and the limits.
 
-## Getting an older text back
+## Development
 
-Graspmark makes no backups. Use Git, or VS Code's Local History: right-click the file in the Explorer and choose "Open Timeline". VS Code adds an entry each time it saves the file, also from the formatted view.
+- [Developer notes](https://github.com/zzt108/GraspMark/blob/main/NOTES.md): commands and architecture
+- [Rules](https://github.com/zzt108/GraspMark/blob/main/.doc/rules-overview.md): what the extension promises, each checked by automatic tests
+- [Backlog](https://github.com/zzt108/GraspMark/blob/main/.doc/plans-issues.md): milestones, ideas and known issues
+- `.doc/` also holds the specification and the decisions of each feature
 
-Local History does not hold:
-
-- the text before the first save in VS Code
-- a change that only another program made
-- files above 256 KB (setting `workbench.localHistory.maxFileSize`)
-
-## Limits
-
-- The text you edit is the text of the file: an edit changes only what you edit. The one exception is the numbers of a numbered list that gets, loses or moves an item.
-- These images show as Markdown: with a reference (`![a][ref]`), HTML (`<img>`), in a table, with an `http:` address, with Markdown over several lines, and those from the computer that cannot be loaded.
-- Opening a document sends nothing to the network.
-- A table is edited as Markdown source and shows as a table again when the cursor leaves it. Tables inside lists and quotes always show as source.
-- Pasting inserts plain text.
-- Underline is not offered: Markdown has no sign for it.
-- A file with both kinds of line ending gets one kind when it is saved, as in VS Code's plain-text editor.
-- A change made outside the formatted view, also in a second formatted view of the same file, appears there at once, and typing keeps it. If you and the outside change touch the same line at the same moment, both versions stay: yours directly below the other one.
-- If you have unsaved changes and another program writes the file, VS Code keeps your text and warns you when you save, as in its plain-text editor.
+Graspmark is developed by its author, assisted by [Claude Code](https://claude.com/claude-code). The goals, the design decisions and the approval of every step are the author's.
 
 ## Credit and licence
 
