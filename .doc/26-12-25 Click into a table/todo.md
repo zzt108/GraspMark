@@ -24,7 +24,7 @@ Specification: `spec.md`. Approved by the user on 2026-12-25. Every example goes
 - **Bug class** ("the mouse lands elsewhere than the letter under it"): examples 1, 2, 6, 9 and 11, from tasks 2, 3 and 5.
 - **Note on touch:** a tap, like the right button, puts the cursor at the letter without CodeMirror's selecting. CodeMirror ignores the mouse for two seconds after a touch in the text, so a tap into a table right after one would have done nothing.
 
-## Follow-ups of the QA review (`review.md`, chosen by the user on 2026-12-25)
+## Follow-ups of the QA review (chosen by the user on 2026-12-25)
 
 - [x] **9. F1: the second press of a double click on a drawing** (`tableMouse.js`): it selects at the place of the first press and never reaches the drawing under the mouse, such as a task box.
   - **Verification:** an example with a task list and one with bullets below a table of six rows, red before the change. Bug class: these two examples.
