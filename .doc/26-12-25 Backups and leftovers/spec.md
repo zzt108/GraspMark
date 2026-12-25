@@ -22,7 +22,7 @@ Create:
 - `src/editor/images.js`: draws an image, its box and its missing state
 - `src/pageGlobals.d.ts`: declares `acquireVsCodeApi`
 - `tsconfig.page.json`: the type check of the page's script
-- `test/support/imageAddress.test.ts`
+- `test/support/imageAddress.test.ts`, `test/support/imageFiles.check.ts` (the watcher), `test/support/picture.ts` (makes the test pictures)
 
 Modify:
 
@@ -30,9 +30,11 @@ Modify:
 - `src/editor/editor.js`: takes the folders and the message `imagesChanged`
 - `src/editor/styles.css`: image, box
 - `src/messages.ts`, `src/markdownEditorInitScript.js`: `imagesChanged`, the folders
+- `src/pageSync.ts`, `src/documentSync.ts`, `src/pageText.ts`: only the name of the type `TextMessage`
 - `src/pageHtml.ts`: policy, folders of the document as `data-` attributes
 - `src/markdownEditor.ts`: folders that the page may read, watcher for image files
 - `scripts/editorBuild.ts`: `src/imageAddress.ts` counts as a source of the editor
+- `tsconfig.json`: leaves out `src/imageAddress.ts`, which `tsconfig.page.json` checks
 - `package.json`: script `check:page`, run by `webpack` and `vscode:prepublish`
 - `test/features/View.feature`, `Privacy.feature`, `Package.feature` and their steps; `test/browser/editorPage.ts`, `test/window/realVsCode.ts`, `test/window/observations.ts`; `test/support/pagePolicy.check.ts` (the embedded image is shown again)
 - `README.md`, `CLAUDE.md` (build notes), `.doc/plans-issues.md`, `.doc/rules-overview.md` (generated)
@@ -59,7 +61,7 @@ A relative address is resolved with the browser's `URL`. It counts as local only
 
 - `images.js` is the only place that creates an `<img>`, always with `referrerpolicy="no-referrer"`.
 - While the cursor touches the image, its source shows, as with a link. A click on a picture puts the cursor there.
-- A picture is at most as wide as the text. When it has loaded, the editor measures its lines again.
+- A picture is at most as wide as the text. When it has loaded, the editor draws and measures its lines again.
 - A picture that cannot be loaded shows its source.
 - Before the click, a web image shows a box: description, server name, and "Click to load all web images". The click sets one switch in the page. All web images are then drawn, also ones typed later. The switch is never saved: it is off again when the view is opened again.
 - Nothing of this changes the text or the undo history.

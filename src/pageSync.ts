@@ -1,5 +1,5 @@
 /** Keeps the page of one view informed about its document. */
-import type { MessageToPage } from './messages';
+import type { TextMessage } from './messages';
 
 /** Outside changes that follow each other faster are put together. */
 export const COLLECT_MS = 50;
@@ -21,7 +21,7 @@ export class PageSync {
 	constructor(
 		/** The text of the document, with `\n` as line ending. */
 		private readonly readText: () => string,
-		private readonly send: (message: MessageToPage) => void,
+		private readonly send: (message: TextMessage) => void,
 	) {}
 
 	/** Also called when the page is loaded again in the same view. */

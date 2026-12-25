@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DocumentSync } from '../../src/documentSync.ts';
-import type { MessageToPage } from '../../src/messages.ts';
+import type { TextMessage } from '../../src/messages.ts';
 import { COLLECT_MS } from '../../src/pageSync.ts';
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -48,7 +48,7 @@ function openDocument() {
 			await settle();
 		},
 		async openView() {
-			const sent: MessageToPage[] = [];
+			const sent: TextMessage[] = [];
 			const view = sync.addView((message) => sent.push(message));
 			view.pageLoaded();
 			await settle();
@@ -64,7 +64,7 @@ describe('DocumentSync', () => {
 
 	it('sends the text of the document when the page is loaded, and nothing before', async () => {
 		const { sync, changeOutside } = openDocument();
-		const sent: MessageToPage[] = [];
+		const sent: TextMessage[] = [];
 		const view = sync.addView((message) => sent.push(message));
 		changeOutside('new');
 		expect(sent).toEqual([]);

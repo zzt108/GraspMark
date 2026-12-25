@@ -4,7 +4,7 @@ import { closeBrowser, type EditorPage, openEditorPage, type Part } from '../../
 import { CONTROL_LINE, type LoggedAction, type LoggedActions } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
-import { readObservations } from '../../support/observed';
+import { readObservations, readWindowObservations } from '../../support/observed';
 
 const feature = await loadFeature('features/Privacy.feature');
 
@@ -50,16 +50,45 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 
 	defineSteps(({ Given, When, Then, And }) => {
 		Given('a document that holds {string}', (_ctx, text: string) => {
-			content = text;
+			content = text.replaceAll('\\n', '\n').replaceAll('¦', '|');
 		});
-		When('it is shown in the formatted view', async () => {
+		const show = async () => {
 			page = await openEditorPage(builtPageHtml());
 			await page.receive(`${content}\n`);
 			// Time for an image or a font to be asked for.
 			await new Promise((resolve) => setTimeout(resolve, 500));
+		};
+		When('it is shown in the formatted view', show);
+		And('it is closed and shown again', async () => {
+			await page!.close();
+			await show();
 		});
-		Then('no request left the page', () => {
+		const noRequest = async () => {
+			await new Promise((resolve) => setTimeout(resolve, 200));
 			expect(page!.outsideRequests()).toEqual([]);
+		};
+		Then('no request left the page', noRequest);
+		And('no request left the page', noRequest);
+		let boxesInWindow: string[];
+		Given('a document with an image from {string}, opened with the installed package', (_ctx, _server: string) => {
+			boxesInWindow = readWindowObservations().images!.webBoxes;
+		});
+		Then('the window shows a box that names {string}', (_ctx, server: string) => {
+			expect(boxesInWindow).toEqual([server]);
+		});
+		const boxesName = async (_ctx: unknown, servers: string) => {
+			await expect.poll(() => page!.webBoxes()).toEqual(servers.split(', '));
+		};
+		Then('boxes name the servers {string}', boxesName);
+		And('boxes name the servers {string}', boxesName);
+		const clickBox = () => page!.clickFirstWebBox();
+		When('the first box is clicked', clickBox);
+		And('the first box is clicked', clickBox);
+		And('{string} is typed at its end', async (_ctx, keys: string) => {
+			await page!.type(keys.replaceAll('\\n', '\n'));
+		});
+		Then('the page asked for {string}', async (_ctx, addresses: string) => {
+			await expect.poll(() => page!.outsideRequests()).toEqual(addresses.split(', '));
 		});
 		And('the view posted no change', async () => {
 			const changes = (await page!.postedMessages()).filter(({ type }) => type === 'webviewChanged');

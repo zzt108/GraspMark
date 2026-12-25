@@ -1,5 +1,5 @@
 /** The page's side of keeping a view and its document in step. Knows no editor, so it can be tested alone. */
-import type { MessageFromPage, MessageToPage } from './messages';
+import type { MessageFromPage, TextMessage } from './messages';
 import { joinOutsideChange, type Joined } from './outsideChange';
 
 export interface TextView {
@@ -32,7 +32,7 @@ export class PageText {
 		this.post({ type: 'webviewChanged', text, edit, outside: this.outsideChanges });
 	}
 
-	receive(message: MessageToPage): void {
+	receive(message: TextMessage): void {
 		if (message.type === 'load' && !this.loaded) {
 			this.view.load(message.text);
 			this.documentText = message.text;

@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
 	answerEdits,
+	changeImageFiles,
 	changeOutside,
 	editInTwoViews,
 	editThroughHost,
@@ -147,6 +148,7 @@ async function act(workFolder: string, observations: Observations): Promise<void
 		'firstx\n',
 		'added outside\n',
 	);
+	observations.imageFilesChanged = await changeImageFiles(path.join(editedFolder, 'with-images.md'));
 	observations.loggedActions = await logActions(
 		path.join(editedFolder, `${SECRET}.md`),
 		`${SECRET}\n`,

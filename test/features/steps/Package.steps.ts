@@ -1,4 +1,5 @@
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
@@ -11,6 +12,7 @@ import {
 	MARKERS_FOLDER,
 	PACKAGE_FILES_PATH,
 	PACKAGE_VERSIONS_PATH,
+	ROOT,
 	ROOT_PACKAGE_JSON,
 } from '../../support/paths';
 
@@ -64,6 +66,7 @@ async function createBuiltEditor(): Promise<void> {
 		'package-lock.json',
 		'node_modules/.package-lock.json',
 		'src/editor/editor.js',
+		'src/imageAddress.ts',
 		'src/outsideChange.ts',
 		'src/pageText.ts',
 		'src/textChange.ts',
@@ -85,6 +88,7 @@ async function change(what: string): Promise<void> {
 		case 'a source file changed':
 			add('src/editor/editor.js');
 			break;
+		case 'src/imageAddress.ts changed':
 		case 'src/outsideChange.ts changed':
 		case 'src/pageText.ts changed':
 		case 'src/textChange.ts changed':
@@ -109,6 +113,20 @@ async function change(what: string): Promise<void> {
 		default:
 			throw new Error(`Unknown change "${what}"`);
 	}
+}
+
+const PAGE_SCRIPT = 'src/markdownEditorInitScript.js';
+
+/** What the check reads, in a new temporary folder; the script posts `message` when it is ready. */
+function copyPageScript(message: string): void {
+	folder = mkdtempSync(join(tmpdir(), 'graspmark-page-'));
+	mkdirSync(join(folder, 'src'));
+	for (const file of ['tsconfig.page.json', 'src/pageGlobals.d.ts', 'src/messages.ts', 'src/imageAddress.ts']) {
+		copyFileSync(join(ROOT, file), join(folder, file));
+	}
+	const parts = readFileSync(join(ROOT, PAGE_SCRIPT), 'utf8').split("type: 'initialized'");
+	expect(parts, 'places where the script reports that it is ready').toHaveLength(2);
+	write(PAGE_SCRIPT, parts.join(`type: '${message}'`));
 }
 
 describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
@@ -184,6 +202,35 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		});
 		And('the build failed with an error that names {string}', (_ctx, named: string) => {
 			expect(error).toContain(named);
+		});
+
+		let checked: { status: number | null; output: string };
+		Given("a copy of the page's script that posts {string}", (_ctx, message: string) => {
+			copyPageScript(message);
+		});
+		When("the page's script is checked", () => {
+			const compiler = join(ROOT, 'node_modules/typescript/bin/tsc');
+			const run = spawnSync(process.execPath, [compiler, '-p', join(folder!, 'tsconfig.page.json')], { encoding: 'utf8' });
+			checked = { status: run.status, output: run.stdout + run.stderr };
+		});
+		Then('the check passes: {string}', (_ctx, passes: string) => {
+			if (passes === 'yes') {
+				expect(checked).toEqual({ status: 0, output: '' });
+				return;
+			}
+			expect(checked.status).not.toBe(0);
+			// Only for this reason, and in the script.
+			expect(checked.output.match(/error TS/g)).toHaveLength(1);
+			expect(checked.output).toMatch(/markdownEditorInitScript\.js.*initialised/);
+		});
+
+		let commands: string[];
+		Given('the build commands {string}', (_ctx, names: string) => {
+			const { scripts } = JSON.parse(readFileSync(ROOT_PACKAGE_JSON, 'utf8')) as { scripts: Record<string, string> };
+			commands = names.split(', ').map((name) => scripts[name]!);
+		});
+		Then('each of them runs {string} before anything else', (_ctx, check: string) => {
+			for (const command of commands) expect(command.startsWith(`npm run ${check} && `), command).toBe(true);
 		});
 	});
 

@@ -3,7 +3,7 @@
  * made without knowing the newest change from outside. The pages join the two and send again.
  */
 import { EditQueue, type WriteResult } from './editQueue';
-import type { MessageToPage } from './messages';
+import type { TextMessage } from './messages';
 import { PageSync } from './pageSync';
 
 interface PageEdit {
@@ -34,7 +34,7 @@ export class DocumentSync {
 		this.queue = new EditQueue((view, edit) => this.write(view, edit), onRefused);
 	}
 
-	addView(send: (message: MessageToPage) => void) {
+	addView(send: (message: TextMessage) => void) {
 		const view = new PageSync(() => this.document.readText(), send);
 		this.views.add(view);
 		return {

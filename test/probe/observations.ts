@@ -32,6 +32,7 @@ export interface Observations {
 	editedUnaware?: EditedUnaware;
 	/** Missing only when the probe failed. */
 	loggedActions?: LoggedActions;
+	imageFilesChanged?: ImageFilesChanged;
 	/** Set when the probe itself failed; never a result of the code under test. */
 	harnessError?: string;
 }
@@ -77,6 +78,15 @@ export const answersKey = (answers: string, timing: string): string => `${answer
 export const SECRET = 'secret-4711';
 
 /** A text on its way to the page, with the number of the view's last edit that is in it. */
+/** Image files written beside a document while its view is open, and after it was closed. */
+export interface ImageFilesChanged {
+	/** The messages `imagesChanged` after three files were written at once. */
+	sentAfterThree: number;
+	/** After a file of another kind was written. */
+	sentAfterOther: number;
+	sentAfterClosing: number;
+}
+
 export interface SentText {
 	type: 'load' | 'documentChanged';
 	text: string;
@@ -178,6 +188,8 @@ export const CONTROL_LINE = 'control line without document text';
 
 /** Stands for the address that VS Code gives to the files of a page. */
 export const PAGE_ORIGIN = 'https://graspmark.test';
+/** The path of the workspace folder in the page of the fast tests. */
+export const DOCUMENT_FOLDER = '/work/';
 /** What `webview.cspSource` is in VS Code 1.151.1; `'self'` covers `PAGE_ORIGIN`. */
 export const CSP_SOURCE = "'self' https://*.vscode-cdn.net";
 

@@ -7,6 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { _electron, type ElectronApplication, type FrameLocator, type Locator, type Page } from 'playwright';
 import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
+import { picture } from '../support/picture.ts';
 import type { SwitchWith, View, WindowObservations } from './observations.ts';
 
 const RUN_LIMIT_MS = 120000;
@@ -278,6 +279,97 @@ async function typeInTwoViews(page: Page, work: string, seen: WindowObservations
 	};
 }
 
+/** The addresses of `IMAGES_FILE` with the file of each and the width of its picture. */
+const IMAGES: { address: string; file: string; width: number }[] = [
+	{ address: 'near.png', file: 'docs/near.png', width: 30 },
+	{ address: '../up.png', file: 'up.png', width: 31 },
+	{ address: '/images/root.png', file: 'images/root.png', width: 32 },
+	{ address: '<../images/képem 1.png>', file: 'images/képem 1.png', width: 33 },
+	{ address: '../../outside.png', file: '../outside.png', width: 34 },
+];
+const MISSING_IMAGE = { address: 'later.png', file: 'docs/later.png' };
+const IMAGES_FILE = 'pictures.md';
+const WEB_IMAGE = 'https://example.com/a.png';
+const IMAGE_LIMIT_MS = 5000;
+
+function writeImagesDocument(work: string): void {
+	for (const folder of ['docs', 'images']) mkdirSync(join(work, folder));
+	for (const { file, width } of IMAGES) writeFileSync(join(work, file), picture(width, 20));
+	const addresses = [...IMAGES.map(({ address }) => address), MISSING_IMAGE.address, WEB_IMAGE];
+	writeFileSync(join(work, 'docs', IMAGES_FILE), `${OPENED_TEXT}\n\n${addresses.map((address) => `![${address}](${address})\n`).join('\n')}`);
+}
+
+async function showImages(page: Page, work: string, seen: WindowObservations): Promise<void> {
+	await page.getByRole('treeitem', { name: 'docs', exact: true }).click();
+	const content = await openAtEndOfText(page, IMAGES_FILE);
+	/** The description of each image is its address. */
+	const widthOf = (address: string) =>
+		content.locator('img.cm-image').evaluateAll(
+			(images, wanted) => (images as HTMLImageElement[]).find(({ alt }) => alt === wanted)?.naturalWidth ?? 0,
+			address,
+		);
+	const waitForWidth = async (address: string, width: number) => {
+		const start = Date.now();
+		let shownWidth = await widthOf(address);
+		while (shownWidth !== width && Date.now() - start < IMAGE_LIMIT_MS) {
+			await page.waitForTimeout(20);
+			shownWidth = await widthOf(address);
+		}
+		return { width, shownWidth, milliseconds: Date.now() - start };
+	};
+	// The time for all of them to load or to fail.
+	await waitForWidth(IMAGES[0]!.address, IMAGES[0]!.width);
+	await page.waitForTimeout(1000);
+	const widths: Record<string, number> = {};
+	for (const { address } of [...IMAGES, MISSING_IMAGE]) widths[address] = await widthOf(address);
+	const webBoxes = await content.locator('.cm-image-box .cm-image-server').allTextContents();
+	const written: NonNullable<WindowObservations['images']>['written'] = {};
+	for (const [{ address, file }, width] of [[IMAGES[0]!, 50], [MISSING_IMAGE, 51]] as const) {
+		writeFileSync(join(work, file), picture(width, 20));
+		written[address] = await waitForWidth(address, width);
+	}
+	seen.images = { widths, webBoxes, written };
+}
+
+/** Uses the real clipboard for a moment and puts back what it held, except copied files. */
+async function pastePlain(app: ElectronApplication, page: Page, work: string, seen: WindowObservations): Promise<void> {
+	const clipboardText = 'bold text';
+	const clipboardHtml = '<b>bold</b> <i>text</i>';
+	const key = 'Ctrl+Shift+V';
+	await openAtEndOfText(page, 'paste.md');
+	// What was there stays in the process of VS Code: it never reaches a file or an output.
+	await app.evaluate(({ clipboard }, { text, html }) => {
+		const image = clipboard.readImage();
+		(globalThis as unknown as { before: Record<string, unknown> }).before = {
+			text: clipboard.readText(),
+			html: clipboard.readHTML(),
+			rtf: clipboard.readRTF(),
+			...(image.isEmpty() ? {} : { image }),
+		};
+		clipboard.write({ text, html });
+	}, { text: clipboardText, html: clipboardHtml });
+	try {
+		await page.keyboard.press('Control+Shift+V');
+		await page.waitForTimeout(1000);
+	} finally {
+		await app.evaluate(({ clipboard }) => {
+			const { before } = globalThis as unknown as { before: Record<string, unknown> };
+			const held = Object.fromEntries(Object.entries(before).filter(([, value]) => value));
+			clipboard.clear();
+			if (Object.keys(held).length > 0) clipboard.write(held);
+		});
+	}
+	await page.keyboard.press('Control+S');
+	await page.waitForTimeout(1000);
+	seen.pastedPlain = {
+		openedText: OPENED_TEXT,
+		clipboardText,
+		clipboardHtml,
+		key,
+		bytesAfterSaving: readFileSync(join(work, 'paste.md')).toString('base64'),
+	};
+}
+
 async function expectCount(elements: Locator, count: number): Promise<void> {
 	const end = Date.now() + STEP_LIMIT_MS;
 	while ((await elements.count()) !== count) {
@@ -286,7 +378,7 @@ async function expectCount(elements: Locator, count: number): Promise<void> {
 	}
 }
 
-async function use(page: Page, work: string, seen: WindowObservations): Promise<void> {
+async function use(app: ElectronApplication, page: Page, work: string, seen: WindowObservations): Promise<void> {
 	await openFromExplorer(page, EXPLORER_FILE);
 	// The first view that appears counts: a formatted view may take longer than a plain one.
 	await page.locator('.tabs-container .tab.active').waitFor();
@@ -336,6 +428,8 @@ async function use(page: Page, work: string, seen: WindowObservations): Promise<
 		await undoAndRedo(page, work, seen);
 		await pressBold(page, work, seen);
 		await writeByProgram(page, work, seen);
+		await pastePlain(app, page, work, seen);
+		await showImages(page, work, seen);
 		// Last, because it leaves a second group open.
 		await typeInTwoViews(page, work, seen);
 	}
@@ -367,9 +461,11 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 			'bold.md',
 			'program.md',
 			'two-views.md',
+			'paste.md',
 		]) {
 			writeFileSync(join(work, name), `${OPENED_TEXT}\n`);
 		}
+		writeImagesDocument(work);
 		install(executable, folders);
 		const env = { ...process.env } as Record<string, string>;
 		delete env.ELECTRON_RUN_AS_NODE;
@@ -396,7 +492,7 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 			});
 			const page = await app.firstWindow();
 			page.setDefaultTimeout(STEP_LIMIT_MS);
-			await use(page, work, seen);
+			await use(app, page, work, seen);
 		};
 		await Promise.race([run(), limit]);
 	} catch (error) {

@@ -13,10 +13,28 @@ A Markdown file opens in the plain-text editor as usual. Switch with the button 
 | Open formatted view | Shows the active Markdown file in the formatted view |
 | Open plain text | Returns to the plain-text editor |
 
+## Images
+
+- An image from the computer or embedded in the text shows as a picture. Click it, or move the cursor into it, to see and edit its Markdown.
+- The file has to be in the workspace folder, or in the folder of the document or below it when the document is outside a workspace. An address that begins with `/` starts at the workspace folder, as in VS Code's own preview.
+- When the file of a picture changes, the view shows the new one.
+- An image from the web (`https:`) shows as a box with the name of its server. Nothing is loaded until you click a box. One click loads all web images of the document, until you close the view.
+
+## Getting an older text back
+
+Graspmark makes no backups. Use Git, or VS Code's Local History: right-click the file in the Explorer and choose "Open Timeline". VS Code adds an entry each time it saves the file, also from the formatted view.
+
+Local History does not hold:
+
+- the text before the first save in VS Code
+- a change that only another program made
+- files above 256 KB (setting `workbench.localHistory.maxFileSize`)
+
 ## Limits
 
 - The text you edit is the text of the file: an edit changes only what you edit. The one exception is the numbers of a numbered list that gets, loses or moves an item.
-- Images are not shown yet, neither from the web nor embedded in the text; their Markdown shows instead. Opening a document sends nothing to the network.
+- These images show as Markdown: with a reference (`![a][ref]`), HTML (`<img>`), in a table, with an `http:` address, with Markdown over several lines, and those that cannot be loaded.
+- Opening a document sends nothing to the network.
 - A table is edited as Markdown source and shows as a table again when the cursor leaves it. Tables inside lists and quotes always show as source.
 - Pasting inserts plain text.
 - Underline is not offered: Markdown has no sign for it.
@@ -43,7 +61,7 @@ Changed since December 2026:
 - A reopened view never replaces newer text with older text.
 - Changes from outside appear in the formatted view without a save, and typing no longer takes them out.
 - CodeMirror instead of CKEditor. You edit the Markdown itself and see it formatted; nothing is converted, so nothing is lost. The document is no longer reformatted.
-- No network requests: images are not loaded, and the web font is gone.
+- No network requests, except for images from the web after a click. The web font is gone.
 - Document text and paths are not written to logs.
 - The package contains only the files the extension needs.
 - Automatic tests.

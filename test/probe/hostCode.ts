@@ -20,6 +20,7 @@ import {
 	PostedTogether,
 	AnsweredEdits,
 	SECRET,
+	ImageFilesChanged,
 	SentText,
 	TwoViews,
 	WrittenByProgram,
@@ -46,6 +47,8 @@ interface StandInPage {
 	receivedTexts: string[];
 	/** The same texts with their numbers. */
 	sentTexts: SentText[];
+	/** How often the page was told that image files have changed. */
+	imagesChanged(): number;
 	/** Posts an edit with its number and the newest outside change that the page knows, as the page does. */
 	postText(text: string, outside?: number): void;
 	loadAgain(): void;
@@ -68,6 +71,7 @@ async function openStandInPage(
 ): Promise<StandInPage> {
 	const receivedTexts: string[] = [];
 	const sentTexts: SentText[] = [];
+	let imagesChanged = 0;
 	const messages = new vscode.EventEmitter<unknown>();
 	const viewState = new vscode.EventEmitter<vscode.WebviewPanelOnDidChangeViewStateEvent>();
 	const disposed = new vscode.EventEmitter<void>();
@@ -82,7 +86,8 @@ async function openStandInPage(
 			asWebviewUri: (uri: vscode.Uri) => vscode.Uri.parse(PAGE_ORIGIN + uri.path),
 			onDidReceiveMessage: messages.event,
 			postMessage: async (message: MessageToPage) => {
-				if (message.type !== 'written') {
+				if (message.type === 'imagesChanged') imagesChanged++;
+				if ('text' in message) {
 					sentTexts.push({ ...message });
 					receivedTexts.push(message.text);
 				}
@@ -100,6 +105,7 @@ async function openStandInPage(
 		html: panel.webview.html,
 		receivedTexts,
 		sentTexts,
+		imagesChanged: () => imagesChanged,
 		postText: (text, outside = sentTexts[sentTexts.length - 1]?.outside ?? 0) =>
 			messages.fire({ type: 'webviewChanged', text, edit: ++edit, outside }),
 		loadAgain: () => messages.fire({ type: 'initialized' }),
@@ -460,6 +466,36 @@ async function scrollBeside(file: string, line: string): Promise<void> {
 			throw new Error('The plain-text editor did not scroll.');
 		}
 		await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+	} finally {
+		page.dispose();
+	}
+}
+
+/** Writes image files into a folder below the document, while its view is open and after it was closed. */
+export async function changeImageFiles(file: string): Promise<ImageFilesChanged> {
+	fs.writeFileSync(file, 'alpha\n');
+	const folder = path.join(path.dirname(file), 'images');
+	fs.mkdirSync(folder);
+	const write = (...names: string[]) => names.forEach((name) => fs.writeFileSync(path.join(folder, name), 'x'));
+	const page = await openStandInPage(await vscode.workspace.openTextDocument(vscode.Uri.file(file)));
+	try {
+		// VS Code needs a moment to begin watching.
+		await sleep(SETTLE_MS);
+		write('a.png', 'b.JPG', 'c.svg');
+		await waitUntil(() => page.imagesChanged() > 0, CHANGE_LIMIT_MS);
+		await sleep(SETTLE_MS);
+		const sentAfterThree = page.imagesChanged();
+		write('d.txt');
+		await sleep(SETTLE_MS);
+		const sentAfterOther = page.imagesChanged() - sentAfterThree;
+		// Closed while a change waits to be reported.
+		write('e.png');
+		await sleep(ANSWER_DELAY_MS);
+		const sentBeforeClosing = page.imagesChanged();
+		page.dispose();
+		write('a.png');
+		await sleep(SETTLE_MS);
+		return { sentAfterThree, sentAfterOther, sentAfterClosing: page.imagesChanged() - sentBeforeClosing };
 	} finally {
 		page.dispose();
 	}

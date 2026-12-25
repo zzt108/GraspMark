@@ -5,8 +5,9 @@
 import { existsSync } from 'node:fs';
 import { isAbsolute, normalize, relative } from 'node:path';
 import { type Browser, chromium } from 'playwright';
-import { PAGE_ORIGIN } from '../probe/observations.ts';
+import { DOCUMENT_FOLDER, PAGE_ORIGIN } from '../probe/observations.ts';
 import { ROOT } from '../support/paths.ts';
+import { picture } from '../support/picture.ts';
 
 export interface PostedMessage {
 	type: string;
@@ -81,6 +82,10 @@ export interface EditorPage {
 	outsideRequests(): string[];
 	/** How many images of the document are loaded and shown. */
 	shownImages(): Promise<number>;
+	/** The servers named in the boxes that stand for images from the web. */
+	webBoxes(): Promise<string[]>;
+	clickFirstWebBox(): Promise<void>;
+	clickImage(): Promise<void>;
 	/** Logs a line of its own, as the page's scripts do. */
 	log(line: string): Promise<void>;
 	/** Every `console` call of the page, with the full values of all arguments, separated by tabs. */
@@ -98,6 +103,8 @@ interface PageWindow extends Window {
 	blocked: string[];
 	left: string[];
 }
+
+const PICTURE_DELAY_MS = 150;
 
 let browser: Promise<Browser> | undefined;
 
@@ -170,13 +177,22 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 	};
 
 	const outside: string[] = [];
-	await page.route('**/*', (route) => {
+	await page.route('**/*', async (route) => {
 		const url = new URL(route.request().url());
 		if (url.origin !== PAGE_ORIGIN) {
 			outside.push(url.href);
 			return route.abort();
 		}
 		if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
+		if (url.pathname.startsWith(DOCUMENT_FOLDER)) {
+			// The name of a picture says its size; any other file is missing.
+			const size = /^images\/(?:.* )?(\d+)x(\d+)\.png$/.exec(decodeURIComponent(url.pathname).slice(DOCUMENT_FOLDER.length));
+			// Later than the first drawing, as a real one can be: the lines below it move.
+			await new Promise((resolve) => setTimeout(resolve, PICTURE_DELAY_MS));
+			return size
+				? route.fulfill({ contentType: 'image/png', body: picture(Number(size[1]), Number(size[2])) })
+				: route.fulfill({ status: 404 });
+		}
 		const file = normalize(decodeURIComponent(url.pathname).slice(1));
 		return isInside(ROOT, file) && existsSync(file)
 			? route.fulfill({ path: file })
@@ -433,6 +449,15 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 			editable
 				.locator('img')
 				.evaluateAll((images) => images.filter((image) => (image as HTMLImageElement).naturalWidth > 0).length),
+		webBoxes: () => editable.locator('.cm-image-box .cm-image-server').allTextContents(),
+		async clickFirstWebBox() {
+			await editable.locator('.cm-image-box').first().click();
+			await failOnPageError();
+		},
+		async clickImage() {
+			await editable.locator('.cm-image').click();
+			await failOnPageError();
+		},
 		log: (line) => page.evaluate((text) => console.log(text), line),
 		logLines: () => page.evaluate(() => (window as unknown as PageWindow).logged),
 		close: () => page.close(),

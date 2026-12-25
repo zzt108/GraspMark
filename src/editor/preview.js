@@ -1,14 +1,13 @@
 /** Draws headings, bold, lists, quotes, code blocks and so on over the text. The text never changes. */
 import { forceParsing, syntaxTree } from '@codemirror/language';
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
+import { images, redraw } from './images.js';
 import { mouseHeld } from './mouse.js';
 
 /** The longest the parsing of a whole document may take when it is loaded. */
 const PARSE_LIMIT_MS = 100;
 /** The width of one list level. */
 const LEVEL_EM = 1.6;
-
-/** Asks for a new drawing although nothing changed. */
 
 const hidden = Decoration.replace({});
 const marked = (className) => Decoration.mark({ class: className });
@@ -114,6 +113,7 @@ class Drawing {
 		this.state = view.state;
 		this.focused = view.hasFocus;
 		this.tree = syntaxTree(view.state);
+		this.images = view.state.facet(images);
 		this.ranges = [];
 		/** The list item of each line that is part of one; an inner item replaces an outer one. */
 		this.itemLines = new Map();
@@ -271,6 +271,27 @@ const quiet = (drawing, node) => {
 	return false;
 };
 
+/** An escaped sign in an address stands for itself. */
+const unescaped = (text) => text.replace(/\\([!-/:-@[-`{-~])/g, '$1');
+
+/** The cursor in the image shows its Markdown, and so does everything that is not drawn. */
+function image(drawing, node) {
+	const { state } = drawing;
+	const { from, to } = node;
+	const [open, close] = node.node.getChildren('LinkMark');
+	// The description can hold an address too.
+	const address = node.node.getChildren('URL').find((url) => close && url.from > close.from);
+	const oneLine = state.doc.lineAt(from).to >= to;
+	if (!address || !oneLine || drawing.touched(from, to)) return quiet(drawing, node);
+	const widget = drawing.images.widget(
+		unescaped(state.sliceDoc(address.from, address.to).replace(/^<|>$/g, '')),
+		state.sliceDoc(open.to, close.from)
+	);
+	if (!widget) return quiet(drawing, node);
+	drawing.add(Decoration.replace({ widget }), from, to);
+	return false;
+}
+
 /** A drawn table hides its source; what shows as source stays unformatted. */
 function table(drawing, node) {
 	const { doc } = drawing.state;
@@ -301,7 +322,7 @@ const elements = {
 	CodeBlock: codeBlock,
 	HorizontalRule: horizontalRule,
 	ListItem: listItem,
-	Image: quiet,
+	Image: image,
 	HTMLBlock: quiet,
 	HTMLTag: quiet,
 	Comment: quiet,
@@ -366,6 +387,7 @@ const drawn = ViewPlugin.fromClass(
 				update.viewportChanged ||
 				update.selectionSet ||
 				update.focusChanged ||
+				update.transactions.some((t) => t.effects.some((effect) => effect.is(redraw))) ||
 				syntaxTree(update.startState) !== syntaxTree(update.state);
 			if (changed) this.decorations = draw(update.view);
 		}

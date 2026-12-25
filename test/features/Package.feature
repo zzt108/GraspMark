@@ -78,6 +78,7 @@ Feature: Package
         | change                                  | built |
         | no editor file                          | yes   |
         | a source file changed                   | yes   |
+        | src/imageAddress.ts changed             | yes   |
         | src/outsideChange.ts changed            | yes   |
         | src/pageText.ts changed                 | yes   |
         | src/textChange.ts changed               | yes   |
@@ -92,3 +93,20 @@ Feature: Package
       When the editor is built if needed
       Then it was built: "no"
       And the build failed with an error that names "npm ci"
+
+  Rule: Package.PageScriptChecked
+    The build stops when the page's script does not fit the messages.
+
+    Scenario Outline: The check of the page's script finds a message that the host does not know
+      Given a copy of the page's script that posts "<message>"
+      When the page's script is checked
+      Then the check passes: "<passes>"
+
+      Examples:
+        | message     | passes |
+        | initialized | yes    |
+        | initialised | no     |
+
+    Scenario: Every build starts with the check
+      Given the build commands "webpack, vscode:prepublish"
+      Then each of them runs "check:page" before anything else

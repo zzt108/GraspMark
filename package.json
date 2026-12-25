@@ -84,8 +84,9 @@
 		]
 	},
 	"scripts": {
-		"vscode:prepublish": "node scripts/buildEditor.ts && webpack --mode production",
-		"webpack": "node scripts/buildEditor.ts --if-outdated && webpack --mode development",
+		"check:page": "tsc -p tsconfig.page.json",
+		"vscode:prepublish": "npm run check:page && node scripts/buildEditor.ts && webpack --mode production",
+		"webpack": "npm run check:page && node scripts/buildEditor.ts --if-outdated && webpack --mode development",
 		"webpack-dev": "webpack --mode development --watch",
 		"package": "node scripts/package.ts",
 		"test-compile": "tsc -p ./",

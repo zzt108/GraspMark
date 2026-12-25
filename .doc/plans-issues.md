@@ -70,17 +70,17 @@ Finished on 2026-12-24: [feature folder](<26-12-24 Outside changes/spec.md>). Wh
 - From Milestone 0b: `src/messages.ts` holds the types of the messages, but the build does not check the page's script against them; only the editor does.
 - From Milestone 0b: that images from `*.vscode-cdn.net` are blocked was seen in Chromium, not with a real image inside VS Code. Check it together with loading images after a click.
 
+### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
+
+- Decided 2026-12-25: comes directly after Milestone 1c, before 1d. Needs only Milestones 1a to 1c.
+- Open question: do any diagrams use `!include` with local files? Assumed: no.
+- (R) Licence: `@plantuml/core` is MIT, but its layout file `viz-global.js` contains Graphviz (EPL 1.0) and Expat. The EPL may conflict with GPLv3. Fine for personal use; settle it before giving the `.vsix` to anyone.
+- (R) No check covers comments on a diagram with the two-diagram preview.
+
 ### [ ] Milestone 1d: Joining unsaved changes with the file on disk
 
 - Decided 2026-12-24, in Phase 1 of Milestone 1b: when the user has unsaved changes and another program writes the file, the two are joined automatically if they do not touch the same part, else the user is asked. The unsaved text has to be thrown away for a moment, and 1c builds no backups (2026-12-25), so this milestone needs a temporary copy of its own.
 - Trials, first design and its open risks: `facts.md` (2, 3, 9, 10) and `roast.md` (E) in the [feature folder of 1b](<26-12-24 Outside changes/roast.md>).
-
-### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
-
-- Needs only Milestones 1a to 1d.
-- Open question: do any diagrams use `!include` with local files? Assumed: no.
-- (R) Licence: `@plantuml/core` is MIT, but its layout file `viz-global.js` contains Graphviz (EPL 1.0) and Expat. The EPL may conflict with GPLv3. Fine for personal use; settle it before giving the `.vsix` to anyone.
-- (R) No check covers comments on a diagram with the two-diagram preview.
 
 ### [ ] Milestone 3: [Comments and Claude in the plain-text editor](project-starting-spec.md#3-comments-and-claude-in-the-plain-text-editor)
 
@@ -116,6 +116,14 @@ From the design of Milestone 1a: editing a table in its cells, tables drawn insi
 ### Zoom of the formatted view (2026-12-24)
 
 The user's wish after the manual check of Milestone 1a: change the text size of the formatted view with Ctrl+mouse wheel and/or toolbar buttons. Today the view has no size control of its own, and its text does not follow `editor.fontSize`; only the zoom of the whole VS Code window (Ctrl+= and Ctrl+-) changes it.
+
+### A Send button in the formatted view (2026-12-25)
+
+The user's wish after answering Claude's questions in a file for the first time: one button that says "filled in, the answer can go back to Claude", instead of saving and writing "done" in the chat. Belongs to sketch B of the [long-term goals](<26-12-25 Long-term goals/roast.md>).
+
+### More colours in the formatted view (2026-12-25)
+
+The user's wish from the same file. Open: colours that the view gives by itself (headings, ticked boxes, notes), or colours that the writer gives to a text, for which Markdown has no sign.
 
 ## Issues
 

@@ -47,3 +47,63 @@ Feature: Privacy
         | plain text                                       |
         | ![web](https://example.com/picture.png)          |
         | ![web](https://main.vscode-cdn.net/picture.png)  |
+        | ![in the text](data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==) |
+
+  Rule: Privacy.WebImagesAfterClick
+    Images from the web load only after a click. One click loads all of the document, until the view is closed.
+
+    Scenario: One click loads every image
+      Given a document that holds "![a](https://example.com/a.png)\n\n![b](https://example.org/b.png)"
+      When it is shown in the formatted view
+      Then no request left the page
+      And boxes name the servers "example.com, example.org"
+      When the first box is clicked
+      Then the page asked for "https://example.com/a.png, https://example.org/b.png"
+      And the view posted no change
+
+    @slow
+    Scenario: VS Code shows a box for an image from the web
+      Given a document with an image from "example.com", opened with the installed package
+      Then the window shows a box that names "example.com"
+
+    Scenario: An image typed after the click loads
+      Given a document that holds "![a](https://example.com/a.png)\n\nend"
+      When it is shown in the formatted view
+      And the first box is clicked
+      And "\n![b](https://example.org/b.png)\n" is typed at its end
+      Then the page asked for "https://example.com/a.png, https://example.org/b.png"
+
+    Scenario: An image typed without a click does not load
+      Given a document that holds "end"
+      When it is shown in the formatted view
+      And "\n![b](https://example.org/b.png)\n" is typed at its end
+      Then boxes name the servers "example.org"
+      And no request left the page
+
+    Scenario: A document that is opened again asks again
+      Given a document that holds "![a](https://example.com/a.png)"
+      When it is shown in the formatted view
+      And the first box is clicked
+      And it is closed and shown again
+      Then boxes name the servers "example.com"
+      And no request left the page
+
+    Scenario Outline: An image from the web is not loaded wherever it stands
+      Given a document that holds "<content>"
+      When it is shown in the formatted view
+      Then no request left the page
+
+      Examples:
+        | content                                                          |
+        | [![a](https://example.com/a.png)](https://example.com)           |
+        | - ![a](https://example.com/a.png)                                |
+        | > ![a](https://example.com/a.png)                                |
+        | ¦a¦b¦\n¦-¦-¦\n¦![a](https://example.com/a.png)¦c¦                |
+        | ![a][ref]\n\n[ref]: https://example.com/a.png                    |
+        | <img src='https://example.com/a.png'>                            |
+        | a <img src='https://example.com/a.png'> b                        |
+        | ![a](//example.com/a.png)                                        |
+        | ![a](/\\example.com/a.png)                                       |
+        | ![a](HTTPS://example.com/a.png)                                  |
+        | ![a](http://example.com/a.png)                                   |
+        | ![https://example.com/b.png](images/40x20.png)                   |
