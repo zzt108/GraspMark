@@ -470,6 +470,49 @@ async function pastePlain(app: ElectronApplication, page: Page, work: string, se
 	};
 }
 
+const TABLE_TEXT = `${OPENED_TEXT}\n\n| a | b |\n| - | - |\n| quick | brown |\n`;
+
+/** The point in the window in front of a letter of a cell, on that letter. */
+async function letterOfCell(content: Locator, cellText: string, letter: number) {
+	const cell = content.locator('td').getByText(cellText, { exact: true });
+	const box = (await cell.boundingBox())!;
+	const offset = await cell.evaluate((element, at) => {
+		const range = document.createRange();
+		range.setStart(element.firstChild!, at);
+		range.setEnd(element.firstChild!, at + 1);
+		const [inside, outside] = [range.getBoundingClientRect(), element.getBoundingClientRect()];
+		return { x: inside.left + 1 - outside.left, y: inside.top + inside.height / 2 - outside.top };
+	}, letter);
+	return { x: box.x + offset.x, y: box.y + offset.y };
+}
+
+async function clickTable(page: Page, work: string, seen: WindowObservations): Promise<void> {
+	const name = 'table.md';
+	const content = await openAtEndOfText(page, name);
+	const drawn: NonNullable<WindowObservations['tableClicked']>['drawn'] = [];
+	const isDrawn = async () => (await content.locator('table').count()) === 1;
+	/** Presses at one letter of the cell, releases at another, types and saves. */
+	const select = async (cellText: string, from: number, to: number, keys: string) => {
+		await content.locator('td').getByText(cellText, { exact: true }).waitFor();
+		const [start, end] = [await letterOfCell(content, cellText, from), await letterOfCell(content, cellText, to)];
+		const before = await isDrawn();
+		await page.mouse.move(start.x, start.y);
+		await page.mouse.down();
+		// Longer than the editor needs to learn of its focus.
+		await page.waitForTimeout(200);
+		if (to !== from) await page.mouse.move(end.x, end.y, { steps: 5 });
+		drawn.push({ before, pressed: await isDrawn() });
+		await page.mouse.up();
+		await page.keyboard.type(keys);
+		await save(page);
+		return readFileSync(join(work, name)).toString('base64');
+	};
+	const afterClick = await select('quick', 3, 3, 'X');
+	await goToEndOfText(page, content);
+	const afterDrag = await select('brown', 1, 4, 'Y');
+	seen.tableClicked = { openedText: TABLE_TEXT, drawn, bytesAfterSaving: [afterClick, afterDrag] };
+}
+
 async function expectCount(elements: Locator, count: number): Promise<void> {
 	const end = Date.now() + STEP_LIMIT_MS;
 	while ((await elements.count()) !== count) {
@@ -532,6 +575,7 @@ async function use(app: ElectronApplication, page: Page, work: string, seen: Win
 		await pressBold(page, work, seen);
 		await writeByProgram(page, work, seen);
 		await pastePlain(app, page, work, seen);
+		await clickTable(page, work, seen);
 		await showImages(page, work, seen);
 		// Last, because it leaves a second group open.
 		await typeInTwoViews(page, work, seen);
@@ -555,6 +599,7 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 		mkdirSync(join(userData, 'User'), { recursive: true });
 		writeFileSync(join(userData, 'User', 'settings.json'), JSON.stringify(SETTINGS));
 		writeFileSync(join(work, EXPLORER_FILE), 'first\n');
+		writeFileSync(join(work, 'table.md'), TABLE_TEXT);
 		for (const name of [
 			'alpha.md',
 			OTHER_LANGUAGE_FILE,

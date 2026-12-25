@@ -121,7 +121,7 @@ The user's wish after the manual check of Milestone 1a: change the text size of 
 
 ### A Send button in the formatted view (2026-12-25)
 
-The user's wish after answering Claude's questions in a file for the first time: one button that says "filled in, the answer can go back to Claude", instead of saving and writing "done" in the chat. Belongs to sketch B of the [long-term goals](<26-12-25 Long-term goals/roast.md>).
+The user's wish after answering Claude's questions in a file for the first time: one button that says "filled in, the answer can go back to Claude", instead of saving and writing "done" in the chat. After the press it counts down 5 seconds and offers Undo; only then is the answer sent (user, 2026-12-25). Until then the done box and the saving by hand of `dev-workflow` ("Questions in a file") do the same job. Belongs to sketch B of the [long-term goals](<26-12-25 Long-term goals/roast.md>).
 
 ### The outline of a document in VS Code while the formatted view is open (2026-12-25)
 
@@ -137,7 +137,9 @@ Asked by the user while answering a question file in the formatted view: a butto
 
 ## Issues
 
-### A click into a drawn table puts the cursor in another place (2026-12-25)
+### [Fixed in PR 7] A click into a drawn table puts the cursor in another place (2026-12-25)
+
+Specification and tasks: [Click into a table](<26-12-25 Click into a table/spec.md>).
 
 Reported by the user while the follow-ups of the switch key were made: bad for selecting and for editing.
 
@@ -282,6 +284,7 @@ Found in the reviews of Milestone 1a.
 - Arrow Left from the line behind a table goes to the start of its last row, not to its end.
 - The cursor goes to the edge of the replaced part when an outside change replaces its line together with a different number of lines, or changes more than 2,000 lines at once (left out of Milestone 1b).
 - `drawnTableAt` in `tables.js` is not used.
+- A double click on a sign in a cell of a drawn table (`→`, `...`, `✅`) selects nothing; in a paragraph `→` and `...` are selected (QA review of PR 7).
 - A space typed just before a save that trims (`files.trimTrailingWhitespace`) is taken away under the cursor: `word·`, save, `next` gives `wordnext`. Idea: keep spaces directly in front of the cursor (review of Milestone 1b).
 - Undo of a deleted letter in a line that an outside change has rewritten since puts the letter at the edge of that line. Only without a conflict; that is how CodeMirror moves an undo step (review of Milestone 1b).
 

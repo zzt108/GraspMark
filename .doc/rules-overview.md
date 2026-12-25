@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 35 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 36 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## File
 
@@ -63,9 +63,10 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | View.OutsideChangeShown | A change made to the document outside the formatted view appears in the formatted view within one second. | ✅ | 9 | 12 |  | View.feature |
 | View.MarksAtCursor | The signs of a formatting are visible only where the cursor is. | ✅ | 6 | 25 |  | View.feature |
 | View.TableDrawn | A table shows as a table, as source while it is edited, and as a table again afterwards. | ✅ | 13 | 17 |  | View.feature |
+| View.TableClicked | A click in a drawn table puts the cursor at the clicked letter, and dragging selects from there. | ✅ | 27 | 47 |  | View.feature |
 | View.ImageDrawn | An image from the computer or embedded in the text shows as a picture, and as its Markdown while the cursor is in it. | ✅ | 13 | 40 |  | View.feature |
 | View.ImageFollowsFile | A picture whose file changes shows the new content within one second. | ✅ | 5 | 9 |  | View.feature |
 | View.EnterWorks | Enter and Shift+Enter write what fits the place of the cursor. | ✅ | 4 | 49 |  | View.feature |
 | View.ToolbarWorks | Every button of the toolbar writes its Markdown, and the formatting buttons take it away again. | ✅ | 11 | 63 |  | View.feature |
 | View.ShortcutsWork | Each keyboard shortcut of the formatted view does what it is for. | ✅ | 6 | 26 |  | View.feature |
-| View.ThemeColours | The formatted view takes its colours from VS Code's theme. | ✅ | 1 | 3 |  | View.feature |
+| View.ThemeColours | The formatted view takes its colours from VS Code's theme. | ✅ | 2 | 5 |  | View.feature |
