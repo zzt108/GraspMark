@@ -404,6 +404,19 @@ Feature: View
       When the window is made 1000 by 600 pixels
       Then the picture is still as wide as the text
 
+    Scenario Outline: A picture that arrives while the view is hidden has its own size
+      Given the view is hidden while the Markdown "![a](/images/<picture>)\n\none\n\ntwo\n\nthree" arrives
+      When the view is shown again
+      Then the picture is <width> by <height> pixels
+      When the end of the line "two" is clicked
+      And "x" is typed
+      Then the editor holds the Markdown "![a](/images/<picture>)\n\none\n\ntwox\n\nthree"
+
+      Examples:
+        | picture    | width | height |
+        | 40x300.png | 40    | 300    |
+        | 100x20.svg | 1272  | 254.4  |
+
     Scenario: A click below a tall drawing that is drawn again reaches the line under the mouse
       Given a window of 400 by 4000 pixels shows the Markdown "![a](/images/100x800.svg)\n\none\n\ntwo\n\nthree\n\nfour"
       Then the view shows 1 pictures
@@ -433,6 +446,18 @@ Feature: View
       Given the formatted view holds six pictures, each below a line of text
       When the line "line 4" is scrolled to the top
       Then the line "line 4" does not move when an image file changes
+
+    # At the end of the document: when the text gets shorter for a moment there, the view scrolls up.
+    Scenario Outline: The end of a long text keeps its place when an image file changes
+      Given a window of 600 by 500 pixels shows 30 long paragraphs above the Markdown "![a](/images/<picture>)\n\nend"
+      When the view is scrolled to its end
+      Then the line "end" does not move when an image file changes
+
+      Examples:
+        | picture      |
+        | 1600x900.png |
+        | 3000x100.png |
+        | 100x20.svg   |
 
     Scenario Outline: The new picture has another size
       Given the formatted view holds the Markdown "![a](</images/<before> to <after>.png>)\n\nend"

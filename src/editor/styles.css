@@ -30,6 +30,8 @@ body {
 
 /* The drawings over the text, see `preview.js`. */
 .cm-content {
+	/* Never wider than the window, also while `images.js` measures a wide picture: the view would scroll. */
+	min-width: 0;
 	line-height: 1.5;
 	padding: 8px 12px;
 }

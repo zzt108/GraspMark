@@ -90,6 +90,8 @@ export interface EditorPage {
 	reportChangedImageFiles(): Promise<void>;
 	/** Gives the window another size. */
 	resize(width: number, height: number): Promise<void>;
+	/** Hides the whole page or shows it again. */
+	setHidden(hidden: boolean): Promise<void>;
 	/** The addresses of the images that the policy of the page blocked. */
 	blockedImages(): Promise<string[]>;
 	/** What the page has kept for the next time it is opened. */
@@ -102,6 +104,8 @@ export interface EditorPage {
 	namedPages(): string[];
 	/** Scrolls until the line is at the top and all pictures that are drawn there have loaded. */
 	scrollToTop(line: string): Promise<void>;
+	/** Scrolls to the end, until all pictures that are drawn there have loaded. */
+	scrollToEnd(): Promise<void>;
 	/** Reports changed image files. `furthest` is how far the line moved, in pixels, until the pictures were there. */
 	changeImageFiles(line: string): Promise<{ asked: number; furthest: number }>;
 	clickFirstWebBox(): Promise<void>;
@@ -497,6 +501,10 @@ export async function openEditorPage(html: string, savedState?: unknown, storage
 			await page.setViewportSize({ width, height });
 			await failOnPageError();
 		},
+		async setHidden(hidden) {
+			await page.evaluate((display) => { document.body.style.display = display; }, hidden ? 'none' : '');
+			await failOnPageError();
+		},
 		blockedImages: () => page.evaluate(() => (window as unknown as PageWindow).blockedImages),
 		kept: () =>
 			page.evaluate(() => ({ state: (window as unknown as PageWindow).savedState, storage: Object.entries(localStorage) })),
@@ -536,6 +544,14 @@ export async function openEditorPage(html: string, savedState?: unknown, storage
 			// A picture that comes into view while scrolling is loaded late and moves the line again.
 			for (let i = 0; i < 4; i++) {
 				await editable.getByText(line, { exact: true }).evaluate((element) => element.scrollIntoView({ block: 'start' }));
+				await page.waitForTimeout(2 * PICTURE_DELAY_MS);
+			}
+			await failOnPageError();
+		},
+		async scrollToEnd() {
+			// The text gets longer while its lines are drawn and measured.
+			for (let i = 0; i < 4; i++) {
+				await page.locator('.cm-scroller').evaluate((element) => { element.scrollTop = element.scrollHeight; });
 				await page.waitForTimeout(2 * PICTURE_DELAY_MS);
 			}
 			await failOnPageError();

@@ -65,12 +65,16 @@ The user chose on 2026-12-25 to repair all eight now. Examples first, seen faili
   - **Verification:** new examples, red with the old `images.js`: pictures side by side are not loaded again. Also new: a wide picture keeps its shape, a drawing without a size of its own is as wide as the text. Bug class: the side-by-side examples.
 - [x] **20. F10 to F12** go into the backlog (user, 2026-12-25); `README.md` says which folders are watched outside a workspace.
   - **Verification:** the entry in `.doc/plans-issues.md`.
-- [x] **21. SVG drawings without a size of their own** (C1 to C3 of `dry-solid.md`): the size is measured without the limit to the width of the text. Rule `View.ImageDrawn`.
+- [x] **21. SVG drawings without a size of their own** (three findings of the structure review): the size is measured without the limit to the width of the text. Rule `View.ImageDrawn`.
   - **Verification:** two new examples, red before the repair: a window from narrow to wide, a click below a tall drawing. Bug class: these examples.
-- [x] **22. The gaps T1 to T12 of `test-quality.md`** (user, 2026-12-25: all of them now). T12 names a duplicated step; it stays, because a step text may occur only once in a scenario.
+- [x] **22. The gaps that the test review found** (user, 2026-12-25: all of them now). One finding names a duplicated step; it stays, because a step text may occur only once in a scenario.
   - **Verification:** each new check turns red when the program is broken in the way the finding describes; `npm run test:all`.
-- [x] **23. C4, C5, S1 and S2 of `dry-solid.md`** go into the backlog (user, 2026-12-25).
+- [x] **23. The other four findings of the structure review** go into the backlog (user, 2026-12-25).
   - **Verification:** the entries in `.doc/plans-issues.md`.
+- [x] **24. The text keeps its place while a wide picture is measured.** Found in the re-review of task 21: without the limit the whole text got wider and shorter for a moment, and the view scrolled up. Rule `View.ImageFollowsFile`.
+  - **Verification:** new examples at the end of a long text, red without the repair. Tried once: 5 pictures, 6 window sizes, in a paragraph, a list and a line of text (90 cases): no jump, no click in the wrong line, nothing loaded again. Bug class: these examples.
+- [x] **25. A picture that arrives while the view is hidden** is not measured, so it is not stretched. Rule `View.ImageDrawn`.
+  - **Verification:** new examples, red before the repair. Bug class: these examples.
 
 ## Found on the way
 

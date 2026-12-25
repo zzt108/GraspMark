@@ -140,3 +140,40 @@ function sizeOf(picture) {
 - The first measuring while the view is hidden. If the width is 0 then, C2 applies to an SVG without a size.
 - The behaviour inside VS Code, on macOS and on Linux.
 - The quality of the tests: that is the subject of `test-quality.md`. The findings F1 to F12 of `review.md` were not checked again, apart from F9.
+
+## Re-review after follow-ups
+
+Commit `09a6b02`, reviewed on 2026-12-25. Tried in Chromium with the fast test page, not in VS Code.
+
+| Finding | State |
+| --- | --- |
+| C1 | closed: tolerance of 2 pixels |
+| C2 | closed: a 250 pixel window made wider follows, also in a list and a quote. Limit below |
+| C3 | closed: the size on the screen is kept, and the new example covers it |
+
+No endless drawing or loading was found. Lists, quotes and wide pictures keep the right width.
+
+**Known limit of C2, low, accepted as it is possible:** an SVG without a size stays 300 pixels wide if the text is 298 to 302 pixels wide at the first arrival (window 306 to 310). Before this commit the range was 298 to 300.
+
+> **State:** R1 and R2 are repaired (tasks 24 and 25 in `todo.md`), each with examples that were red before. For R2 a picture without a width is not measured at all, which also covers an SVG. These last repairs were not reviewed again. The limit of C2 is in the backlog.
+
+### R1 (medium, new, seen): the scroll position jumps while a wide picture is measured
+
+- **Where:** `src/editor/images.js:86-88` (`maxWidth = 'none'`, then `offsetWidth`).
+- **Cause (inferred):** without the limit a wide picture widens `.cm-content` during the forced layout. The paragraphs wrap less, the document gets shorter, and Chromium cuts `scrollTop` to the new end.
+- **Input:** 30 long paragraphs, `![a](/images/1600x900.png)`, `end`. Window 600 x 500, scrolled to the bottom. An image file changes.
+- **Seen:** `scrollTop` 4220 becomes 3923 (297 pixels up). 800x600: 276. 650x400: 180. With 3000x100 the first arrival jumps too (3911 becomes 3219). With `38fa6d3` nothing moves.
+- **Not affected:** a picture that is not wider than the text, an SVG without a size, and a picture far from the end.
+- **Repair, tried:** `.cm-content { min-width: 0; }` in `styles.css`. All jumps above are gone, and `npm test` stays green (1694 passed).
+
+### R2 (low, new): a picture measured while the page has no width is stretched
+
+- **Where:** `src/editor/images.js:90`.
+- **Input:** `x ![a](/images/40x20.png)`, the picture arrives while `body` has `display: none`.
+- **Seen:** `offsetWidth` is 0, so `fills` is true. After showing, the 40 x 20 picture is 1272 x 636, and it stays so. With `38fa6d3` it is 40 x 20.
+- **Unproven:** that VS Code ever does this. A hidden webview that is kept normally keeps its layout.
+- **Repair, tried:** `const fills = offsetWidth > 0 && Math.abs(offsetWidth - naturalWidth) > 2;`. `npm test` stays green.
+
+### Texts
+
+`spec.md`, the backlog entries and the state notes match the code. Two limits of this section (R1, R2) are not in them yet.

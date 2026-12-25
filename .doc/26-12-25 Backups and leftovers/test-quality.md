@@ -168,3 +168,11 @@ Severity: how likely a real fault goes unseen, and how bad it is. "Tried" means 
 | `npm test` | copy of `38fa6d3` | 1643 passed, 329 skipped (slow ones), 0 failed, known failures: 0; 58 s |
 | `npm test` with the green sabotages together | copy | 1643 passed, 329 skipped |
 | `npm run test:all` | not run | |
+
+## Re-review after follow-ups
+
+Commit `09a6b02`, reviewed on 2026-12-25.
+
+- **T1 to T11: closed.** Each new check looks at the thing its finding describes. No way to pass for the wrong reason and no flaky step was found. This is from reading; the sabotage was not repeated.
+- **T12: closed**, as the note above says.
+- **New, low (closed, task 24 in `todo.md`):** no example guards the scroll position while a picture is measured (finding R1 in `dry-solid.md`). All fast tests are green with R1 present. An example needs long paragraphs, a picture wider than the text near the end, the view scrolled to the bottom, then a changed image file.

@@ -34,8 +34,9 @@ export class Images {
 	 * again, which arrive again: asking each time would never end.
 	 */
 	arrived(load, picture, view) {
-		// An element that was taken out again has no width to go by; the one in its place arrives too.
-		if (this.sizes.has(load) || !picture.isConnected) return;
+		// An element that was taken out again has no width to go by, nor has one in a hidden view. For the
+		// first the one in its place arrives too; the editor measures the lines of a hidden view when it is shown.
+		if (this.sizes.has(load) || picture.offsetWidth === 0) return;
 		this.sizes.set(load, measured(picture));
 		view.dispatch({ effects: redraw.of(null) });
 	}

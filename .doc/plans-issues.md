@@ -134,6 +134,7 @@ Found in the re-review of Milestone 1c. All low.
 - A missing picture whose Markdown fills several lines: the text below moves for a moment when any image file changes.
 - A document outside a workspace: a folder that is created after the view was opened, or that is a link, is not watched. One watcher for each folder, without an upper limit; the cost with thousands of folders was not measured.
 - Old HTML names without `;` in an address are read as a sign: `a.png?x=1&copyright;y` asks for `?x=1©right;y`.
+- An SVG without a size of its own stays 300 pixels wide when the text is between 298 and 302 pixels wide at its first arrival.
 - From reading only: three or more pictures directly side by side can lose their place for a moment when an image file changes.
 - From reading only: other content under the same address, without a report (from the web, or in a folder that is not watched), keeps the old width; a click below it can reach the wrong line.
 - From reading only: the `error` event of an old address that arrives just after the new one was set could mark the new one as failed.

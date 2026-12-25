@@ -197,6 +197,22 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await page.resize(width, height);
 			await page.receive(`${lines(text)}\n`);
 		});
+		Given(
+			'a window of {number} by {number} pixels shows {number} long paragraphs above the Markdown {string}',
+			async (_ctx, width: number, height: number, count: number, text: string) => {
+				page = await openEditorPage(builtPageHtml());
+				await page.resize(width, height);
+				await page.receive(`${`${'some words '.repeat(30)}\n\n`.repeat(count)}${lines(text)}\n`);
+			},
+		);
+		Given('the view is hidden while the Markdown {string} arrives', async (_ctx, text: string) => {
+			page = await openEditorPage(builtPageHtml());
+			await page.setHidden(true);
+			await page.receive(`${lines(text)}\n`);
+			await page.laterLoads();
+		});
+		When('the view is scrolled to its end', () => page!.scrollToEnd());
+		When('the view is shown again', () => page!.setHidden(false));
 		When('the window is made {number} by {number} pixels', (_ctx, width: number, height: number) => page!.resize(width, height));
 		When('the image files change', () => page!.reportChangedImageFiles());
 		Then('the view shows a picture of {string} pixels', async (_ctx, size: string) => {
@@ -204,7 +220,10 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await expect.poll(() => page!.imageSize()).toMatchObject({ width, height });
 		});
 		Then('the picture is {any} by {any} pixels', async (_ctx, width: string, height: string) => {
-			await expect.poll(() => page!.imageSize()).toMatchObject({ width: Number(width), height: Number(height) });
+			await expect.poll(async () => {
+				const size = await page!.imageSize();
+				return [size.width, size.height].map((pixels) => Math.round(pixels * 10) / 10);
+			}).toEqual([Number(width), Number(height)]);
 		});
 		Then('the picture is still there', async () => {
 			expect(await page!.shownImages()).toBe(1);
