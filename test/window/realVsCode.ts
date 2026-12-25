@@ -221,6 +221,71 @@ async function pressBold(page: Page, work: string, seen: WindowObservations): Pr
 	};
 }
 
+/** Another program writes the file while its formatted view is open without unsaved changes. */
+async function writeByProgram(page: Page, work: string, seen: WindowObservations): Promise<void> {
+	const file = join(work, 'program.md');
+	const content = await openAtEndOfText(page, 'program.md');
+	const addedLine = 'added outside';
+	writeFileSync(file, `${OPENED_TEXT}\n${addedLine}\n`);
+	await content.getByText(addedLine).waitFor();
+	const shownText = await viewText(content);
+	// The cursor is still where it was put before.
+	const typedKeys = 'x';
+	await page.keyboard.type(typedKeys);
+	await save(page);
+	seen.writtenByProgram = {
+		openedText: OPENED_TEXT,
+		typedKeys,
+		addedLine,
+		shownText,
+		bytesAfterSaving: readFileSync(file).toString('base64'),
+	};
+}
+
+async function typeInTwoViews(page: Page, work: string, seen: WindowObservations): Promise<void> {
+	const name = 'two-views.md';
+	await openAtEndOfText(page, name);
+	await page.getByRole('button', { name: /^Split Editor Right/ }).first().click();
+	await expectCount(page.locator('iframe.webview:visible'), 2);
+	const views = await page.locator('iframe.webview:visible').all();
+	const boxes = await Promise.all(views.map(async (view) => (await view.boundingBox())!.x));
+	const [first, second] = [boxes[0]! < boxes[1]! ? 0 : 1, boxes[0]! < boxes[1]! ? 1 : 0].map((i) =>
+		views[i]!.contentFrame().frameLocator('iframe#active-frame').locator('.cm-content'),
+	) as [Locator, Locator];
+	const keys: [string, string] = ['L', 'R'];
+	// A view that is still opening can take the focus away from the other one.
+	await second.getByText(OPENED_TEXT).waitFor();
+	const shownWhereTyped: string[] = [];
+	const typeAndWait = async (typedIn: Locator, key: string, other: Locator) => {
+		await goToEndOfText(page, typedIn);
+		await page.keyboard.type(key);
+		await page.waitForTimeout(100);
+		shownWhereTyped.push(await viewText(typedIn));
+		await page.waitForTimeout(900);
+		return viewText(other);
+	};
+	const shownInSecond = await typeAndWait(first, keys[0], second);
+	const shownInFirst = await typeAndWait(second, keys[1], first);
+	await page.keyboard.press('Control+S');
+	await page.waitForTimeout(1000);
+	seen.twoViews = {
+		openedText: OPENED_TEXT,
+		keys,
+		shownWhereTyped,
+		shownInSecond,
+		shownInFirst,
+		bytesAfterSaving: readFileSync(join(work, name)).toString('base64'),
+	};
+}
+
+async function expectCount(elements: Locator, count: number): Promise<void> {
+	const end = Date.now() + STEP_LIMIT_MS;
+	while ((await elements.count()) !== count) {
+		if (Date.now() > end) throw new Error(`Found ${await elements.count()} instead of ${count}.`);
+		await elements.page().waitForTimeout(100);
+	}
+}
+
 async function use(page: Page, work: string, seen: WindowObservations): Promise<void> {
 	await openFromExplorer(page, EXPLORER_FILE);
 	// The first view that appears counts: a formatted view may take longer than a plain one.
@@ -270,6 +335,9 @@ async function use(page: Page, work: string, seen: WindowObservations): Promise<
 		await typeFast(page, work, seen);
 		await undoAndRedo(page, work, seen);
 		await pressBold(page, work, seen);
+		await writeByProgram(page, work, seen);
+		// Last, because it leaves a second group open.
+		await typeInTwoViews(page, work, seen);
 	}
 }
 
@@ -290,7 +358,16 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 		mkdirSync(join(userData, 'User'), { recursive: true });
 		writeFileSync(join(userData, 'User', 'settings.json'), JSON.stringify(SETTINGS));
 		writeFileSync(join(work, EXPLORER_FILE), 'first\n');
-		for (const name of ['alpha.md', 'fast.md', 'at-once.md', 'undo-at-once.md', 'undo-after-pause.md', 'bold.md']) {
+		for (const name of [
+			'alpha.md',
+			'fast.md',
+			'at-once.md',
+			'undo-at-once.md',
+			'undo-after-pause.md',
+			'bold.md',
+			'program.md',
+			'two-views.md',
+		]) {
 			writeFileSync(join(work, name), `${OPENED_TEXT}\n`);
 		}
 		install(executable, folders);

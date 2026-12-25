@@ -1,10 +1,9 @@
 import { randomBytes } from 'crypto';
 import * as vscode from 'vscode';
 import { viewLeft, viewStateChanged } from './activeView';
-import { EditQueue } from './editQueue';
+import { DocumentSync } from './documentSync';
 import type { MessageFromPage } from './messages';
 import { pageHtml } from './pageHtml';
-import { PageSync } from './pageSync';
 import { smallestChange } from './textChange';
 
 // Never log document text or paths. The tests wait for this one line.
@@ -37,8 +36,8 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 
 	static readonly viewType = 'graspmark.formattedView';
 
-	/** One queue per document, not per view: two views can show the same document. */
-	private readonly queues = new WeakMap<vscode.TextDocument, EditQueue>();
+	/** One per document, not per view: two views can show the same document. */
+	private readonly syncs = new Map<vscode.TextDocument, DocumentSync>();
 
 	// The tests replace the two functions, to refuse an edit and to see the message.
 	constructor(
@@ -69,28 +68,21 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		viewStateChanged(document, webviewPanel);
 		webviewPanel.onDidChangeViewState((e) => viewStateChanged(document, e.webviewPanel));
 
-		const sync = new PageSync(
-			this.queueFor(document),
-			// The page knows only \n.
-			() => withLineEndings(document.getText(), '\n'),
-			(message) => void webviewPanel.webview.postMessage(message)
-		);
-		const saveDocumentSubscription = vscode.workspace.onDidSaveTextDocument(() => sync.documentSaved());
+		const view = this.syncOf(document).addView((message) => void webviewPanel.webview.postMessage(message));
 
 		webviewPanel.onDidDispose(() => {
-			sync.viewClosed();
+			view.close();
 			viewLeft(webviewPanel);
-			saveDocumentSubscription.dispose();
 		});
 
 		webviewPanel.webview.onDidReceiveMessage((message: MessageFromPage) => {
 			switch (message.type) {
 				case 'webviewChanged':
-					void sync.pageEdited(message.text, message.edit);
+					view.pageEdited(message);
 					return;
 				case 'initialized':
 					console.log(PAGE_READY_LINE);
-					void sync.pageLoaded();
+					view.pageLoaded();
 					return;
 				case 'plainPaste':
 					vscode.commands.executeCommand('editor.action.clipboardPasteAction');
@@ -112,19 +104,30 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		});
 	}
 
-	private queueFor(document: vscode.TextDocument): EditQueue {
-		let queue = this.queues.get(document);
-		if (!queue) {
-			queue = new EditQueue(
-				(text) => this.updateTextDocument(document, text),
-				() => void this.showError(REFUSED_MESSAGE)
-			);
-			this.queues.set(document, queue);
-		}
-		return queue;
+	private syncOf(document: vscode.TextDocument): DocumentSync {
+		const known = this.syncs.get(document);
+		if (known) return known;
+		const sync = new DocumentSync(
+			{
+				// The page knows only \n.
+				readText: () => withLineEndings(document.getText(), '\n'),
+				replaceText: (text) => this.updateTextDocument(document, text),
+			},
+			() => void this.showError(REFUSED_MESSAGE),
+			() => {
+				changes.dispose();
+				this.syncs.delete(document);
+			}
+		);
+		const changes = vscode.workspace.onDidChangeTextDocument((e) => {
+			// Without a change in it, the event only says that the unsaved mark has changed.
+			if (e.document === document && e.contentChanges.length > 0) sync.documentChanged();
+		});
+		this.syncs.set(document, sync);
+		return sync;
 	}
 
-	// Save new content to the text document. Only the queue calls this.
+	// Save new content to the text document. Only the queue of the document calls this.
 	private async updateTextDocument(document: vscode.TextDocument, text: string): Promise<boolean> {
 		// Standardize text EOL character to match document
 		// https://code.visualstudio.com/api/references/vscode-api#EndOfLine

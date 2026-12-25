@@ -1,9 +1,9 @@
 /** The editor of the formatted view. `scripts/buildEditor.ts` builds it into `dist/`. */
-import { history, redo, standardKeymap, undo } from '@codemirror/commands';
+import { history, isolateHistory, redo, standardKeymap, undo } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { Annotation, EditorState, Transaction } from '@codemirror/state';
+import { Annotation, Compartment, EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
-import { smallestChanges } from '../textChange.ts';
+import { PageText } from '../pageText.ts';
 import { backspace, enter, shiftEnter, shiftTab, tab } from './commands.js';
 import { mouse } from './mouse.js';
 import { parseWholly, preview } from './preview.js';
@@ -14,6 +14,9 @@ import './styles.css';
 
 /** Marks a change that came from the document, not from the user. */
 const received = Annotation.define();
+
+/** The undo history, in a compartment of its own so that it can start again. */
+const undoHistory = new Compartment();
 
 /** Before CodeMirror's own keys, which they replace. */
 const writingKeymap = [
@@ -37,10 +40,10 @@ const undoKeymap = [
 const keptFromVsCode = (bindings) =>
 	bindings.map((binding) => ({ ...binding, preventDefault: true, stopPropagation: true }));
 
-/** `onEdit` gets the whole text after every change that the user made. */
-function createMarkdownEditor(parent, onEdit) {
+/** `post` sends a message to the host. */
+function createMarkdownEditor(parent, post) {
 	const extensions = [
-		history(),
+		undoHistory.of(history()),
 		paragraphKey,
 		mouse,
 		drawnTables,
@@ -52,7 +55,7 @@ function createMarkdownEditor(parent, onEdit) {
 		toolbarPanel,
 		EditorView.updateListener.of((update) => {
 			const byUser = update.transactions.some((t) => t.docChanged && !t.annotation(received));
-			if (byUser) onEdit(update.state.doc.toString());
+			if (byUser) pageText.edited(update.state.doc.toString());
 		}),
 	];
 	// Nothing can be typed until the document's text has arrived.
@@ -62,22 +65,44 @@ function createMarkdownEditor(parent, onEdit) {
 	});
 	const text = () => view.state.doc.toString();
 
-	return {
+	const pageText = new PageText({
 		/** A new state, so that undo cannot go back to the empty view. */
 		load(loaded) {
 			view.setState(EditorState.create({ doc: loaded, extensions }));
 			parseWholly(view);
 		},
-		receive(changed) {
-			const changes = smallestChanges(text(), changed);
-			if (!changes.length) return;
-			view.dispatch({
-				changes,
-				annotations: [received.of(true), Transaction.addToHistory.of(false)],
-			});
+		join({ changes, kept, place }) {
+			// CodeMirror would leave a cursor at the start of a line in front of new lines.
+			const { ranges, mainIndex } = view.state.selection;
+			const selection = EditorSelection.create(
+				ranges.map(({ anchor, head }) => EditorSelection.range(place(anchor), place(head))),
+				mainIndex,
+			);
+			if (changes.length) {
+				view.dispatch({
+					changes,
+					// With lines still to come, the places are not there yet.
+					selection: kept.length ? undefined : selection,
+					annotations: [received.of(true), Transaction.addToHistory.of(false)],
+				});
+			}
+			if (kept.length) {
+				// Undoing an older step would put its letters into the lines from outside, because the
+				// lines in which they were are gone. So the history starts again.
+				view.dispatch({ effects: undoHistory.reconfigure([]) });
+				view.dispatch({ effects: undoHistory.reconfigure(history()) });
+				// The user's own lines: one step of the undo history, apart from what is typed next.
+				view.dispatch({
+					changes: kept,
+					selection,
+					annotations: [received.of(true), isolateHistory.of('full')],
+				});
+			}
 		},
 		text,
-	};
+	}, post);
+
+	return { receive: (message) => pageText.receive(message), text };
 }
 
 window.createMarkdownEditor = createMarkdownEditor;

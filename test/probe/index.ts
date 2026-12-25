@@ -3,12 +3,16 @@ import * as path from 'path';
 import {
 	answerEdits,
 	changeOutside,
+	editInTwoViews,
 	editThroughHost,
+	editUnaware,
 	loadAgain,
 	logActions,
+	openAgain,
 	openThroughHost,
 	postEqual,
 	postTogether,
+	writeByProgram,
 } from './hostCode';
 import { captureConsole, logLines } from './logCapture';
 import {
@@ -104,6 +108,7 @@ async function act(workFolder: string, observations: Observations): Promise<void
 		['accepted', 'one after the other'],
 		['accepted, accepted', 'one after the other'],
 		['accepted, refused', 'one after the other'],
+		['out of date', 'one after the other'],
 	];
 	for (const [i, [answers, timing]] of answered.entries()) {
 		observations.answeredEdits[answersKey(answers, timing)] = await answerEdits(
@@ -112,11 +117,34 @@ async function act(workFolder: string, observations: Observations): Promise<void
 			timing,
 		);
 	}
-	observations.loadedAgain = await loadAgain(path.join(editedFolder, 'again.md'), 'alpha\n', 'alphax\n');
+	observations.loadedAgain = await loadAgain(
+		path.join(editedFolder, 'again.md'),
+		'alpha\n',
+		'alphax\n',
+		'new\n',
+	);
 	observations.postedEqual = await postEqual(path.join(editedFolder, 'equal.md'), 'alpha\n');
 	observations.changedOutside = await changeOutside(
 		path.join(editedFolder, 'outside.md'),
 		'first\n',
+		'added outside\n',
+	);
+	for (const [name, contentBefore, contentWritten] of [
+		['LF', 'first\n', 'first\nadded outside\n'],
+		['CRLF', 'first\r\n', 'first\r\nadded outside\r\n'],
+	] as const) {
+		observations.writtenByProgram[name] = await writeByProgram(
+			path.join(editedFolder, `program-${name}.md`),
+			contentBefore,
+			contentWritten,
+		);
+	}
+	observations.twoViews = await editInTwoViews(path.join(editedFolder, 'two-views.md'), 'alpha\n', ['L', 'R']);
+	observations.openedAgain = await openAgain(path.join(editedFolder, 'opened-again.md'), 'first\n', 'added outside\n');
+	observations.editedUnaware = await editUnaware(
+		path.join(editedFolder, 'unaware.md'),
+		'first\n',
+		'firstx\n',
 		'added outside\n',
 	);
 	observations.loggedActions = await logActions(
@@ -138,6 +166,7 @@ export async function run(): Promise<void> {
 		editedThroughHost: {},
 		roundTrips: {},
 		answeredEdits: {},
+		writtenByProgram: {},
 	};
 	try {
 		await act(requiredVariable(WORK_FOLDER_VARIABLE), observations);

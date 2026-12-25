@@ -12,14 +12,23 @@ export interface PostedMessage {
 	type: string;
 	text?: string;
 	edit?: number;
+	/** The newest change from outside that the page knows. */
+	outside?: number;
 }
 
 export interface EditorPage {
 	/**
-	 * Sends the host's `documentChanged` message. The host sends no byte order mark, line ends as `\n`.
-	 * `edit` is the number of the view's last edit that is written; by default all of them are.
+	 * Sends the text of the document as the host does: first with `load`, later as a change from outside.
+	 * The host sends no byte order mark, line ends as `\n`.
+	 * `edit` is the number of the view's last edit that is in the text; by default all of them are.
 	 */
 	receive(text: string, edit?: number): Promise<void>;
+	/** Sends a change from outside without a first text before it. */
+	receiveBeforeLoading(text: string): Promise<void>;
+	/** Tells the page that its edits up to this number are in the document; by default all of them. */
+	confirmWritten(edit?: number): Promise<void>;
+	/** How many changes from outside `receive` has sent. */
+	outsideChanges(): number;
 	editorText(): Promise<string>;
 	/** Types with the real keyboard, at the end of the last line with text when the editor has no focus yet. */
 	type(keys: string): Promise<void>;
@@ -195,28 +204,30 @@ export async function openEditorPage(html: string, savedState?: unknown): Promis
 		const behind = (await editorText()).match(/(\n[ \t]*)+$/)?.[0].length ?? 0;
 		for (let i = 0; i < behind; i++) await page.keyboard.press('ArrowLeft');
 	};
+	/** The number of changes from outside that the page was told of; `undefined` before the first text. */
+	let outsideChanges: number | undefined;
+	const send = async (message: { type: string; text?: string; edit?: number; outside?: number }) => {
+		await page.evaluate(async (sent) => {
+			const handled = new Promise((resolve) => window.addEventListener('message', resolve, { once: true }));
+			const { posted } = window as unknown as PageWindow;
+			const lastEdit = posted.findLast(({ edit }) => edit !== undefined)?.edit ?? 0;
+			window.postMessage({ ...sent, edit: sent.edit ?? lastEdit }, '*');
+			await handled;
+		}, message);
+		await failOnPageError();
+	};
 	const focused = () => editable.evaluate((element) => element.contains(document.activeElement));
 	const opened: EditorPage = {
 		async receive(text, edit) {
 			const posted = await page.evaluate(() => (window as unknown as PageWindow).posted.length);
 			received = { text, posted };
-			await page.evaluate(async ({ received, number }) => {
-				const handled = new Promise((resolve) =>
-					window.addEventListener('message', resolve, { once: true }),
-				);
-				const { posted } = window as unknown as PageWindow;
-				window.postMessage(
-					{
-						type: 'documentChanged',
-						text: received,
-						edit: number ?? posted.findLast((message) => message.edit !== undefined)?.edit ?? 0,
-					},
-					'*',
-				);
-				await handled;
-			}, { received: text, number: edit });
-			await failOnPageError();
+			const type = outsideChanges === undefined ? 'load' : 'documentChanged';
+			outsideChanges = outsideChanges === undefined ? 0 : outsideChanges + 1;
+			await send({ type, text, edit, outside: outsideChanges });
 		},
+		receiveBeforeLoading: (text) => send({ type: 'documentChanged', text, outside: 1 }),
+		outsideChanges: () => outsideChanges ?? 0,
+		confirmWritten: (edit) => send({ type: 'written', edit }),
 		async editorText() {
 			await failOnPageError();
 			return editorText();

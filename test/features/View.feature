@@ -41,15 +41,38 @@ Feature: View
       When "a.md" is opened from the Explorer
       Then it opens in the view "plain text"
 
-  @defect
   Rule: View.OutsideChangeShown
-    A change made to the document outside the formatted view appears in the formatted view.
+    A change made to the document outside the formatted view appears in the formatted view within one second.
 
     @slow
     Scenario: A line added outside reaches the page
       Given a document with the line "first", open in the formatted view
       When the line "added outside" is added to the document without saving
       Then the page receives the new text within one second
+
+    @slow
+    Scenario: A letter typed in one view reaches the page of another view of the document
+      Given two formatted views of a document with the line "alpha"
+      When "L" is typed behind it in the first view
+      Then the second page receives the line "alphaL" within one second
+
+    @slow
+    Scenario: A file written by another program shows its new text in the window
+      Given "alpha" was opened with the installed package
+      When another program adds the line "added outside" to the file
+      Then the view of the window shows "alpha\nadded outside"
+
+    @slow
+    Scenario: A letter typed in one of two views side by side appears in the other
+      Given "alpha" was opened with the installed package, in two views side by side
+      When "L" is typed behind it in the first one
+      Then the second one shows "alphaL"
+
+    @slow
+    Scenario: Saving sends nothing to the page
+      Given a document with the line "first", open in the formatted view
+      When this document and another one are saved
+      Then the page receives nothing
 
     # A save that trims spaces changes several places at once. "\n" is a line end, "·" a space.
     Scenario: A text that changes above and below the cursor leaves it in its place
@@ -61,6 +84,26 @@ Feature: View
       Then the editor holds the Markdown "a\nmiddleXYQ\nb"
       When "Control+z" is pressed twice
       Then the editor holds the Markdown "a\nmiddle\nb"
+
+    Scenario Outline: New lines at the place of the cursor leave it in its own line
+      Given the formatted view holds the Markdown "<before>"
+      When the cursor is placed at "<at>"
+      And the view receives the Markdown "<after>"
+      And "x" is typed
+      Then the editor holds exactly "<typed>"
+
+      Examples:
+        | before | at   | after     | typed        |
+        | a\nb   | ^b   | a\nnew\nb | a\nnew\nxb\n |
+        | a      | a\n^ | a\nnew    | a\nnew\nx    |
+        | a\nb   | ^b   | new\na\nb | new\na\nxb\n |
+
+    Scenario: Selected text stays selected when a line is added above it
+      Given the formatted view holds the Markdown "ab"
+      And the text "ab" is selected
+      When the view receives the Markdown "new\nab"
+      And "x" is typed
+      Then the editor holds exactly "new\nx\n"
 
     # Quoted texts are paragraphs, separated by commas. The cursor is at the end before the change.
     Scenario Outline: The page shows a changed text

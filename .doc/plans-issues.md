@@ -52,7 +52,9 @@ Finished on 2026-12-24: [feature folder](<26-12-23 Editor replacement/spec.md>).
 - Decided 2026-12-23: a table is edited as Markdown source and shows as a table again after the edit.
 - (R) The first keystroke is lost after any save where the text already matches.
 
-### [ ] Milestone 1b: [Outside changes](project-starting-spec.md#1-safe-files)
+### [x] Milestone 1b: [Outside changes](project-starting-spec.md#1-safe-files)
+
+Finished on 2026-12-24: [feature folder](<26-12-24 Outside changes/spec.md>). What is still open is under Issues.
 
 - An outside change appears within one second, typing afterwards keeps both changes, and the user sees both versions of a conflict. Also for two formatted views of one document.
 - (R) Every formatted view refreshes when any file is saved.
@@ -67,9 +69,14 @@ Finished on 2026-12-24: [feature folder](<26-12-23 Editor replacement/spec.md>).
 - From Milestone 0b: `src/messages.ts` holds the types of the messages, but the build does not check the page's script against them; only the editor does.
 - From Milestone 0b: that images from `*.vscode-cdn.net` are blocked was seen in Chromium, not with a real image inside VS Code. Check it together with loading images after a click.
 
+### [ ] Milestone 1d: Joining unsaved changes with the file on disk
+
+- Decided 2026-12-24, in Phase 1 of Milestone 1b: when the user has unsaved changes and another program writes the file, the two are joined automatically if they do not touch the same part, else the user is asked. After the backups of 1c, because the unsaved text has to be thrown away for a moment.
+- Trials, first design and its open risks: `facts.md` (2, 3, 9, 10) and `roast.md` (E) in the [feature folder of 1b](<26-12-24 Outside changes/roast.md>).
+
 ### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
 
-- Needs only Milestones 1a to 1c.
+- Needs only Milestones 1a to 1d.
 - Open question: do any diagrams use `!include` with local files? Assumed: no.
 - (R) Licence: `@plantuml/core` is MIT, but its layout file `viz-global.js` contains Graphviz (EPL 1.0) and Expat. The EPL may conflict with GPLv3. Fine for personal use; settle it before giving the `.vsix` to anyone.
 - (R) No check covers comments on a diagram with the two-diagram preview.
@@ -127,17 +134,19 @@ Found in the test review of Milestone 0a. Typing the last `*` of `**b**` makes t
 
 Fix idea: carry out the changes of a document one after the other. Planned for Milestone 0b.
 
-### An unsaved outside change does not reach the formatted view (2026-12-22)
+### [Fixed in Milestone 1b] An unsaved outside change does not reach the formatted view (2026-12-22)
 
 Found in the backlog review. When the document changes outside the formatted view, the host only writes a log line; the view gets the new text after the next save. Known failure in `View.OutsideChangeShown`. From reading the code, not run: the next keystroke in the view then replaces the whole document with the view's old text, so the outside change is lost.
 
 Planned for Milestone 1b, which has a check for it ("typing afterwards keeps both changes").
 
-### The cursor can jump to the start after a save (2026-12-22)
+### [Gone in Milestone 1b] The cursor can jump to the start after a save (2026-12-22)
 
 Seen in the spec review of Milestone 0b, in the test copy of VS Code driven by Playwright: in an empty document, `b`, save, `c` gave `cb` instead of `bc` in 1 of 2 trials. Cause not known.
 
 First step: repeat it often enough to see when it happens. Planned for Milestone 1b.
+
+Repeated in Milestone 1b with the new editor: `bc` in 20 of 20.
 
 ### [Fixed in Milestone 1a] Underlined text loses its underline when it is saved (2026-12-23)
 
@@ -208,8 +217,10 @@ Found in the reviews of Milestone 1a.
 - Bold over several rows of one table breaks the table.
 - A document that starts with `---` as a rule counts as front matter up to the next `---`: grey, and the buttons do nothing. Tables in it are still drawn.
 - Arrow Left from the line behind a table goes to the start of its last row, not to its end.
-- The cursor still jumps, and undo loses the typing, when a formatter adds a line next to the line of the cursor and changes that line, or when a save trims more than 1,000 lines. Look at it in Milestone 1b.
+- The cursor goes to the edge of the replaced part when an outside change replaces its line together with a different number of lines, or changes more than 2,000 lines at once (left out of Milestone 1b).
 - `drawnTableAt` in `tables.js` is not used.
+- A space typed just before a save that trims (`files.trimTrailingWhitespace`) is taken away under the cursor: `word·`, save, `next` gives `wordnext`. Idea: keep spaces directly in front of the cursor (review of Milestone 1b).
+- Undo of a deleted letter in a line that an outside change has rewritten since puts the letter at the edge of that line. Only without a conflict; that is how CodeMirror moves an undo step (review of Milestone 1b).
 
 ### Very large content makes the formatted view slow (2026-12-24)
 
@@ -226,6 +237,20 @@ Found in the test review of Milestone 1a.
 - In VS Code only Ctrl+Z, Ctrl+Y and Ctrl+B are pressed; that the other keys are kept from it is not checked.
 - The button sweep does not check the block that holds the cursor, beyond lost letters and undo. Its document has no rule, indented code, image, link definition, footnote or comment.
 - The page harness stops comparing the texts once a part is broken on purpose, and accepts the last text the page ever posted.
+- "Within one second" is not checked for a file that another program writes; it was measured by hand at about 0.2 s (review of Milestone 1b).
 - No scenario for the build that stops because the repair of `@codemirror/view` no longer fits.
 - The examples for typing above a table sit under `View.TableDrawn`. `File` and `View` have two step vocabularies and escape alphabets.
 - `.trim()` on the text of the window hides spaces; `placeCursor` does not check where the cursor landed; fixed waits; the files under `.doc/` are test data.
+
+### Gaps in the tests of outside changes (2026-12-24)
+
+Found in the test review of Milestone 1b. All low. "Not noticed" means: the fast tests stayed green when it was broken on purpose.
+
+- Not noticed: a last line that is gone right after a replaced one (`outsideChange.ts`); an outside change that the page posts back (`editor.js`); a message to a view that closed before its first text (`pageSync.ts`); a write that stays marked as running after an exception of VS Code (`documentSync.ts`).
+- A first text that already counts outside changes is checked only by the simulation (`pageText.ts`).
+- "A view closed while its text waits" is a unit test only, not a scenario. The simulation has no CRLF; the slow examples do.
+- No check that the log stays free of document text while an outside change or a conflict arrives.
+- Two checks that "nothing happened" would also pass if the message never arrived (`editUnaware` in `hostCode.ts`, "lets go of an edit" in `pageText.test.ts`).
+- The conflict table in `outsideChange.test.ts` does not say which part is the user's. The check of a very large text has a time limit of 3 seconds.
+- "Typing is posted again after an outside change that was taken back" rests on a check of the counter that its step does not name. "A line without line end" gets a line end from its step; the unit test has the exact case.
+- Step phrases that nearly repeat each other in `View.steps.ts` and `File.steps.ts`. "... was opened with the installed package" means another observation in each of the two files. "A number replaced on both sides" repeats the setup of an undo example. The window trial with two views waits fixed times.

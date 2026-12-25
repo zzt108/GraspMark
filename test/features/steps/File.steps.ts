@@ -3,6 +3,9 @@ import { expect, vi } from 'vitest';
 import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
 import {
 	type EditedThroughHost,
+	type EditedUnaware,
+	type OpenedAgain,
+	type WrittenByProgram,
 	type OpenedAndClosed,
 	type PostedTogether,
 	type AnsweredEdits,
@@ -192,6 +195,9 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		When('undo is pressed', async () => {
 			await page!.press('Control+Z');
 		});
+		And('undo is pressed {any} times', async (_ctx, times: string) => {
+			for (let i = 0; i < Number(times); i++) await page!.press('Control+Z');
+		});
 		const nothingWasPosted = async () => {
 			// A change is posted at once; this gives a late one the time to show.
 			await new Promise((resolve) => setTimeout(resolve, 500));
@@ -237,7 +243,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			savedBytes = seen.bytesAfterSaving;
 		});
 		const savedFileHolds = (_ctx: unknown, wanted: string) => {
-			expect(fileText()).toBe(`${wanted}\n`);
+			expect(fileText()).toBe(`${shownLines(wanted)}\n`);
 		};
 		Then('the saved file holds {string}', savedFileHolds);
 		And('the saved file holds {string}', savedFileHolds);
@@ -251,6 +257,31 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(shownInWindow!.trim()).toBe(wanted);
 		});
 		And('after a second save the file holds {string}', (_ctx, wanted: string) => {
+			expect(fileText()).toBe(`${wanted}\n`);
+		});
+
+		When(
+			'another program added the line {string}, and {string} was typed and saved',
+			(_ctx, addedLine: string, typedKeys: string) => {
+				const seen = readWindowObservations().writtenByProgram!;
+				expect(seen).toMatchObject({ openedText, addedLine, typedKeys });
+				savedBytes = seen.bytesAfterSaving;
+			},
+		);
+		When(
+			'{string} was typed in the first of two views, then {string} in the second, and saved',
+			(_ctx, first: string, second: string) => {
+				const seen = readWindowObservations().twoViews!;
+				expect(seen).toMatchObject({ openedText, keys: [first, second] });
+				expect(seen.shownWhereTyped, 'the keys arrived').toEqual([
+					expect.stringContaining(first),
+					expect.stringContaining(second),
+				]);
+				[shownInWindow, savedBytes] = [seen.shownInFirst, seen.bytesAfterSaving];
+			},
+		);
+		Then('the first view shows {string} and the file holds it', (_ctx, wanted: string) => {
+			expect(shownInWindow).toBe(`${wanted}\n`);
 			expect(fileText()).toBe(`${wanted}\n`);
 		});
 
@@ -349,23 +380,120 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(answered.errorMessages.join('\n')).not.toContain(SECRET);
 		});
 
-		And('the document is saved', () => {
-			expect(answered.sentAfterSave, 'texts sent after the save').toHaveLength(1);
+		let addedLine: string;
+		And('the line {string} is added outside', (_ctx, line: string) => {
+			addedLine = line;
+			expect(answered.documentText.split('\n')).toContain(line);
 		});
-		Then('the view receives the text of edit {any} with this number', (_ctx, edit: string) => {
+		Then('the view receives the text of edit {any} with this line and this number', (_ctx, edit: string) => {
 			// The probe numbers its texts from 0, the page its edits from 1.
-			const text = `${SECRET} ${Number(edit) - 1}\n`;
-			expect(answered.sentAfterSave).toEqual([{ text, edit: Number(edit) }]);
+			const text = `${SECRET} ${Number(edit) - 1}\n${addedLine}\n`;
+			expect(answered.sentAfterOutsideChange).toMatchObject([{ text, edit: Number(edit) }]);
 		});
 
 		Given('the page posted {string} as edit 1 and was loaded again at once', (_ctx, text: string) => {
 			expect(readObservations().loadedAgain?.postedText).toBe(`${text}\n`);
 		});
-		When('another document is saved before the edit is in the document', () => {
-			// The probe checks the order and reports a failure of its own otherwise.
+		When('the line {string} is added outside before the page has its text', (_ctx, line: string) => {
+			expect(readObservations().loadedAgain!.documentText.split('\n')).toContain(line);
 		});
 		Then('the view receives only the text {string} of edit 1', (_ctx, text: string) => {
-			expect(readObservations().loadedAgain!.sentTexts).toEqual([{ text: `${text}\n`, edit: 1 }]);
+			expect(readObservations().loadedAgain!.sentTexts).toMatchObject([
+				{ type: 'load', text: `${shownLines(text)}\n`, edit: 1 },
+			]);
+		});
+
+		When('the text {string} arrives as a change from outside', async (_ctx, text: string) => {
+			await page!.receiveBeforeLoading(`${text}\n`);
+		});
+		Then('the view is still empty', async () => {
+			expect(await page!.editorText()).toBe('');
+		});
+		When('it receives the first text {string}', async (_ctx, text: string) => {
+			await page!.receive(`${text}\n`);
+		});
+
+		let program: WrittenByProgram;
+		Given(
+			'the document {string} with {string} line endings, open in the formatted view',
+			(_ctx, text: string, lineEndings: LineEndings) => {
+				program = readObservations().writtenByProgram[lineEndings]!;
+				expect(program.contentBefore).toBe(inLineEndings(`${text}\n`, lineEndings));
+			},
+		);
+		When('another program adds the line {string} to the file', (_ctx, line: string) => {
+			expect(program.contentWritten.split(/\r?\n/)).toContain(line);
+			expect(program.textsAfterWriting).toEqual([program.contentWritten.replaceAll('\r\n', '\n')]);
+		});
+		And('{string} is typed at the start of the text and saved', (_ctx, keys: string) => {
+			expect(program.postedText).toBe(keys + program.textsAfterWriting[0]);
+		});
+		Then(
+			'the file holds the lines {string} with {string} line endings',
+			(_ctx, text: string, lineEndings: LineEndings) => {
+				expect(exact(Buffer.from(program.bytesAfterSaving, 'base64'))).toBe(
+					inLineEndings(`${shownLines(text)}\n`, lineEndings),
+				);
+			},
+		);
+
+		let unaware: EditedUnaware;
+		Given(
+			'a document with the line {string} to which the line {string} was added',
+			(_ctx, line: string, added: string) => {
+				unaware = readObservations().editedUnaware!;
+				expect(unaware.contentBefore).toBe(`${line}\n`);
+				expect(unaware.textBeforePost).toBe(`${line}\n${added}\n`);
+			},
+		);
+		When('a page that does not know this line posts {string}', (_ctx, text: string) => {
+			expect(unaware.postedText).toBe(`${text}\n`);
+		});
+		Then('the document still holds the lines {string}', (_ctx, text: string) => {
+			expect(unaware.documentText).toBe(`${shownLines(text)}\n`);
+		});
+		And('no error message is shown', () => {
+			expect(unaware.errorMessages).toEqual([]);
+		});
+
+		let again: OpenedAgain;
+		Given(
+			'a document with the line {string}, whose {number} views were closed and which was opened again',
+			(_ctx, line: string, views: number) => {
+				again = readObservations().openedAgain!;
+				expect(again).toMatchObject({ contentBefore: `${line}\n`, viewsClosed: views });
+			},
+		);
+		When('the line {string} is added to it from outside', (_ctx, line: string) => {
+			expect(again.documentText).toBe(`${again.contentBefore}${line}\n`);
+		});
+		Then('the new view receives the lines {string}', (_ctx, text: string) => {
+			expect(again.textsAfterChange).toEqual([`${shownLines(text)}\n`]);
+		});
+
+		When('the cursor is placed at {string}', async (_ctx, at: string) => {
+			const [before, after] = shownLines(at).split('^') as [string, string];
+			const found = (await page!.editorText()).indexOf(before + after);
+			expect(found, `"${before + after}" in the text`).toBeGreaterThanOrEqual(0);
+			await page!.setCursor(found + before.length);
+		});
+		const arriveBeforeWritten = async (_ctx: unknown, text: string) => {
+			await page!.receive(`${shownLines(text)}\n`, 0);
+		};
+		When('the lines {string} arrive from outside before that is written', arriveBeforeWritten);
+		And('the lines {string} arrive from outside before that is written', arriveBeforeWritten);
+		And('the host reports that it is written', async () => {
+			await page!.confirmWritten();
+		});
+		And('the lines {string} arrive from outside after that', async (_ctx, text: string) => {
+			await page!.receive(`${shownLines(text)}\n`);
+		});
+		Then('the view and its last post hold the lines {string}', async (_ctx, text: string) => {
+			const wanted = `${shownLines(text)}\n`;
+			expect(await page!.editorText()).toBe(wanted);
+			const posted = (await page!.postedMessages()).findLast(({ type }) => type === 'webviewChanged');
+			expect(posted!.text).toBe(wanted);
+			expect(posted!.outside, 'the newest outside change that the post knows').toBe(page!.outsideChanges());
 		});
 
 		When(

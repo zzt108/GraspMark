@@ -12,13 +12,13 @@ const TYPED = 'x';
 
 /**
  * Does the actions up to the wanted one in the page and returns what was logged during that one.
- * After a save the host sends the saved text again.
+ * A save sends nothing to the page; by then the host has reported that the edit is written.
  */
 async function pageLinesOf(page: EditorPage, text: string, wanted: LoggedAction): Promise<string[]> {
 	const actions: [LoggedAction, () => Promise<void>][] = [
 		['open', () => page.receive(`${text}\n`)],
 		['edit', () => page.type(TYPED)],
-		['save', async () => page.receive(await page.editorText())],
+		['save', () => page.confirmWritten()],
 		// The page gets nothing when the plain-text editor is scrolled.
 		['scroll', async () => { /* nothing happens in the page */ }],
 	];

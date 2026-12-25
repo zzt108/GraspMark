@@ -48,6 +48,19 @@ export interface WindowObservations {
 	redone?: TypedInBursts;
 	/** The only line selected, Ctrl+B pressed, saved. */
 	bold?: { openedText: string; key: string; bytesAfterSaving: string; sideBarVisible: boolean };
+	/** Another program added a line to the file of the open view, then a letter was typed and saved. */
+	writtenByProgram?: Typed & { addedLine: string; shownText: string; bytesAfterSaving: string };
+	/** Two views side by side: a letter in the first, then one in the second, saved. */
+	twoViews?: {
+		openedText: string;
+		keys: [string, string];
+		/** What the view typed in showed directly after each letter: tells a key that never arrived from a lost letter. */
+		shownWhereTyped: string[];
+		/** What the second view showed after the first letter, and the first one after the second. */
+		shownInSecond: string;
+		shownInFirst: string;
+		bytesAfterSaving: string;
+	};
 	/** Set when the harness failed; never a result of the code under test. */
 	harnessError?: string;
 }

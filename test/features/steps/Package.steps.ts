@@ -64,6 +64,8 @@ async function createBuiltEditor(): Promise<void> {
 		'package-lock.json',
 		'node_modules/.package-lock.json',
 		'src/editor/editor.js',
+		'src/outsideChange.ts',
+		'src/pageText.ts',
 		'src/textChange.ts',
 		'scripts/buildEditor.ts',
 		'scripts/editorBuild.ts',
@@ -83,6 +85,8 @@ async function change(what: string): Promise<void> {
 		case 'a source file changed':
 			add('src/editor/editor.js');
 			break;
+		case 'src/outsideChange.ts changed':
+		case 'src/pageText.ts changed':
 		case 'src/textChange.ts changed':
 		case 'package-lock.json changed':
 		case 'node_modules/.package-lock.json changed':

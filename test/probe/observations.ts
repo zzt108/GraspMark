@@ -22,6 +22,14 @@ export interface Observations {
 	postedEqual?: PostedEqual;
 	/** Missing only when the probe failed. */
 	changedOutside?: ChangedOutside;
+	/** A file written by another program while a view of it was open, by line endings. */
+	writtenByProgram: Record<string, WrittenByProgram>;
+	/** Missing only when the probe failed. */
+	twoViews?: TwoViews;
+	/** Missing only when the probe failed. */
+	openedAgain?: OpenedAgain;
+	/** Missing only when the probe failed. */
+	editedUnaware?: EditedUnaware;
 	/** Missing only when the probe failed. */
 	loggedActions?: LoggedActions;
 	/** Set when the probe itself failed; never a result of the code under test. */
@@ -70,21 +78,27 @@ export const SECRET = 'secret-4711';
 
 /** A text on its way to the page, with the number of the view's last edit that is in it. */
 export interface SentText {
+	type: 'load' | 'documentChanged';
 	text: string;
 	edit: number;
+	/** The number of changes from outside that are in it. */
+	outside: number;
 }
 
 export interface AnsweredEdits {
 	/** How often the host asked VS Code to change the document. */
 	changesAsked: number;
 	errorMessages: string[];
-	/** What the page got after the document was then saved; empty when there was nothing to save. */
-	sentAfterSave: SentText[];
+	/** The text of the document after a line was then added outside, and what the page got. */
+	documentText: string;
+	sentAfterOutsideChange: SentText[];
 }
 
-/** A page loaded again while the change of its edit 1 was running, and another document saved then. */
+/** A page loaded again while its edit 1 was written, with a line added outside before the write was over. */
 export interface LoadedAgain {
 	postedText: string;
+	/** The text of the document when both were in it. */
+	documentText: string;
 	sentTexts: SentText[];
 }
 
@@ -99,8 +113,49 @@ export interface ChangedOutside {
 	documentText: string;
 	/** The texts sent to the page within one second after the change. */
 	textsAfterChange: string[];
-	/** The texts sent to the page after the document was then saved. */
-	textsAfterSave: string[];
+	/** The texts sent to the page after this document and another one were then saved. */
+	textsAfterSaving: string[];
+}
+
+export interface WrittenByProgram {
+	contentBefore: string;
+	/** What the other program wrote into the file. */
+	contentWritten: string;
+	/** The texts sent to the page within one second after VS Code had read the file again. */
+	textsAfterWriting: string[];
+	/** What the page then posted. */
+	postedText: string;
+	/** The bytes of the file after saving, as base64. */
+	bytesAfterSaving: string;
+}
+
+/** Two views of one document; each posts a text, the second one after it got the first one's. */
+export interface TwoViews {
+	contentBefore: string;
+	postedByFirst: string;
+	textsSentToSecond: string[];
+	postedBySecond: string;
+	documentText: string;
+}
+
+/** All views of a document were closed, then it was opened again and changed from outside. */
+export interface OpenedAgain {
+	contentBefore: string;
+	viewsClosed: number;
+	/** The text of the document after the outside change. */
+	documentText: string;
+	/** The texts sent to the new view within one second after the change. */
+	textsAfterChange: string[];
+}
+
+/** A text posted by a page that does not know a change from outside yet. */
+export interface EditedUnaware {
+	contentBefore: string;
+	postedText: string;
+	/** The text of the document after the outside change. */
+	textBeforePost: string;
+	documentText: string;
+	errorMessages: string[];
 }
 
 export type LoggedAction = 'open' | 'edit' | 'save' | 'scroll';
