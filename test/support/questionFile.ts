@@ -12,11 +12,15 @@ export class QuestionFile {
 	private held: (() => void)[] | undefined;
 	/** VS Code refuses the changes that are asked for. */
 	refusesChanges = false;
+	/** VS Code refuses the saves, for example because the file is write-protected. */
+	refusesSaves = false;
 	readonly errors: string[] = [];
 	readonly host: OpenDocument;
 
-	constructor(public onDisk: string) {
-		this.text = onDisk;
+	/** With a `text` of its own the document has unsaved changes before the first view is opened. */
+	constructor(public onDisk: string, text = onDisk) {
+		this.text = text;
+		this.dirty = text !== onDisk;
 		this.host = new OpenDocument(
 			{
 				readText: () => this.text,
@@ -28,7 +32,7 @@ export class QuestionFile {
 					return true;
 				},
 				isDirty: () => this.dirty,
-				matchesFile: async () => this.onDisk === this.text,
+				readFile: async () => this.onDisk,
 				save: () => this.save(),
 			},
 			() => this.errors.push('refused'),
@@ -59,15 +63,26 @@ export class QuestionFile {
 	}
 	private newerOnDisk = false;
 
-	async save(): Promise<void> {
-		if (!this.dirty && this.text === this.onDisk) return;
+	/** "File: Revert File": VS Code loads the file, whatever the document holds. */
+	revert(): void {
+		this.newerOnDisk = false;
+		this.text = this.onDisk;
+		this.host.textChanged();
+		this.dirty = false;
+		this.host.markChanged();
+	}
+
+	async save(): Promise<boolean> {
+		if (!this.dirty && this.text === this.onDisk) return true;
 		const { text } = this;
 		await this.turn();
-		if (this.newerOnDisk) return;
+		if (this.newerOnDisk || this.refusesSaves) return false;
 		this.onDisk = text;
 		// Also when the text has changed meanwhile: then the mark says too little.
 		this.dirty = false;
 		this.host.markChanged();
+		this.host.fileSaved();
+		return true;
 	}
 
 	hold(): void {

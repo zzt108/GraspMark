@@ -18,6 +18,9 @@ const COMPARE_MS = 500;
 
 const SENT = 'Sent';
 const NOT_SAVED = 'Ticked, but not saved. Save to send your answers.';
+const SAVE_REFUSED = 'VS Code could not save the file. Its message says why.';
+const NEWER_TEXT =
+	'Not sent: the file has newer text from another program. Copy your answers, then run "File: Revert File" to see it. A later version will merge the two.';
 
 const REASONS = {
 	changed: 'The file has changed. Not sent.',
@@ -51,6 +54,8 @@ export class SendBar {
 		this.reason = undefined;
 		/** Whether the file has the whole text, as the host says. */
 		this.saved = false;
+		/** Why the host could not save, as `UnsavedReason`. */
+		this.unsavedReason = undefined;
 		/** When the button last stopped being "Undo" or "Save". */
 		this.renamed = 0;
 		/** What the page shows now, as `state` gave it. */
@@ -154,7 +159,7 @@ export class SendBar {
 		this.stop();
 		this.reason = undefined;
 		const wasSent = before?.ticked && (this.asked || (this.saved && !this.host.isWaiting()));
-		if (this.sending && !before?.ticked) {
+		if (this.sending && !before?.ticked && !this.hasNewerText) {
 			// The tick is still to come.
 			this.changed = true;
 		} else if (wasSent && this.box?.ticked) {
@@ -175,6 +180,8 @@ export class SendBar {
 		const wasTicked = this.box?.ticked;
 		this.box = view.state.field(doneBox);
 		this.tickedOutside = !this.sending && !wasTicked && this.box?.ticked === true;
+		// It may be the file, loaded again. Then a later "saved" is not about what this view wanted to send.
+		if (!this.sending && this.unsavedReason === 'refused') this.asked = false;
 		if (this.stop()) this.reason = 'changed';
 		if (!this.sending) {
 			this.changed = false;
@@ -193,9 +200,22 @@ export class SendBar {
 		});
 	}
 
-	saveStateChanged(saved) {
+	/** As `SaveStateSeen`. */
+	saveStateChanged({ saved, reason }) {
 		this.saved = saved;
+		this.unsavedReason = reason;
+		if (this.hasNewerText) {
+			// Nothing was sent, and nothing can be until the document is saved or loaded again.
+			this.stop();
+			this.asked = false;
+			this.changed = false;
+			this.reason = undefined;
+		}
 		this.show();
+	}
+
+	get hasNewerText() {
+		return this.unsavedReason === 'newer text';
 	}
 
 	ended(result) {
@@ -204,7 +224,7 @@ export class SendBar {
 		if (result !== 'done') {
 			this.asked = false;
 			// The user's own change needs no message.
-			if (!this.changed) this.reason = result;
+			if (!this.changed && !this.hasNewerText) this.reason = result;
 			this.changed = false;
 		} else {
 			// Nothing stopped the countdown, so nobody is about to press "Undo".
@@ -216,6 +236,8 @@ export class SendBar {
 	/** Which row of the table in the specification holds, apart from the reasons. */
 	phase() {
 		if (!this.box) return 'none';
+		// First, because VS Code would refuse each save.
+		if (this.hasNewerText) return 'newer';
 		if (this.end !== undefined) return 'countdown';
 		if (this.sending) return 'sending';
 		if (!this.box.ticked) return 'empty';
@@ -230,9 +252,10 @@ export class SendBar {
 		this.lastPhase = now;
 		const { text } = this.shown;
 		if (now === 'saved') {
-			if (before === 'sending' || text === NOT_SAVED) this.sentUntil = Date.now() + SENT_MS;
+			const wasMeant = text === NOT_SAVED || (this.asked && (before === 'sending' || text === SAVE_REFUSED));
+			if (wasMeant) this.sentUntil = Date.now() + SENT_MS;
 		} else if (now === 'unsaved') {
-			const atOnce = text !== undefined && text !== SENT && !this.tickedOutside;
+			const atOnce = text !== undefined && text !== SENT && before !== 'newer' && !this.tickedOutside;
 			this.unsavedFrom = Date.now() + (atOnce ? 0 : COMPARE_MS);
 		} else {
 			this.sentUntil = 0;
@@ -248,12 +271,16 @@ export class SendBar {
 		switch (this.phase()) {
 			case 'none':
 				return {};
+			case 'newer':
+				return { text: NEWER_TEXT };
 			case 'countdown':
 				return { text: `Sending in ${Math.max(1, Math.ceil((this.end - Date.now()) / 1000))}`, button: 'Undo' };
 			case 'sending':
 				return { text: 'Sending' };
 			case 'unsaved':
-				if (Date.now() >= this.unsavedFrom) return { text: NOT_SAVED, button: 'Save' };
+				if (Date.now() >= this.unsavedFrom) {
+					return { text: this.unsavedReason === 'refused' ? SAVE_REFUSED : NOT_SAVED, button: 'Save' };
+				}
 			// falls through
 			case 'saved':
 				return Date.now() < this.sentUntil ? { text: SENT } : {};

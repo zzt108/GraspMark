@@ -95,12 +95,12 @@ function keepTabOpen(document: vscode.TextDocument, { viewColumn }: vscode.Webvi
 	void vscode.commands.executeCommand('vscode.openWith', document.uri, viewType, options);
 }
 
-/** Whether the file on the disk has the text of the document. */
-async function matchesFile(document: vscode.TextDocument): Promise<boolean> {
+/** The text of the file on the disk. */
+async function readFile(document: vscode.TextDocument): Promise<string> {
 	const bytes = await vscode.workspace.fs.readFile(document.uri);
 	const saved = await vscode.workspace.decode(bytes, { encoding: document.encoding });
 	// VS Code gives mixed line endings one form when it opens a file.
-	return withLineEndings(saved, '\n') === withLineEndings(document.getText(), '\n');
+	return withLineEndings(saved, '\n');
 }
 
 export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
@@ -216,7 +216,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				readText: () => withLineEndings(document.getText(), '\n'),
 				replaceText: (text) => this.updateTextDocument(document, text),
 				isDirty: () => document.isDirty,
-				matchesFile: () => matchesFile(document),
+				readFile: () => readFile(document),
 				save: async () => document.save(),
 			},
 			() => void this.showError(REFUSED_MESSAGE),
@@ -233,7 +233,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				else opened.markChanged();
 			}),
 			vscode.workspace.onDidSaveTextDocument((saved) => {
-				if (saved === document) opened.markChanged();
+				if (saved === document) opened.fileSaved();
 			})
 		);
 		this.openDocuments.set(document, opened);

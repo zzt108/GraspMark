@@ -6,7 +6,7 @@
 import { Annotation, EditorState, type TransactionSpec } from '@codemirror/state';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { findDoneBox, SEND_SIGN } from '../../src/doneBox.ts';
-import type { MessageFromPage, MessageToPage } from '../../src/messages.ts';
+import type { MessageFromPage, MessageToPage, SaveStateSeen } from '../../src/messages.ts';
 import { OpenDocument } from '../../src/openDocument.ts';
 import { PageText } from '../../src/pageText.ts';
 import { COLLECT_MS } from '../../src/pageSync.ts';
@@ -25,7 +25,7 @@ interface Bar {
 	pressed(event: { detail: number }): void;
 	changedByUser(update: Record<string, unknown>): boolean;
 	changedOutside(view: Record<string, unknown>, annotations: unknown[]): void;
-	saveStateChanged(saved: boolean): void;
+	saveStateChanged(state: SaveStateSeen): void;
 	ended(result: string): void;
 	show(): void;
 	state(): { text?: string; button?: string };
@@ -49,6 +49,8 @@ class World {
 	readonly released = new Set<string>();
 	readonly faults = new Set<string>();
 	ended = { done: 0, changed: 0, failed: 0 };
+	/** How often a page was told each reason. */
+	readonly reasons = { 'newer text': 0, refused: 0 };
 
 	text = START;
 	disk = START;
@@ -74,7 +76,7 @@ class World {
 					});
 				},
 				isDirty: () => this.dirty,
-				matchesFile: () => later(() => this.disk === this.text),
+				readFile: () => later(() => this.disk),
 				save: () => this.save(later),
 			},
 			() => undefined,
@@ -92,11 +94,11 @@ class World {
 		this.host.markChanged();
 	}
 
-	private async save(later: <T>(run: () => T) => Promise<T>): Promise<void> {
-		if (!this.dirty && this.text === this.disk) return;
+	private async save(later: <T>(run: () => T) => Promise<T>): Promise<boolean> {
+		if (!this.dirty && this.text === this.disk) return true;
 		const { text } = this;
-		await later(() => {
-			if (this.crossed) return;
+		return later(() => {
+			if (this.crossed || this.random(15) === 0) return false;
 			this.disk = text;
 			// Also after a change in the meantime.
 			this.dirty = false;
@@ -106,6 +108,8 @@ class World {
 				}
 			}
 			this.host.markChanged();
+			this.host.fileSaved();
+			return true;
 		});
 	}
 
@@ -247,8 +251,10 @@ class Page {
 	pageReceives(): boolean {
 		const message = this.toPage.shift();
 		if (!message) return false;
-		if (message.type === 'saveState') this.bar.saveStateChanged(message.saved);
-		else if (message.type === 'sendEnded') {
+		if (message.type === 'saveState') {
+			if (message.reason) this.world.reasons[message.reason]++;
+			this.bar.saveStateChanged(message);
+		} else if (message.type === 'sendEnded') {
 			this.world.ended[message.result]++;
 			this.bar.ended(message.result);
 		} else if (message.type !== 'imagesChanged' && message.type !== 'toolbar') {
@@ -321,6 +327,10 @@ async function run(seed: number): Promise<World> {
 			world.faults.add('"Sent", but the file is another one');
 		}
 		if (!findDoneBox(page.text())) world.faults.add('the done box is damaged');
+		if (phase === 'newer') {
+			if (world.disk === world.text) world.faults.add('"newer text", but the file has the same text');
+			if (page.buttons().length) world.faults.add('a button beside "newer text"');
+		}
 	}
 	return world;
 }
@@ -346,9 +356,11 @@ it(
 	async () => {
 		const failed: string[] = [];
 		const ended = { done: 0, changed: 0, failed: 0 };
+		const reasons = { 'newer text': 0, refused: 0 };
 		for (let seed = 1; seed <= RUNS; seed++) {
 			const world = await run(seed);
 			for (const how of ['done', 'changed', 'failed'] as const) ended[how] += world.ended[how];
+			for (const reason of ['newer text', 'refused'] as const) reasons[reason] += world.reasons[reason];
 			if (world.faults.size) failed.push(`run ${seed}: ${[...world.faults].join(', ')}`);
 		}
 		expect(failed.slice(0, 5), `${failed.length} of ${RUNS} runs failed`).toEqual([]);
@@ -356,6 +368,8 @@ it(
 		expect(ended.done).toBeGreaterThan(RUNS / 2);
 		expect(ended.changed).toBeGreaterThan(RUNS / 20);
 		expect(ended.failed).toBeGreaterThan(RUNS / 100);
+		expect(reasons['newer text']).toBeGreaterThan(RUNS / 20);
+		expect(reasons.refused).toBeGreaterThan(RUNS / 100);
 	},
 	120000,
 );

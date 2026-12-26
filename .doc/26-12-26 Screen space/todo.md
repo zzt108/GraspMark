@@ -29,7 +29,7 @@ Each new or changed example is seen red before the code that makes it green.
 
 ## Why it was not saved
 
-- [ ] **7. The host finds the reason, the bar says it** (`Send.UnsavedExplained`, the examples without `@slow`): `src/saveState.ts`, `openDocument.ts`, `messages.ts`, `src/editor/sendBar.js`; `test/support/saveState.test.ts`, `questionFile.ts`. Three texts. "Newer text" holds until the document is saved or loaded again, also while the user types.
+- [x] **7. The host finds the reason, the bar says it** (`Send.UnsavedExplained`, the examples without `@slow`): `src/saveState.ts`, `openDocument.ts`, `messages.ts`, `src/editor/sendBar.js`; `test/support/saveState.test.ts`, `questionFile.ts`. Three texts. "Newer text" holds until the document is saved or loaded again, also while the user types.
   - **Verification:** `npm test` is green. `saveState.test.ts` has the five cases of section 5. No text of a document goes to a log.
 
 ## Finish
@@ -58,3 +58,10 @@ Each new or changed example is seen red before the code that makes it green.
 | Main session | 11 | section 5 | |
 
 Each batch is run by a subagent, one after the other, because they share files. The main session checks each batch and asks for its commit.
+
+## For the QA review
+
+Two rare cases, found by reading during task 7, not tried:
+
+- The user types a letter in the milliseconds between VS Code writing the file (Ctrl+S, automatic save) and reporting the save. The bar could say "newer text" until that report.
+- The bar says "Ticked, but not saved", and "File: Revert File" loads a file with a ticked box. The bar can say "Sent" for 3 seconds, although nothing was sent.

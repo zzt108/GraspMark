@@ -187,7 +187,7 @@ function createMarkdownEditor(parent, post, folders) {
 			// Without effect before the first text, which brings the compartment.
 			keepFocus(view, () => view.dispatch({ effects: toolbarPlace.reconfigure(toolbarShown ? toolbar : corner) }));
 		} else if (message.type === 'saveState') {
-			sendBar.saveStateChanged(message.saved);
+			sendBar.saveStateChanged(message);
 		} else if (message.type === 'sendEnded') {
 			sendBar.ended(message.result);
 		} else {

@@ -10,6 +10,9 @@ import { readObservations, readWindowObservations } from '../../support/observed
 const feature = await loadFeature('features/Send.feature');
 
 const textOf = (written: string) => written.replaceAll('\\n', '\n').replaceAll('SIGN', SEND_SIGN);
+const NEWER_TEXT =
+	'Not sent: the file has newer text from another program. Copy your answers, then run "File: Revert File" to see it. A later version will merge the two.';
+const REFUSED = 'VS Code could not save the file. Its message says why.';
 const QUESTION = textOf('question\\n\\n- [ ] done SIGN\\n');
 /** Until the page, the host and the stand-in for VS Code have told each other everything. */
 const REACT_LIMIT = { timeout: 5000 };
@@ -24,8 +27,9 @@ let scrolledBefore = 0;
 
 const page = () => pages[0]!;
 
-async function open(text: string, views = 1, toolbar?: boolean): Promise<void> {
-	file = new QuestionFile(text);
+/** `onDisk` is given if the document has unsaved changes before the view is opened. */
+async function open(text: string, views = 1, toolbar?: boolean, onDisk = text): Promise<void> {
+	file = new QuestionFile(onDisk, text);
 	for (let i = 0; i < views; i++) {
 		const opened = await openEditorPage(builtPageHtml(), undefined, [], file.connect, toolbar);
 		pages.push(opened);
@@ -101,6 +105,20 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await pressAndWait('Send', 5);
 			await barSays('Sent', '');
 			postedBefore = (await page().postedMessages()).length;
+		});
+		Given('a question file with an unsaved answer is open, and another program has written the file', async () => {
+			await open(`yes${QUESTION}`, 1, undefined, QUESTION);
+			file.writeOnDisk(`new ${QUESTION}`);
+		});
+		Given('the bar says that the file has newer text', async () => {
+			await open(QUESTION);
+			await typeAtStart('yes');
+			await settle();
+			file.writeOnDisk(`new ${QUESTION}`);
+			await pressAndWait('Send', 5);
+			await barSays(NEWER_TEXT, '');
+			await settle();
+			await page().watchFromNow();
 		});
 		And('{number} seconds pass', async (_ctx, seconds: number) => {
 			await page().passTime(seconds * 1000);
@@ -211,6 +229,24 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await expect.poll(() => file.errors, REACT_LIMIT).toEqual(['refused']);
 			file.refusesChanges = false;
 		});
+		When('VS Code refuses every save', () => {
+			file.refusesSaves = true;
+		});
+		When('VS Code accepts saves again', () => {
+			file.refusesSaves = false;
+		});
+		When('the user does this: {string}', async (_ctx, what: string) => {
+			if (what.includes('clicks the done box')) await page().clickFirstCheckbox();
+			if (what.includes('types a letter')) await typeAtStart('x');
+			await settle();
+		});
+		And('VS Code loads the file again', async () => {
+			await settle();
+			file.revert();
+			await settle();
+			await page().passTime(600);
+			await settle();
+		});
 		When('the cursor is in the first line', () => page().setCursor(0));
 		When('the cursor is in the sign', () => page().setCursor(QUESTION.indexOf(SEND_SIGN) + 6));
 		When('{string} is typed behind the sign', async (_ctx, keys: string) => {
@@ -235,6 +271,11 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			});
 			Step('there is no button "Send"', () => sendIsIn([]));
 			Step('there is no bar', () => noBar());
+			Step('there is no button "Send" and no bar', async () => {
+				await sendIsIn([]);
+				await noBar();
+			});
+			Step('the bar says that the file has newer text, and shows no button', () => barSays(NEWER_TEXT, ''));
 			Step('the file holds {string}', (_ctx, text: string) =>
 				expect.poll(() => file.onDisk, REACT_LIMIT).toBe(textOf(text)),
 			);
@@ -318,6 +359,31 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await page().passTime(600);
 			await settle();
 		};
+		When('"Save" is pressed, and VS Code refuses again', async () => {
+			await barSays(REFUSED, 'Save');
+			await settle();
+			await page().watchFromNow();
+			file.hold();
+			await page().clickSendBar('Save');
+			await expect.poll(() => file.waiting, REACT_LIMIT).toBe(1);
+			file.goOn('all');
+			await settle();
+			await barSays(REFUSED, 'Save');
+		});
+		Then('the bar has not changed at any moment', async () => {
+			await settle();
+			expect(await page().sendBar(), 'the bar is in view').toBeDefined();
+			expect(await page().saidByBar()).toEqual([]);
+		});
+		Then('both views say that the file has newer text, without a button', async () => {
+			for (const at of [0, 1]) {
+				await barSays(NEWER_TEXT, '', at);
+				await sendIsIn([], at);
+			}
+		});
+		And('the bar did not say "Sent"', async () => {
+			expect(await page().saidByBar()).not.toContain('Sent');
+		});
 		Then('there was no bar at any moment after the change', async () => {
 			await changeIsOver();
 			expect(await page().wasEverInPage('graspmark-send')).toBe(false);

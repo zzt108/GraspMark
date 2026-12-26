@@ -344,6 +344,80 @@ Feature: Send
       And 0.5 seconds pass
       Then the bar says "Ticked, but not saved. Save to send your answers." with the button "Save"
 
+    Scenario: VS Code refuses the save, and the file has no newer text
+      Given the question file is open
+      When VS Code refuses every save
+      And "Send" is pressed and 5 seconds pass
+      Then the bar says "VS Code could not save the file. Its message says why." with the button "Save"
+      When "Save" is pressed, and VS Code refuses again
+      Then the bar has not changed at any moment
+      When VS Code accepts saves again
+      And "Save" is pressed
+      Then the bar says "Sent" and shows no button
+
+    Scenario: The done box is emptied after a refused save
+      Given the question file is open
+      When VS Code refuses every save
+      And "Send" is pressed and 5 seconds pass
+      Then the bar says "VS Code could not save the file. Its message says why." with the button "Save"
+      When the done box is clicked
+      Then the button "Send" is in view, and there is no bar
+      When 1 seconds pass
+      And the done box is clicked
+      And 0.6 seconds pass
+      Then the bar says "Ticked, but not saved. Save to send your answers." with the button "Save"
+
+    Scenario: The document was unsaved before the view was opened, and VS Code refuses the save
+      Given a question file with an unsaved answer is open, and another program has written the file
+      When "Send" is pressed and 5 seconds pass
+      Then the bar says "VS Code could not save the file. Its message says why." with the button "Save"
+
+    Scenario Outline: The bar stays while the file has newer text
+      Given the bar says that the file has newer text
+      When the user does this: "<what>"
+      And 1 seconds pass
+      Then the bar has not changed at any moment
+      And there is no button "Send"
+      And the document holds "<document>"
+
+      Examples:
+        | what                                | document                              |
+        | types a letter                      | xyesquestion\n\n- [x] done SIGN\n    |
+        | clicks the done box                 | yesquestion\n\n- [ ] done SIGN\n     |
+        | clicks the done box, types a letter | xyesquestion\n\n- [ ] done SIGN\n    |
+
+    Scenario: The first press on "Save" finds the newer text
+      Given the question file is open
+      When the done box is clicked
+      And 1 seconds pass
+      And another program writes "new\n\n- [ ] done SIGN\n"
+      And "Save" is pressed
+      Then the bar says that the file has newer text, and shows no button
+
+    Scenario: Two views of a file with newer text
+      Given the question file is open in two views
+      When "yes" is typed at the start
+      And another program writes "new\n\n- [ ] done SIGN\n"
+      And "Send" is pressed and 5 seconds pass
+      Then both views say that the file has newer text, without a button
+
+    Scenario: The newer text of the file is loaded
+      Given the bar says that the file has newer text
+      When "x" is typed at the start
+      And another program writes "new\n\n- [ ] done SIGN\n"
+      And VS Code loads the file again
+      Then the document holds "new\n\n- [ ] done SIGN\n"
+      And the button "Send" is in view, and there is no bar
+
+    Scenario: The newer text is loaded, and its done box is ticked
+      Given the bar says that the file has newer text
+      When "x" is typed at the start
+      And another program writes "new\n\n- [x] done SIGN\n"
+      And VS Code loads the file again
+      Then the document holds "new\n\n- [x] done SIGN\n"
+      And there is no button "Send" and no bar
+      And the bar did not say "Sent"
+
     @slow
     Scenario: "File: Revert File" shows the newer text of the file
       Given a question file in VS Code

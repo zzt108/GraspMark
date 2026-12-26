@@ -39,12 +39,24 @@ export type TextMessage =
  */
 export type SendEnd = 'done' | 'changed' | 'failed';
 
+/**
+ * Why a document could not be saved. `newer text`: another program has written the file since VS Code
+ * loaded or saved it. `refused`: VS Code refused our last save, and the reason is not known.
+ */
+export type UnsavedReason = 'newer text' | 'refused';
+
+export interface SaveStateSeen {
+	/** Whether the file has the whole text. Only true for a document with a ticked done box. */
+	saved: boolean;
+	/** `newer text` holds also after the box was emptied, until the document is saved or loaded again. */
+	reason: UnsavedReason | undefined;
+}
+
 export type MessageToPage =
 	| TextMessage
 	/** Comes before the first text and at each change of the setting. Without it the toolbar is in view. */
 	| { type: 'toolbar'; shown: boolean }
-	/** Whether the file has the whole text. Only true for a document with a ticked done box. */
-	| { type: 'saveState'; saved: boolean }
+	| ({ type: 'saveState' } & SaveStateSeen)
 	| { type: 'sendEnded'; result: SendEnd }
 	/** An image file that the page may read was changed, created or deleted. Does not say which one. */
 	| { type: 'imagesChanged' };
