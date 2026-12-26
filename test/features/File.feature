@@ -273,7 +273,12 @@ Feature: File
       And nothing was posted
 
   Rule: File.OutsideChangeKept
-    Typing in the formatted view never takes an outside change out of the document.
+    If a change from outside gets into the document while the user types in the formatted view, the document keeps both: what came from outside and what the user typed. The view joins the two texts line by line, and the user can go on typing. What happens if both changed the same line is in `File.ConflictShowsBoth`.
+
+    # This is about the document, not about the file. While the document has unsaved edits, VS Code does not take a
+    # change of the file into it. Milestone 1d in `.doc/plans-issues.md` is about that case.
+    # Accepted limit: if the user closes the view in the few milliseconds in which it joins the texts, the last letters
+    # are lost.
 
     @slow
     Scenario Outline: A letter typed after another program wrote the file keeps its line
@@ -312,14 +317,15 @@ Feature: File
       When the line "added outside" is added to it from outside
       Then the new view receives the lines "first\nadded outside"
 
-    # The host does not write what crosses an outside change; the page joins both and posts again.
+    # The user types, and before this text is in the document, a change from outside arrives. The host then does not
+    # write the text of the user, because the change from outside is missing in it. The view joins both and posts again.
     # The cursor is at "^", "\n" is a line end and "·" a space.
-    Scenario Outline: Typing that crosses an outside change is kept together with it
+    Scenario Outline: Text typed just before a change from outside arrives is joined with it
       Given the formatted view holds the lines "<before>"
       When the cursor is placed at "<at>"
       And "<keys>" is typed in the formatted view
-      And the lines "<outside>" arrive from outside before that is written
-      Then the view and its last post hold the lines "<joined>"
+      And the text "<outside>" arrives from outside before this edit is in the document
+      Then the view holds this text and posted it last: "<joined>"
 
       Examples:
         | before | at | keys | outside        | joined            |
@@ -332,36 +338,39 @@ Feature: File
       Given the formatted view holds the lines "a\nb"
       When the cursor is placed at "a^"
       And "x" is typed in the formatted view
-      And the lines "one\na\nb" arrive from outside before that is written
-      And the lines "one\na\nb\ntwo" arrive from outside before that is written
-      Then the view and its last post hold the lines "one\nax\nb\ntwo"
+      And the text "one\na\nb" arrives from outside before this edit is in the document
+      And the text "one\na\nb\ntwo" arrives from outside before this edit is in the document
+      Then the view holds this text and posted it last: "one\nax\nb\ntwo"
 
-    # The host has refused the first post as out of date, although the text is the old one again.
+    # The document changed outside and then changed back, so its text is the old one again. The host still did not write
+    # the first post, because the view had not yet known of the change when it sent this post.
     Scenario: Typing is posted again after an outside change that was taken back
       Given the formatted view holds the lines "a\nb"
       When the cursor is placed at "a^"
       And "x" is typed in the formatted view
-      And the lines "a\nb" arrive from outside before that is written
-      Then the view and its last post hold the lines "ax\nb"
+      And the text "a\nb" arrives from outside before this edit is in the document
+      Then the view holds this text and posted it last: "ax\nb"
 
     Scenario: Typing goes on after an edit was written and an outside change came
       Given the formatted view holds the lines "a\nb"
       When the cursor is placed at "a^"
       And "x" is typed in the formatted view
-      And the host reports that it is written
-      And the lines "ax\nnew\nb" arrive from outside after that
+      And the host reports that this edit is in the document
+      And the text "ax\nnew\nb" arrives from outside after that
       And "y" is typed in the formatted view
-      Then the view and its last post hold the lines "axy\nnew\nb"
+      Then the view holds this text and posted it last: "axy\nnew\nb"
 
   Rule: File.ConflictShowsBoth
-    If the user and an outside change change the text of the same line at the same moment, the document holds both texts, the outside one first. A deleted line and spaces at the end of a line are not a text of their own.
+    If the user changes a line, and a change from outside to the same line arrives before the text of the user is in the document, the document keeps both lines: first the line from outside, and below it the line of the user. So no text gets lost, and the user can delete the line that is not needed. There is no conflict, and only one line stays, in three cases. If both lines are the same, it stays once. If one side deleted the line and the other changed it, the changed line stays. If one side changed only the spaces at the end of the line, the line of the other side stays.
 
-    Scenario Outline: A line changed on both sides
+    # Undo directly after such a conflict takes the lines of the user out again and leaves those from outside.
+
+    Scenario Outline: The user and a change from outside change the same line
       Given the formatted view holds the lines "<before>"
       When the cursor is placed at "<at>"
       And "<keys>" is typed in the formatted view
-      And the lines "<outside>" arrive from outside before that is written
-      Then the view and its last post hold the lines "<joined>"
+      And the text "<outside>" arrives from outside before this edit is in the document
+      Then the view holds this text and posted it last: "<joined>"
 
       Examples:
         | before     | at   | keys | outside    | joined           |
@@ -371,41 +380,41 @@ Feature: File
         | a··        | a··^ | b    | a          | a··b             |
         | a\nb       | a^   | x    | c\nd       | c\nax\nd         |
 
-    Scenario: A number replaced on both sides
+    Scenario: The user and a change from outside each replace another digit of the same number
       Given the formatted view holds the lines "10"
       And its first 1 characters are selected
       When "2" is typed in the formatted view
-      And the lines "12" arrive from outside before that is written
-      Then the view and its last post hold the lines "12\n20"
+      And the text "12" arrives from outside before this edit is in the document
+      Then the view holds this text and posted it last: "12\n20"
 
-    Scenario: A line that the user deleted and the outside change rewrote
+    Scenario: A line that the user deleted stays if a change from outside rewrote it
       Given the formatted view holds the lines "cat\nb"
       And its first 4 characters are selected
       When "Delete" is pressed
-      And the lines "cow\nb" arrive from outside before that is written
-      Then the view and its last post hold the lines "cow\nb"
+      And the text "cow\nb" arrives from outside before this edit is in the document
+      Then the view holds this text and posted it last: "cow\nb"
 
     Scenario: A line without line end is not changed by a line added below it
       Given the formatted view shows "beta" without final newline
       And "x" was typed
-      When the lines "beta\nnew" arrive from outside before that is written
-      Then the view and its last post hold the lines "betax\nnew"
+      When the text "beta\nnew" arrives from outside before this edit is in the document
+      Then the view holds this text and posted it last: "betax\nnew"
 
     Scenario: Typing goes on in the user's line
       Given the formatted view holds the lines "cat"
       When the cursor is placed at "cat^"
       And "s" is typed in the formatted view
-      And the lines "cow" arrive from outside before that is written
+      And the text "cow" arrives from outside before this edit is in the document
       And "!" is typed in the formatted view
-      Then the view and its last post hold the lines "cow\ncats!"
+      Then the view holds this text and posted it last: "cow\ncats!"
 
     Scenario Outline: Undo leaves only the outside version, also when it is pressed again
       Given the formatted view holds the lines "cat"
       When the cursor is placed at "cat^"
       And "s" is typed in the formatted view
-      And the lines "cow" arrive from outside before that is written
+      And the text "cow" arrives from outside before this edit is in the document
       And undo is pressed <times> times
-      Then the view and its last post hold the lines "cow"
+      Then the view holds this text and posted it last: "cow"
 
       Examples:
         | times |
@@ -416,9 +425,9 @@ Feature: File
       Given the formatted view holds the lines "10"
       And its first 1 characters are selected
       When "2" is typed in the formatted view
-      And the lines "12" arrive from outside before that is written
+      And the text "12" arrives from outside before this edit is in the document
       And undo is pressed <times> times
-      Then the view and its last post hold the lines "12"
+      Then the view holds this text and posted it last: "12"
 
       Examples:
         | times |
@@ -429,9 +438,9 @@ Feature: File
       Given the formatted view holds the lines "cat\nend"
       When the cursor is placed at "cat^"
       And "Backspace" is pressed
-      And the lines "cow\nend" arrive from outside before that is written
+      And the text "cow\nend" arrives from outside before this edit is in the document
       And undo is pressed <times> times
-      Then the view and its last post hold the lines "cow\nend"
+      Then the view holds this text and posted it last: "cow\nend"
 
       Examples:
         | times |
@@ -444,22 +453,22 @@ Feature: File
       And "s" is typed in the formatted view
       When the cursor is placed at "dog^"
       And "!" is typed in the formatted view
-      And the lines "cow\nk\nfox" arrive from outside before that is written
-      Then the view and its last post hold the lines "cow\ncats\nk\nfox\ndog!"
+      And the text "cow\nk\nfox" arrives from outside before this edit is in the document
+      Then the view holds this text and posted it last: "cow\ncats\nk\nfox\ndog!"
       When undo is pressed
-      Then the view and its last post hold the lines "cow\nk\nfox"
+      Then the view holds this text and posted it last: "cow\nk\nfox"
 
     Scenario: The first undo after a conflict takes out only what was typed since
       Given the formatted view holds the lines "cat"
       When the cursor is placed at "cat^"
       And "s" is typed in the formatted view
-      And the lines "cow" arrive from outside before that is written
+      And the text "cow" arrives from outside before this edit is in the document
       And "!" is typed in the formatted view
       And "Ctrl+Z" is pressed
-      Then the view and its last post hold the lines "cow\ncats"
+      Then the view holds this text and posted it last: "cow\ncats"
 
   Rule: File.NothingWrittenBeforeLoading
-    The formatted view does not change the document before the document's text has arrived.
+    Until the text of the document has arrived in the formatted view, the user cannot type there, and the view sends nothing to the document. So a view that is still empty never replaces the text of the document.
 
     Scenario: Typing into the still empty view posts nothing
       Given the formatted view has not received a text yet
@@ -468,9 +477,9 @@ Feature: File
       And after "alpha" arrives, typing "x" posts "alphax"
 
   Rule: File.LineBreakKept
-    A line break that the user typed and a line wrap in the file stay what they are.
+    Inside a paragraph, a line of the file can end in two ways, and an edit in the formatted view keeps each of them as it is. A line break means that the finished text begins a new line there too. Shift+Enter writes one, as two spaces before the line end. A line wrap only keeps the lines of the file short, and the finished text goes on in the same line.
 
-    # In these texts "\n" is a line end and "·" a space: two spaces before a line end are a typed line break.
+    # So "b··\n" is a line break and "a\n" is a line wrap. "→" is a tab.
     Scenario: A line break typed with Shift+Enter is written with two spaces
       Given the formatted view holds the lines "ab"
       When "Shift+Enter" is pressed at the end of the text
@@ -500,7 +509,9 @@ Feature: File
 
   @slow
   Rule: File.LineEndingsKept
-    An edit in the formatted view keeps the line endings of the document.
+    If the user edits a document in the formatted view, all its lines still end in the same way as before, with LF or with CRLF, and new lines get the same ending. So Git does not show the whole file as changed after an edit of one line.
+
+    # The view itself works only with LF. The host puts the line endings of the document back.
 
     # Quoted document texts are paragraphs, separated by commas.
     Scenario Outline: An added line gets the line endings of the document

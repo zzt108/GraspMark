@@ -1,8 +1,22 @@
 Feature: View
+  # - Formatted view: the part of Graspmark that shows a Markdown file nearly as the finished text looks, and in which
+  #   the user can edit it. It is a web page inside VS Code, so it is also called "the page".
+  # - Plain-text editor, "plain text": the normal editor of VS Code, which shows the Markdown as it is in the file.
+  # - Document: the text as it is open in VS Code. File: what is saved on the disk.
+  # - Sign: a character that says how the text looks, for example the `**` around bold text or the `#` of a heading.
+  # - Editor: the part of the view that holds the Markdown text. "The editor holds" is this text with all its signs.
+  #   "The view shows" is what the user sees of it.
+  # - Focus: the part of the window that gets the keys which the user presses.
+  # - "Opened with the installed package" means that the test uses a real window of VS Code.
+  #
+  # In the texts "\n" stands for a line end, "·" for a space, "¦" for the sign "|", and "^" for the
+  # place of the cursor.
 
   @slow
   Rule: View.Opens
-    A Markdown file can be opened in the formatted view in a real VS Code.
+    The user can open a Markdown file in the formatted view, read it there, edit it and save it.
+
+    # These examples run in a real VS Code. Most of the others use only the page, without VS Code.
 
     Scenario: The formatted view opens and its page reports ready
       Given the sample "plain" with "LF" line endings
@@ -19,7 +33,7 @@ Feature: View
 
   @slow
   Rule: View.SwitchCommands
-    The switch opens the other view of the same document, also when the focus is outside the text.
+    The button above the text and the keys Shift+Alt+V switch the Markdown file of the active tab from the plain-text editor to the formatted view, and back. The keys also work if the focus is outside the text, for example in the Explorer. If the active tab is not a Markdown file, the keys change nothing.
 
     Scenario Outline: Switching the view of a document
       Given the active view of a document is "<from>"
@@ -60,14 +74,14 @@ Feature: View
 
   @slow
   Rule: View.PlainTextByDefault
-    A Markdown file opens in the plain-text editor unless the user chooses the formatted view.
+    A Markdown file opens in the plain-text editor of VS Code, as it does without Graspmark, unless the user chooses the formatted view. So installing Graspmark does not change how files open.
 
     Scenario: A file opened from the Explorer
       When "a.md" is opened from the Explorer
       Then it opens in the view "plain text"
 
   Rule: View.OutsideChangeShown
-    A change made to the document outside the formatted view appears in the formatted view within one second.
+    If the document is changed outside the formatted view, the view shows the new text within one second. The cursor and the selection stay at the same words, if these words are still there, so that the user can go on typing.
 
     @slow
     Scenario: A line added outside reaches the page
@@ -76,7 +90,7 @@ Feature: View
       Then the page receives the new text within one second
 
     @slow
-    Scenario: A letter typed in one view reaches the page of another view of the document
+    Scenario: A letter typed in one view reaches a second view of the same document
       Given two formatted views of a document with the line "alpha"
       When "L" is typed behind it in the first view
       Then the second page receives the line "alphaL" within one second
@@ -142,7 +156,10 @@ Feature: View
         | one, two, three | one             |
 
   Rule: View.MarksAtCursor
-    The signs of a formatting are visible only where the cursor is.
+    The formatted view hides the signs of a formatting and shows the text as it is meant, for example bold. The signs appear only where the cursor or the selection is, so that the user can change them: those of a bold word while the cursor is in it or directly beside it, the `#` of a heading while it is in this line, those of a code block while it is in the block. If the focus is outside the text, these signs do not appear.
+
+    # The sign of a list item is drawn as a bullet, a number or a tick box. It shows as source only while the cursor is
+    # inside the sign itself.
 
     # In the texts "\n" is a line end. "^" in "at" marks the place of the cursor.
     Scenario Outline: The signs show where the cursor is
