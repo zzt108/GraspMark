@@ -51,12 +51,13 @@ describe('the skill', () => {
 		);
 	});
 
-	it('explains every setting and each of its values, and so does the user guide', () => {
+	it('explains each of its settings and their values, and so does the user guide', () => {
 		const { contributes } = readJson('package.json') as {
 			contributes: { configuration: { properties: Record<string, { enum?: string[] }> } };
 		};
 		const guide = readFileSync(join(ROOT, 'docs', 'user-guide.md'), 'utf8');
-		for (const [name, { enum: values = [] }] of Object.entries(contributes.configuration.properties)) {
+		const settings = Object.entries(contributes.configuration.properties);
+		for (const [name, { enum: values = [] }] of settings.filter(([one]) => one.startsWith('graspmark.questions.'))) {
 			const short = name.split('.').at(-1)!;
 			// The guide names a setting as VS Code's settings screen does: "askInFile" is "Ask In File" there.
 			const title = short.replaceAll(/([A-Z])/g, ' $1').replace(/^./, (first) => first.toUpperCase());

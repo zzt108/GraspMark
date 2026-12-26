@@ -16,6 +16,8 @@ export interface PostedMessage {
 	edit?: number;
 	/** The newest change from outside that the page knows. */
 	outside?: number;
+	/** The wanted value of the setting for the toolbar. */
+	shown?: boolean;
 }
 
 export interface EditorPage {
@@ -132,6 +134,20 @@ export interface EditorPage {
 	laterLoads(): Promise<number>;
 	/** Tells the page that image files have changed, and gives the pictures time to arrive again. */
 	reportChangedImageFiles(): Promise<void>;
+	toolbarIsInView(): Promise<boolean>;
+	/** The names of the buttons of the toolbar, from left to right, and how far the last one is from its right edge, in pixels. */
+	toolbarButtons(): Promise<{ names: string[]; fromRight: number }>;
+	/**
+	 * The buttons that float over the text and that a click would hit, from left to right. The distances in
+	 * pixels are those from the part of the view that shows text, without its scroll bar.
+	 */
+	floatingButtons(): Promise<FloatingButton[]>;
+	/** Whether an element with this class was in the page at any moment since it was opened. */
+	wasEverInPage(className: string): Promise<boolean>;
+	/** Takes the room of a scroll bar from the text, as in VS Code. */
+	showScrollBar(width: number): Promise<void>;
+	/** The lower edge of the last line, in the window. */
+	bottomOfLastLine(): Promise<number>;
 	/** Gives the window another size. */
 	resize(width: number, height: number): Promise<void>;
 	/** Hides the whole page or shows it again. */
@@ -161,6 +177,16 @@ export interface EditorPage {
 	close(): Promise<void>;
 }
 
+export interface FloatingButton {
+	name: string;
+	fromRight: number;
+	fromBottom: number;
+	/** How far it is above the bar of a question file; `undefined` without a bar. */
+	aboveBar?: number;
+	/** Its upper edge, in the window. */
+	top: number;
+}
+
 /** `state` is what VS Code gives back to a restored view, `storage` the `localStorage`. */
 export interface Kept {
 	state: unknown;
@@ -180,6 +206,8 @@ interface PageWindow extends Window {
 	blocked: string[];
 	blockedImages: string[];
 	left: string[];
+	/** The class names of all elements that were in the page. */
+	everInPage: Set<string>;
 }
 
 const PICTURE_DELAY_MS = 150;
@@ -225,12 +253,16 @@ export type Part =
 /** Gets what sends a message to the page, and returns what takes the messages of the page. */
 export type ConnectHost = (send: (message: MessageToPage) => void) => (message: MessageFromPage) => void;
 
-/** `html` is the page from the source (`builtPageHtml`) or from the probe (`pageHtml` of the observations). */
+/**
+ * `html` is the page from the source (`builtPageHtml`) or from the probe (`pageHtml` of the observations).
+ * `toolbar` is the setting as the page gets it before the first text; without it the page gets none.
+ */
 export async function openEditorPage(
 	html: string,
 	savedState?: unknown,
 	storage: Kept['storage'] = [],
 	connectHost?: ConnectHost,
+	toolbar?: boolean,
 ): Promise<EditorPage> {
 	const page = await (await (browser ??= chromium.launch())).newPage();
 	const errors: string[] = [];
@@ -294,7 +326,7 @@ export async function openEditorPage(
 			? route.fulfill({ path: file })
 			: route.fulfill({ status: 404 });
 	});
-	await page.addInitScript(installStandIns, savedState);
+	await page.addInitScript(installStandIns, { savedState, toolbar });
 	await page.addInitScript((items) => items.forEach(([name, value]) => localStorage.setItem(name, value)), storage);
 	await page.addInitScript(() => {
 		const left: string[] = [];
@@ -329,7 +361,15 @@ export async function openEditorPage(
 	let outsideChanges: number | undefined;
 	const send = async (message: { type: string; text?: string; edit?: number; outside?: number }) => {
 		await page.evaluate(async (sent) => {
-			const handled = new Promise((resolve) => window.addEventListener('message', resolve, { once: true }));
+			// An answer of the stand-in for the setting can come before it.
+			const handled = new Promise<void>((resolve) => {
+				const listen = ({ data }: MessageEvent<{ type: string }>) => {
+					if (data.type !== sent.type) return;
+					window.removeEventListener('message', listen);
+					resolve();
+				};
+				window.addEventListener('message', listen);
+			});
 			const { posted } = window as unknown as PageWindow;
 			const lastEdit = posted.findLast(({ edit }) => edit !== undefined)?.edit ?? 0;
 			window.postMessage({ ...sent, edit: sent.edit ?? lastEdit }, '*');
@@ -716,6 +756,42 @@ export async function openEditorPage(
 			await page.waitForTimeout(3 * PICTURE_DELAY_MS);
 			await failOnPageError();
 		},
+		toolbarIsInView: () => page.locator('.graspmark-toolbar').isVisible(),
+		toolbarButtons: () =>
+			page.locator('.graspmark-toolbar').evaluate((bar) => {
+				const buttons = Array.from(bar.children).filter((child) => child.tagName === 'BUTTON');
+				const { paddingRight } = getComputedStyle(bar);
+				return {
+					names: buttons.map((button) => button.getAttribute('aria-label')!),
+					fromRight: bar.getBoundingClientRect().right - parseFloat(paddingRight) - buttons.at(-1)!.getBoundingClientRect().right,
+				};
+			}),
+		async floatingButtons() {
+			await failOnPageError();
+			return page.evaluate(() => {
+				const scroller = document.querySelector('.cm-scroller')!;
+				const area = scroller.getBoundingClientRect();
+				const bar = document.querySelector('.graspmark-send')?.closest('.cm-panels');
+				return Array.from(document.querySelectorAll('.graspmark-corner button'))
+					.map((button) => ({ button, box: button.getBoundingClientRect() }))
+					.filter(({ button, box }) => button.contains(document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2)))
+					.map(({ button, box }) => ({
+						name: button.getAttribute('aria-label')!,
+						fromRight: area.left + scroller.clientWidth - box.right,
+						fromBottom: area.top + scroller.clientHeight - box.bottom,
+						aboveBar: bar ? bar.getBoundingClientRect().top - box.bottom : undefined,
+						top: box.top,
+					}));
+			});
+		},
+		wasEverInPage: (className) =>
+			page.evaluate((name) => (window as unknown as PageWindow).everInPage.has(name), className),
+		// Playwright starts the browser without scroll bars. A border takes the same room.
+		showScrollBar: (width) =>
+			page.locator('.cm-scroller').evaluate((element, pixels) => {
+				(element as HTMLElement).style.borderRight = `${pixels}px solid transparent`;
+			}, width),
+		bottomOfLastLine: () => editable.locator('.cm-line').last().evaluate((line) => line.getBoundingClientRect().bottom),
 		async resize(width, height) {
 			await page.setViewportSize({ width, height });
 			await failOnPageError();
@@ -813,8 +889,22 @@ export async function openEditorPage(
 }
 
 /** Runs inside the page, before the editor is loaded. */
-function installStandIns(savedState: unknown): void {
+function installStandIns({ savedState, toolbar }: { savedState?: unknown; toolbar?: boolean }): void {
 	const w = window as unknown as PageWindow;
+
+	// What is taken out again at once has its own record too.
+	w.everInPage = new Set();
+	new MutationObserver((records) => {
+		for (const node of records.flatMap(({ addedNodes, removedNodes }) => [...Array.from(addedNodes), ...Array.from(removedNodes)])) {
+			if (!(node instanceof Element)) continue;
+			for (const element of [node, ...Array.from(node.querySelectorAll('[class]'))]) {
+				element.classList.forEach((name) => w.everInPage.add(name));
+			}
+		}
+	}).observe(document, { childList: true, subtree: true });
+
+	/** What the host does: it writes the setting and tells the page its new value. */
+	const tellToolbar = (shown: boolean) => window.postMessage({ type: 'toolbar', shown }, '*');
 
 	w.posted = [];
 	type Create = (...args: unknown[]) => PageWindow['editor'];
@@ -838,6 +928,8 @@ function installStandIns(savedState: unknown): void {
 	w.acquireVsCodeApi = () => ({
 		postMessage: (message: PostedMessage) => {
 			w.posted.push(message);
+			if (message.type === 'initialized' && toolbar !== undefined) tellToolbar(toolbar);
+			if (message.type === 'setToolbar') tellToolbar(message.shown!);
 			w.toHost?.(message);
 		},
 		getState: () => w.savedState,

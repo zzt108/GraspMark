@@ -1117,6 +1117,65 @@ Feature: View
         | Graspmark › Questions: Ask In File |
         | Graspmark › Questions: Folder      |
         | Graspmark › Questions: Diagrams    |
+        | Graspmark › View: Toolbar          |
+
+  Rule: View.ToolbarHidden
+    The user can hide the toolbar of the formatted view with the button "Hide toolbar" at its right end. Then a small button "Show toolbar" floats over the text in the lower right corner and brings the toolbar back. The command "Show or hide the toolbar" does the same. VS Code keeps the choice in a setting, and it holds for all files, also after a restart.
+
+    # In these examples the test takes the place of VS Code: it answers a click with the new value of the setting.
+    # "^" marks the place of the cursor.
+
+    Scenario: The toolbar is in view when nothing was set
+      Given the formatted view holds the Markdown "a"
+      Then the toolbar is in view
+      And no button floats over the text
+
+    Scenario: "Hide toolbar" takes the toolbar away
+      Given the formatted view holds the Markdown "one\ntwo"
+      When the cursor is placed at "tw^o"
+      Then the button "Hide toolbar" is at the right end of the toolbar
+      When the button "Hide toolbar" is clicked
+      Then the toolbar is not in view
+      And only "Show toolbar" floats over the text, 12 pixels from the lower right corner
+      When "x" is typed
+      Then the editor holds the Markdown "one\ntwxo"
+
+    Scenario: "Show toolbar" brings the toolbar back
+      Given the toolbar is hidden and the view holds the Markdown "one\ntwo"
+      When the cursor is placed at "tw^o"
+      And the button "Show toolbar" is clicked
+      Then the toolbar is in view
+      And no button floats over the text
+      When "x" is typed
+      Then the editor holds the Markdown "one\ntwxo"
+
+    Scenario: A view that opens with the toolbar hidden never shows it
+      Given the toolbar is hidden and the view holds the Markdown "a"
+      Then no toolbar was in the page at any moment
+      And only "Show toolbar" floats over the text, 12 pixels from the lower right corner
+
+    Scenario: The button is above the bar while the countdown runs
+      Given the toolbar is hidden and a question file is open
+      When "Send" is pressed in the bar
+      Then the bar counts down
+      And only "Show toolbar" floats over the text, 12 pixels above the bar
+
+    Scenario: The button is left of the scroll bar, and the last line is above the button
+      Given the toolbar is hidden and the view holds 100 lines, with a scroll bar of 20 pixels
+      When the cursor is placed at the end of the text
+      Then the last line is above the button "Show toolbar"
+      And only "Show toolbar" floats over the text, 12 pixels from the lower right corner
+
+    Scenario Outline: The text gets the focus when the pressed button goes away
+      Given the formatted view holds the Markdown "a"
+      When the buttons "<buttons>" are pressed with the Enter key
+      And the keyboard types "x"
+      Then the editor holds the Markdown "xa"
+
+      Examples:
+        | buttons                       |
+        | Hide toolbar                  |
+        | Hide toolbar and Show toolbar |
 
   Rule: View.ShortcutsWork
     The user can format text with the keyboard: each shortcut in the example tables of this rule in `View.feature` makes the change that stands beside it. While the focus is in the text, these keys belong to the formatted view and not to VS Code. For example, Ctrl+B makes the text bold and does not hide the side bar. Ctrl+Shift+V pastes only the text from the clipboard, without its formatting.

@@ -37,9 +37,12 @@ const SETTINGS_ICON =
 	'M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9M8 6.2a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6' +
 	'M8 3.5v-2M8 12.5v2M3.5 8h-2M12.5 8h2M4.8 4.8L3.4 3.4M11.2 4.8l1.4-1.4M4.8 11.2l-1.4 1.4M11.2 11.2l1.4 1.4';
 
+/** A line, and below it an arrow that points up. */
+const HIDE_ICON = 'M3 3.5h10M4.5 11L8 7.5l3.5 3.5';
+
 const HEADINGS = ['Paragraph', ...[1, 2, 3, 4, 5, 6].map((level) => `Heading ${level}`)];
 
-function icon(path) {
+export function icon(path) {
 	const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 	svg.setAttribute('viewBox', '0 0 16 16');
 	svg.setAttribute('aria-hidden', 'true');
@@ -50,7 +53,7 @@ function icon(path) {
 }
 
 /** A button that does not take the focus from the text. */
-function button(name, onClick) {
+export function button(name, onClick) {
 	const element = document.createElement('button');
 	element.type = 'button';
 	element.title = name;
@@ -60,7 +63,7 @@ function button(name, onClick) {
 	return element;
 }
 
-function toolbar(view, openSettings) {
+function toolbar(view, { openSettings, hide }) {
 	const dom = document.createElement('div');
 	dom.className = 'graspmark-toolbar';
 	dom.setAttribute('role', 'toolbar');
@@ -98,7 +101,10 @@ function toolbar(view, openSettings) {
 	}
 	const settings = button('Settings', openSettings);
 	settings.append(icon(SETTINGS_ICON));
-	dom.append(settings);
+	const hideButton = button('Hide toolbar', hide);
+	hideButton.className = 'graspmark-at-end';
+	hideButton.append(icon(HIDE_ICON));
+	dom.append(settings, hideButton);
 	return {
 		dom,
 		top: true,
@@ -109,5 +115,5 @@ function toolbar(view, openSettings) {
 	};
 }
 
-/** `openSettings` is called by the gear, the last button. */
-export const toolbarPanel = (openSettings) => showPanel.of((view) => toolbar(view, openSettings));
+/** `actions` are `openSettings` for the gear and `hide` for "Hide toolbar", the last two buttons. */
+export const toolbarPanel = (actions) => showPanel.of((view) => toolbar(view, actions));

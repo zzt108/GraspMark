@@ -217,7 +217,7 @@ class Page {
 		else if (message.type === 'sendEnded') {
 			this.world.ended[message.result]++;
 			this.bar.ended(message.result);
-		} else if (message.type !== 'imagesChanged') {
+		} else if (message.type !== 'imagesChanged' && message.type !== 'toolbar') {
 			this.pageText.receive(message);
 			this.bar.show();
 		}

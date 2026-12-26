@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 48 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 49 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## File
 
@@ -90,5 +90,6 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | View.EnterWorks | Enter starts a new paragraph, and in a list the next item. Shift+Enter starts a new line in the same paragraph or item. In headings Shift+Enter, and in code blocks, HTML, front matter and tables both keys, only start a new line. Backspace directly behind the sign of a list item or a quote removes the sign. Tab moves a list item one level in, below the item above it, and Shift+Tab moves it back out. | ✅ | 4 | 49 |  | View.feature |
 | View.ToolbarWorks | Each button of the toolbar changes the Markdown at the cursor or of the selected text, so that the user does not have to know the signs. A second click directly after the first one takes the signs away again, except for headings and for the buttons that insert an image, a table or a line. In front matter, HTML and code blocks the buttons do nothing, because there the signs would only be text. The one exception is the button for code blocks, which also removes a code block. The buttons for bold, italic, struck, link and image also do nothing if the cursor or an end of the selection is inside inline code. The button for links still takes away a link whose text is the code. | ✅ | 14 | 87 |  | View.feature |
 | View.SettingsButton | A click on the gear on the toolbar opens the settings screen of VS Code, and it shows only the settings of Graspmark. So the user does not have to search for them. The document does not change. | ✅ | 2 | 2 |  | View.feature |
+| View.ToolbarHidden | The user can hide the toolbar of the formatted view with the button "Hide toolbar" at its right end. Then a small button "Show toolbar" floats over the text in the lower right corner and brings the toolbar back. The command "Show or hide the toolbar" does the same. VS Code keeps the choice in a setting, and it holds for all files, also after a restart. | ✅ | 7 | 8 |  | View.feature |
 | View.ShortcutsWork | The user can format text with the keyboard: each shortcut in the example tables of this rule in `View.feature` makes the change that stands beside it. While the focus is in the text, these keys belong to the formatted view and not to VS Code. For example, Ctrl+B makes the text bold and does not hide the side bar. Ctrl+Shift+V pastes only the text from the clipboard, without its formatting. | ✅ | 6 | 26 |  | View.feature |
 | View.ThemeColours | The formatted view uses the colours of the VS Code theme for the text, the cursor, the selection and the buttons of the toolbar. So these stay visible in a light and in a dark theme. | ✅ | 2 | 5 |  | View.feature |

@@ -6,6 +6,7 @@ import type { MessageFromPage, MessageToPage } from './messages';
 import { OpenDocument } from './openDocument';
 import { pageHtml } from './pageHtml';
 import { smallestChange } from './textChange';
+import { isToolbarShown, onToolbarSettingChanged, setToolbarShown } from './toolbarSetting';
 
 // Never log document text or paths. The tests wait for this one line.
 const PAGE_READY_LINE = 'Graspmark: the page is ready';
@@ -158,8 +159,12 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		const page = this.openDocument(document).addPage(send);
 		const images = folders && watchImages(folders, () => send({ type: 'imagesChanged' }));
 
+		const sendToolbar = () => send({ type: 'toolbar', shown: isToolbarShown() });
+		const toolbarSetting = onToolbarSettingChanged(sendToolbar);
+
 		webviewPanel.onDidDispose(() => {
 			page.close();
+			toolbarSetting.dispose();
 			images?.dispose();
 			viewLeft(webviewPanel);
 		});
@@ -173,8 +178,13 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				vscode.commands.executeCommand('graspmark.openSettings');
 				return;
 			}
+			if (message.type === 'setToolbar') return void setToolbarShown(message.shown);
 			if (message.type === 'keepOpen') return keepTabOpen(document, webviewPanel);
-			if (message.type === 'initialized') console.log(PAGE_READY_LINE);
+			if (message.type === 'initialized') {
+				console.log(PAGE_READY_LINE);
+				// Before the first text, so that nothing jumps while the page opens.
+				sendToolbar();
+			}
 			page.receive(message);
 		});
 	}

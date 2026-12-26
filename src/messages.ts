@@ -15,6 +15,8 @@ export type MessageFromPage =
 	| { type: 'save' }
 	/** The gear on the toolbar was clicked. */
 	| { type: 'openSettings' }
+	/** "Hide toolbar" or "Show toolbar" was clicked. The page waits for `toolbar`, which comes when the setting is written. */
+	| { type: 'setToolbar'; shown: boolean }
 	/** Sent by our part of the editor build. */
 	| { type: 'plainPaste' };
 
@@ -39,6 +41,8 @@ export type SendEnd = 'done' | 'changed' | 'failed';
 
 export type MessageToPage =
 	| TextMessage
+	/** Comes before the first text and at each change of the setting. Without it the toolbar is in view. */
+	| { type: 'toolbar'; shown: boolean }
 	/** Whether the file has the whole text. Only true for a document with a ticked done box. */
 	| { type: 'saveState'; saved: boolean }
 	| { type: 'sendEnded'; result: SendEnd }

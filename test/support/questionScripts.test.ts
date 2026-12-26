@@ -11,7 +11,8 @@ interface Setting {
 const { contributes } = JSON.parse(readFileSync(ROOT_PACKAGE_JSON, 'utf8')) as {
 	contributes: { configuration: { properties: Record<string, Setting> } };
 };
-const settings = Object.entries(contributes.configuration.properties);
+/** Only those that the skill reads. */
+const settings = Object.entries(contributes.configuration.properties).filter(([name]) => name.startsWith('graspmark.questions.'));
 
 const NEEDED = 'a command and a file are needed';
 const round = (box: ' ' | 'x', rest = '') => `> waiting\n# R\n${rest}- [${box}] a <!-- graspmark:send -->\n`;

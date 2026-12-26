@@ -13,9 +13,9 @@ Each new or changed example is seen red before the code that makes it green.
 
 ## The toolbar
 
-- [ ] **2. The setting and the command in the host:** `package.json` (setting with `"scope": "application"`, command, description of `askInFile`), `src/toolbarSetting.ts` (new), `src/messages.ts`, `src/markdownEditor.ts`, `src/extension.ts`. A message of its own when the setting cannot be written. `questionScripts.test.ts` and `plugin.test.ts` look only at `graspmark.questions.*`. `View.SettingsButton` gets the new setting in its table.
+- [x] **2. The setting and the command in the host:** `package.json` (setting with `"scope": "application"`, command, description of `askInFile`), `src/toolbarSetting.ts` (new), `src/messages.ts`, `src/markdownEditor.ts`, `src/extension.ts`. A message of its own when the setting cannot be written. `questionScripts.test.ts` and `plugin.test.ts` look only at `graspmark.questions.*`. `View.SettingsButton` gets the new setting in its table.
   - **Verification:** `npm run webpack`, lint, type check and `npm test` are green. The two support tests still fail when a setting of `graspmark.questions.*` is missing from a table (tried once, then taken back).
-- [ ] **3. The toolbar can be hidden in the page** (`View.ToolbarHidden`, `test/features/View.feature`, the examples without `@slow`): `src/editor/toolbar.js`, `corner.js` (new), `editor.js`, `styles.css`; a stand-in for the host in `test/browser/editorPage.ts`. "No toolbar at any moment" with an observer that starts before the first text. The text gets the focus when a focused button goes away.
+- [x] **3. The toolbar can be hidden in the page** (`View.ToolbarHidden`, `test/features/View.feature`, the examples without `@slow`): `src/editor/toolbar.js`, `corner.js` (new), `editor.js`, `styles.css`; a stand-in for the host in `test/browser/editorPage.ts`. "No toolbar at any moment" with an observer that starts before the first text. The text gets the focus when a focused button goes away.
   - **Verification:** `npm test` is green. The observer example is red when the page builds the toolbar first and hides it afterwards (tried once).
 
 ## The button and the bar

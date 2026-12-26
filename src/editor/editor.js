@@ -5,6 +5,7 @@ import { Annotation, Compartment, EditorSelection, EditorState, Transaction } fr
 import { EditorView, keymap } from '@codemirror/view';
 import { PageText } from '../pageText.ts';
 import { backspace, enter, shiftEnter, shiftTab, tab } from './commands.js';
+import { floatingCorner } from './corner.js';
 import { Images, images } from './images.js';
 import { mouse } from './mouse.js';
 import { parseWholly, preview } from './preview.js';
@@ -21,6 +22,9 @@ const received = Annotation.define();
 
 /** The undo history, in a compartment of its own so that it can start again. */
 const undoHistory = new Compartment();
+
+/** The toolbar, or the floating buttons while it is hidden. */
+const toolbarPlace = new Compartment();
 
 /** Before CodeMirror's own keys, which they replace. */
 const writingKeymap = [
@@ -44,6 +48,19 @@ const undoKeymap = [
 const keptFromVsCode = (bindings) =>
 	bindings.map((binding) => ({ ...binding, preventDefault: true, stopPropagation: true }));
 
+/**
+ * Runs a change that may take away the button with the focus. Then the text gets the focus, so that the
+ * keys do not go nowhere.
+ */
+function keepFocus(view, change) {
+	const before = document.activeElement;
+	change();
+	if (before?.isConnected !== false) return;
+	if (document.hasFocus()) view.focus();
+	// Now it would take the focus from another view or from the command palette.
+	else window.addEventListener('focus', () => view.focus(), { once: true });
+}
+
 /** `post` sends a message to the host; `folders` are those of `ImageFolders`. */
 function createMarkdownEditor(parent, post, folders) {
 	const pictures = new Images(folders);
@@ -53,6 +70,11 @@ function createMarkdownEditor(parent, post, folders) {
 		keepOpen: () => post({ type: 'keepOpen' }),
 		isWaiting: () => pageText.isWaiting,
 	});
+	const setToolbar = (shown) => post({ type: 'setToolbar', shown });
+	const toolbar = toolbarPanel({ openSettings: () => post({ type: 'openSettings' }), hide: () => setToolbar(false) });
+	const corner = floatingCorner(() => setToolbar(true));
+	/** As the host says. It waits here for the first text, so that a hidden toolbar is never built. */
+	let toolbarShown = true;
 	const extensions = [
 		doneBox,
 		undoHistory.of(history()),
@@ -66,7 +88,6 @@ function createMarkdownEditor(parent, post, folders) {
 		EditorView.lineWrapping,
 		images.of(pictures),
 		preview,
-		toolbarPanel(() => post({ type: 'openSettings' })),
 		sendBar.panel,
 		EditorView.updateListener.of((update) => {
 			const byUser = update.transactions.some((t) => t.docChanged && !t.annotation(received));
@@ -84,7 +105,8 @@ function createMarkdownEditor(parent, post, folders) {
 	const pageText = new PageText({
 		/** A new state, so that undo cannot go back to the empty view. */
 		load(loaded) {
-			view.setState(EditorState.create({ doc: loaded, extensions }));
+			const place = toolbarPlace.of(toolbarShown ? toolbar : corner);
+			view.setState(EditorState.create({ doc: loaded, extensions: [extensions, place] }));
 			parseWholly(view);
 		},
 		join({ changes, kept, place }) {
@@ -123,6 +145,11 @@ function createMarkdownEditor(parent, post, folders) {
 	const receive = (message) => {
 		if (message.type === 'imagesChanged') {
 			pictures.filesChanged(view);
+		} else if (message.type === 'toolbar') {
+			if (message.shown === toolbarShown) return;
+			toolbarShown = message.shown;
+			// Without effect before the first text, which brings the compartment.
+			keepFocus(view, () => view.dispatch({ effects: toolbarPlace.reconfigure(toolbarShown ? toolbar : corner) }));
 		} else if (message.type === 'saveState') {
 			sendBar.saveStateChanged(message.saved);
 		} else if (message.type === 'sendEnded') {

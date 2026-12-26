@@ -3,8 +3,10 @@ import { expect } from 'vitest';
 import { closeBrowser, type EditorPage, openEditorPage, type ColouredPart } from '../../browser/editorPage';
 import type { ChangedOutside, OpenedAndClosed } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
+import { SEND_SIGN } from '../../../src/doneBox';
 import { builtPageHtml } from '../../support/builtPage';
 import { readObservations, readWindowObservations } from '../../support/observed';
+import { QuestionFile } from '../../support/questionFile';
 import { drawing, embedded } from '../../support/picture';
 import { paragraphs } from '../../support/samples';
 import type { Switch } from '../../window/observations';
@@ -564,6 +566,61 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 		Then('the settings screen shows these settings and no other', (_ctx, table: { setting: string }[]) => {
 			expect(readWindowObservations().settingsScreen).toEqual(table.map(({ setting }) => setting));
+		});
+		const openWithoutToolbar = async (text: string) => {
+			page = await openEditorPage(builtPageHtml(), undefined, [], undefined, false);
+			await page.receive(text);
+		};
+		Given('the toolbar is hidden and the view holds the Markdown {string}', (_ctx, text: string) =>
+			openWithoutToolbar(`${lines(text)}\n`),
+		);
+		Given('the toolbar is hidden and a question file is open', async () => {
+			const file = new QuestionFile(`question\n\n- [ ] done ${SEND_SIGN}\n`);
+			page = await openEditorPage(builtPageHtml(), undefined, [], file.connect, false);
+			await expect.poll(() => page!.editorText()).toBe(file.text);
+		});
+		Given('the toolbar is hidden and the view holds {number} lines, with a scroll bar of {number} pixels', async (_ctx, count: number, width: number) => {
+			await openWithoutToolbar(Array.from({ length: count }, (_, i) => `line ${i}`).join('\n'));
+			await page!.showScrollBar(width);
+		});
+		When('the cursor is placed at the end of the text', () => page!.placeCursorAtEnd());
+		When('{string} is pressed in the bar', (_ctx, button: string) => page!.clickSendBar(button));
+		Then('the bar counts down', async () => {
+			expect(await page!.sendBar()).toMatchObject({ button: 'Undo' });
+		});
+		When('the buttons {string} are pressed with the Enter key', async (_ctx, names: string) => {
+			for (const name of names.split(' and ')) await page!.pressOnButton(name, 'Enter');
+			await expect.poll(() => page!.toolbarIsInView()).toBe(names.includes('Show'));
+		});
+		Then('the toolbar is in view', () => expect.poll(() => page!.toolbarIsInView()).toBe(true));
+		Then('the toolbar is not in view', () => expect.poll(() => page!.toolbarIsInView()).toBe(false));
+		Then('no toolbar was in the page at any moment', async () => {
+			expect(await page!.wasEverInPage('cm-content'), 'the text was seen').toBe(true);
+			expect(await page!.wasEverInPage('graspmark-toolbar')).toBe(false);
+		});
+		Then('the button {string} is at the right end of the toolbar', async (_ctx, name: string) => {
+			const { names, fromRight } = await page!.toolbarButtons();
+			expect(names.at(-1)).toBe(name);
+			expect(fromRight).toBeCloseTo(0, 0);
+		});
+		And('no button floats over the text', async () => {
+			expect(await page!.floatingButtons()).toEqual([]);
+		});
+		const onlyOneFloats = async (name: string) => {
+			await expect.poll(async () => (await page!.floatingButtons()).map((button) => button.name)).toEqual([name]);
+			return (await page!.floatingButtons())[0]!;
+		};
+		And('only {string} floats over the text, {number} pixels from the lower right corner', async (_ctx, name: string, pixels: number) => {
+			const { fromRight, fromBottom } = await onlyOneFloats(name);
+			expect(fromRight).toBeCloseTo(pixels, 0);
+			expect(fromBottom).toBeCloseTo(pixels, 0);
+		});
+		And('only {string} floats over the text, {number} pixels above the bar', async (_ctx, name: string, pixels: number) => {
+			expect((await onlyOneFloats(name)).aboveBar).toBeCloseTo(pixels, 0);
+		});
+		Then('the last line is above the button {string}', async (_ctx, name: string) => {
+			const { top } = await onlyOneFloats(name);
+			await expect.poll(() => page!.bottomOfLastLine()).toBeLessThanOrEqual(top);
 		});
 		And('Enter is pressed on the button {string}', (_ctx, name: string) => page!.pressOnButton(name, 'Enter'));
 		And('the button is pressed for the second time and the mouse moved to {string}', async (_ctx, to: string) => {
