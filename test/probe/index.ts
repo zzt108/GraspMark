@@ -6,6 +6,7 @@ import {
 	changeImageFiles,
 	listReadableFolders,
 	changeOutside,
+	changeWhileSaving,
 	editInTwoViews,
 	editThroughHost,
 	editUnaware,
@@ -142,6 +143,10 @@ async function act(workFolder: string, observations: Observations): Promise<void
 			contentWritten,
 		);
 	}
+	observations.changedWhileSaving = await changeWhileSaving(
+		path.join(editedFolder, 'saving.md'),
+		'first\n\n- [x] done <!-- graspmark:send -->\n',
+	);
 	observations.twoViews = await editInTwoViews(path.join(editedFolder, 'two-views.md'), 'alpha\n', ['L', 'R']);
 	observations.openedAgain = await openAgain(path.join(editedFolder, 'opened-again.md'), 'first\n', 'added outside\n');
 	observations.editedUnaware = await editUnaware(

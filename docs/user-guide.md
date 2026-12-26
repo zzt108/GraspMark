@@ -2,7 +2,7 @@
 
 Graspmark shows a Markdown file in VS Code as a formatted view that you can edit. The text you edit is the text of the file: nothing is converted, so an edit changes only what you edit.
 
-This guide describes what works today. Comments and the work together with Claude are planned, not built yet.
+This guide describes what works today. Of the work together with Claude, the Send button for question files is there; comments are planned, not built yet.
 
 - [Install](#install)
 - [Open the formatted view](#open-the-formatted-view)
@@ -10,6 +10,7 @@ This guide describes what works today. Comments and the work together with Claud
 - [Lists and tasks](#lists-and-tasks)
 - [Tables](#tables)
 - [Images](#images)
+- [Question files and the Send button](#question-files-and-the-send-button)
 - [Changes from outside](#changes-from-outside)
 - [Getting an older text back](#getting-an-older-text-back)
 - [Privacy](#privacy)
@@ -126,6 +127,36 @@ A table shows as a table. Click into it, and it shows as Markdown source that yo
 **Images from the web** (`https:`) show as a box with the name of the server. Nothing is loaded until you click a box. One click loads all web images of the document, until you close the view. If an image cannot be loaded, its box comes back, and a click tries again.
 
 These images show as Markdown: with a reference (`![a][ref]`), HTML (`<img>`), in a table, with an `http:` address, with Markdown over several lines, and those from the computer that cannot be loaded.
+
+## Question files and the Send button
+
+Claude, or another program, can ask you something in a Markdown file. When the file has a "done" box with a hidden sign, the formatted view shows a bar with a Send button below the text:
+
+```markdown
+- [ ] Done, go ahead <!-- graspmark:send -->
+```
+
+Answer in the file, then press "Send". The bar counts down 5 seconds. Then Graspmark ticks the box and saves the file, and the program that waits for the ticked box can go on.
+
+- **To take it back,** press "Undo" or Escape during the countdown. Typing stops it too.
+- **When you change something after sending,** the box becomes empty again. Press "Send" once more when you are ready. This holds for the formatted view only: after a change in the plain text the box stays ticked, so empty it yourself or the change counts as sent as soon as it is saved.
+- **You can still tick the box yourself.** The bar then offers "Save"; Ctrl+S does the same. If VS Code saves your files by itself (the setting `files.autoSave`), a tick by hand is sent without a countdown.
+- Ctrl+Z does not change the "done" box. Click it instead.
+- Closing the view or switching to the plain text during the countdown sends nothing. You can open another file meanwhile: the tab stays, also when you had opened it with one click only.
+
+| The bar says | It means |
+| --- | --- |
+| Not sent yet | The box is empty. |
+| Sending in 5 | The countdown runs. Nothing has changed yet. |
+| Sent | The file on the disk has the ticked box and all your changes. It does not say that the other program has read it. |
+| Not saved yet | The box is ticked, but the file does not have everything yet. |
+| Changed after sending | You changed the text after sending, so it has to be sent again. |
+| The file has changed. Not sent. | New text arrived from outside. Read it, then press "Send" again. |
+| Could not be sent. | VS Code did not accept the change. Press "Send" again. |
+
+If it stays at "Not saved yet" after "Save", VS Code could not save the file, and shows a message with the reason. Often another program has written the file while you had unsaved changes; then VS Code lets you compare the two.
+
+The sign works in the line of a task, not inside a code block. With several, the last one counts.
 
 ## Changes from outside
 

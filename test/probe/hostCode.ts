@@ -3,10 +3,11 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { MarkdownEditorProvider } from '../../src/markdownEditor';
-import type { MessageToPage } from '../../src/messages';
+import type { MessageFromPage, MessageToPage } from '../../src/messages';
 import { logLines } from './logCapture';
 import {
 	ChangedOutside,
+	ChangedWhileSaving,
 	CONTROL_LINE,
 	CSP_SOURCE,
 	EditedThroughHost,
@@ -55,6 +56,9 @@ interface StandInPage {
 	imagesChanged(): number;
 	/** Posts an edit with its number and the newest outside change that the page knows, as the page does. */
 	postText(text: string, outside?: number): void;
+	/** Whether the file has the whole text, as the page was told each time. */
+	saveStates: boolean[];
+	post(message: MessageFromPage): void;
 	loadAgain(): void;
 	dispose(): void;
 }
@@ -75,6 +79,7 @@ async function openStandInPage(
 ): Promise<StandInPage> {
 	const receivedTexts: string[] = [];
 	const sentTexts: SentText[] = [];
+	const saveStates: boolean[] = [];
 	let imagesChanged = 0;
 	const messages = new vscode.EventEmitter<unknown>();
 	const viewState = new vscode.EventEmitter<vscode.WebviewPanelOnDidChangeViewStateEvent>();
@@ -91,6 +96,7 @@ async function openStandInPage(
 			onDidReceiveMessage: messages.event,
 			postMessage: async (message: MessageToPage) => {
 				if (message.type === 'imagesChanged') imagesChanged++;
+				if (message.type === 'saveState') saveStates.push(message.saved);
 				if ('text' in message) {
 					sentTexts.push({ ...message });
 					receivedTexts.push(message.text);
@@ -113,6 +119,8 @@ async function openStandInPage(
 		imagesChanged: () => imagesChanged,
 		postText: (text, outside = sentTexts[sentTexts.length - 1]?.outside ?? 0) =>
 			messages.fire({ type: 'webviewChanged', text, edit: ++edit, outside }),
+		saveStates,
+		post: (message) => messages.fire(message),
 		loadAgain: () => messages.fire({ type: 'initialized' }),
 		// Ends the host's listener, which would react to every later change.
 		dispose: () => disposed.fire(),
@@ -374,6 +382,32 @@ export async function writeByProgram(
 		page.dispose();
 		await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
 	}
+}
+
+/** A change while the document is saved: VS Code then removes its mark although the file lacks the change. */
+export async function changeWhileSaving(file: string, content: string): Promise<ChangedWhileSaving> {
+	fs.writeFileSync(file, 'first\n');
+	const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+	const page = await openStandInPage(document);
+	page.postText(content);
+	await waitUntil(() => document.getText() === content && document.isDirty, CHANGE_LIMIT_MS);
+	const fileHasText = () => fs.readFileSync(file, 'utf8') === document.getText();
+	// Whether the change comes before VS Code takes the text for the file or after it is chance.
+	for (const delay of [0, 1, 2, 3, 5, 0, 1, 2, 3, 5]) {
+		await addOutside(document, 'x\n');
+		const saving = document.save();
+		if (delay) await sleep(delay);
+		await addOutside(document, 'added while it was saved\n');
+		await saving;
+		await sleep(SETTLE_MS);
+		if (!document.isDirty && !fileHasText()) break;
+	}
+	const lastState = () => page.saveStates[page.saveStates.length - 1]!;
+	const seen = { markedAsChanged: document.isDirty, fileHasText: fileHasText(), saidSaved: lastState() };
+	page.post({ type: 'save' });
+	const savedAgain = await waitUntil(() => fileHasText() && lastState(), CHANGE_LIMIT_MS);
+	page.dispose();
+	return { ...seen, savedAgain };
 }
 
 /** Two views of one document: the first posts a letter, then the second one adds its own to what it got. */

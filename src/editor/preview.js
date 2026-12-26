@@ -1,6 +1,8 @@
 /** Draws headings, bold, lists, quotes, code blocks and so on over the text. The text never changes. */
 import { forceParsing, syntaxTree } from '@codemirror/language';
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
+import { SEND_SIGN } from '../doneBox.ts';
+import { doneBox, tickOutsideHistory } from './doneBox.js';
 import { images, redraw } from './images.js';
 import { mouseHeld } from './mouse.js';
 
@@ -71,6 +73,7 @@ function toggleTask(view, at) {
 	const letter = at + found.index + 1;
 	view.dispatch({
 		changes: { from: letter, to: letter + 1, insert: found[1] === ' ' ? 'x' : ' ' },
+		annotations: tickOutsideHistory(view.state, letter),
 		userEvent: 'input.toggle',
 	});
 }
@@ -271,6 +274,14 @@ const quiet = (drawing, node) => {
 	return false;
 };
 
+/** The sign of the done box says something to programs only. */
+function comment(drawing, node) {
+	const box = drawing.state.field(doneBox, false);
+	if (box?.sign !== node.from || drawing.touched(node.from, node.to)) return quiet(drawing, node);
+	drawing.add(hidden, node.from, node.from + SEND_SIGN.length);
+	return false;
+}
+
 /** An address as Markdown means it: an escaped sign stands for itself, and `&amp;` for `&`. */
 const meant = (text) =>
 	text.replace(/\\([!-/:-@[-`{-~])|&(?:#\d{1,7}|#x[\da-f]{1,6}|[a-z][\da-z]{1,31});/gi, (all, sign) => {
@@ -332,7 +343,7 @@ const elements = {
 	Image: image,
 	HTMLBlock: quiet,
 	HTMLTag: quiet,
-	Comment: quiet,
+	Comment: comment,
 	CommentBlock: quiet,
 	LinkReference: quiet,
 	Table: table,

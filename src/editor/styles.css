@@ -253,3 +253,36 @@ body {
 .graspmark-menu button {
 	padding: 4px 12px;
 }
+
+/* The bar of a question file, see `sendBar.js`. */
+.cm-editor .cm-panels.cm-panels-bottom {
+	border-top: 1px solid var(--vscode-textSeparator-foreground, rgba(127, 127, 127, 0.5));
+}
+
+.graspmark-send {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 28px;
+	padding: 4px 12px;
+	font: 13px var(--vscode-font-family, sans-serif);
+}
+
+.graspmark-send button {
+	padding: 4px 14px;
+	border: 1px solid var(--vscode-button-border, transparent);
+	border-radius: 4px;
+	background: var(--vscode-button-background, #0078d4);
+	color: var(--vscode-button-foreground, #fff);
+	font: inherit;
+	cursor: pointer;
+}
+
+.graspmark-send button:hover {
+	background: var(--vscode-button-hoverBackground, #026ec1);
+}
+
+.graspmark-send button[hidden] {
+	display: none;
+}

@@ -7,6 +7,12 @@ export type MessageFromPage =
 	 * the newest outside change that the text knows.
 	 */
 	| { type: 'webviewChanged'; text: string; edit: number; outside: number }
+	/** Tick the done box and save. The numbers are those of the page's last edit and of `webviewChanged`. */
+	| { type: 'send'; edit: number; outside: number }
+	/** A countdown has begun: the next file that is opened must not replace the tab. */
+	| { type: 'keepOpen' }
+	/** Save the document as it is. */
+	| { type: 'save' }
 	/** Sent by our part of the editor build. */
 	| { type: 'plainPaste' };
 
@@ -22,7 +28,17 @@ export type TextMessage =
 	/** The edit is in the document. */
 	| { type: 'written'; edit: number };
 
+/**
+ * How a `send` ended. `done`: the box is ticked and the save is over; `saveState` tells whether it
+ * worked. `changed`: the document holds something newer than the page knew. In the last two cases
+ * nothing was written.
+ */
+export type SendEnd = 'done' | 'changed' | 'failed';
+
 export type MessageToPage =
 	| TextMessage
+	/** Whether the file has the whole text. Only true for a document with a ticked done box. */
+	| { type: 'saveState'; saved: boolean }
+	| { type: 'sendEnded'; result: SendEnd }
 	/** An image file that the page may read was changed, created or deleted. Does not say which one. */
 	| { type: 'imagesChanged' };

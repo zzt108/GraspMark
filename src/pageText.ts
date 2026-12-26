@@ -32,6 +32,28 @@ export class PageText {
 		this.post({ type: 'webviewChanged', text, edit, outside: this.outsideChanges });
 	}
 
+	/** Whether an edit is not known to be in the document. */
+	get isWaiting(): boolean {
+		return this.unconfirmed.length > 0;
+	}
+
+	/** Asks the host to tick the done box and save. */
+	send(): void {
+		this.postWaitingAgain();
+		this.post({ type: 'send', edit: this.editCount, outside: this.outsideChanges });
+	}
+
+	/** Asks the host to save. */
+	save(): void {
+		this.postWaitingAgain();
+		this.post({ type: 'save' });
+	}
+
+	/** An edit that was refused would be missing for ever, so what waits goes once more. */
+	private postWaitingAgain(): void {
+		if (this.isWaiting) this.edited(this.view.text());
+	}
+
 	receive(message: TextMessage): void {
 		if (message.type === 'load' && !this.loaded) {
 			this.view.load(message.text);

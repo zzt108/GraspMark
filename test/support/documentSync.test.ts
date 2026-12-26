@@ -223,3 +223,89 @@ describe('DocumentSync', () => {
 		expect(ends).toEqual(['ended']);
 	});
 });
+
+describe('a change by the host', () => {
+	beforeEach(() => void vi.useFakeTimers());
+	afterEach(() => void vi.useRealTimers());
+
+	const add = (text: string) => `${text}!`;
+	const knowing = (edit: number, outside: number) => ({ edit, outside });
+
+	it('is sent to all pages as a change from outside', async () => {
+		const document = openDocument();
+		const [asking, other] = [await document.openView(), await document.openView()];
+		const result = asking.changeText(knowing(0, 0), add);
+		await document.answer();
+		expect(await result).toBe('written');
+		expect(document.text()).toBe('old!');
+		await vi.advanceTimersByTimeAsync(COLLECT_MS);
+		for (const view of [asking, other]) {
+			expect(view.sent()).toEqual([{ type: 'documentChanged', text: 'old!', edit: 0, outside: 1 }]);
+		}
+	});
+
+	it('waits for the edit that it names', async () => {
+		const document = openDocument();
+		const view = await document.openView();
+		view.pageEdited({ text: 'older', edit: 1, outside: 0 });
+		const result = view.changeText(knowing(1, 0), add);
+		await document.answer();
+		await document.answer();
+		expect(await result).toBe('written');
+		expect(document.text()).toBe('older!');
+	});
+
+	it('is not made when the page does not know a change from outside', async () => {
+		const document = openDocument();
+		const view = await document.openView();
+		document.changeOutside('new');
+		expect(await view.changeText(knowing(0, 0), add)).toBe('changed');
+		expect(document.asked()).toBe(0);
+	});
+
+	it('is not made when the page has written a later edit', async () => {
+		const document = openDocument();
+		const view = await document.openView();
+		view.pageEdited({ text: 'older', edit: 1, outside: 0 });
+		await document.answer();
+		expect(await view.changeText(knowing(0, 0), add)).toBe('changed');
+	});
+
+	it('fails when the named edit was refused', async () => {
+		const document = openDocument();
+		const view = await document.openView();
+		view.pageEdited({ text: 'older', edit: 1, outside: 0 });
+		const result = view.changeText(knowing(1, 0), add);
+		await document.answer('refused');
+		expect(await result).toBe('failed');
+		expect([document.text(), document.asked()]).toEqual(['old', 0]);
+	});
+
+	it('fails when there is nothing to change or VS Code refuses', async () => {
+		const document = openDocument();
+		const view = await document.openView();
+		expect(await view.changeText(knowing(0, 0), () => undefined)).toBe('failed');
+		const result = view.changeText(knowing(0, 0), add);
+		await settle();
+		await document.answer('refused');
+		expect(await result).toBe('failed');
+	});
+
+	it('is overtaken by a change from outside while VS Code works on it', async () => {
+		const document = openDocument();
+		const view = await document.openView();
+		const result = view.changeText(knowing(0, 0), add);
+		await settle();
+		document.changeOutside('new');
+		await document.answer();
+		expect(await result).toBe('changed');
+		expect(document.text()).toBe('new');
+	});
+
+	it('counts as made when the text is already so', async () => {
+		const document = openDocument();
+		const view = await document.openView();
+		expect(await view.changeText(knowing(0, 0), (text) => text)).toBe('written');
+		expect(document.asked()).toBe(0);
+	});
+});

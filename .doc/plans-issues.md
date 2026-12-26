@@ -119,9 +119,26 @@ From the design of Milestone 1a: editing a table in its cells, tables drawn insi
 
 The user's wish after the manual check of Milestone 1a: change the text size of the formatted view with Ctrl+mouse wheel and/or toolbar buttons. Today the view has no size control of its own, and its text does not follow `editor.fontSize`; only the zoom of the whole VS Code window (Ctrl+= and Ctrl+-) changes it.
 
-### A Send button in the formatted view (2026-12-25)
+### A Send button in the formatted view (2026-12-25, done in PR 8)
 
-The user's wish after answering Claude's questions in a file for the first time: one button that says "filled in, the answer can go back to Claude", instead of saving and writing "done" in the chat. After the press it counts down 5 seconds and offers Undo; only then is the answer sent (user, 2026-12-25). Until then the done box and the saving by hand of `dev-workflow` ("Questions in a file") do the same job. Belongs to sketch B of the [long-term goals](<26-12-25 Long-term goals/roast.md>).
+The user's wish after answering Claude's questions in a file for the first time: one button that says "filled in, the answer can go back to Claude", instead of saving and writing "done" in the chat. After the press it counts down 5 seconds and offers Undo; only then is the answer sent (user, 2026-12-25). See [its specification](<26-12-25 Send button/spec.md>). Belongs to sketch B of the [long-term goals](<26-12-25 Long-term goals/roast.md>).
+
+### A `graspmark` skill for question files (2026-12-26)
+
+Decided (user, 2026-12-26): a separate `graspmark` skill for any project. The rules for a question file, which are the sign of the done box, the state line, the ticked recommendation and the watching script, move out of `dev-workflow` into it, and `dev-workflow` then only names it. The skill lives in this repository (user, 2026-12-26). Open for its Phase 1: how it gets from here to Claude on a computer, and what else Claude should know about Graspmark.
+
+### Rare cases of the Send button (2026-12-26)
+
+Found in the QA review of the Send button. All low; the user put them here.
+
+- Cutting the line of the done box after sending and pasting it again brings the tick back. The bar says "Not saved yet"; with automatic saving, new text would go out without "Send".
+- A code block that begins in the line of a list item (``- ```ts``) hides the done box, so there is no bar (`src/doneBox.ts`; the watching script has the same definition).
+- A letter typed in the line of the done box a few milliseconds before the tick arrives doubles the line. The bar is right.
+- Two views of one file: typing in the second while the save of the first runs keeps the tick. Both bars say "Not saved yet".
+- Three rare ways past the half second in which the bar ignores a click meant for the old name: "Undo" that becomes "Save"; new questions during the save that ends well; a "changed" of the host that comes more than half a second after the countdown (`src/editor/sendBar.js`).
+- Quick further clicks after a click in that half second do nothing either until the user pauses. The bar tells the truth.
+- `keepTabOpen` (`src/markdownEditor.ts`) has no test where it should do nothing.
+- The random orders (`sendOrder.test.ts`) type nothing into the line of the done box, and their VS Code takes the text for the file when the save begins; so they cannot find the last two.
 
 ### The outline of a document in VS Code while the formatted view is open (2026-12-25)
 

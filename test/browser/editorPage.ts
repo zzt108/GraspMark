@@ -2,6 +2,7 @@
  * Loads the page that the extension builds (`src/pageHtml.ts`) into Chromium, with its own policy
  * and a stand-in for the VS Code side.
  */
+import type { MessageFromPage, MessageToPage } from '../../src/messages.ts';
 import { existsSync } from 'node:fs';
 import { isAbsolute, normalize, relative } from 'node:path';
 import { type Browser, chromium } from 'playwright';
@@ -109,6 +110,16 @@ export interface EditorPage {
 	postedMessages(): Promise<PostedMessage[]>;
 	/** The keys pressed with Ctrl that the page neither stopped nor took, so VS Code gets them. */
 	keysLeftToVsCode(): Promise<string[]>;
+	/** What the bar of a question file says, and its button; `undefined` without a bar. */
+	sendBar(): Promise<{ text: string; button: string } | undefined>;
+	/** Clicks the button of the bar. */
+	clickSendBar(button: string, clicks?: number): Promise<void>;
+	/** Clicks the button of the bar in the moment in which its text changes; to be called before that. */
+	clickSendBarAtChange(): Promise<void>;
+	/** Presses a key wherever the focus is; before the first click into the text it is not there. */
+	pressAnywhere(key: string): Promise<void>;
+	/** Moves the clock of a page that is connected to a host. */
+	passTime(ms: number): Promise<void>;
 	/** The addresses outside the page that it asked for. None of them is ever loaded. */
 	outsideRequests(): string[];
 	/** How many images of the document are loaded and shown. */
@@ -161,6 +172,8 @@ interface PageWindow extends Window {
 	editor: { text(): string };
 	acquireVsCodeApi(): unknown;
 	posted: PostedMessage[];
+	/** Hands a message to the connected host. */
+	toHost?(message: PostedMessage): void;
 	logged: string[];
 	blocked: string[];
 	blockedImages: string[];
@@ -207,8 +220,16 @@ export type Part =
 	| 'drawing the whole text'
 	| 'posting a typed change';
 
+/** Gets what sends a message to the page, and returns what takes the messages of the page. */
+export type ConnectHost = (send: (message: MessageToPage) => void) => (message: MessageFromPage) => void;
+
 /** `html` is the page from the source (`builtPageHtml`) or from the probe (`pageHtml` of the observations). */
-export async function openEditorPage(html: string, savedState?: unknown, storage: Kept['storage'] = []): Promise<EditorPage> {
+export async function openEditorPage(
+	html: string,
+	savedState?: unknown,
+	storage: Kept['storage'] = [],
+	connectHost?: ConnectHost,
+): Promise<EditorPage> {
 	const page = await (await (browser ??= chromium.launch())).newPage();
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
@@ -280,6 +301,14 @@ export async function openEditorPage(html: string, savedState?: unknown, storage
 			if (event.ctrlKey && !event.defaultPrevented) left.push(`Control+${event.key}`);
 		});
 	});
+	if (connectHost) {
+		// The clock runs on by itself until a test moves it.
+		await page.clock.install();
+		// A closed page gets nothing any more.
+		const toPage = (message: MessageToPage) =>
+			void page.evaluate((sent) => window.postMessage(sent, '*'), message).catch(() => undefined);
+		await page.exposeFunction('toHost', connectHost(toPage));
+	}
 	await page.goto(`${PAGE_ORIGIN}/`);
 	await failOnPageError();
 	if (!(await page.evaluate(() => (window as unknown as PageWindow).posted.length > 0))) {
@@ -356,6 +385,29 @@ export async function openEditorPage(html: string, savedState?: unknown, storage
 			await page.keyboard.insertText(text);
 			await failOnPageError();
 		},
+		async sendBar() {
+			await failOnPageError();
+			return page.evaluate(() => {
+				const bar = document.querySelector('.graspmark-send');
+				const button = bar?.querySelector('button');
+				return bar ? { text: bar.querySelector('span')!.textContent!, button: button!.hidden ? '' : button!.textContent! } : undefined;
+			});
+		},
+		async clickSendBar(button, clicks = 1) {
+			await page.locator('.graspmark-send button', { hasText: button }).click({ clickCount: clicks });
+			await failOnPageError();
+		},
+		clickSendBarAtChange: () =>
+			page.evaluate(() => {
+				const bar = document.querySelector('.graspmark-send')!;
+				const observer = new MutationObserver(() => {
+					observer.disconnect();
+					bar.querySelector('button')!.click();
+				});
+				observer.observe(bar.querySelector('span')!, { childList: true });
+			}),
+		pressAnywhere: (key) => page.keyboard.press(key),
+		passTime: (ms) => page.clock.fastForward(ms),
 		keysLeftToVsCode: () => page.evaluate(() => (window as unknown as PageWindow).left),
 		async press(key) {
 			await opened.type('');
@@ -781,6 +833,7 @@ function installStandIns(savedState: unknown): void {
 	w.acquireVsCodeApi = () => ({
 		postMessage: (message: PostedMessage) => {
 			w.posted.push(message);
+			w.toHost?.(message);
 		},
 		getState: () => w.savedState,
 		setState: (newState: unknown) => {

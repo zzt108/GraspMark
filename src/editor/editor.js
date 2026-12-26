@@ -10,6 +10,8 @@ import { mouse } from './mouse.js';
 import { parseWholly, preview } from './preview.js';
 import { paragraphKey, shortcutKeymap } from './shortcuts.js';
 import { tableMouse } from './tableMouse.js';
+import { doneBox } from './doneBox.js';
+import { SendBar } from './sendBar.js';
 import { drawnTables } from './tables.js';
 import { toolbarPanel } from './toolbar.js';
 import './styles.css';
@@ -45,7 +47,14 @@ const keptFromVsCode = (bindings) =>
 /** `post` sends a message to the host; `folders` are those of `ImageFolders`. */
 function createMarkdownEditor(parent, post, folders) {
 	const pictures = new Images(folders);
+	const sendBar = new SendBar({
+		send: () => pageText.send(),
+		save: () => pageText.save(),
+		keepOpen: () => post({ type: 'keepOpen' }),
+		isWaiting: () => pageText.isWaiting,
+	});
 	const extensions = [
+		doneBox,
 		undoHistory.of(history()),
 		paragraphKey,
 		mouse,
@@ -58,9 +67,11 @@ function createMarkdownEditor(parent, post, folders) {
 		images.of(pictures),
 		preview,
 		toolbarPanel,
+		sendBar.panel,
 		EditorView.updateListener.of((update) => {
 			const byUser = update.transactions.some((t) => t.docChanged && !t.annotation(received));
-			if (byUser) pageText.edited(update.state.doc.toString());
+			// The emptying comes back here as a change of its own, so that both are posted as one edit.
+			if (byUser && !sendBar.changedByUser(update)) pageText.edited(update.state.doc.toString());
 		}),
 	];
 	// Nothing can be typed until the document's text has arrived.
@@ -103,13 +114,23 @@ function createMarkdownEditor(parent, post, folders) {
 					annotations: [received.of(true), isolateHistory.of('full')],
 				});
 			}
+			// With an edit on its way the joined text is posted anyway.
+			if (changes.length || kept.length) sendBar.changedOutside(view, pageText.isWaiting ? [received.of(true)] : []);
 		},
 		text,
 	}, post);
 
 	const receive = (message) => {
-		if (message.type === 'imagesChanged') pictures.filesChanged(view);
-		else pageText.receive(message);
+		if (message.type === 'imagesChanged') {
+			pictures.filesChanged(view);
+		} else if (message.type === 'saveState') {
+			sendBar.saveStateChanged(message.saved);
+		} else if (message.type === 'sendEnded') {
+			sendBar.ended(message.result);
+		} else {
+			pageText.receive(message);
+			sendBar.show();
+		}
 	};
 	return { receive, text };
 }
