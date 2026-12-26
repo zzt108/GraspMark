@@ -1,9 +1,26 @@
 Feature: File
+  # - Document: the text as it is open in VS Code. File: what is saved on the disk.
+  # - View: the formatted view, in which the user types. It is a web page inside VS Code, so it is also called
+  #   "the page". The part of Graspmark that writes into the document is "the host".
+  # - To post: after every change of the user the view sends its whole text to the host. The posts of a view are
+  #   numbered: "edit 1", "edit 2". "Edit 0" means that none is in the document yet. The host tells the view the number
+  #   of the last edit that is in the document. It sends a text only when the view opens and after a change from
+  #   outside, and this number with it.
+  # - From outside: a change that this view did not make. It comes from another program, another editor or a second
+  #   view of the same document.
+  # - Editor: the part of the view that holds the Markdown text. "The view shows" and "the editor holds" mean the same
+  #   text, seen in two ways: formatted, or as Markdown with all its signs.
+  # - Mixed document: a text of the tests that holds every kind of block, for example a list, a table and code.
+  # - Sample: a Markdown file of the tests. "LF" and "CRLF" are the two ways to end a line.
+  # - "Opened with the installed package" means that the test uses a real window of VS Code.
+  #
+  # In the texts "\n" stands for a line end, "·" for a space and "^" for the cursor.
 
   Rule: File.OpenCloseUnchanged
-    Opening a document in the formatted view and closing it without editing leaves the file byte for byte the same.
+    If the user opens a document in the formatted view and closes it without an edit, every byte of the file stays the same, and VS Code does not mark the document as changed. So looking at a file never changes it.
 
-    # A write-back would damage "html-comment".
+    # "html-comment" holds a comment that the view does not show as formatted text. An editor that writes the text back
+    # without need can easily lose it.
     @slow
     Scenario Outline: Opening and closing leaves the file alone
       Given the sample "<sample>" with "<line endings>" line endings
@@ -30,7 +47,7 @@ Feature: File
       And nothing was posted
 
   Rule: File.EditReachesFile
-    Every edit made in the formatted view reaches the document.
+    Every edit that the user makes in the formatted view gets into the document, also if the user types quickly. If the user saves so quickly that the last letters are not in the document yet, these letters stay in the view, and the next save writes them into the file. What happens if VS Code refuses an edit is in `File.RefusedEditReported`.
 
     Scenario Outline: A keystroke in the formatted view is posted at once
       Given the formatted view shows "alpha" <with or without> final newline
@@ -122,10 +139,11 @@ Feature: File
       When "y" is typed in the formatted view
       Then the page posts the text "alxypha" with this keystroke
 
-  # One exception is decided: a command that adds, removes or moves an item of a numbered list
-  # also numbers the items after it.
   Rule: File.OnlyEditChanged
-    An edit in the formatted view changes only the text the user edited.
+    An edit in the formatted view changes only what the user edits. Typing changes only the text at the cursor or the selected text. A button or a key for formatting changes only the text of the paragraph, list or other block on which the user uses it. We decided on one exception: a command that adds, removes or moves an item of a numbered list also corrects the numbers of the items after it.
+
+    # Known bugs, see "Toolbar and Enter in the formatted view" in `.doc/plans-issues.md`: a few buttons can change how
+    # the lines next to the block are shown, but not the text of these lines.
 
     Scenario: No button or key loses text, and one undo takes its change back
       Given the mixed document
@@ -168,7 +186,10 @@ Feature: File
       Then the editor holds the lines "|·a··|·b·|\n|---|---|\n|·10··|·2·|"
 
   Rule: File.UndoRestores
-    Undo takes back the user's last step and restores the exact text.
+    Undo (Ctrl+Z) takes back the last step of the user in the formatted view and gives back exactly what this step had changed. Letters that were typed one after the other without a pause are one step. A change from outside is not a step of the user, so it stays. Redo brings the step back.
+
+    # Two limits: the tick of the done box is not a step. After a conflict in the same line (`File.ConflictShowsBoth`)
+    # the steps from before it can no longer be undone.
 
     @slow
     Scenario: Undo after quick typing restores the file
@@ -208,7 +229,10 @@ Feature: File
       Then the editor holds the lines "alpha\nadded"
 
   Rule: File.RefusedEditReported
-    If an edit cannot be written into the document, the user sees an error message and the text stays in the view.
+    If VS Code refuses to write an edit into the document, the text stays in the formatted view, and the user sees an error message that says what to do. So the user can still save the text, for example by copying it. The message does not come again until an edit has succeeded. It does not come at all if the user has typed more in the meantime and VS Code accepts that edit, because each edit holds the whole text of the view.
+
+    # "out of date": the document has a change from outside that the view does not know yet. This is no error: the view
+    # takes the change in and posts its text again.
 
     @slow
     Scenario Outline: A refused edit is reported once until an edit succeeds
@@ -232,13 +256,14 @@ Feature: File
       Then the view still shows "alphax"
 
   Rule: File.NewerTextKept
-    A formatted view that is opened again never replaces newer text with an older one.
+    A formatted view that opens shows the text that the document has now, not an older one that it knew before. So opening a view again never replaces newer text with older text.
 
     Scenario: A remembered older text does not come back
       Given the view remembers "old" and the document holds "new"
       Then the view still shows "new"
       And nothing was posted
 
+    # The first text already holds this change.
     Scenario: A change from outside does not reach a view before its first text
       Given the formatted view has not received a text yet
       When the text "newer" arrives as a change from outside

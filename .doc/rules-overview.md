@@ -8,12 +8,12 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| File.OpenCloseUnchanged | Opening a document in the formatted view and closing it without editing leaves the file byte for byte the same. | ✅ | 3 | 5 |  | File.feature |
-| File.EditReachesFile | Every edit made in the formatted view reaches the document. | ✅ | 12 | 16 |  | File.feature |
-| File.OnlyEditChanged | An edit in the formatted view changes only the text the user edited. | ✅ | 6 | 7 |  | File.feature |
-| File.UndoRestores | Undo takes back the user's last step and restores the exact text. | ✅ | 5 | 5 |  | File.feature |
-| File.RefusedEditReported | If an edit cannot be written into the document, the user sees an error message and the text stays in the view. | ✅ | 2 | 6 |  | File.feature |
-| File.NewerTextKept | A formatted view that is opened again never replaces newer text with an older one. | ✅ | 2 | 2 |  | File.feature |
+| File.OpenCloseUnchanged | If the user opens a document in the formatted view and closes it without an edit, every byte of the file stays the same, and VS Code does not mark the document as changed. So looking at a file never changes it. | ✅ | 3 | 5 |  | File.feature |
+| File.EditReachesFile | Every edit that the user makes in the formatted view gets into the document, also if the user types quickly. If the user saves so quickly that the last letters are not in the document yet, these letters stay in the view, and the next save writes them into the file. What happens if VS Code refuses an edit is in `File.RefusedEditReported`. | ✅ | 12 | 16 |  | File.feature |
+| File.OnlyEditChanged | An edit in the formatted view changes only what the user edits. Typing changes only the text at the cursor or the selected text. A button or a key for formatting changes only the text of the paragraph, list or other block on which the user uses it. We decided on one exception: a command that adds, removes or moves an item of a numbered list also corrects the numbers of the items after it. | ✅ | 6 | 7 |  | File.feature |
+| File.UndoRestores | Undo (Ctrl+Z) takes back the last step of the user in the formatted view and gives back exactly what this step had changed. Letters that were typed one after the other without a pause are one step. A change from outside is not a step of the user, so it stays. Redo brings the step back. | ✅ | 5 | 5 |  | File.feature |
+| File.RefusedEditReported | If VS Code refuses to write an edit into the document, the text stays in the formatted view, and the user sees an error message that says what to do. So the user can still save the text, for example by copying it. The message does not come again until an edit has succeeded. It does not come at all if the user has typed more in the meantime and VS Code accepts that edit, because each edit holds the whole text of the view. | ✅ | 2 | 6 |  | File.feature |
+| File.NewerTextKept | A formatted view that opens shows the text that the document has now, not an older one that it knew before. So opening a view again never replaces newer text with older text. | ✅ | 2 | 2 |  | File.feature |
 | File.OutsideChangeKept | Typing in the formatted view never takes an outside change out of the document. | ✅ | 9 | 13 |  | File.feature |
 | File.ConflictShowsBoth | If the user and an outside change change the text of the same line at the same moment, the document holds both texts, the outside one first. A deleted line and spaces at the end of a line are not a text of their own. | ✅ | 10 | 17 |  | File.feature |
 | File.NothingWrittenBeforeLoading | The formatted view does not change the document before the document's text has arrived. | ✅ | 1 | 1 |  | File.feature |
@@ -24,10 +24,10 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| Meta.FeatureStructure | Every feature file parses, and every scenario is inside a `Rule:`. | ✅ | 4 | 4 |  | Meta.feature |
-| Meta.FeatureRuleIds | Every `Rule:` in the feature files is titled with an ID `<Area>.<RuleName>`, unique across all feature files. | ✅ | 3 | 3 |  | Meta.feature |
-| Meta.RuleStatusDerived | A rule with scenarios is ✅, one without is ❌; `@partial` makes it ◐ and requires at least one scenario and a `Gaps:` line; `@deprecated` makes it ⛔ and allows no scenarios; `@defect` adds 🐞. | ✅ | 9 | 9 |  | Meta.feature |
-| Meta.OverviewCurrent | `.doc/rules-overview.md` equals the overview rendered from the feature files (line endings ignored); `UPDATE_RULES_OVERVIEW=1` rewrites it. | ◐ | 3 | 3 | the UPDATE_RULES_OVERVIEW rewrite, the stale or missing file message and the line-ending normalisation are checked by hand only. | Meta.feature |
+| Meta.FeatureStructure | The tests fail if a feature file is not valid Gherkin (the language of these files) or if a scenario does not belong to a rule. The error names the file and the line. So no scenario is left out of the overview without anybody noticing. | ✅ | 4 | 4 |  | Meta.feature |
+| Meta.FeatureRuleIds | Every rule has an ID in the form `<Area>.<RuleName>`, and no two rules have the same one, also not in two files. If this is not so, the tests fail, and the error names the file and the line of each place. So an ID in a commit or in a document always means exactly one rule. | ✅ | 3 | 3 |  | Meta.feature |
+| Meta.RuleStatusDerived | The overview shows for each rule whether it is tested. ✅ means that the rule has a scenario, ❌ that it has none. Three tags above a rule change this. `@partial` gives ◐: only a part is tested, so the rule needs a scenario and a line `Gaps:` that says what is not tested. `@deprecated` gives ⛔: the rule is no longer valid and must not have a scenario. `@defect` adds 🐞: Graspmark has a known bug here. | ✅ | 9 | 9 |  | Meta.feature |
+| Meta.OverviewCurrent | The overview in the repository always fits the feature files. If it does not, the tests fail until the developer has made it again with `npm --prefix test run rules:overview`, which runs the tests with `UPDATE_RULES_OVERVIEW=1`. A difference only in the line endings does not count. | ◐ | 3 | 3 | three things are checked by hand only: making the overview again, the error for an old or missing overview, and that line endings do not count. | Meta.feature |
 
 ## Package
 

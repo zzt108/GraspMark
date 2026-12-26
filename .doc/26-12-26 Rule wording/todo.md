@@ -3,7 +3,7 @@
 - [x] **1. First portion, `Send` and `QuestionFile`:** apply the texts that the user approved.
   - **Verification:** `git diff` shows only approved texts; IDs, tags and table values are unchanged; the overview is generated again; fast tests, lint and type check are green.
 - [x] **2. `Package`, `Privacy` and `RoundTrip`.**
-- [ ] **3. `Meta` and the first part of `File`.**
+- [x] **3. `Meta` and the first part of `File`.**
 - [ ] **4. The rest of `File`.**
 - [ ] **5. `View`, in portions of about 10 rules.**
   - **Verification** of tasks 2 to 5: as in task 1, and the commit names the texts that say more or less than before.
