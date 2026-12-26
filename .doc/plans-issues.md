@@ -74,6 +74,7 @@ Finished on 2026-12-25: [feature folder](<26-12-25 Backups and leftovers/spec.md
 
 ### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
 
+- The user wants this as a following feature (2026-12-26): question files have PlantUML diagrams, and the formatted view shows their source. PlantUML also draws other things than UML, such as JSON.
 - Decided 2026-12-25: comes directly after Milestone 1c, before 1d. Needs only Milestones 1a to 1c.
 - Open question: do any diagrams use `!include` with local files? Assumed: no.
 - (R) Licence: `@plantuml/core` is MIT, but its layout file `viz-global.js` contains Graphviz (EPL 1.0) and Expat. The EPL may conflict with GPLv3. Fine for personal use; settle it before giving the `.vsix` to anyone.
@@ -125,7 +126,7 @@ The user's wish after answering Claude's questions in a file for the first time:
 
 ### A `graspmark` skill for question files (2026-12-26)
 
-Decided (user, 2026-12-26): a separate `graspmark` skill for any project. The rules for a question file, which are the sign of the done box, the state line, the ticked recommendation and the watching script, move out of `dev-workflow` into it, and `dev-workflow` then only names it. The skill lives in this repository (user, 2026-12-26). Open for its Phase 1: how it gets from here to Claude on a computer, and what else Claude should know about Graspmark.
+Decided (user, 2026-12-26): a separate `graspmark` skill for any project. The rules for a question file, which are the sign of the done box, the state line, the ticked recommendation and the watching script, move out of `dev-workflow` into it, and `dev-workflow` then only names it. The skill lives in this repository (user, 2026-12-26). See [its specification](<26-12-26 Graspmark skill/spec.md>).
 
 ### Rare cases of the Send button (2026-12-26)
 
@@ -139,6 +140,24 @@ Found in the QA review of the Send button. All low; the user put them here.
 - Quick further clicks after a click in that half second do nothing either until the user pauses. The bar tells the truth.
 - `keepTabOpen` (`src/markdownEditor.ts`) has no test where it should do nothing.
 - The random orders (`sendOrder.test.ts`) type nothing into the line of the done box, and their VS Code takes the text for the file when the save begins; so they cannot find the last two.
+
+**Next after the `graspmark` skill, as one feature (user, 2026-12-26):** the following three entries. They use the settings screen that comes with the skill.
+
+### The Send bar takes too much of the screen (bug, 2026-12-26)
+
+- The bar of the Send button is in view all the time and takes room from the text. **Actual:** in a question file the bar (about 36 px, over the whole width) stays at the bottom of the view, wherever the user has scrolled. **Expected:** the button is at the end of the file, below the last line, and comes into view only there (the user's suggestion). Cause: by design, not by accident: `src/editor/sendBar.js` adds the bar with `showPanel`, and a CodeMirror panel stays in view; the specification of the Send button says so too ("a CodeMirror panel at the bottom"). To decide in its Phase 1: what the user sees after scrolling away while the countdown runs ("Undo"), or when the bar has something to say ("Not saved yet", "The file has changed. Not sent."). Neighbours: the `Send` rules in `test/features/Send.feature`, `docs/user-guide.md`. (Reported 26-12-26 during Phase 1 of the `graspmark` skill.)
+
+### A toolbar that can be hidden (2026-12-26)
+
+The user's wish, "screen estate economy": the toolbar of the formatted view can be hidden. It has to be possible to bring it back without the toolbar. Fits together with the two entries about the Send bar.
+
+### The kind of the Send button as a setting (2026-12-26)
+
+The user's wish: "the type of the Send button should be configurable". Probably where and how it appears: always in view as a bar, as today, or only at the end of the file; to be confirmed in its Phase 1, also whether "type" means more than that (a smaller button, no countdown). Belongs together with "The Send bar takes too much of the screen" above: one feature could do both, with the end of the file as the default. Graspmark has no setting of its own for the formatted view's look yet.
+
+### The tests take over the `vscode://` links (bug, 2026-12-26)
+
+- **Actual:** after a slow test run or a manual check, Windows opens `vscode://` links with the VS Code in `.vscode-test/`. **Expected:** the user's own VS Code keeps them. Cause: every VS Code registers itself for the links when it starts, unless it runs in portable mode (the variable `VSCODE_PORTABLE`). To try: start it in portable mode in `test/support/runProbe.ts` and `test/window/realVsCode.ts`, and see that the separate user data and extension folders still work. The links were set back by hand on 2026-12-26. (Reported 26-12-26 during Phase 1 of the `graspmark` skill.)
 
 ### The outline of a document in VS Code while the formatted view is open (2026-12-25)
 
