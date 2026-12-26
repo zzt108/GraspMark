@@ -192,6 +192,10 @@ The user's wish: it is very important that the feature files and the rules are e
   | `Package.VersionFromPr` | yes | yes | Nothing, because the user knows this problem well |
   | `Privacy.WebImagesAfterClick` | not marked | not marked | "until the view is closed" (what does it have to do with loading?), "all of the document" should be "all of the document's images" |
 
+### The link and image buttons write signs into inline code (bug, 2026-12-26)
+
+- Found by reading the code while the rule `View.ToolbarWorks` was reworded, not tried in the view. With the cursor inside inline code, the buttons for a link and an image write `[]()` and `![]()` there, where they are only text. The buttons for bold, italic and struck do nothing in this place. Cause: `link` and `image` in `src/editor/commands.js` look only at the block, not at inline code.
+
 ### The tests take over the `vscode://` links (bug, 2026-12-26)
 
 - **Actual:** after a slow test run or a manual check, Windows opens `vscode://` links with the VS Code in `.vscode-test/`. **Expected:** the user's own VS Code keeps them. Cause: every VS Code registers itself for the links when it starts, unless it runs in portable mode (the variable `VSCODE_PORTABLE`). To try: start it in portable mode in `test/support/runProbe.ts` and `test/window/realVsCode.ts`, and see that the separate user data and extension folders still work. The links were set back by hand on 2026-12-26. (Reported 26-12-26 during Phase 1 of the `graspmark` skill.)
