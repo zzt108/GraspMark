@@ -66,7 +66,7 @@ function createMarkdownEditor(parent, post, folders) {
 		EditorView.lineWrapping,
 		images.of(pictures),
 		preview,
-		toolbarPanel,
+		toolbarPanel(() => post({ type: 'openSettings' })),
 		sendBar.panel,
 		EditorView.updateListener.of((update) => {
 			const byUser = update.transactions.some((t) => t.docChanged && !t.annotation(received));

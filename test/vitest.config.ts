@@ -1,6 +1,7 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 
-const META_STEPS = 'features/steps/Meta.steps.ts';
+/** Their rules need neither VS Code nor a browser. */
+const META_STEPS = ['features/steps/Meta.steps.ts', 'features/steps/QuestionFile.steps.ts'];
 /** Every rule in these is `@slow`. */
 const ONLY_SLOW_STEPS: string[] = [];
 
@@ -12,7 +13,7 @@ export default defineConfig({
 				// Needs neither VS Code nor a browser.
 				test: {
 					name: 'meta',
-					include: ['catalog/**/*.test.ts', 'support/**/*.test.ts', META_STEPS],
+					include: ['catalog/**/*.test.ts', 'support/**/*.test.ts', ...META_STEPS],
 				},
 			},
 			{
@@ -20,7 +21,7 @@ export default defineConfig({
 				test: {
 					name: 'page',
 					include: ['features/steps/**/*.steps.ts', 'support/pagePolicy.check.ts'],
-					exclude: [...configDefaults.exclude, META_STEPS, ...ONLY_SLOW_STEPS],
+					exclude: [...configDefaults.exclude, ...META_STEPS, ...ONLY_SLOW_STEPS],
 					env: { VITEST_EXCLUDE_TAGS: 'slow' },
 					globalSetup: './support/currentEditor.ts',
 				},
@@ -30,7 +31,7 @@ export default defineConfig({
 				test: {
 					name: 'rules',
 					include: ['features/steps/**/*.steps.ts', 'support/**/*.check.ts'],
-					exclude: [...configDefaults.exclude, META_STEPS],
+					exclude: [...configDefaults.exclude, ...META_STEPS],
 					globalSetup: './support/runProbe.ts',
 				},
 			},

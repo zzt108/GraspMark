@@ -18,8 +18,13 @@ const CONDITION = /^\(resourceLangId == markdown \|\| resourceExtname =~ \/(.+)\
 
 /** VS Code gives some `.md` files another language, such as `SKILL.md`. */
 describe('the buttons of the switch', () => {
-	it('are three', () => {
-		expect(buttons).toHaveLength(3);
+	it('are three, beside the entry of the settings', () => {
+		expect(buttons.map(({ command }) => command)).toEqual([
+			'graspmark.openFormattedView',
+			'graspmark.openPlainText',
+			'markdown.showPreviewToSide',
+			'graspmark.openSettings',
+		]);
 	});
 
 	it.each(buttons)('$command looks at the ending of the name too: $when', ({ when }) => {

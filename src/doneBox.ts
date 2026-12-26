@@ -26,7 +26,7 @@ export function findDoneBox(text: string): DoneBox | undefined {
 	for (const line of text.split('\n')) {
 		const [, signs, rest] = FENCE.exec(line) ?? [];
 		if (fence !== undefined) {
-			if (signs?.startsWith(fence) && !rest!.trim()) fence = undefined;
+			if (signs?.startsWith(fence) && /^[ \t]*$/.test(rest!)) fence = undefined;
 		} else if (signs && !(signs.startsWith('`') && rest!.includes('`'))) {
 			fence = signs;
 		} else {

@@ -119,6 +119,8 @@ export interface WindowObservations {
 		/** Another program wrote the file during the countdown. */
 		crossed: { bar: string; written: string; file: string };
 	};
+	/** The names on the settings screen after a click on the gear. */
+	settingsScreen?: string[];
 	/** Set when the harness failed; never a result of the code under test. */
 	harnessError?: string;
 }

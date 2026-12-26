@@ -1,0 +1,12 @@
+{
+	"name": "graspmark",
+	"description": "The Claude Code skill that belongs to Graspmark, the Markdown extension for VS Code.",
+	"owner": { "name": "zzt108" },
+	"plugins": [
+		{
+			"name": "graspmark",
+			"source": "./claude-plugin",
+			"description": "Claude asks in a Markdown file, notices the answer sent with Graspmark's Send button, and writes Markdown that reads well."
+		}
+	]
+}

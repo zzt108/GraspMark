@@ -2,7 +2,7 @@
 
 Graspmark shows a Markdown file in VS Code as a formatted view that you can edit. The text you edit is the text of the file: nothing is converted, so an edit changes only what you edit.
 
-This guide describes what works today. Of the work together with Claude, the Send button for question files is there; comments are planned, not built yet.
+This guide describes what works today. Of the work together with Claude, question files are there, with the Send button and a skill for Claude Code; comments are planned, not built yet.
 
 - [Install](#install)
 - [Open the formatted view](#open-the-formatted-view)
@@ -11,6 +11,7 @@ This guide describes what works today. Of the work together with Claude, the Sen
 - [Tables](#tables)
 - [Images](#images)
 - [Question files and the Send button](#question-files-and-the-send-button)
+- [The skill for Claude Code](#the-skill-for-claude-code)
 - [Changes from outside](#changes-from-outside)
 - [Getting an older text back](#getting-an-older-text-back)
 - [Privacy](#privacy)
@@ -130,7 +131,7 @@ These images show as Markdown: with a reference (`![a][ref]`), HTML (`<img>`), i
 
 ## Question files and the Send button
 
-Claude, or another program, can ask you something in a Markdown file. When the file has a "done" box with a hidden sign, the formatted view shows a bar with a Send button below the text:
+Claude, or another program, can ask you something in a Markdown file. [A skill](#the-skill-for-claude-code) teaches Claude Code how. When the file has a "done" box with a hidden sign, the formatted view shows a bar with a Send button below the text:
 
 ```markdown
 - [ ] Done, go ahead <!-- graspmark:send -->
@@ -157,6 +158,39 @@ Answer in the file, then press "Send". The bar counts down 5 seconds. Then Grasp
 If it stays at "Not saved yet" after "Save", VS Code could not save the file, and shows a message with the reason. Often another program has written the file while you had unsaved changes; then VS Code lets you compare the two.
 
 The sign works in the line of a task, not inside a code block. With several, the last one counts.
+
+## The skill for Claude Code
+
+The skill `graspmark` teaches [Claude Code](https://claude.com/claude-code) to ask you in a Markdown file, to go on when you press "Send", and to write Markdown that reads well here. It is separate from the extension: you install it once more.
+
+**Install it as a plugin.** In Claude Code, version 2.1.275 or newer, in a terminal:
+
+```
+/plugin install graspmark --marketplace zzt108/GraspMark
+```
+
+In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plugin install graspmark@graspmark`. For a newer version of the skill, run `/plugin update graspmark@graspmark`, then start Claude Code again.
+
+**Or copy it,** for example when you use only the Claude desktop app: copy the folder `claude-plugin/skills/graspmark` of this repository into the folder `.claude/skills` of your user folder. Use one of the two ways, not both, or Claude sees the skill twice.
+
+**Where the questions are.** Each project has one question file, named after the project: `<Project>-dialogue.md`, in the folder `.doc` when the project has one, else in its main folder. Keep it open in a tab; each round of questions replaces the last one. Git does not see the file. When two sessions ask at the same time, the second one takes `<Project>-dialogue-2.md` and tells you in the chat.
+
+**Settings.** The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. They count from the next round of questions on. You can set them for yourself or for one project.
+
+| Setting | Choices |
+| --- | --- |
+| Ask In File | `whenUseful`: several questions, or one that needs an explanation. `always`: every question. `onlyWhenAsked`: only when you ask for a file. |
+| Folder | Another folder for the question file, relative to the project. |
+| Diagrams | `plantuml`, `images` or `none`. |
+
+What you write in the chat or in a `CLAUDE.md` wins over the settings.
+
+**Limits:**
+
+- Claude notices the answer only while its session runs. After that, write "done" in the chat.
+- Claude does not find the settings of VS Code Insiders, of a VS Code profile, of a `.code-workspace` file, or of a VS Code on another computer (WSL, SSH). Write your wishes into the `CLAUDE.md` of the project instead.
+- PlantUML diagrams show as source for now.
+- The scripts are tested on Windows only.
 
 ## Changes from outside
 

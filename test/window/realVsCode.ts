@@ -578,6 +578,25 @@ async function clickTable(page: Page, work: string, seen: WindowObservations): P
 	seen.tableClicked = { openedText: TABLE_TEXT, drawn, bytesAfterSaving: [afterClick, afterDrag] };
 }
 
+async function openSettings(page: Page, seen: WindowObservations): Promise<void> {
+	await openAtEndOfText(page, 'bold.md');
+	await formatted(page).locator('.graspmark-toolbar button[aria-label="Settings"]').click();
+	const names = page.locator('.settings-editor .setting-item-contents .setting-item-title');
+	await names.first().waitFor();
+	// The screen fills in steps.
+	await page.waitForTimeout(1500);
+	seen.settingsScreen = await names.evaluateAll((titles) =>
+		titles.map((title) =>
+			['.setting-item-category', '.setting-item-label']
+				.map((part) => title.querySelector(part)?.textContent?.trim())
+				.join(' '),
+		),
+	);
+	// VS Code shows the screen in a window of its own above everything else.
+	await page.keyboard.press('Escape');
+	await names.first().waitFor({ state: 'hidden' });
+}
+
 async function expectCount(elements: Locator, count: number): Promise<void> {
 	const end = Date.now() + STEP_LIMIT_MS;
 	while ((await elements.count()) !== count) {
@@ -643,6 +662,7 @@ async function use(app: ElectronApplication, page: Page, work: string, seen: Win
 		await clickTable(page, work, seen);
 		await showImages(page, work, seen);
 		await sendQuestions(page, work, seen);
+		await openSettings(page, seen);
 		// Last, because it leaves a second group open.
 		await typeInTwoViews(page, work, seen);
 	}

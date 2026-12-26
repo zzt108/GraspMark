@@ -1,0 +1,8 @@
+{
+	"name": "graspmark",
+	"description": "Claude asks in a Markdown file, notices the answer sent with Graspmark's Send button, and writes Markdown that reads well.",
+	"author": { "name": "zzt108" },
+	"homepage": "https://github.com/zzt108/GraspMark",
+	"repository": "https://github.com/zzt108/GraspMark",
+	"license": "GPL-3.0-or-later"
+}

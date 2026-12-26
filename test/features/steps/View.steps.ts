@@ -531,6 +531,16 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await page!.mouseBy(3, 0);
 			await page!.mouseUp('left', 2);
 		});
+		Then('the page asks for the settings once', async () => {
+			const posted = (await page!.postedMessages()).map(({ type }) => type);
+			expect(posted.filter((type) => type !== 'initialized')).toEqual(['openSettings']);
+		});
+		When('the gear is clicked with the installed package', () => {
+			expect(readWindowObservations().settingsScreen, 'observation of the settings screen').toBeDefined();
+		});
+		Then('the settings screen shows these settings and no other', (_ctx, table: { setting: string }[]) => {
+			expect(readWindowObservations().settingsScreen).toEqual(table.map(({ setting }) => setting));
+		});
 		And('Enter is pressed on the button {string}', (_ctx, name: string) => page!.pressOnButton(name, 'Enter'));
 		And('the button is pressed for the second time and the mouse moved to {string}', async (_ctx, to: string) => {
 			await page!.mouseDown('left', 2);
