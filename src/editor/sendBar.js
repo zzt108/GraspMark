@@ -1,6 +1,7 @@
 /**
- * The bar below the text of a question file: whether it is sent, and the button that sends it after a
- * countdown. The host ticks the done box and saves; the page only empties the box again.
+ * The sending of a question file: the button "Send" on the toolbar or floating over the text, and the bar
+ * below the text, which is there only while it has something to say. The host ticks the done box and saves
+ * after a countdown; the page only empties the box again.
  */
 import { showPanel } from '@codemirror/view';
 import { doneBox, tickOutsideHistory } from './doneBox.js';
@@ -8,21 +9,37 @@ import { doneBox, tickOutsideHistory } from './doneBox.js';
 const COUNTDOWN_MS = 5000;
 /** A click that comes this soon after "Undo" or "Save" became "Send" was meant for the old name. */
 const OLD_NAME_MS = 500;
+/** The same for "Undo", which can be where "Send" was. */
+const UNDO_PAUSE_MS = 500;
+/** How long the bar says "Sent". */
+const SENT_MS = 3000;
+/** The host needs a moment to compare the file. For so long the bar does not come up with "not saved". */
+const COMPARE_MS = 500;
+
+const SENT = 'Sent';
+const NOT_SAVED = 'Ticked, but not saved. Save to send your answers.';
 
 const REASONS = {
 	changed: 'The file has changed. Not sent.',
 	failed: 'Could not be sent.',
 };
 
-const SENT_HINT = 'Saved with the done box ticked. If Claude does not react, write to it in the chat.';
-
 export class SendBar {
-	/** `host` can `send`, `save` and `keepOpen` the tab; `isWaiting` tells whether an edit is on its way to the document. */
+	/**
+	 * `host` can `send`, `save` and `keepOpen` the tab; `isWaiting` tells whether an edit is on its way to the
+	 * document. `draw(shown, change)` makes the change and puts the bar into the page or takes it out.
+	 */
 	constructor(host) {
 		this.host = host;
 		this.box = undefined;
-		/** The time at which the countdown ends. */
+		// Points in time decide, because the timers of a hidden page are slow.
+		/** The end of the countdown. */
 		this.end = undefined;
+		/** Until then the bar says "Sent". */
+		this.sentUntil = 0;
+		/** From then on the bar says "not saved". */
+		this.unsavedFrom = 0;
+		/** For the next of these points, and for each second of the countdown. */
 		this.timer = undefined;
 		/** From the end of the countdown until the host reports the end of the sending. */
 		this.sending = false;
@@ -36,24 +53,28 @@ export class SendBar {
 		this.saved = false;
 		/** When the button last stopped being "Undo" or "Save". */
 		this.renamed = 0;
+		/** What the page shows now, as `state` gave it. */
+		this.shown = {};
+		/** What `phase` said last. */
+		this.lastPhase = undefined;
+		/** The box was ticked from outside, for example by "Send" in another view. */
+		this.tickedOutside = false;
 
 		this.dom = document.createElement('div');
 		this.dom.className = 'graspmark-send';
 		this.text = document.createElement('span');
-		this.text.setAttribute('role', 'status');
-		this.button = document.createElement('button');
-		this.button.type = 'button';
-		// The focus stays in the text.
-		this.button.addEventListener('mousedown', (event) => event.preventDefault());
-		this.button.addEventListener('click', (event) => this.pressed(event));
+		this.button = this.newButton();
 		this.dom.append(this.text, this.button);
-
-		const create = (view) => {
-			this.box = view.state.field(doneBox);
-			this.show();
-			return { dom: this.dom };
-		};
-		this.panel = showPanel.compute([doneBox], (state) => (state.field(doneBox) ? create : null));
+		this.panel = showPanel.of(() => ({ dom: this.dom }));
+		/** The button outside the bar. The toolbar or the floating corner takes it in. */
+		this.sendButton = this.newButton();
+		this.sendButton.className = 'graspmark-send-button';
+		this.sendButton.textContent = 'Send';
+		this.sendButton.hidden = true;
+		/** Not visible, for screen readers. It is always in the page, because they may miss a new element. */
+		this.status = document.createElement('div');
+		this.status.className = 'graspmark-status';
+		this.status.setAttribute('role', 'status');
 		// The text may not have the focus, so no key binding of the editor would do.
 		window.addEventListener(
 			'keydown',
@@ -68,30 +89,36 @@ export class SendBar {
 		);
 	}
 
+	newButton() {
+		const button = document.createElement('button');
+		button.type = 'button';
+		// The focus stays in the text.
+		button.addEventListener('mousedown', (event) => event.preventDefault());
+		button.addEventListener('click', (event) => this.pressed(event));
+		return button;
+	}
+
 	pressed(event) {
 		// The second click of a double click on "Send" is no "Undo", and the other way round.
 		if (event.detail > 1) return;
-		if (this.end !== undefined) {
-			this.stop();
-		} else if (this.box?.ticked) {
+		const { button } = this.state();
+		if (button === 'Undo') {
+			if (Date.now() >= this.end - COUNTDOWN_MS + UNDO_PAUSE_MS) this.stop();
+		} else if (button === 'Save') {
 			this.asked = true;
 			this.host.save();
-		} else if (!this.sending && Date.now() - this.renamed >= OLD_NAME_MS) {
+		} else if (button === 'Send' && Date.now() - this.renamed >= OLD_NAME_MS) {
 			this.reason = undefined;
 			this.changed = false;
 			this.end = Date.now() + COUNTDOWN_MS;
 			this.host.keepOpen();
-			this.count();
 		}
 		this.show();
 	}
 
-	/** A point in time decides, because the timers of a hidden page are slow. */
-	count() {
-		const left = this.end - Date.now();
-		if (left > 0) {
-			this.timer = setTimeout(() => this.count(), left % 1000 || 1000);
-		} else {
+	/** One of the points in time has come, or a second of the countdown is over. */
+	timePassed() {
+		if (this.end <= Date.now()) {
 			this.stop();
 			this.sending = true;
 			this.asked = true;
@@ -100,10 +127,18 @@ export class SendBar {
 		this.show();
 	}
 
+	setTimer() {
+		clearTimeout(this.timer);
+		const now = Date.now();
+		const seconds = this.end === undefined ? [] : [(this.end - now) % 1000 || 1000];
+		const points = [this.sentUntil - now, this.unsavedFrom - now].filter((left) => left > 0);
+		const next = Math.min(...seconds, ...points);
+		if (next !== Infinity) this.timer = setTimeout(() => this.timePassed(), Math.max(0, next));
+	}
+
 	/** Returns whether there was a countdown. */
 	stop() {
 		if (this.end === undefined) return false;
-		clearTimeout(this.timer);
 		this.end = undefined;
 		return true;
 	}
@@ -115,6 +150,7 @@ export class SendBar {
 	changedByUser({ startState, state, view }) {
 		const before = startState.field(doneBox);
 		this.box = state.field(doneBox);
+		this.tickedOutside = false;
 		this.stop();
 		this.reason = undefined;
 		const wasSent = before?.ticked && (this.asked || (this.saved && !this.host.isWaiting()));
@@ -136,7 +172,9 @@ export class SendBar {
 
 	/** After a change from outside, also after the host's tick. `annotations` are for a change by the bar. */
 	changedOutside(view, annotations) {
+		const wasTicked = this.box?.ticked;
 		this.box = view.state.field(doneBox);
+		this.tickedOutside = !this.sending && !wasTicked && this.box?.ticked === true;
 		if (this.stop()) this.reason = 'changed';
 		if (!this.sending) {
 			this.changed = false;
@@ -175,23 +213,75 @@ export class SendBar {
 		this.show();
 	}
 
-	/** The text and the name of the button; no button while there is nothing to press. */
+	/** Which row of the table in the specification holds, apart from the reasons. */
+	phase() {
+		if (!this.box) return 'none';
+		if (this.end !== undefined) return 'countdown';
+		if (this.sending) return 'sending';
+		if (!this.box.ticked) return 'empty';
+		return this.saved && !this.host.isWaiting() ? 'saved' : 'unsaved';
+	}
+
+	/** To be called at each change: some rows depend on what was there before. */
+	follow() {
+		const [before, now] = [this.lastPhase, this.phase()];
+		if (this.box?.ticked) this.reason = undefined;
+		if (now === before) return;
+		this.lastPhase = now;
+		const { text } = this.shown;
+		if (now === 'saved') {
+			if (before === 'sending' || text === NOT_SAVED) this.sentUntil = Date.now() + SENT_MS;
+		} else if (now === 'unsaved') {
+			const atOnce = text !== undefined && text !== SENT && !this.tickedOutside;
+			this.unsavedFrom = Date.now() + (atOnce ? 0 : COMPARE_MS);
+		} else {
+			this.sentUntil = 0;
+			this.unsavedFrom = 0;
+		}
+	}
+
+	/**
+	 * What to show: `text` is that of the bar, which is there only with one. `button` is the only button
+	 * that can be pressed: in the bar, or without a bar "Send" outside of it.
+	 */
 	state() {
-		if (this.end !== undefined) return [`Sending in ${Math.max(1, Math.ceil((this.end - Date.now()) / 1000))}`, 'Undo'];
-		if (this.sending) return ['Sending'];
-		if (this.box?.ticked) return this.saved && !this.host.isWaiting() ? ['Sent'] : ['Not saved yet', 'Save'];
-		if (this.changed) return ['Changed after sending', 'Send'];
-		return [this.reason ? REASONS[this.reason] : 'Not sent yet', 'Send'];
+		switch (this.phase()) {
+			case 'none':
+				return {};
+			case 'countdown':
+				return { text: `Sending in ${Math.max(1, Math.ceil((this.end - Date.now()) / 1000))}`, button: 'Undo' };
+			case 'sending':
+				return { text: 'Sending' };
+			case 'unsaved':
+				if (Date.now() >= this.unsavedFrom) return { text: NOT_SAVED, button: 'Save' };
+			// falls through
+			case 'saved':
+				return Date.now() < this.sentUntil ? { text: SENT } : {};
+			default:
+				if (this.changed) return { text: 'Changed after sending', button: 'Send' };
+				return { text: REASONS[this.reason], button: 'Send' };
+		}
 	}
 
 	show() {
-		const [text, button] = this.state();
-		// Unchanged text is not set again, because a screen reader would say it again.
-		if (this.text.textContent !== text) this.text.textContent = text;
-		this.text.title = text === 'Sent' ? SENT_HINT : '';
-		const before = this.button.textContent;
-		if (before !== (button ?? '') && (before === 'Undo' || before === 'Save')) this.renamed = Date.now();
-		this.button.textContent = button ?? '';
-		this.button.hidden = !button;
+		this.follow();
+		this.setTimer();
+		const { text, button } = this.state();
+		const before = this.shown;
+		const hasBox = this.box !== undefined;
+		if (before.text === text && before.button === button && before.hasBox === hasBox) return;
+		this.shown = { text, button, hasBox };
+		if (before.button !== button && (before.button === 'Undo' || before.button === 'Save')) this.renamed = Date.now();
+		this.host.draw(text !== undefined, () => {
+			const inBar = text === undefined ? undefined : button;
+			this.text.textContent = text ?? '';
+			this.button.textContent = inBar ?? '';
+			this.button.hidden = !inBar;
+			this.sendButton.hidden = !hasBox;
+			// It keeps its room while it is away.
+			this.sendButton.disabled = !button || inBar !== undefined;
+		});
+		// Of the countdown only its first second.
+		if (before.button !== 'Undo' || button !== 'Undo') this.status.textContent = text ?? '';
 	}
 }

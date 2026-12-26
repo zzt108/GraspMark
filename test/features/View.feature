@@ -1156,7 +1156,7 @@ Feature: View
 
     Scenario: The button is above the bar while the countdown runs
       Given the toolbar is hidden and a question file is open
-      When "Send" is pressed in the bar
+      When the button "Send" is clicked
       Then the bar counts down
       And only "Show toolbar" floats over the text, 12 pixels above the bar
 

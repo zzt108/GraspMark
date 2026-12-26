@@ -4,8 +4,9 @@ Feature: Send
   # - Done box: the tick box with which the user says "I have finished". Its line holds a hidden sign, and only
   #   this sign makes it a done box. If a file has several, only the last one counts. "Empty" means not ticked.
   #   To "tick" a box means to put the check mark into it, and this mark is the "tick".
-  # - Bar: the strip below the text. It says whether the answers are sent. Its button is "Send", "Undo" (stops the
-  #   sending) or "Save", or there is none.
+  # - Button "Send": it is at the right end of the toolbar, or floats over the text if the toolbar is hidden.
+  # - Bar: the strip below the text. It is there only when it has something to say about the sending. Its button is
+  #   "Send", "Undo" (stops the sending) or "Save", or there is none.
   # - To send: Graspmark ticks the done box and saves the file. Claude notices it and reads the answers.
   # - Document: the text as it is open in VS Code. File: what is saved on the disk.
   # - "Another editor" changes the document, for example the plain-text view. "Another program", for example Claude,
@@ -14,16 +15,23 @@ Feature: Send
   # In the texts "\n" stands for a line end and "SIGN" for the sign of the done box,
   # `<!-- graspmark:send -->`. "The question file" holds "question\n\n- [ ] done SIGN\n".
 
-  Rule: Send.BarShown
-    Only a file with a done box has the bar below the text, with which the user sends the answers. The sign of the done box is shown only while the cursor is in it.
+  Rule: Send.ButtonShown
+    A file with a done box has the button "Send" as long as the answers are not sent. The button is at the right end of the toolbar. If the toolbar is hidden, the button floats over the text in the lower right corner, and the last line can be scrolled above it. While the bar below the text is in view, this button is away, because the bar has the button that is needed.
 
-    Scenario: A question file has the bar
+    Scenario: The button is on the toolbar
       Given the question file is open
-      Then the bar says "Not sent yet" with the button "Send"
+      Then "Send" is at the right end of the toolbar
+      And there is no bar
 
-    Scenario Outline: A file without a done box has no bar
+    Scenario: The button floats while the toolbar is hidden
+      Given the question file is open, and the toolbar is hidden
+      Then "Send" floats directly left of "Show toolbar"
+      And there is no bar
+
+    Scenario Outline: A file without a done box has no "Send"
       Given a file with "<text>" is open
-      Then there is no bar
+      Then there is no button "Send"
+      And there is no bar
 
       Examples:
         | text                             |
@@ -32,10 +40,142 @@ Feature: Send
         | ```\n- [ ] done SIGN\n```        |
         | - [ ] done\n\nquestion SIGN      |
 
-    Scenario: Of two done boxes the last one counts
-      Given a file with "- [ ] one SIGN\n- [ ] two SIGN" is open
-      When "Send" is pressed and 5 seconds pass
-      Then the file holds "- [ ] one SIGN\n- [x] two SIGN"
+    Scenario: A file that was sent has no "Send"
+      Given a file with "question\n\n- [x] done SIGN\n" is open
+      Then there is no button "Send"
+
+    Scenario: The button comes and goes with the done box
+      Given a file with "question" is open
+      When another editor changes the text to "question\n\n- [ ] done SIGN\n"
+      Then the button "Send" is in view, and there is no bar
+      When another editor changes the text to "question"
+      Then there is no button "Send"
+
+    Scenario: The last line is above the floating button
+      Given a question file with 100 lines is open, and the toolbar is "hidden"
+      When the cursor moves to the last line
+      Then the last line is above the button "Send"
+
+    Scenario: The other buttons of the toolbar stay in their places during the countdown
+      Given the question file is open
+      When "Send" is pressed and 1 seconds pass
+      Then only the bar has a button, and the other buttons of the toolbar are where they were
+
+    Scenario: The toolbar is hidden during the countdown
+      Given the question file is open
+      When "Send" is pressed and 2 seconds pass
+      And the button "Hide toolbar" is clicked
+      Then the bar says "Sending in 3" with the button "Undo"
+      And only the bar has a button for the sending
+      When 3 seconds pass
+      Then the bar says "Sent" and shows no button
+
+  Rule: Send.BarShown
+    The bar below the text appears only during the sending, or if the user has to do something so that the answers are sent, for example save them. It does not cover the line of the cursor. After a successful sending it says "Sent" for 3 seconds and then disappears, so that it does not take room from the text.
+
+    Scenario: The bar comes with the countdown
+      Given the question file is open
+      When "Send" is pressed
+      Then the bar says "Sending in 5" with the button "Undo"
+
+    Scenario: The bar goes after "Undo"
+      Given the question file is open
+      When "Send" is pressed and 1 seconds pass
+      And "Undo" is pressed
+      Then the button "Send" is in view, and there is no bar
+
+    Scenario: "Sent" goes after 3 seconds
+      Given the question file was sent
+      When 2 seconds pass
+      Then the bar says "Sent" and shows no button
+      When 1 seconds pass
+      Then there is no bar
+      And there is no button "Send"
+
+    Scenario: A file that was sent before is opened
+      Given a file with "question\n\n- [x] done SIGN\n" is open
+      Then there was no bar at any moment
+
+    Scenario: Another program changes a file that was sent, and the box stays ticked
+      Given the question file was sent
+      And 4 seconds pass
+      When another program writes "read\n\n- [x] done SIGN\n"
+      Then there was no bar at any moment after the change
+
+    Scenario: The same while the bar says "Sent"
+      Given the question file was sent
+      When another program writes "read\n\n- [x] done SIGN\n"
+      Then the bar said nothing but "Sent" after the change
+      When 3 seconds pass
+      Then there is no bar
+
+    Scenario: Another editor changes a file that was sent, and does not save
+      Given the question file was sent
+      And 4 seconds pass
+      When another editor changes the text to "read\n\n- [x] done SIGN\n"
+      And 0.6 seconds pass
+      Then the bar says "Ticked, but not saved. Save to send your answers." with the button "Save"
+
+    Scenario: Two views, and one of them sends
+      Given the question file is open in two views
+      When "Send" is pressed in the first and 5 seconds pass there
+      Then the bar says "Sent" and shows no button
+      And the second view has no bar and no button "Send"
+
+    Scenario: Two views, and "Send" is pressed in both
+      Given the question file is open in two views
+      When "Send" is pressed in both and 5 seconds pass in the first
+      Then the bar says "Sent" and shows no button
+      And the second view has no bar and no button "Send"
+
+    Scenario Outline: The line of the cursor stays in view when the bar comes
+      Given a question file with 100 lines is open, and the toolbar is "<toolbar>"
+      And the cursor is in the lowest line in view
+      When "Send" is pressed
+      Then the line of the cursor is still in view, above the bar
+
+      Examples:
+        | toolbar |
+        | shown   |
+        | hidden  |
+
+    Scenario: The done box stays in view when the bar comes
+      Given a question file with 100 lines is open, and the toolbar is "shown"
+      And the cursor is in the first line and the view shows the end of the text
+      When "Send" is pressed
+      Then the done box is still in view, above the bar
+
+    Scenario: The text does not move for a cursor that was not in view
+      Given a question file with 100 lines is open, and the toolbar is "shown"
+      And the cursor is in the first line and the view shows the middle of the text
+      When "Send" is pressed
+      Then the bar says "Sending in 5" with the button "Undo"
+      And the text has not moved
+
+    Scenario: A screen reader hears each state once
+      Given the question file is open
+      When "Send" is pressed and 1 seconds pass
+      And 1 seconds pass
+      And 3 seconds pass
+      Then the bar says "Sent" and shows no button
+      When 4 seconds pass
+      Then there is no bar
+      And a screen reader has heard "Sending in 5", "Sending" and "Sent", each once
+
+    Scenario Outline: The text gets the focus when the pressed button goes away
+      Given the question file is open
+      When the buttons "<buttons>" of the sending are pressed with the Enter key
+      And the keyboard types "y"
+      Then the text has the "y"
+
+      Examples:
+        | buttons           |
+        | Send              |
+        | Send and Undo     |
+        | the box and Save  |
+
+  Rule: Send.SignHidden
+    The sign of the done box is shown only while the cursor is in it.
 
     Scenario: The sign shows only at the cursor
       Given the question file is open
@@ -45,7 +185,7 @@ Feature: Send
       Then the view shows the sign
 
   Rule: Send.CountdownFirst
-    A click on "Send" changes nothing in the file for 5 seconds, so that the user can still stop it. The button "Undo", the Escape key or a change of the text stops the countdown, but moving the cursor or opening another file does not.
+    A click on "Send" changes nothing in the file for 5 seconds, so that the user can still stop it. The button "Undo", the Escape key or a change of the text stops the countdown, but moving the cursor or opening another file does not. In the first half second a click on "Undo" does nothing, because a double click on "Send" may have hit it. The Escape key works from the start.
 
     Scenario: Nothing happens before the end of the countdown
       Given the question file is open
@@ -58,7 +198,7 @@ Feature: Send
       When "Send" is pressed and 2 seconds pass
       And the user stops it with "<what>"
       And 6 seconds pass
-      Then the bar says "Not sent yet" with the button "Send"
+      Then the button "Send" is in view, and there is no bar
       And the done box is empty in the file
 
       Examples:
@@ -66,6 +206,21 @@ Feature: Send
         | Undo     |
         | Escape   |
         | a letter |
+
+    Scenario: "Undo" does nothing in the first half second
+      Given the question file is open
+      When "Send" is pressed and "Undo" is clicked 0.3 seconds later
+      Then the countdown goes on
+
+    Scenario: "Undo" stops the countdown after the first half second
+      Given the question file is open
+      When "Send" is pressed and "Undo" is clicked 1 seconds later
+      Then the button "Send" is in view, and there is no bar
+
+    Scenario: The Escape key stops the countdown from the start
+      Given the question file is open
+      When "Send" is pressed and the Escape key 0.3 seconds later
+      Then the button "Send" is in view, and there is no bar
 
     Scenario: The countdown goes on while the cursor moves
       Given the question file is open
@@ -83,7 +238,7 @@ Feature: Send
       Given the question file is open
       When "Send" is pressed and 2 seconds pass
       And "Undo" is clicked twice at once and 6 seconds pass
-      Then the bar says "Not sent yet" with the button "Send"
+      Then the button "Send" is in view, and there is no bar
       And the done box is empty in the file
 
     @slow
@@ -102,6 +257,11 @@ Feature: Send
       Then the file holds "yesquestion\n\n- [x] done SIGN\n"
       And the bar says "Sent" and shows no button
 
+    Scenario: Of two done boxes the last one counts
+      Given a file with "- [ ] one SIGN\n- [ ] two SIGN" is open
+      When "Send" is pressed and 5 seconds pass
+      Then the file holds "- [ ] one SIGN\n- [x] two SIGN"
+
     Scenario: A letter typed after a click on "Send", but before the box is ticked, stops the sending
       Given the question file is open
       And VS Code does not react yet
@@ -109,7 +269,7 @@ Feature: Send
       And "Send" is pressed and 5 seconds pass
       And "b" is typed
       And VS Code reacts again
-      Then the bar says "Not sent yet" with the button "Send"
+      Then the button "Send" is in view, and there is no bar
       And the done box is empty in the file
 
     @slow
@@ -125,14 +285,10 @@ Feature: Send
     Scenario: A box ticked by hand still has to be saved
       Given the question file is open
       When the done box is clicked
-      Then the bar says "Not saved yet" with the button "Save"
+      Then the bar says "Ticked, but not saved. Save to send your answers." with the button "Save"
       When "Save" is pressed
       Then the bar says "Sent" and shows no button
       And the file holds "question\n\n- [x] done SIGN\n"
-
-    Scenario: A file that was sent before
-      Given a file with "question\n\n- [x] done SIGN\n" is open
-      Then the bar says "Sent" and shows no button
 
     Scenario: The bar waits for the end of the save
       Given the question file is open
@@ -164,7 +320,7 @@ Feature: Send
       And "Save" is pressed
       And another editor adds "x" while the save runs
       And VS Code reacts again
-      Then the bar says "Not saved yet" with the button "Save"
+      Then the bar says "Ticked, but not saved. Save to send your answers." with the button "Save"
       When "Save" is pressed
       Then the bar says "Sent" and shows no button
 
@@ -177,15 +333,16 @@ Feature: Send
     Scenario: Text behind the sign
       Given the question file is open
       When "remark" is typed behind the sign
-      Then the bar says "Not sent yet" with the button "Send"
-
-    Scenario: Two views of one file
-      Given the question file is open in two views
-      When "Send" is pressed in both and 5 seconds pass in the first
-      Then both bars say "Sent"
+      Then the button "Send" is in view, and there is no bar
 
   Rule: Send.UnsavedExplained
     If the done box is ticked but the answers are not saved, the bar says so and what the user can do. If another program has written newer text into the file, "Save" would fail, so the bar says how to see the new text, and has no button.
+
+    Scenario: The done box is ticked by hand
+      Given the question file is open
+      When the done box is clicked
+      And 0.5 seconds pass
+      Then the bar says "Ticked, but not saved. Save to send your answers." with the button "Save"
 
     @slow
     Scenario: "File: Revert File" shows the newer text of the file
@@ -293,7 +450,7 @@ Feature: Send
       And VS Code reacts again
       And the done box is clicked
       And "y" is typed at the start
-      Then the bar says "Not saved yet" with the button "Save"
+      Then the bar says "Ticked, but not saved. Save to send your answers." with the button "Save"
       And the document holds "yxquestion\n\n- [x] done SIGN\n"
 
     Scenario: Two quick letters in the line of the done box
@@ -312,7 +469,7 @@ Feature: Send
       Given the question file was sent
       When "x" is typed at the start
       And another editor changes the text to "new\n\n- [ ] done SIGN\n"
-      Then the bar says "Not sent yet" with the button "Send"
+      Then the button "Send" is in view, and there is no bar
 
     Scenario: A change by another program keeps the box
       Given the question file was sent

@@ -116,12 +116,18 @@ export interface EditorPage {
 	keysLeftToVsCode(): Promise<string[]>;
 	/** What the bar of a question file says, and its button; `undefined` without a bar. */
 	sendBar(): Promise<{ text: string; button: string } | undefined>;
-	/** Clicks the button of the bar. */
+	/** All places where a button "Send" can be pressed now, in the whole page. */
+	sendButtons(): Promise<SendPlace[]>;
+	/** Clicks the button with this name, "Send", "Undo" or "Save", wherever it is; there must be only one. */
 	clickSendBar(button: string, clicks?: number): Promise<void>;
-	/** Clicks the button of the bar in the moment in which its text changes; to be called before that. */
-	clickSendBarAtChange(): Promise<void>;
+	/** Clicks the button "Send" in the moment in which it comes; to be called before that. */
+	clickSendWhenItComes(): Promise<void>;
+	/** Whether the click of `clickSendWhenItComes` was made. */
+	cameAndWasClicked(): Promise<boolean>;
 	/** Presses a key wherever the focus is; before the first click into the text it is not there. */
 	pressAnywhere(key: string): Promise<void>;
+	/** From now on the clock of a page that is connected to a host moves only with `passTime`. */
+	stopClock(): Promise<void>;
 	/** Moves the clock of a page that is connected to a host. */
 	passTime(ms: number): Promise<void>;
 	/** The addresses outside the page that it asked for. None of them is ever loaded. */
@@ -135,8 +141,10 @@ export interface EditorPage {
 	/** Tells the page that image files have changed, and gives the pictures time to arrive again. */
 	reportChangedImageFiles(): Promise<void>;
 	toolbarIsInView(): Promise<boolean>;
-	/** The names of the buttons of the toolbar, from left to right, and how far the last one is from its right edge, in pixels. */
+	/** The names of the buttons of the toolbar that are in view, from left to right, and how far the last one is from its right edge, in pixels. */
 	toolbarButtons(): Promise<{ names: string[]; fromRight: number }>;
+	/** The buttons of the toolbar that are in view, with their places in the window. */
+	toolbarPlaces(): Promise<ButtonPlace[]>;
 	/**
 	 * The buttons that float over the text and that a click would hit, from left to right. The distances in
 	 * pixels are those from the part of the view that shows text, without its scroll bar.
@@ -144,6 +152,21 @@ export interface EditorPage {
 	floatingButtons(): Promise<FloatingButton[]>;
 	/** Whether an element with this class was in the page at any moment since it was opened. */
 	wasEverInPage(className: string): Promise<boolean>;
+	/** Every text that the bar of a question file got since the page was opened, in order. */
+	saidByBar(): Promise<string[]>;
+	/** Every text that a screen reader was given since the page was opened, in order. */
+	announced(): Promise<string[]>;
+	/** Puts the cursor into the lowest line that is wholly in view, without scrolling. */
+	cursorToLowestLine(): Promise<void>;
+	/**
+	 * The upper and lower edge of the line of the cursor or of the done box, and those of the part of the text
+	 * that nothing covers, neither the bar nor the floating buttons.
+	 */
+	placeInView(what: 'cursor' | 'done box'): Promise<{ top: number; bottom: number; areaTop: number; areaBottom: number }>;
+	/** Scrolls to this part of the text, 1 for the end, and returns how far it is scrolled, in pixels. Without a part it only returns that. */
+	scrollTo(part?: number): Promise<number>;
+	/** Forgets what `wasEverInPage` and `saidByBar` have seen. */
+	watchFromNow(): Promise<void>;
 	/** Takes the room of a scroll bar from the text, as in VS Code. */
 	showScrollBar(width: number): Promise<void>;
 	/** The lower edge of the last line, in the window. */
@@ -177,8 +200,18 @@ export interface EditorPage {
 	close(): Promise<void>;
 }
 
+/** "elsewhere" would be a fault. */
+export type SendPlace = 'toolbar' | 'floating' | 'bar' | 'elsewhere';
+
+export interface ButtonPlace {
+	name: string;
+	left: number;
+	top: number;
+}
+
 export interface FloatingButton {
 	name: string;
+	width: number;
 	fromRight: number;
 	fromBottom: number;
 	/** How far it is above the bar of a question file; `undefined` without a bar. */
@@ -208,6 +241,10 @@ interface PageWindow extends Window {
 	left: string[];
 	/** The class names of all elements that were in the page. */
 	everInPage: Set<string>;
+	saidByBar: string[];
+	announced: string[];
+	/** Set by `clickSendWhenItComes`. */
+	sendClicked?: boolean;
 }
 
 const PICTURE_DELAY_MS = 150;
@@ -435,20 +472,36 @@ export async function openEditorPage(
 				return bar ? { text: bar.querySelector('span')!.textContent!, button: button!.hidden ? '' : button!.textContent! } : undefined;
 			});
 		},
+		async sendButtons() {
+			await failOnPageError();
+			return page.getByRole('button', { name: 'Send', exact: true }).evaluateAll((buttons) =>
+				buttons.map((button) => {
+					if (button.closest('.graspmark-toolbar')) return 'toolbar';
+					if (button.closest('.graspmark-corner')) return 'floating';
+					return button.closest('.graspmark-send') ? 'bar' : 'elsewhere';
+				}),
+			);
+		},
 		async clickSendBar(button, clicks = 1) {
-			await page.locator('.graspmark-send button', { hasText: button }).click({ clickCount: clicks });
+			await page.getByRole('button', { name: button, exact: true }).click({ clickCount: clicks });
 			await failOnPageError();
 		},
-		clickSendBarAtChange: () =>
+		clickSendWhenItComes: () =>
 			page.evaluate(() => {
-				const bar = document.querySelector('.graspmark-send')!;
 				const observer = new MutationObserver(() => {
+					const send = Array.from(document.querySelectorAll('button')).find(
+						(button) => button.textContent === 'Send' && button.checkVisibility({ visibilityProperty: true }),
+					);
+					if (!send) return;
 					observer.disconnect();
-					bar.querySelector('button')!.click();
+					send.click();
+					(window as unknown as PageWindow).sendClicked = true;
 				});
-				observer.observe(bar.querySelector('span')!, { childList: true });
+				observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
 			}),
+		cameAndWasClicked: () => page.evaluate(() => (window as unknown as PageWindow).sendClicked === true),
 		pressAnywhere: (key) => page.keyboard.press(key),
+		stopClock: async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000)),
 		passTime: (ms) => page.clock.fastForward(ms),
 		keysLeftToVsCode: () => page.evaluate(() => (window as unknown as PageWindow).left),
 		async press(key) {
@@ -759,13 +812,24 @@ export async function openEditorPage(
 		toolbarIsInView: () => page.locator('.graspmark-toolbar').isVisible(),
 		toolbarButtons: () =>
 			page.locator('.graspmark-toolbar').evaluate((bar) => {
-				const buttons = Array.from(bar.children).filter((child) => child.tagName === 'BUTTON');
+				const buttons = Array.from(bar.children).filter(
+					(child) => child.tagName === 'BUTTON' && child.checkVisibility({ visibilityProperty: true }),
+				);
 				const { paddingRight } = getComputedStyle(bar);
 				return {
-					names: buttons.map((button) => button.getAttribute('aria-label')!),
+					names: buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent!),
 					fromRight: bar.getBoundingClientRect().right - parseFloat(paddingRight) - buttons.at(-1)!.getBoundingClientRect().right,
 				};
 			}),
+		toolbarPlaces: () =>
+			page.locator('.graspmark-toolbar > button').evaluateAll((buttons) =>
+				buttons
+					.filter((button) => button.checkVisibility({ visibilityProperty: true }))
+					.map((button) => {
+						const { left, top } = button.getBoundingClientRect();
+						return { name: button.getAttribute('aria-label') ?? button.textContent!, left, top };
+					}),
+			),
 		async floatingButtons() {
 			await failOnPageError();
 			return page.evaluate(() => {
@@ -776,7 +840,8 @@ export async function openEditorPage(
 					.map((button) => ({ button, box: button.getBoundingClientRect() }))
 					.filter(({ button, box }) => button.contains(document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2)))
 					.map(({ button, box }) => ({
-						name: button.getAttribute('aria-label')!,
+						name: button.getAttribute('aria-label') ?? button.textContent!,
+						width: box.width,
 						fromRight: area.left + scroller.clientWidth - box.right,
 						fromBottom: area.top + scroller.clientHeight - box.bottom,
 						aboveBar: bar ? bar.getBoundingClientRect().top - box.bottom : undefined,
@@ -786,6 +851,62 @@ export async function openEditorPage(
 		},
 		wasEverInPage: (className) =>
 			page.evaluate((name) => (window as unknown as PageWindow).everInPage.has(name), className),
+		saidByBar: () => page.evaluate(() => (window as unknown as PageWindow).saidByBar),
+		async announced() {
+			const elements = await page.locator('[role=status]').count();
+			if (elements !== 1) throw new Error(`The page has ${elements} elements with the role "status".`);
+			return page.evaluate(() => (window as unknown as PageWindow).announced);
+		},
+		async cursorToLowestLine() {
+			await page.evaluate(() => {
+				const content = document.querySelector('.cm-content') as unknown as {
+					cmTile: { root: { view: { dispatch(spec: unknown): void; posAtDOM(node: Node): number } } };
+				};
+				const { view } = content.cmTile.root;
+				const { bottom } = document.querySelector('.cm-scroller')!.getBoundingClientRect();
+				const line = Array.from(document.querySelectorAll('.cm-line')).findLast((one) => one.getBoundingClientRect().bottom <= bottom)!;
+				view.dispatch({ selection: { anchor: view.posAtDOM(line) } });
+			});
+			await failOnPageError();
+		},
+		placeInView: (what) =>
+			page.evaluate((wanted) => {
+				const content = document.querySelector('.cm-content') as unknown as {
+					cmTile: { root: { view: {
+						state: { selection: { main: { head: number } } };
+						coordsAtPos(pos: number): { top: number; bottom: number } | null;
+					} } };
+				};
+				const { view } = content.cmTile.root;
+				const place =
+					wanted === 'cursor'
+						? view.coordsAtPos(view.state.selection.main.head)
+						: document.querySelector('.cm-content input[type=checkbox]')?.getBoundingClientRect();
+				if (!place) throw new Error(`The ${wanted} is not drawn.`);
+				const area = document.querySelector('.cm-scroller')!.getBoundingClientRect();
+				const show = document.querySelector('.graspmark-corner button[aria-label="Show toolbar"]');
+				// Before the bar comes the lowest line may be under the floating button.
+				const covered = show && document.querySelector('.graspmark-send') ? show.getBoundingClientRect().top : area.bottom;
+				return { top: place.top, bottom: place.bottom, areaTop: area.top, areaBottom: covered };
+			}, what),
+		async scrollTo(part) {
+			const scrolled = await page.locator('.cm-scroller').evaluate(async (element, wanted) => {
+				// Twice, because lines get their real height only when they are drawn.
+				for (let i = 0; wanted !== undefined && i < 2; i++) {
+					element.scrollTop = wanted * (element.scrollHeight - element.clientHeight);
+					await new Promise((resolve) => setTimeout(resolve, 100));
+				}
+				return element.scrollTop;
+			}, part);
+			await failOnPageError();
+			return scrolled;
+		},
+		watchFromNow: () =>
+			page.evaluate(() => {
+				const w = window as unknown as PageWindow;
+				w.everInPage.clear();
+				w.saidByBar.length = 0;
+			}),
 		// Playwright starts the browser without scroll bars. A border takes the same room.
 		showScrollBar: (width) =>
 			page.locator('.cm-scroller').evaluate((element, pixels) => {
@@ -894,7 +1015,19 @@ function installStandIns({ savedState, toolbar }: { savedState?: unknown; toolba
 
 	// What is taken out again at once has its own record too.
 	w.everInPage = new Set();
+	w.saidByBar = [];
+	w.announced = [];
 	new MutationObserver((records) => {
+		for (const { target, addedNodes } of records) {
+			for (const node of Array.from(addedNodes)) {
+				// A new text in the bar, or the bar itself with its text.
+				const text = node instanceof Text && target instanceof Element && target.matches('.graspmark-send span')
+					? node.data
+					: node instanceof Element && (node.closest('.graspmark-send') ?? node.querySelector('.graspmark-send'))?.querySelector('span')?.textContent;
+				if (text) w.saidByBar.push(text);
+				if (node instanceof Text && target instanceof Element && target.matches('[role=status]') && node.data) w.announced.push(node.data);
+			}
+		}
 		for (const node of records.flatMap(({ addedNodes, removedNodes }) => [...Array.from(addedNodes), ...Array.from(removedNodes)])) {
 			if (!(node instanceof Element)) continue;
 			for (const element of [node, ...Array.from(node.querySelectorAll('[class]'))]) {

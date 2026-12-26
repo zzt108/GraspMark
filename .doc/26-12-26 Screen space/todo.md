@@ -20,11 +20,11 @@ Each new or changed example is seen red before the code that makes it green.
 
 ## The button and the bar
 
-- [ ] **4. "Send" has its two places, and the bar goes when it has nothing to say** (`Send.ButtonShown`, `Send.BarShown`, `Send.SignHidden`, `Send.StateTrue`, `Send.ChangeAfterSending`, `test/features/Send.feature`): `src/editor/sendBar.js`, `toolbar.js`, `corner.js`, `styles.css`. The scenarios with "Not sent yet" and "Two views of one file" change as section 5 says. "No Send" looks in both places.
+- [x] **4. "Send" has its two places, and the bar goes when it has nothing to say** (`Send.ButtonShown`, `Send.BarShown`, `Send.SignHidden`, `Send.StateTrue`, `Send.ChangeAfterSending`, `test/features/Send.feature`): `src/editor/sendBar.js`, `toolbar.js`, `corner.js`, `styles.css`. The scenarios with "Not sent yet" and "Two views of one file" change as section 5 says. "No Send" looks in both places.
   - **Verification:** `npm test` is green, except examples that name tasks 5 to 7. `sendOrder.test.ts` checks in its random orders that there is never more than one button to press.
-- [ ] **5. The times** (`Send.BarShown`, `Send.CountdownFirst`): "Sent" for 3 seconds and only in the view that sent, half a second before "not saved", no "Undo" in the first half second. `sendOrder.test.ts` waits before "Undo".
+- [x] **5. The times** (`Send.BarShown`, `Send.CountdownFirst`): "Sent" for 3 seconds and only in the view that sent, half a second before "not saved", no "Undo" in the first half second. `sendOrder.test.ts` waits before "Undo".
   - **Verification:** `npm test` is green, except examples of tasks 6 and 7. "No bar at any moment" uses an observer.
-- [ ] **6. The bar does not get in the way** (`Send.BarShown`, `Send.ButtonShown`): the line of the cursor and the done box stay in view when the bar appears; the last line is not under the floating buttons; focus; one hidden element with `role="status"`.
+- [x] **6. The bar does not get in the way** (`Send.BarShown`, `Send.ButtonShown`): the line of the cursor and the done box stay in view when the bar appears; the last line is not under the floating buttons; focus; one hidden element with `role="status"`.
   - **Verification:** `npm test` is green, except examples of task 7. An example checks that each state is announced once.
 
 ## Why it was not saved

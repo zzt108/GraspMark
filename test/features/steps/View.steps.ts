@@ -584,7 +584,6 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await page!.showScrollBar(width);
 		});
 		When('the cursor is placed at the end of the text', () => page!.placeCursorAtEnd());
-		When('{string} is pressed in the bar', (_ctx, button: string) => page!.clickSendBar(button));
 		Then('the bar counts down', async () => {
 			expect(await page!.sendBar()).toMatchObject({ button: 'Undo' });
 		});

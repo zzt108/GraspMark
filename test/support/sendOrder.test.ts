@@ -14,6 +14,8 @@ import { COLLECT_MS } from '../../src/pageSync.ts';
 const RUNS = Number(process.env.GRASPMARK_ORDER_RUNS ?? 5000);
 const EVENTS = 75;
 const COUNTDOWN_MS = 5000;
+/** Longer than the half second in which a click on "Undo", or on "Send" after it, does nothing. */
+const PAUSE_MS = 600;
 const START = `a\n\nb\n\n- [ ] done ${SEND_SIGN}\n`;
 /** Each typed or written letter is a new one, so that it can be followed. */
 const FIRST_LETTER = 0xe000;
@@ -26,10 +28,19 @@ interface Bar {
 	saveStateChanged(saved: boolean): void;
 	ended(result: string): void;
 	show(): void;
-	state(): [string, string?];
+	state(): { text?: string; button?: string };
+	phase(): string;
 	box: unknown;
+	button: Button;
+	sendButton: Button;
 }
-let SendBar: new (host: { send(): void; save(): void; keepOpen(): void; isWaiting(): boolean }) => Bar;
+/** What the stand-in for the page keeps of a button. */
+interface Button {
+	hidden: boolean;
+	disabled: boolean;
+	textContent: string;
+}
+let SendBar: new (host: { send(): void; save(): void; keepOpen(): void; isWaiting(): boolean; draw(shown: boolean, change: () => void): void }) => Bar;
 let doneBox: Parameters<EditorState['field']>[0];
 
 class World {
@@ -132,6 +143,9 @@ class Page {
 	private readonly toPage: MessageToPage[] = [];
 	private readonly host: ReturnType<OpenDocument['addPage']>;
 	private readonly pageText: PageText;
+	private barIsShown = false;
+	/** When "Send" was pressed last. */
+	private begun = 0;
 
 	constructor(private readonly world: World) {
 		this.host = world.host.addPage((message) => this.toPage.push(message));
@@ -146,6 +160,11 @@ class Page {
 			},
 			keepOpen: () => undefined,
 			isWaiting: () => this.pageText.isWaiting,
+			draw: (shown, change) => {
+				change();
+				this.barIsShown = shown;
+				if (this.buttons().length > 1) world.faults.add('more than one button to press');
+			},
 		});
 		this.pageText = new PageText(
 			{
@@ -198,8 +217,23 @@ class Page {
 		this.dispatch({ changes: { from: at, insert: this.world.newLetter() } });
 	}
 
+	/** The names of those that can be pressed. */
+	buttons(): string[] {
+		const { button, sendButton } = this.bar;
+		return [...(this.barIsShown ? [button] : []), sendButton]
+			.filter(({ hidden, disabled }) => !hidden && !disabled)
+			.map(({ textContent }) => textContent);
+	}
+
 	press(): void {
-		if (this.state && this.bar.state()[1]) this.bar.pressed({ detail: 1 });
+		const [button] = this.buttons();
+		if (button === 'Undo' && Date.now() - this.begun < PAUSE_MS) {
+			vi.advanceTimersByTime(PAUSE_MS);
+			// In the meantime this countdown may have stopped.
+			if (this.buttons()[0] !== button) return;
+		}
+		if (button === 'Send') this.begun = Date.now();
+		if (button) this.bar.pressed({ detail: 1 });
 	}
 
 	hostReceives(): boolean {
@@ -271,16 +305,19 @@ async function run(seed: number): Promise<World> {
 		else if (kind < 7) world.pages[random(2)]!.press();
 		else if (kind < 9) vi.advanceTimersByTime(COUNTDOWN_MS);
 		// A click just after "Undo" became "Send" does nothing.
-		else if (kind < 10) vi.advanceTimersByTime(600);
+		else if (kind < 10) vi.advanceTimersByTime(PAUSE_MS);
 		else deliver();
 		await settle();
 	}
 	vi.advanceTimersByTime(COUNTDOWN_MS);
 	await allArrives(world);
+	// Longer than the bar still says "Sent" while the host compares the file.
+	vi.advanceTimersByTime(PAUSE_MS);
 	for (const page of world.pages) {
-		const [says] = page.bar.state();
-		if (says === 'Sending') world.faults.add('the sending never ends');
-		if (says === 'Sent' && (world.disk !== page.text() || !findDoneBox(world.disk)?.ticked)) {
+		const phase = page.bar.phase();
+		if (phase === 'sending') world.faults.add('the sending never ends');
+		if (page.bar.state().text === 'Sent' && phase !== 'saved') world.faults.add('"Sent" stays without a saved file');
+		if (phase === 'saved' && (world.disk !== page.text() || !findDoneBox(world.disk)?.ticked)) {
 			world.faults.add('"Sent", but the file is another one');
 		}
 		if (!findDoneBox(page.text())) world.faults.add('the done box is damaged');
@@ -337,7 +374,7 @@ it('empties the box when a letter was typed after the tick, but before the page 
 	expect(findDoneBox(world.text)!.ticked).toBe(true);
 	page.type();
 	await allArrives(world);
-	expect(page.bar.state()).toEqual(['Changed after sending', 'Send']);
+	expect(page.bar.state()).toEqual({ text: 'Changed after sending', button: 'Send' });
 	expect(findDoneBox(world.text)!.ticked).toBe(false);
 	expect(world.text).toBe(page.text());
 });
@@ -347,9 +384,11 @@ it('takes no second click of a double click for a new "Send", also when it comes
 	const [{ bar }] = world.pages as [Page, Page];
 	await allArrives(world);
 	bar.pressed({ detail: 1 });
+	vi.advanceTimersByTime(PAUSE_MS);
 	bar.pressed({ detail: 1 });
+	expect(bar.state()).toEqual({ button: 'Send' });
 	// Longer than the half second in which every click is ignored; the time of a double click can be set in Windows.
-	vi.advanceTimersByTime(600);
+	vi.advanceTimersByTime(PAUSE_MS);
 	bar.pressed({ detail: 2 });
-	expect(bar.state()).toEqual(['Not sent yet', 'Send']);
+	expect(bar.state()).toEqual({ button: 'Send' });
 });

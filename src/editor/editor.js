@@ -26,6 +26,9 @@ const undoHistory = new Compartment();
 /** The toolbar, or the floating buttons while it is hidden. */
 const toolbarPlace = new Compartment();
 
+/** The bar of a question file, or nothing. */
+const barPlace = new Compartment();
+
 /** Before CodeMirror's own keys, which they replace. */
 const writingKeymap = [
 	{ key: 'Enter', run: enter },
@@ -55,10 +58,33 @@ const keptFromVsCode = (bindings) =>
 function keepFocus(view, change) {
 	const before = document.activeElement;
 	change();
-	if (before?.isConnected !== false) return;
+	if (!before || before === document.body || before === view.contentDOM) return;
+	// A button that only moved to another place has lost the focus too.
+	if (document.activeElement === before && before.checkVisibility({ visibilityProperty: true })) return;
 	if (document.hasFocus()) view.focus();
 	// Now it would take the focus from another view or from the command palette.
 	else window.addEventListener('focus', () => view.focus(), { once: true });
+}
+
+/**
+ * Runs a change that may take height from the text. The line of the cursor and the done box stay in view
+ * if they were.
+ */
+function keepInView(view, change) {
+	const { scrollDOM } = view;
+	const height = scrollDOM.clientHeight;
+	const area = scrollDOM.getBoundingClientRect();
+	const inView = (place) => {
+		const box = view.coordsAtPos(place);
+		return box !== null && box.bottom > area.top && box.top < area.bottom;
+	};
+	const cursor = view.state.selection.main.head;
+	const places = [view.state.field(doneBox, false)?.letter, cursor].filter((place) => place !== undefined && inView(place));
+	change();
+	if (!places.length || scrollDOM.clientHeight >= height) return;
+	// If there is no room for both, the head of the range counts: the cursor.
+	const range = EditorSelection.range(places[0], places.at(-1));
+	view.dispatch({ effects: EditorView.scrollIntoView(range) });
 }
 
 /** `post` sends a message to the host; `folders` are those of `ImageFolders`. */
@@ -69,10 +95,19 @@ function createMarkdownEditor(parent, post, folders) {
 		save: () => pageText.save(),
 		keepOpen: () => post({ type: 'keepOpen' }),
 		isWaiting: () => pageText.isWaiting,
+		draw: (shown, change) =>
+			keepFocus(view, () =>
+				keepInView(view, () => {
+					change();
+					if (shown === (barPlace.get(view.state) === sendBar.panel)) return;
+					view.dispatch({ effects: barPlace.reconfigure(shown ? sendBar.panel : []) });
+				}),
+			),
 	});
+	const { sendButton } = sendBar;
 	const setToolbar = (shown) => post({ type: 'setToolbar', shown });
-	const toolbar = toolbarPanel({ openSettings: () => post({ type: 'openSettings' }), hide: () => setToolbar(false) });
-	const corner = floatingCorner(() => setToolbar(true));
+	const toolbar = toolbarPanel({ openSettings: () => post({ type: 'openSettings' }), hide: () => setToolbar(false), sendButton });
+	const corner = floatingCorner(() => setToolbar(true), sendButton);
 	/** As the host says. It waits here for the first text, so that a hidden toolbar is never built. */
 	let toolbarShown = true;
 	const extensions = [
@@ -88,7 +123,6 @@ function createMarkdownEditor(parent, post, folders) {
 		EditorView.lineWrapping,
 		images.of(pictures),
 		preview,
-		sendBar.panel,
 		EditorView.updateListener.of((update) => {
 			const byUser = update.transactions.some((t) => t.docChanged && !t.annotation(received));
 			// The emptying comes back here as a change of its own, so that both are posted as one edit.
@@ -100,13 +134,15 @@ function createMarkdownEditor(parent, post, folders) {
 		parent,
 		state: EditorState.create({ extensions: [EditorState.readOnly.of(true), EditorView.editable.of(false)] }),
 	});
+	parent.append(sendBar.status);
 	const text = () => view.state.doc.toString();
 
 	const pageText = new PageText({
 		/** A new state, so that undo cannot go back to the empty view. */
 		load(loaded) {
 			const place = toolbarPlace.of(toolbarShown ? toolbar : corner);
-			view.setState(EditorState.create({ doc: loaded, extensions: [extensions, place] }));
+			view.setState(EditorState.create({ doc: loaded, extensions: [extensions, place, barPlace.of([])] }));
+			sendBar.box = view.state.field(doneBox);
 			parseWholly(view);
 		},
 		join({ changes, kept, place }) {
