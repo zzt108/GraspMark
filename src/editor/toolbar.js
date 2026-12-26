@@ -32,6 +32,11 @@ const CONTROLS = [
 	['Line', 'M2 8h12', horizontalLine],
 ];
 
+/** A gear. */
+const SETTINGS_ICON =
+	'M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9M8 6.2a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6' +
+	'M8 3.5v-2M8 12.5v2M3.5 8h-2M12.5 8h2M4.8 4.8L3.4 3.4M11.2 4.8l1.4-1.4M4.8 11.2l-1.4 1.4M11.2 11.2l1.4 1.4';
+
 const HEADINGS = ['Paragraph', ...[1, 2, 3, 4, 5, 6].map((level) => `Heading ${level}`)];
 
 function icon(path) {
@@ -55,7 +60,7 @@ function button(name, onClick) {
 	return element;
 }
 
-function toolbar(view) {
+function toolbar(view, openSettings) {
 	const dom = document.createElement('div');
 	dom.className = 'graspmark-toolbar';
 	dom.setAttribute('role', 'toolbar');
@@ -91,6 +96,9 @@ function toolbar(view) {
 		element.setAttribute('aria-haspopup', 'menu');
 		dom.append(menu);
 	}
+	const settings = button('Settings', openSettings);
+	settings.append(icon(SETTINGS_ICON));
+	dom.append(settings);
 	return {
 		dom,
 		top: true,
@@ -101,4 +109,5 @@ function toolbar(view) {
 	};
 }
 
-export const toolbarPanel = showPanel.of(toolbar);
+/** `openSettings` is called by the gear, the last button. */
+export const toolbarPanel = (openSettings) => showPanel.of((view) => toolbar(view, openSettings));

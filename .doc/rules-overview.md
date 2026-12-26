@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 42 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 47 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## File
 
@@ -47,6 +47,15 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Privacy.NoNetworkRequests | Opening a document sends no request to the network. | ✅ | 1 | 4 |  | Privacy.feature |
 | Privacy.WebImagesAfterClick | Images from the web load only after a click. One click loads all of the document, until the view is closed. | ✅ | 10 | 21 |  | Privacy.feature |
 
+## QuestionFile
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| QuestionFile.SameDoneBox | The scripts and Graspmark agree on which box is the done box and whether it is ticked. | ✅ | 1 | 1 |  | QuestionFile.feature |
+| QuestionFile.OnlyNewAnswers | Watching ends only when the user has sent something new, or when the file holds the round of another session. | ✅ | 5 | 16 |  | QuestionFile.feature |
+| QuestionFile.TextKept | Reading the answers changes only the first line of the file. | ✅ | 1 | 5 |  | QuestionFile.feature |
+| QuestionFile.SettingsRead | Claude gets the settings that the user or the project has set on VS Code's settings screen. | ✅ | 2 | 26 |  | QuestionFile.feature |
+
 ## RoundTrip
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
@@ -79,5 +88,6 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | View.ImageFollowsFile | A picture whose file changes shows the new content within one second. | ✅ | 5 | 9 |  | View.feature |
 | View.EnterWorks | Enter and Shift+Enter write what fits the place of the cursor. | ✅ | 4 | 49 |  | View.feature |
 | View.ToolbarWorks | Every button of the toolbar writes its Markdown, and the formatting buttons take it away again. | ✅ | 11 | 63 |  | View.feature |
+| View.SettingsButton | The gear on the toolbar opens VS Code's settings with those of Graspmark. | ✅ | 2 | 2 |  | View.feature |
 | View.ShortcutsWork | Each keyboard shortcut of the formatted view does what it is for. | ✅ | 6 | 26 |  | View.feature |
 | View.ThemeColours | The formatted view takes its colours from VS Code's theme. | ✅ | 2 | 5 |  | View.feature |

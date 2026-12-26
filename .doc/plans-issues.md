@@ -74,6 +74,7 @@ Finished on 2026-12-25: [feature folder](<26-12-25 Backups and leftovers/spec.md
 
 ### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
 
+- The user wants this as a following feature (2026-12-26): question files have PlantUML diagrams, and the formatted view shows their source. PlantUML also draws other things than UML, such as JSON.
 - Decided 2026-12-25: comes directly after Milestone 1c, before 1d. Needs only Milestones 1a to 1c.
 - Open question: do any diagrams use `!include` with local files? Assumed: no.
 - (R) Licence: `@plantuml/core` is MIT, but its layout file `viz-global.js` contains Graphviz (EPL 1.0) and Expat. The EPL may conflict with GPLv3. Fine for personal use; settle it before giving the `.vsix` to anyone.
@@ -123,22 +124,70 @@ The user's wish after the manual check of Milestone 1a: change the text size of 
 
 The user's wish after answering Claude's questions in a file for the first time: one button that says "filled in, the answer can go back to Claude", instead of saving and writing "done" in the chat. After the press it counts down 5 seconds and offers Undo; only then is the answer sent (user, 2026-12-25). See [its specification](<26-12-25 Send button/spec.md>). Belongs to sketch B of the [long-term goals](<26-12-25 Long-term goals/roast.md>).
 
-### A `graspmark` skill for question files (2026-12-26)
+### A `graspmark` skill for question files (2026-12-26, done in PR 9)
 
-Decided (user, 2026-12-26): a separate `graspmark` skill for any project. The rules for a question file, which are the sign of the done box, the state line, the ticked recommendation and the watching script, move out of `dev-workflow` into it, and `dev-workflow` then only names it. The skill lives in this repository (user, 2026-12-26). Open for its Phase 1: how it gets from here to Claude on a computer, and what else Claude should know about Graspmark.
+Decided (user, 2026-12-26): a separate `graspmark` skill for any project. The rules for a question file, which are the sign of the done box, the state line, the ticked recommendation and the watching script, move out of `dev-workflow` into it, and `dev-workflow` then only names it. The skill lives in this repository (user, 2026-12-26). See [its specification](<26-12-26 Graspmark skill/spec.md>).
 
 ### Rare cases of the Send button (2026-12-26)
 
 Found in the QA review of the Send button. All low; the user put them here.
 
 - Cutting the line of the done box after sending and pasting it again brings the tick back. The bar says "Not saved yet"; with automatic saving, new text would go out without "Send".
-- A code block that begins in the line of a list item (``- ```ts``) hides the done box, so there is no bar (`src/doneBox.ts`; the watching script has the same definition).
+- A code block that begins in the line of a list item (``- ```ts``) hides the done box, so there is no bar (`src/doneBox.ts`; the scripts of the `graspmark` skill have the same definition).
 - A letter typed in the line of the done box a few milliseconds before the tick arrives doubles the line. The bar is right.
 - Two views of one file: typing in the second while the save of the first runs keeps the tick. Both bars say "Not saved yet".
 - Three rare ways past the half second in which the bar ignores a click meant for the old name: "Undo" that becomes "Save"; new questions during the save that ends well; a "changed" of the host that comes more than half a second after the countdown (`src/editor/sendBar.js`).
 - Quick further clicks after a click in that half second do nothing either until the user pauses. The bar tells the truth.
 - `keepTabOpen` (`src/markdownEditor.ts`) has no test where it should do nothing.
 - The random orders (`sendOrder.test.ts`) type nothing into the line of the done box, and their VS Code takes the text for the file when the save begins; so they cannot find the last two.
+
+### Rare cases of the `graspmark` skill (2026-12-26)
+
+Found in the QA review of the skill. Low.
+
+- A zero byte in a question file gets lost when `question-file.sh` reads the answers; `question-file.ps1` keeps it. Markdown files have none.
+- If a program writes the question file about 50 times a second, `question-file.sh take` does not end. No editor saves like that.
+- A setting inside a `/* */` comment of `settings.json` counts as set. The specification says that a commented setting gives the default; only `//` works.
+- The tests of the two scripts run on Windows only. Nothing tests `question-file.sh` on macOS or Linux, for example that it drops the `\r` of Windows line ends.
+
+**Next after the `graspmark` skill, as one feature (user, 2026-12-26):** the following three entries. They use the settings screen that comes with the skill.
+
+### The Send bar takes too much of the screen (bug, 2026-12-26)
+
+- The bar of the Send button is in view all the time and takes room from the text. **Actual:** in a question file the bar (about 36 px, over the whole width) stays at the bottom of the view, wherever the user has scrolled. **Expected:** the button is at the end of the file, below the last line, and comes into view only there (the user's suggestion). Cause: by design, not by accident: `src/editor/sendBar.js` adds the bar with `showPanel`, and a CodeMirror panel stays in view; the specification of the Send button says so too ("a CodeMirror panel at the bottom"). To decide in its Phase 1: what the user sees after scrolling away while the countdown runs ("Undo"), or when the bar has something to say ("Not saved yet", "The file has changed. Not sent."). Neighbours: the `Send` rules in `test/features/Send.feature`, `docs/user-guide.md`. (Reported 26-12-26 during Phase 1 of the `graspmark` skill.)
+
+### A toolbar that can be hidden (2026-12-26)
+
+The user's wish, "screen estate economy": the toolbar of the formatted view can be hidden. It has to be possible to bring it back without the toolbar. Fits together with the two entries about the Send bar.
+
+### The kind of the Send button as a setting (2026-12-26)
+
+The user's wish: "the type of the Send button should be configurable". Probably where and how it appears: always in view as a bar, as today, or only at the end of the file; to be confirmed in its Phase 1, also whether "type" means more than that (a smaller button, no countdown). Belongs together with "The Send bar takes too much of the screen" above: one feature could do both, with the end of the file as the default. Graspmark has no setting of its own for the formatted view's look yet.
+
+### Exact and simple wording of all rules (2026-12-26)
+
+The user's wish: it is very important that the feature files and the rules are easy to understand and exact. After PR 9, as a small task of its own.
+
+- Review the text of every rule with the BDD Simple English review of the `test-review` skill: whether the text is exact, whether it is simple, and whether a new reader without any context understands it. The user decides on each new text, from a table with the text of today and the proposed one.
+- Change a step of a scenario only where a reader can misunderstand it, because the steps are bound to the code of the tests. The IDs of the rules and the behaviour of the tests stay.
+- Known examples: `View.ShortcutsWork` says nothing that can be broken, `View.EnterWorks` does not mention Backspace and Tab, `Package.CarriesVersion` can only be understood together with the rule before it.
+- `QuestionFile.OnlyNewAnswers` speaks only of watching, but its scenario "The answers to another round are not read" is about `take`.
+- The user read eight rules with one example each on 2026-12-26. The hardest were the technical terms and that the text does not say why the rule matters. The plain English, the signs (`\n`, `·`, `^`), the tables and the Given / When / Then form were not marked as hard.
+
+  | Rule | Rule clear? | Example clear? | What was not clear |
+  | --- | --- | --- | --- |
+  | `File.ConflictShowsBoth` | no | no | "an outside change change" (grammar), "both sides", "the lines "12"" for one line, "last post". Took about 10 minutes |
+  | `File.LineBreakKept` | yes | yes | Needs to know how Graspmark works inside |
+  | `View.EnterWorks` | no | yes | "what fits the place of the cursor" |
+  | `View.ShortcutsWork` | yes | yes | Nothing |
+  | `Send.StateTrue` | not marked | not marked | "VS Code gets slow", "has the ticked box and all changes" (too short), "without a button" |
+  | `QuestionFile.SameDoneBox` | yes | no | "as Graspmark in every example" |
+  | `Package.VersionFromPr` | yes | yes | Nothing, because the user knows this problem well |
+  | `Privacy.WebImagesAfterClick` | not marked | not marked | "until the view is closed" (what does it have to do with loading?), "all of the document" should be "all of the document's images" |
+
+### The tests take over the `vscode://` links (bug, 2026-12-26)
+
+- **Actual:** after a slow test run or a manual check, Windows opens `vscode://` links with the VS Code in `.vscode-test/`. **Expected:** the user's own VS Code keeps them. Cause: every VS Code registers itself for the links when it starts, unless it runs in portable mode (the variable `VSCODE_PORTABLE`). To try: start it in portable mode in `test/support/runProbe.ts` and `test/window/realVsCode.ts`, and see that the separate user data and extension folders still work. The links were set back by hand on 2026-12-26. (Reported 26-12-26 during Phase 1 of the `graspmark` skill.)
 
 ### The outline of a document in VS Code while the formatted view is open (2026-12-25)
 
@@ -151,6 +200,10 @@ The user's wish from the same file. Decided (user, 2026-12-25): the view gives t
 ### A copy button on fenced code blocks (2026-12-25)
 
 Asked by the user while answering a question file in the formatted view: a button or an action that copies the text of a fenced code block (between the ``` lines) to the clipboard, without the fences.
+
+### Colours for code in fenced code blocks (2026-12-26)
+
+The user's wish from the trial of the rules: a fenced code block shows its code in colours (syntax highlighting), for example Gherkin, JSON or TypeScript. Belongs near "More colours in the formatted view" and "A copy button on fenced code blocks".
 
 ## Issues
 

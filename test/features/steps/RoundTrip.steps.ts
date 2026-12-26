@@ -55,7 +55,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterAllScenarios }) => {
 				.map((entry) => join(entry.parentPath, entry.name));
 			documents = files.length;
 			changedDocuments = [];
-			for (const file of files) {
+			const check = async (file: string) => {
 				const text = asPageText(readFileSync(file, 'utf8'));
 				const page = await openEditorPage(builtPageHtml());
 				await page.receive(text);
@@ -64,7 +64,13 @@ describeFeature(feature, ({ Rule, defineSteps, AfterAllScenarios }) => {
 				await page.type(TYPED);
 				if ((await page.editorText()) !== text + TYPED) changedDocuments.push(relative(ROOT, file));
 				await page.close();
-			}
+			};
+			// A few at a time: the documents become more with every feature.
+			const waiting = [...files];
+			const work = async () => {
+				for (let file = waiting.shift(); file; file = waiting.shift()) await check(file);
+			};
+			await Promise.all(Array.from({ length: 4 }, work));
 		});
 		Then('at least {number} documents went through it', (_ctx, count: number) => {
 			expect(documents).toBeGreaterThanOrEqual(count);

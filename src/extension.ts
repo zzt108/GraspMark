@@ -58,4 +58,8 @@ export function activate(context: vscode.ExtensionContext) {
 			vscode.commands.executeCommand('vscode.openWith', uri, 'default');
 		});
 	});
+
+	registerCommand('graspmark.openSettings', () =>
+		vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension.id}`),
+	);
 }

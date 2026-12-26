@@ -47,8 +47,55 @@
 				"command": "graspmark.openPlainText",
 				"title": "Open plain text",
 				"icon": "$(note)"
+			},
+			{
+				"command": "graspmark.openSettings",
+				"title": "Graspmark: Open settings"
 			}
 		],
+		"configuration": {
+			"title": "Graspmark",
+			"properties": {
+				"graspmark.questions.askInFile": {
+					"type": "string",
+					"enum": [
+						"whenUseful",
+						"always",
+						"onlyWhenAsked"
+					],
+					"enumDescriptions": [
+						"When there are several questions, or when one needs an explanation.",
+						"Every question, also a single short one.",
+						"Only when you ask for it. Otherwise Claude asks in the chat."
+					],
+					"default": "whenUseful",
+					"order": 1,
+					"markdownDescription": "When Claude asks its questions in a Markdown file instead of the chat. The settings of this group are for the [graspmark skill](https://github.com/zzt108/GraspMark/blob/main/docs/user-guide.md) of Claude Code. Without it they do nothing."
+				},
+				"graspmark.questions.folder": {
+					"type": "string",
+					"default": "",
+					"order": 2,
+					"markdownDescription": "The folder of the question file, relative to the project, for example `docs/questions`. Empty: the folder `.doc` when the project has one, else the main folder of the project. A folder outside the project is not used, nor one whose name holds other signs than letters, digits, spaces, `.`, `_`, `-` and `/`."
+				},
+				"graspmark.questions.diagrams": {
+					"type": "string",
+					"enum": [
+						"plantuml",
+						"images",
+						"none"
+					],
+					"enumDescriptions": [
+						"PlantUML. An image only for what PlantUML cannot draw.",
+						"Images.",
+						"No diagrams."
+					],
+					"default": "plantuml",
+					"order": 3,
+					"markdownDescription": "How Claude draws diagrams in a question file."
+				}
+			}
+		},
 		"menus": {
 			"editor/title": [
 				{
@@ -64,6 +111,11 @@
 				{
 					"command": "markdown.showPreviewToSide",
 					"group": "navigation@1",
+					"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && graspmark.formattedViewActive"
+				},
+				{
+					"command": "graspmark.openSettings",
+					"group": "graspmark",
 					"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && graspmark.formattedViewActive"
 				}
 			]

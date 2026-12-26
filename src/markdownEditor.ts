@@ -169,6 +169,10 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				vscode.commands.executeCommand('editor.action.clipboardPasteAction');
 				return;
 			}
+			if (message.type === 'openSettings') {
+				vscode.commands.executeCommand('graspmark.openSettings');
+				return;
+			}
 			if (message.type === 'keepOpen') return keepTabOpen(document, webviewPanel);
 			if (message.type === 'initialized') console.log(PAGE_READY_LINE);
 			page.receive(message);

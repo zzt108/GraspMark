@@ -13,6 +13,8 @@ export type MessageFromPage =
 	| { type: 'keepOpen' }
 	/** Save the document as it is. */
 	| { type: 'save' }
+	/** The gear on the toolbar was clicked. */
+	| { type: 'openSettings' }
 	/** Sent by our part of the editor build. */
 	| { type: 'plainPaste' };
 

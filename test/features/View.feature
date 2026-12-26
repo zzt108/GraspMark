@@ -997,6 +997,24 @@ Feature: View
       And the keyboard types "x"
       Then the editor holds the Markdown "a*x*"
 
+  Rule: View.SettingsButton
+    The gear on the toolbar opens VS Code's settings with those of Graspmark.
+
+    Scenario: A click on the gear asks VS Code for the settings
+      Given the formatted view holds the Markdown "a"
+      When the button "Settings" is clicked
+      Then the page asks for the settings once
+      And the editor holds the Markdown "a"
+
+    @slow
+    Scenario: The settings screen shows the settings of Graspmark only
+      When the gear is clicked with the installed package
+      Then the settings screen shows these settings and no other
+        | setting                            |
+        | Graspmark › Questions: Ask In File |
+        | Graspmark › Questions: Folder      |
+        | Graspmark › Questions: Diagrams    |
+
   Rule: View.ShortcutsWork
     Each keyboard shortcut of the formatted view does what it is for.
 
