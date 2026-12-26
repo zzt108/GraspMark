@@ -332,6 +332,18 @@ Found in Milestone 0c, seen in Chromium; the old editor does the same. Ctrl+Shif
 
 Seen on Windows: `HKCU\Software\Classes\vscode\shell\open\command` points to `.vscode-test/`, and a link clicked in another program opened the test copy with the user's own profile. The slow tests start that copy, and the entry was not put back. Cause (read in its `mainImpl.js`): on Windows every VS Code registers itself at its start, unless it runs in portable mode. Until it is repaired, starting the normal VS Code puts the entry right. Repair: run the test copy in portable mode, or put the entry back after the run.
 
+### A table in a quote shows broken Markdown with `>` signs (2026-12-26)
+
+- **Actual:** with the cursor outside the quote, the first row of the table has the bar of the quote and no `>`. Every row below it shows its `>` and has no bar, so the bar of the quote breaks. The table is not drawn, only its Markdown shows. **Expected:** at least the same look on every line of the quote: the bar, and no `>`. Best: the table is drawn with rows and columns inside the quote.
+- **Cause** (code and syntax tree read, not yet tried in the view): the `>` of the first row stands in front of the `Table` node, but those of the other rows are inside it. For a table in a quote, `table` in `src/editor/preview.js` makes the text grey and returns `false`, so the drawing skips these `QuoteMark` nodes.
+- **Not drawn:** a known limit, a decision of Milestone 1a. `draw` in `src/editor/tables.js` takes only tables at the top level, and a comment in the rule `View.TableDrawn` says so. Drawing it changes that rule.
+- **Neighbours:** other elements over several lines that `quiet` skips have the same cause by the code: an HTML block and a comment block in a quote.
+- **Example:** a quote with a bold line, an empty quote line, a table of four columns and three rows, an empty quote line and a paragraph (`> **Where to put them**`, `>`, `> | City | Best gain | ...`, `> |---|---|---|---|`, ...).
+- **Repair, small:** every line of the table gets the bar and hides its `>`; the table stays Markdown.
+- **Repair, full (Claude's proposal, not decided):** the table is drawn inside the quote too. The rule `View.TableDrawn` and its comment change. The small repair is still needed for the time when the cursor is in the table and its Markdown shows.
+- Branch `bug/table-in-quote`, to be created when picked up.
+- (Reported 26-12-26 during the rule wording work, PR 10, with a screenshot.)
+
 ### Toolbar and Enter in the formatted view can change how neighbouring lines read (2026-12-24)
 
 Found by the button and key sweep of the test review of Milestone 1a. No letter is lost, and one undo takes each back.
