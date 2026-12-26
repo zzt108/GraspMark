@@ -103,7 +103,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		And('a box says {string}', async (_ctx, text: string) => {
 			await expect.poll(() => page!.webBoxActions()).toEqual([text]);
 		});
-		And('the view posted no change', async () => {
+		And('the view did not change the document', async () => {
 			const changes = (await page!.postedMessages()).filter(({ type }) => type === 'webviewChanged');
 			expect(changes).toEqual([]);
 		});
@@ -139,7 +139,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(await page.editorText()).toContain(documentText);
 		});
 		// Not `toContain`: a failure would print the captured lines.
-		Then('a harmless log line was captured on both sides', () => {
+		Then('a harmless log line was found in both logs', () => {
 			expect(pageLines.includes(CONTROL_LINE), 'control line of the page').toBe(true);
 			expect(hostLines.includes(CONTROL_LINE), 'control line of VS Code').toBe(true);
 		});

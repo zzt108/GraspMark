@@ -1,8 +1,16 @@
 Feature: Package
+  # - Package: the `.vsix` file with which the user installs Graspmark into VS Code. `npm run package` builds it.
+  # - Pull request: a change of Graspmark on GitHub, with a number. For each one the folder `.version/` holds an
+  #   empty file with this number in its name, for example `pr-9`.
+  # - Editor file: the part of Graspmark in which the user types, built from many source files.
+  # - Page: the formatted view, which is a web page inside VS Code. Host: the part of Graspmark that saves the text
+  #   and talks to VS Code. The two send messages to each other.
+  # - Page's script: `src/markdownEditorInitScript.js`, the small script that starts the page. The editor file is not
+  #   part of it.
 
   @slow
   Rule: Package.OnlyNeededFiles
-    The package contains exactly the files the extension needs.
+    The package holds exactly the files that VS Code needs to install and run Graspmark, with its licence and its readme. So no test, note or private file of the author gets to the users.
 
     # `extension.vsixmanifest` and `[Content_Types].xml` are the two files that vsce adds.
     Scenario: The package built for installing holds no other file
@@ -20,9 +28,10 @@ Feature: Package
         | extension/src/markdownEditorInitScript.js              |
 
   Rule: Package.VersionFromPr
-    The last number of the package version is the highest pull request number in `.version/`.
+    The last number of the version of Graspmark is the highest pull request number in the folder `.version/`, so that a package with a newer pull request has a higher version. If a name in the folder or the version in `package.json` does not have the expected form, no package is built, and the error names what is wrong.
 
-    # A name that ends with "/" is a folder.
+    # The expected form of a name is "pr-" and a number that does not begin with 0. It has to be a file: a name that
+    # ends with "/" is a folder.
     Scenario Outline: The highest number becomes the last number of the version
       Given "package.json" says version "<base version>"
       And ".version" is "<entries>"
@@ -57,8 +66,9 @@ Feature: Package
 
   @slow
   Rule: Package.CarriesVersion
-    The built package carries that version, and building it does not change `package.json`.
+    The package that was built has the version number that comes from the highest pull request number in `.version/`, so that VS Code shows which version is installed. Building it does not change `package.json`.
 
+    # Two files in the package hold the version: `extension/package.json` and `extension.vsixmanifest`.
     Scenario: The package built for installing has the number of the newest pull request
       Given the package built by "npm run package"
       And ".version" holds at least one pull request
@@ -66,7 +76,9 @@ Feature: Package
       And building it did not change "package.json"
 
   Rule: Package.EditorUpToDate
-    The editor file is built from its source whenever it is missing or out of date.
+    The build for trying out Graspmark (`npm run webpack`) makes the editor file only if it is missing, if its last build was interrupted, or if anything that it is made from has changed. So the developer does not try out an old editor, and does not wait for a build that is not needed. If the editor file has to be made and an installed editor library is not the version that `package.json` names, the build stops, and the error names the command `npm ci`, which installs the right one.
+
+    # `npm run package` makes the editor file every time.
 
     Scenario Outline: The editor is built only when it is needed
       Given an editor that was built
@@ -95,7 +107,7 @@ Feature: Package
       And the build failed with an error that names "npm ci"
 
   Rule: Package.PageScriptChecked
-    The build stops when the page's script does not fit the messages.
+    The commands `npm run webpack` and `npm run package` first check the messages that the page's script sends to the host. If the host does not know one of them, the build stops. So a mistyped name of a message in this script is found before the package reaches a user.
 
     Scenario Outline: The check of the page's script finds a message that the host does not know
       Given a copy of the page's script that posts "<message>"
@@ -107,6 +119,7 @@ Feature: Package
         | initialized | yes    |
         | initialised | no     |
 
+    # `npm run package` runs "vscode:prepublish".
     Scenario: Every build starts with the check
       Given the build commands "webpack, vscode:prepublish"
       Then each of them runs "check:page" before anything else

@@ -72,18 +72,19 @@ Finished on 2026-12-25: [feature folder](<26-12-25 Backups and leftovers/spec.md
 - From Milestone 0b: `src/messages.ts` holds the types of the messages, but the build does not check the page's script against them; only the editor does.
 - From Milestone 0b: that images from `*.vscode-cdn.net` are blocked was seen in Chromium, not with a real image inside VS Code. Check it together with loading images after a click.
 
-### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
-
-- The user wants this as a following feature (2026-12-26): question files have PlantUML diagrams, and the formatted view shows their source. PlantUML also draws other things than UML, such as JSON.
-- Decided 2026-12-25: comes directly after Milestone 1c, before 1d. Needs only Milestones 1a to 1c.
-- Open question: do any diagrams use `!include` with local files? Assumed: no.
-- (R) Licence: `@plantuml/core` is MIT, but its layout file `viz-global.js` contains Graphviz (EPL 1.0) and Expat. The EPL may conflict with GPLv3. Fine for personal use; settle it before giving the `.vsix` to anyone.
-- (R) No check covers comments on a diagram with the two-diagram preview.
-
 ### [ ] Milestone 1d: Joining unsaved changes with the file on disk
 
 - Decided 2026-12-24, in Phase 1 of Milestone 1b: when the user has unsaved changes and another program writes the file, the two are joined automatically if they do not touch the same part, else the user is asked. The unsaved text has to be thrown away for a moment, and 1c builds no backups (2026-12-25), so this milestone needs a temporary copy of its own.
+- Decided 2026-12-26: comes after the feature about screen space and before Milestone 2. It also repairs the bar's "Not saved yet", which does not say why (see Ideas).
 - Trials, first design and its open risks: `facts.md` (2, 3, 9, 10) and `roast.md` (E) in the [feature folder of 1b](<26-12-24 Outside changes/roast.md>).
+
+### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
+
+- The user wants this as a following feature (2026-12-26): question files have PlantUML diagrams, and the formatted view shows their source. PlantUML also draws other things than UML, such as JSON.
+- Decided 2026-12-26: comes after Milestone 1d (on 2026-12-25 it was before it). Needs only Milestones 1a to 1c.
+- Open question: do any diagrams use `!include` with local files? Assumed: no.
+- (R) Licence: `@plantuml/core` is MIT, but its layout file `viz-global.js` contains Graphviz (EPL 1.0) and Expat. The EPL may conflict with GPLv3. Fine for personal use; settle it before giving the `.vsix` to anyone.
+- (R) No check covers comments on a diagram with the two-diagram preview.
 
 ### [ ] Milestone 3: [Comments and Claude in the plain-text editor](project-starting-spec.md#3-comments-and-claude-in-the-plain-text-editor)
 
@@ -156,6 +157,10 @@ Found in the QA review of the skill. Low.
 
 - The bar of the Send button is in view all the time and takes room from the text. **Actual:** in a question file the bar (about 36 px, over the whole width) stays at the bottom of the view, wherever the user has scrolled. **Expected:** the button is at the end of the file, below the last line, and comes into view only there (the user's suggestion). Cause: by design, not by accident: `src/editor/sendBar.js` adds the bar with `showPanel`, and a CodeMirror panel stays in view; the specification of the Send button says so too ("a CodeMirror panel at the bottom"). To decide in its Phase 1: what the user sees after scrolling away while the countdown runs ("Undo"), or when the bar has something to say ("Not saved yet", "The file has changed. Not sent."). Neighbours: the `Send` rules in `test/features/Send.feature`, `docs/user-guide.md`. (Reported 26-12-26 during Phase 1 of the `graspmark` skill.)
 
+### "Not saved yet" does not say why, nor what to do (bug, 2026-12-26)
+
+- The user has unsaved answers and presses "Send", and Claude writes new questions into the file during the countdown. **Actual:** VS Code refuses to save, and the bar says "Not saved yet" with the button "Save". The user (2026-12-26): "totally meaningless. why? what to do?" **Expected:** the bar says that the file has new questions, that nothing was sent, and what the user can do. Cause: VS Code does not tell the view about the newer file, and `src/editor/sendBar.js` shows the same text for each ticked box that is not saved. The user guide explains it, but the bar does not. Belongs together with Milestone 1d.
+
 ### A toolbar that can be hidden (2026-12-26)
 
 The user's wish, "screen estate economy": the toolbar of the formatted view can be hidden. It has to be possible to bring it back without the toolbar. Fits together with the two entries about the Send bar.
@@ -164,12 +169,14 @@ The user's wish, "screen estate economy": the toolbar of the formatted view can 
 
 The user's wish: "the type of the Send button should be configurable". Probably where and how it appears: always in view as a bar, as today, or only at the end of the file; to be confirmed in its Phase 1, also whether "type" means more than that (a smaller button, no countdown). Belongs together with "The Send bar takes too much of the screen" above: one feature could do both, with the end of the file as the default. Graspmark has no setting of its own for the formatted view's look yet.
 
-### Exact and simple wording of all rules (2026-12-26)
+### Exact and simple wording of all rules (2026-12-26, done in PR 10)
 
 The user's wish: it is very important that the feature files and the rules are easy to understand and exact. After PR 9, as a small task of its own.
 
 - Review the text of every rule with the BDD Simple English review of the `test-review` skill: whether the text is exact, whether it is simple, and whether a new reader without any context understands it. The user decides on each new text, from a table with the text of today and the proposed one.
 - Change a step of a scenario only where a reader can misunderstand it, because the steps are bound to the code of the tests. The IDs of the rules and the behaviour of the tests stay.
+- Decided (user, 2026-12-26): in a new session, in small portions, one area after the other, for example first `QuestionFile` and `Send`. After the first portion the user says whether the direction is right.
+- Decided (user, 2026-12-26, after the first portion): the direction is right, but the user does not want to check every rule by hand. Claude learns from the remarks and applies the rest itself, about 10 rules in a portion. Only a text that Claude is not sure about becomes a question. The approval of each commit stays.
 - Known examples: `View.ShortcutsWork` says nothing that can be broken, `View.EnterWorks` does not mention Backspace and Tab, `Package.CarriesVersion` can only be understood together with the rule before it.
 - `QuestionFile.OnlyNewAnswers` speaks only of watching, but its scenario "The answers to another round are not read" is about `take`.
 - The user read eight rules with one example each on 2026-12-26. The hardest were the technical terms and that the text does not say why the rule matters. The plain English, the signs (`\n`, `·`, `^`), the tables and the Given / When / Then form were not marked as hard.
@@ -184,6 +191,10 @@ The user's wish: it is very important that the feature files and the rules are e
   | `QuestionFile.SameDoneBox` | yes | no | "as Graspmark in every example" |
   | `Package.VersionFromPr` | yes | yes | Nothing, because the user knows this problem well |
   | `Privacy.WebImagesAfterClick` | not marked | not marked | "until the view is closed" (what does it have to do with loading?), "all of the document" should be "all of the document's images" |
+
+### The link and image buttons write signs into inline code (bug, 2026-12-26)
+
+- Found by reading the code while the rule `View.ToolbarWorks` was reworded, not tried in the view. With the cursor inside inline code, the buttons for a link and an image write `[]()` and `![]()` there, where they are only text. The buttons for bold, italic and struck do nothing in this place. Cause: `link` and `image` in `src/editor/commands.js` look only at the block, not at inline code.
 
 ### The tests take over the `vscode://` links (bug, 2026-12-26)
 
@@ -321,6 +332,18 @@ Found in Milestone 0c, seen in Chromium; the old editor does the same. Ctrl+Shif
 
 Seen on Windows: `HKCU\Software\Classes\vscode\shell\open\command` points to `.vscode-test/`, and a link clicked in another program opened the test copy with the user's own profile. The slow tests start that copy, and the entry was not put back. Cause (read in its `mainImpl.js`): on Windows every VS Code registers itself at its start, unless it runs in portable mode. Until it is repaired, starting the normal VS Code puts the entry right. Repair: run the test copy in portable mode, or put the entry back after the run.
 
+### A table in a quote shows broken Markdown with `>` signs (2026-12-26)
+
+- **Actual:** with the cursor outside the quote, the first row of the table has the bar of the quote and no `>`. Every row below it shows its `>` and has no bar, so the bar of the quote breaks. The table is not drawn, only its Markdown shows. **Expected:** at least the same look on every line of the quote: the bar, and no `>`. Best: the table is drawn with rows and columns inside the quote.
+- **Cause** (code and syntax tree read, not yet tried in the view): the `>` of the first row stands in front of the `Table` node, but those of the other rows are inside it. For a table in a quote, `table` in `src/editor/preview.js` makes the text grey and returns `false`, so the drawing skips these `QuoteMark` nodes.
+- **Not drawn:** a known limit, a decision of Milestone 1a. `draw` in `src/editor/tables.js` takes only tables at the top level, and a comment in the rule `View.TableDrawn` says so. Drawing it changes that rule.
+- **Neighbours:** other elements over several lines that `quiet` skips have the same cause by the code: an HTML block and a comment block in a quote.
+- **Example:** a quote with a bold line, an empty quote line, a table of four columns and three rows, an empty quote line and a paragraph (`> **Where to put them**`, `>`, `> | City | Best gain | ...`, `> |---|---|---|---|`, ...).
+- **Repair, small:** every line of the table gets the bar and hides its `>`; the table stays Markdown.
+- **Repair, full (Claude's proposal, not decided):** the table is drawn inside the quote too. The rule `View.TableDrawn` and its comment change. The small repair is still needed for the time when the cursor is in the table and its Markdown shows.
+- Branch `bug/table-in-quote`, to be created when picked up.
+- (Reported 26-12-26 during the rule wording work, PR 10, with a screenshot.)
+
 ### Toolbar and Enter in the formatted view can change how neighbouring lines read (2026-12-24)
 
 Found by the button and key sweep of the test review of Milestone 1a. No letter is lost, and one undo takes each back.
@@ -378,6 +401,13 @@ Found in the test review of Milestone 1a.
 - The examples for typing above a table sit under `View.TableDrawn`. `File` and `View` have two step vocabularies and escape alphabets.
 - `.trim()` on the text of the window hides spaces; `placeCursor` does not check where the cursor landed; fixed waits; the files under `.doc/` are test data.
 
+### Gaps in the tests found by the review of the rule texts (2026-12-26)
+
+From the QA review of PR 10.
+
+- `Send.UnreadNotSent`: the slow test of new questions over unsaved answers checks the file and the bar, but not that the answers are still in the editor.
+- `Privacy.WebImagesAfterClick`: no example for an image from the web that another program adds after the click. By the code it loads without another click.
+
 ### Gaps in the tests of outside changes (2026-12-24)
 
 Found in the test review of Milestone 1b. All low. "Not noticed" means: the fast tests stayed green when it was broken on purpose.
@@ -390,3 +420,10 @@ Found in the test review of Milestone 1b. All low. "Not noticed" means: the fast
 - The conflict table in `outsideChange.test.ts` does not say which part is the user's. The check of a very large text has a time limit of 3 seconds.
 - "Typing is posted again after an outside change that was taken back" rests on a check of the counter that its step does not name. "A line without line end" gets a line end from its step; the unit test has the exact case.
 - Step phrases that nearly repeat each other in `View.steps.ts` and `File.steps.ts`. "... was opened with the installed package" means another observation in each of the two files. "A number replaced on both sides" repeats the setup of an undo example. The window trial with two views waits fixed times.
+
+### Gaps in the checks of the build (2026-12-26)
+
+Found while the rules of `Package` were reworded. Read in the code, not tried out.
+
+- `npm run check:page` checks only the messages of `src/markdownEditorInitScript.js`. The files in `src/editor/` send messages too (for example `openSettings`), and a mistyped name there is not found.
+- `npm run webpack` does not notice that `package.json` names another version of an editor library, if `package-lock.json` has not changed too, `npm ci` has not run and no source has changed: `package.json` is not in the list of inputs in `scripts/editorBuild.ts`. `npm run package` notices it.

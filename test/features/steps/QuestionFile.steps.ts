@@ -128,7 +128,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		Given('both scripts', () => {
 			rounds = SHELLS.map((shell) => new Round(shell));
 		});
-		Then('they find the same done box as Graspmark in every example of `doneBoxExamples.ts`', async () => {
+		Then('for every text in the list `doneBoxExamples.ts` they say the same as Graspmark: no done box, an empty one or a ticked one', async () => {
 			const examples = [
 				...WITH_DONE_BOX.map(([text, ticked]) => ({ text, box: ticked ? 'ticked' : 'empty' })),
 				...WITHOUT_DONE_BOX.map((text) => ({ text, box: 'none' })),
@@ -191,7 +191,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			text = TEXTS[name]!;
 			await both((round) => round.write(text));
 		});
-		Then('only the first line is new and the scripts have printed the old text', () =>
+		Then('only the first line has changed, and Claude got the text as it was before', () =>
 			expectOfBoth(
 				(round) => ({ code: round.result!.code, printed: round.result!.out.toString(), text: round.read() }),
 				{ code: 0, printed: text, text: text.replace('> waiting', STATE_LINE) },

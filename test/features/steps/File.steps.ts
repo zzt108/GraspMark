@@ -480,15 +480,15 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		const arriveBeforeWritten = async (_ctx: unknown, text: string) => {
 			await page!.receive(`${shownLines(text)}\n`, 0);
 		};
-		When('the lines {string} arrive from outside before that is written', arriveBeforeWritten);
-		And('the lines {string} arrive from outside before that is written', arriveBeforeWritten);
-		And('the host reports that it is written', async () => {
+		When('the text {string} arrives from outside before this edit is in the document', arriveBeforeWritten);
+		And('the text {string} arrives from outside before this edit is in the document', arriveBeforeWritten);
+		And('the host reports that this edit is in the document', async () => {
 			await page!.confirmWritten();
 		});
-		And('the lines {string} arrive from outside after that', async (_ctx, text: string) => {
+		And('the text {string} arrives from outside after that', async (_ctx, text: string) => {
 			await page!.receive(`${shownLines(text)}\n`);
 		});
-		Then('the view and its last post hold the lines {string}', async (_ctx, text: string) => {
+		Then('the view holds this text and posted it last: {string}', async (_ctx, text: string) => {
 			const wanted = `${shownLines(text)}\n`;
 			expect(await page!.editorText()).toBe(wanted);
 			const posted = (await page!.postedMessages()).findLast(({ type }) => type === 'webviewChanged');

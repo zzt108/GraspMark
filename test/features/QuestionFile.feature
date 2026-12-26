@@ -1,4 +1,18 @@
 Feature: QuestionFile
+  # - Question file: Claude writes questions into a Markdown file, and the user answers in the same file.
+  # - Script: a small program that watches the question file for Claude and gives Claude the answers. There are two,
+  #   one for bash and one for PowerShell, and both do the same.
+  # - Done box: the tick box with which the user says "I have finished". Its line holds a hidden sign, and only
+  #   this sign makes it a done box. If a file has several, only the last one counts.
+  #   To "tick" a box means to put the check mark into it, and this mark is the "tick".
+  # - Round: one set of questions with a heading of its own. The next round takes the place of the old one in the
+  #   same file. The script knows a round by its heading.
+  # - First line: says whose turn it is, for example "waiting for you". Claude changes it, so a change there is no
+  #   answer.
+  # - Watching "ends with answered" when there are answers for Claude, and "ends with replaced" when the file holds
+  #   another round.
+  # - The answers "are read" when the script gives Claude the text of the file and changes the first line.
+  #
   # Every example runs with both scripts of the skill, `question-file.sh` in Git's bash and
   # `question-file.ps1` in Windows PowerShell 5.1, at the same time and each with files of its own. In the
   # texts "\n" stands for a line end and "SIGN" for `<!-- graspmark:send -->`. "The question file" holds
@@ -6,14 +20,14 @@ Feature: QuestionFile
   # when a script has looked at the file as it is now, and has not ended.
 
   Rule: QuestionFile.SameDoneBox
-    The scripts and Graspmark agree on which box is the done box and whether it is ticked.
+    The scripts find the same done box in a file as Graspmark does, and agree with it whether the box is ticked. Otherwise Graspmark could say "Sent" while Claude still waits.
 
     Scenario: The examples of Graspmark's own done box
       Given both scripts
-      Then they find the same done box as Graspmark in every example of `doneBoxExamples.ts`
+      Then for every text in the list `doneBoxExamples.ts` they say the same as Graspmark: no done box, an empty one or a ticked one
 
   Rule: QuestionFile.OnlyNewAnswers
-    Watching ends only when the user has sent something new, or when the file holds the round of another session.
+    The script waits until the done box is ticked and something below the first line is new since Claude last wrote or read the file. If the file holds another round, the script tells Claude so and does not read its answers, because they belong to other questions.
 
     Scenario Outline: Before the answers are read
       Given both scripts
@@ -80,13 +94,13 @@ Feature: QuestionFile
       Then the scripts say that the round was replaced, and the file is unchanged
 
   Rule: QuestionFile.TextKept
-    Reading the answers changes only the first line of the file.
+    While the script reads the answers for Claude, it replaces only the first line of the file, which says whose turn it is. Every other character stays the same, also the line ends, so nothing that the user wrote is changed.
 
-    Scenario Outline: Every byte behind the first line stays
+    Scenario Outline: Everything below the first line stays the same
       Given both scripts
       And a question file with "<text>"
       When the answers are read
-      Then only the first line is new and the scripts have printed the old text
+      Then only the first line has changed, and Claude got the text as it was before
 
       Examples:
         | text                            |
@@ -97,7 +111,7 @@ Feature: QuestionFile
         | three line ends at the end      |
 
   Rule: QuestionFile.SettingsRead
-    Claude gets the settings that the user or the project has set on VS Code's settings screen.
+    The settings of VS Code say when Claude asks in a file, in which folder and with which diagrams: the value of the project holds, else the value of the user, else the default. A wrong value in the project counts as the default, so that a project from a stranger cannot name a folder outside the project or hide a command in the name.
 
     # The folder goes into a command of a shell, so a sign that a shell reads makes it wrong.
     # A value without quotation marks stands for the line `"graspmark.questions.<name>": "<value>",`; "-" for
