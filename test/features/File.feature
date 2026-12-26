@@ -229,7 +229,7 @@ Feature: File
       Then the editor holds the lines "alpha\nadded"
 
   Rule: File.RefusedEditReported
-    If VS Code refuses to write an edit into the document, the text stays in the formatted view, and the user sees an error message that says what to do. So the user can still save the text, for example by copying it. The message does not come again until an edit has succeeded. It does not come at all if the user has typed more in the meantime and VS Code accepts that edit, because each edit holds the whole text of the view.
+    If VS Code refuses to write an edit into the document, the text stays in the formatted view, and the user sees an error message that says what to do. So the user can still save the text, for example by copying it. The message names neither the text nor the path of the document. The message does not come again until an edit has succeeded. It does not come at all if the user has typed more in the meantime and VS Code accepts that edit, because each edit holds the whole text of the view.
 
     # "out of date": the document has a change from outside that the view does not know yet. This is no error: the view
     # takes the change in and posts its text again.
@@ -509,7 +509,7 @@ Feature: File
 
   @slow
   Rule: File.LineEndingsKept
-    If the user edits a document in the formatted view, all its lines still end in the same way as before, with LF or with CRLF, and new lines get the same ending. So Git does not show the whole file as changed after an edit of one line.
+    If all lines of a file end in the same way, with LF or with CRLF, they still do so after an edit in the formatted view and a save, and new lines get the same ending. So Git does not show the whole file as changed after an edit of one line.
 
     # The view itself works only with LF. The host puts the line endings of the document back.
 

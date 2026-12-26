@@ -790,8 +790,8 @@ Feature: View
 
     # Enter in an empty list item ends the list, or goes one level out if the item is inside another one.
     # At the end of a heading that is underlined with "===" or "---", Shift+Enter does the same as Enter.
-    # On an empty line both keys add one line.
-    # If a new item comes into a numbered list, the items below it get new numbers.
+    # On an empty line both keys add one line. But Enter on the empty last line of a quote ends the quote.
+    # If a new item comes into a numbered list, the items below it get new numbers, but not if the list has two or more items and all have the same number.
     # Tab does nothing if there is no item above on the same level.
     # In code blocks, HTML, front matter and tables Backspace removes one character, as usual.
     # Front matter is the block between two lines "---" at the start of a file.
@@ -888,7 +888,7 @@ Feature: View
         | ab | a^ | ab |
 
   Rule: View.ToolbarWorks
-    Each button of the toolbar changes the Markdown at the cursor or of the selected text, so that the user does not have to know the signs. A second click directly after the first one takes the signs away again, except for the buttons that insert an image, a table or a line. In front matter, HTML and code blocks the buttons do nothing, because there the signs would only be text. The one exception is the button for code blocks, which also removes a code block.
+    Each button of the toolbar changes the Markdown at the cursor or of the selected text, so that the user does not have to know the signs. A second click directly after the first one takes the signs away again, except for headings and for the buttons that insert an image, a table or a line. In front matter, HTML and code blocks the buttons do nothing, because there the signs would only be text. The one exception is the button for code blocks, which also removes a code block.
 
     # The sign of a heading goes away with "Paragraph" in the menu of the heading button, not with a second click.
     # In a table the buttons for headings, lists, quotes, code blocks, tables and lines do nothing.
@@ -1060,7 +1060,7 @@ Feature: View
         | Graspmark › Questions: Diagrams    |
 
   Rule: View.ShortcutsWork
-    The user can format text with the keyboard: each shortcut in the tables below makes the change that stands beside it. While the focus is in the text, these keys belong to the formatted view and not to VS Code. For example, Ctrl+B makes the text bold and does not hide the side bar. Ctrl+Shift+V pastes only the text from the clipboard, without its formatting.
+    The user can format text with the keyboard: each shortcut in the example tables of this rule in `View.feature` makes the change that stands beside it. While the focus is in the text, these keys belong to the formatted view and not to VS Code. For example, Ctrl+B makes the text bold and does not hide the side bar. Ctrl+Shift+V pastes only the text from the clipboard, without its formatting.
 
     # Texts are Markdown. The cursor is at the end of the last line with text.
     Scenario Outline: A shortcut changes the block at the cursor

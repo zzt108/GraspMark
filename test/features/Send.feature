@@ -185,7 +185,7 @@ Feature: Send
       Then both bars say "Sent"
 
   Rule: Send.UnreadNotSent
-    If Claude or another program writes new questions into the file while the user is sending, the sending is aborted and nothing is sent, so that the user can read the new questions first. The bar then says "The file has changed. Not sent.", unless the user has unsaved answers: these stay in the editor, and the new questions stay in the file. A click on "Undo" or "Save" at the moment of the change sends nothing either.
+    If new questions arrive from another program or another editor while the user is sending, nothing is sent, so that the user can read the new questions first. The countdown stops, and the bar says "The file has changed. Not sent.". One case is different: if the user has unsaved answers and another program writes the file, the countdown goes on, but VS Code refuses to save. The new questions then stay in the file, the answers stay in the editor, and the bar says "Not saved yet". A click on "Undo" or "Save" at the moment of the change sends nothing either.
 
     Scenario: New questions during the countdown
       Given the question file is open

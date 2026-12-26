@@ -169,7 +169,7 @@ The user's wish, "screen estate economy": the toolbar of the formatted view can 
 
 The user's wish: "the type of the Send button should be configurable". Probably where and how it appears: always in view as a bar, as today, or only at the end of the file; to be confirmed in its Phase 1, also whether "type" means more than that (a smaller button, no countdown). Belongs together with "The Send bar takes too much of the screen" above: one feature could do both, with the end of the file as the default. Graspmark has no setting of its own for the formatted view's look yet.
 
-### Exact and simple wording of all rules (2026-12-26)
+### Exact and simple wording of all rules (2026-12-26, done in PR 10)
 
 The user's wish: it is very important that the feature files and the rules are easy to understand and exact. After PR 9, as a small task of its own.
 
@@ -401,6 +401,13 @@ Found in the test review of Milestone 1a.
 - The examples for typing above a table sit under `View.TableDrawn`. `File` and `View` have two step vocabularies and escape alphabets.
 - `.trim()` on the text of the window hides spaces; `placeCursor` does not check where the cursor landed; fixed waits; the files under `.doc/` are test data.
 
+### Gaps in the tests found by the review of the rule texts (2026-12-26)
+
+From the QA review of PR 10.
+
+- `Send.UnreadNotSent`: the slow test of new questions over unsaved answers checks the file and the bar, but not that the answers are still in the editor.
+- `Privacy.WebImagesAfterClick`: no example for an image from the web that another program adds after the click. By the code it loads without another click.
+
 ### Gaps in the tests of outside changes (2026-12-24)
 
 Found in the test review of Milestone 1b. All low. "Not noticed" means: the fast tests stayed green when it was broken on purpose.
@@ -419,4 +426,4 @@ Found in the test review of Milestone 1b. All low. "Not noticed" means: the fast
 Found while the rules of `Package` were reworded. Read in the code, not tried out.
 
 - `npm run check:page` checks only the messages of `src/markdownEditorInitScript.js`. The files in `src/editor/` send messages too (for example `openSettings`), and a mistyped name there is not found.
-- `npm run webpack` does not notice that `package.json` names another version of an editor library, as long as `npm ci` has not run and no source has changed: `package.json` is not in the list of inputs in `scripts/editorBuild.ts`. `npm run package` notices it.
+- `npm run webpack` does not notice that `package.json` names another version of an editor library, if `package-lock.json` has not changed too, `npm ci` has not run and no source has changed: `package.json` is not in the list of inputs in `scripts/editorBuild.ts`. `npm run package` notices it.

@@ -57,7 +57,7 @@ Feature: Privacy
         | ![in the text](data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==) |
 
   Rule: Privacy.WebImagesAfterClick
-    Graspmark loads images from the web only after the user has clicked on the box of one of them, because the server of an image can see who loads it. One click loads the images of all boxes in the document, also of those that the user adds later, until the user closes the view.
+    Graspmark loads images from the web only after the user has clicked on the box of one of them, because the server of an image can see who loads it. One click loads the images of all boxes in the document, and also every image from the web that is added later, by the user or by another program, until the user closes the view.
 
     Scenario: One click loads every image
       Given a document that holds "![a](https://example.com/a.png)\n\n![b](https://example.org/b.png)"
