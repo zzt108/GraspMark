@@ -24,7 +24,7 @@ Specification: `spec.md`. Approved by the user on 2026-12-26. Examples of `Quest
   - **Verification:** green, no known failures.
 - [x] **11. Guided manual check** (done by Claude; a sign-in would be the user's step): one whole round with each script in the test copy of VS Code, after a setting was changed on the settings screen; a new session in an empty project with only this skill; once from a worktree.
   - **Verification:** `manual-check.md`.
-- [ ] **12. After the merge:** install the plugin from GitHub with a settings folder of its own; copy the skill to the user's computer, and only then the new `dev-workflow`, so that no session is without the rules.
+- [x] **12. After the merge:** install the plugin from GitHub with a settings folder of its own; copy the skill to the user's computer, and only then the new `dev-workflow`, so that no session is without the rules.
   - **Verification:** `plugin list` names it; a question file is written and answered with the copied skill.
 
 ## After the QA review (all findings accepted by the user on 2026-12-26)

@@ -1,7 +1,11 @@
 Feature: RoundTrip
+  # - Sample: a Markdown file of the tests. Most of them show one kind of Markdown, for example a table. The sample
+  #   `bom` begins with a byte order mark, three bytes that nobody sees and that some programs write.
+  # - Byte: the smallest part of a file. If all bytes are the same, the files are the same, also in what nobody sees.
+  # - "LF" and "CRLF" are the two ways to end a line. Windows programs often use CRLF.
 
   Rule: RoundTrip.BytesKept
-    A document that went through the formatted view has the same bytes, apart from the user's edit.
+    Graspmark changes only what the user edits in a document. After saving, every other byte of the file is the same as before, also in Markdown that Graspmark cannot show as formatted text. The line endings stay the same too, if all lines of the file end in the same way.
 
     @slow
     Scenario Outline: A sample with a letter typed at its end keeps all its other bytes

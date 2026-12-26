@@ -73,7 +73,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await barSays('Sent', '');
 			postedBefore = (await page().postedMessages()).length;
 		});
-		And('VS Code is slow', () => file.hold());
+		And('VS Code does not react yet', () => file.hold());
 
 		for (const Step of [When, And]) {
 			Step('{string} is pressed and {number} seconds pass', (_ctx, button: string, seconds: number) =>
@@ -88,11 +88,11 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 				await settle();
 			});
 			Step('{string} is typed at the start', (_ctx, keys: string) => typeAtStart(keys));
-			Step('VS Code gets slow', async () => {
+			Step('VS Code stops reacting', async () => {
 				await settle();
 				file.hold();
 			});
-			Step('VS Code catches up', async () => {
+			Step('VS Code reacts again', async () => {
 				await settle();
 				file.goOn('all');
 				await settle();
@@ -105,8 +105,8 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			Step('{string} is clicked twice at once and {number} seconds pass', (_ctx, button: string, seconds: number) =>
 				pressAndWait(button, seconds, 2),
 			);
-			Step('undo is pressed', () => page().press('Control+z'));
-			Step('undo is pressed twice', async () => {
+			Step('Ctrl+Z is pressed', () => page().press('Control+z'));
+			Step('Ctrl+Z is pressed twice', async () => {
 				await page().press('Control+z');
 				await page().press('Control+z');
 			});
@@ -166,7 +166,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 
 		for (const Step of [Then, And]) {
 			Step('the bar says {string} with the button {string}', (_ctx, text: string, button: string) => barSays(text, button));
-			Step('the bar says {string} without a button', (_ctx, text: string) => barSays(text, ''));
+			Step('the bar says {string} and shows no button', (_ctx, text: string) => barSays(text, ''));
 			Step('the file holds {string}', (_ctx, text: string) =>
 				expect.poll(() => file.onDisk, REACT_LIMIT).toBe(textOf(text)),
 			);
@@ -202,7 +202,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await barSays(text, '');
 			await barSays(text, '', 1);
 		});
-		And('the letter and the empty box were posted together', async () => {
+		And('VS Code got the letter and the empty box as one change', async () => {
 			const texts = (await page().postedMessages()).slice(postedBefore).map(({ text }) => text);
 			expect(texts).toEqual([textOf('xquestion\\n\\n- [ ] done SIGN\\n')]);
 		});
@@ -239,7 +239,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			const { crossed } = seenInWindow();
 			expect(crossed.file).toBe(crossed.written);
 		});
-		Then('VS Code shows no unsaved changes, but the host says "not saved"', () => {
+		Then('VS Code shows no unsaved changes, but Graspmark says "not saved"', () => {
 			const { changedWhileSaving } = readObservations();
 			expect(changedWhileSaving).toEqual({ markedAsChanged: false, fileHasText: false, saidSaved: false, savedAgain: true });
 		});

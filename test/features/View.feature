@@ -1,8 +1,22 @@
 Feature: View
+  # - Formatted view: the part of Graspmark that shows a Markdown file nearly as the finished text looks, and in which
+  #   the user can edit it. It is a web page inside VS Code, so it is also called "the page".
+  # - Plain-text editor, "plain text": the normal editor of VS Code, which shows the Markdown as it is in the file.
+  # - Document: the text as it is open in VS Code. File: what is saved on the disk.
+  # - Sign: a character that says how the text looks, for example the `**` around bold text or the `#` of a heading.
+  # - Editor: the part of the view that holds the Markdown text. "The editor holds" is this text with all its signs.
+  #   "The view shows" is what the user sees of it.
+  # - Focus: the part of the window that gets the keys which the user presses.
+  # - "Opened with the installed package" means that the test uses a real window of VS Code.
+  #
+  # In the texts "\n" stands for a line end, "·" for a space, "¦" for the sign "|", and "^" for the
+  # place of the cursor.
 
   @slow
   Rule: View.Opens
-    A Markdown file can be opened in the formatted view in a real VS Code.
+    The user can open a Markdown file in the formatted view, read it there, edit it and save it.
+
+    # These examples run in a real VS Code. Most of the others use only the page, without VS Code.
 
     Scenario: The formatted view opens and its page reports ready
       Given the sample "plain" with "LF" line endings
@@ -19,7 +33,7 @@ Feature: View
 
   @slow
   Rule: View.SwitchCommands
-    The switch opens the other view of the same document, also when the focus is outside the text.
+    The button above the text and the keys Shift+Alt+V switch the Markdown file of the active tab from the plain-text editor to the formatted view, and back. The keys also work if the focus is outside the text, for example in the Explorer. If the active tab is not a Markdown file, the keys change nothing.
 
     Scenario Outline: Switching the view of a document
       Given the active view of a document is "<from>"
@@ -60,14 +74,14 @@ Feature: View
 
   @slow
   Rule: View.PlainTextByDefault
-    A Markdown file opens in the plain-text editor unless the user chooses the formatted view.
+    A Markdown file opens in the plain-text editor of VS Code, as it does without Graspmark, unless the user chooses the formatted view. So installing Graspmark does not change how files open.
 
     Scenario: A file opened from the Explorer
       When "a.md" is opened from the Explorer
       Then it opens in the view "plain text"
 
   Rule: View.OutsideChangeShown
-    A change made to the document outside the formatted view appears in the formatted view within one second.
+    If the document is changed outside the formatted view, the view shows the new text within one second. The cursor and the selection stay at the same words, if these words are still there, so that the user can go on typing.
 
     @slow
     Scenario: A line added outside reaches the page
@@ -76,7 +90,7 @@ Feature: View
       Then the page receives the new text within one second
 
     @slow
-    Scenario: A letter typed in one view reaches the page of another view of the document
+    Scenario: A letter typed in one view reaches a second view of the same document
       Given two formatted views of a document with the line "alpha"
       When "L" is typed behind it in the first view
       Then the second page receives the line "alphaL" within one second
@@ -142,7 +156,10 @@ Feature: View
         | one, two, three | one             |
 
   Rule: View.MarksAtCursor
-    The signs of a formatting are visible only where the cursor is.
+    The formatted view hides the signs of a formatting and shows the text as it is meant, for example bold. The signs appear only where the cursor or the selection is, so that the user can change them: those of a bold word while the cursor is in it or directly beside it, the `#` of a heading while it is in this line, those of a code block while it is in the block. If the focus is outside the text, these signs do not appear.
+
+    # The sign of a list item is drawn as a bullet, a number or a tick box. It shows as source only while the cursor is
+    # inside the sign itself.
 
     # In the texts "\n" is a line end. "^" in "at" marks the place of the cursor.
     Scenario Outline: The signs show where the cursor is
@@ -212,7 +229,10 @@ Feature: View
         | [[page]]  |
 
   Rule: View.TableDrawn
-    A table shows as a table, as source while it is edited, and as a table again afterwards.
+    The formatted view draws a table with rows and columns, so that the user can read it easily. While the cursor or the selection is in the table and the view has the focus, the view shows the Markdown of the table instead, so that the user can edit it. After the user leaves the table, the view draws it again with the new content.
+
+    # A table in a list or in a quote is not drawn: it always shows as Markdown.
+    # "Source" in the titles is the Markdown of the table.
 
     Scenario: An opened document shows its table as a table
       Given the formatted view holds the Markdown "before\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter"
@@ -225,7 +245,7 @@ Feature: View
       When "0" is typed
       Then the editor holds the Markdown "before\n\n| a | b |\n| --- | --- |\n| 1 | 20 |\n\nafter"
 
-    Scenario Outline: A table that is left shows the new value
+    Scenario Outline: A table shows the new value after the cursor has left it
       Given the formatted view holds the Markdown "before\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\nafter"
       When the cell "2" is clicked
       And "0" is typed
@@ -289,7 +309,7 @@ Feature: View
       And "ArrowDown" is pressed twice
       Then the view shows no table
 
-    Scenario: A table that is typed new shows once it is left
+    Scenario: A new table is drawn after the cursor has left it
       Given the formatted view holds the Markdown "after"
       When the cursor is placed at "after^"
       And the lines "\n\n| c |\n| - |\n| 3 |" are inserted
@@ -314,7 +334,10 @@ Feature: View
       Then the view shows a table with the cells "<b>x</b>"
 
   Rule: View.TableClicked
-    A click in a drawn table puts the cursor at the clicked letter, and dragging selects from there.
+    A click on a letter in a drawn table puts the cursor at exactly this letter, although the view then shows the Markdown of the table instead of the drawing. In the same way the user can drag the mouse to select text, select a word with a double click, and select a line with a triple click. The table stays drawn while the mouse button is down, so that the text does not move away under the mouse.
+
+    # "Press" is the moment when the mouse button goes down, "release" the moment when it goes up.
+    # A key pressed while the button is down also ends the drawing.
 
     Scenario Outline: A letter typed after a click lands where the mouse was
       Given the formatted view holds the Markdown "<table>"
@@ -340,7 +363,7 @@ Feature: View
         | ¦ a ¦ b ¦\n¦ - ¦ - ¦\n¦ 1 ¦ ¦           | 2   | 2      | ¦ a ¦ b ¦\n¦ - ¦ - ¦\n¦ 1 ¦ X¦           |
         | ¦ a ¦ b ¦\n¦ - ¦ - ¦\n¦ 1 ¦\n¦ 3 ¦ 4 ¦  | 2   | 2      | ¦ a ¦ b ¦\n¦ - ¦ - ¦\n¦ 1 ¦X\n¦ 3 ¦ 4 ¦  |
 
-    Scenario Outline: Other ways to press lead to the same letter
+    Scenario Outline: A click with Ctrl, a right click and a tap put the cursor at the same letter
       Given the formatted view holds the Markdown "before\n\n| a |\n| - |\n| quick |"
       When the mouse <press> at "qui^ck"
       And "X" is typed
@@ -471,7 +494,7 @@ Feature: View
       And the mouse clicks 2 times at "t^wo"
       Then the selected Markdown is "two"
 
-    Scenario Outline: The second press of a double click belongs to the table, whatever is under the mouse then
+    Scenario Outline: A double click selects the word in the table, also if something else is under the mouse at the second click
       Given the formatted view holds the Markdown "| a | b |\n| - | - |\n| ab0 | c |\n| ab1 | c |\n| ab2 | c |\n| ab3 | c |\n| ab4 | c |\n| ab5 | c |\n\n<list>"
       When the mouse clicks 2 times at "a^b5"
       Then the selected Markdown is "ab5"
@@ -488,7 +511,7 @@ Feature: View
       And the button is pressed for the second time, moved by 3 pixels and released
       Then the selected Markdown is "quick"
 
-    Scenario: A button still answers the keyboard after such a double click
+    Scenario: After such a double click a button can still be pressed with the keyboard
       Given the formatted view holds the Markdown "| a | b |\n| - | - |\n| ab0 | c |\n| ab1 | c |\n| ab2 | c |\n| ab3 | c |\n| ab4 | c |\n| ab5 | c |\n\n- [ ] one\n- [ ] two\n- [ ] three"
       When the mouse clicks 2 times at "a^b5"
       And Enter is pressed on the button "Bold"
@@ -560,11 +583,16 @@ Feature: View
       And the saved text is "alpha\n\n| a | b |\n| - | - |\n| quiXck | bYn |"
 
   Rule: View.ImageDrawn
-    An image from the computer or embedded in the text shows as a picture, and as its Markdown while the cursor is in it.
+    The formatted view shows an image as a picture if its file is in the workspace or if the picture itself is written into the text. While the cursor is in the image and the view has the focus, the view shows the Markdown of the image instead, so that the user can edit it. If the picture cannot be loaded, its Markdown stays, so that the user sees which address is wrong.
+
+    # Images from the web are in `Privacy.WebImagesAfterClick`.
+    # Only the form ![text](address) on one line becomes a picture, and not in a table. Other forms stay Markdown.
+    # If the document is in no workspace, the file has to be in the folder of the document or below it.
+    # An address that begins with "/" starts at the folder of the workspace, any other at the folder of the document.
 
     # EMBEDDED stands for the address of a picture in the text. The document is in the folder "docs"
     # of the workspace; the folder "images" of the workspace holds the pictures.
-    Scenario Outline: What an opened document shows for an image
+    Scenario Outline: What the view shows for each kind of image address
       Given the formatted view holds the Markdown "<markdown>"
       Then the view shows <pictures> pictures
       And the view shows "<shown>"
@@ -693,7 +721,7 @@ Feature: View
       And "x" is typed
       Then the editor holds the Markdown "![a](/images/100x800.svg)\n\none\n\ntwox\n\nthree\n\nfour"
 
-    Scenario Outline: Pictures directly side by side are loaded only until they are there
+    Scenario Outline: Pictures directly side by side are not loaded again and again
       Given the formatted view holds the Markdown "<markdown>"
       Then the view shows <pictures> pictures
       And no picture is loaded again
@@ -705,7 +733,11 @@ Feature: View
         | ![a](/images/40x20.png)![b](/images/20x40.png)![a](/images/40x20.png)![b](/images/20x40.png)![a](/images/40x20.png) | 5 |
 
   Rule: View.ImageFollowsFile
-    A picture whose file changes shows the new content within one second.
+    If the file of a shown image changes on the disk, the formatted view shows the new picture within one second, and the user does not have to open the document again. The text that the user is reading does not move while the new picture is loading.
+
+    # This also works for a file that was missing when the document was opened.
+    # If the document is in no workspace, Graspmark watches only its folder and the folders that were directly in it
+    # when the view was opened.
 
     Scenario: The text keeps its place when an image file changes
       Given the formatted view holds six pictures, each below a line of text
@@ -754,10 +786,18 @@ Feature: View
         | later.png | Markdown |
 
   Rule: View.EnterWorks
-    Enter and Shift+Enter write what fits the place of the cursor.
+    Enter starts a new paragraph, and in a list the next item. Shift+Enter starts a new line in the same paragraph or item. In headings Shift+Enter, and in code blocks, HTML, front matter and tables both keys, only start a new line. Backspace directly behind the sign of a list item or a quote removes the sign. Tab moves a list item one level in, below the item above it, and Shift+Tab moves it back out.
+
+    # Enter in an empty list item ends the list, or goes one level out if the item is inside another one.
+    # At the end of a heading that is underlined with "===" or "---", Shift+Enter does the same as Enter.
+    # On an empty line both keys add one line.
+    # If a new item comes into a numbered list, the items below it get new numbers.
+    # Tab does nothing if there is no item above on the same level.
+    # In code blocks, HTML, front matter and tables Backspace removes one character, as usual.
+    # Front matter is the block between two lines "---" at the start of a file.
 
     # In the texts "\n" is a line end, "·" a space and "^" the place of the cursor. "b" is typed after the key.
-    Scenario Outline: A new line fits the place of the cursor
+    Scenario Outline: Enter and Shift+Enter at different places of the text
       Given the formatted view holds the Markdown "<before>"
       When the cursor is placed at "<at>"
       And the key "<key>" is pressed and undone
@@ -848,7 +888,11 @@ Feature: View
         | ab | a^ | ab |
 
   Rule: View.ToolbarWorks
-    Every button of the toolbar writes its Markdown, and the formatting buttons take it away again.
+    Each button of the toolbar changes the Markdown at the cursor or of the selected text, so that the user does not have to know the signs. A second click directly after the first one takes the signs away again, except for the buttons that insert an image, a table or a line. In front matter, HTML and code blocks the buttons do nothing, because there the signs would only be text. The one exception is the button for code blocks, which also removes a code block.
+
+    # The sign of a heading goes away with "Paragraph" in the menu of the heading button, not with a second click.
+    # In a table the buttons for headings, lists, quotes, code blocks, tables and lines do nothing.
+    # The gear on the toolbar has a rule of its own: `View.SettingsButton`.
 
     # In the texts "\n" is a line end, "·" a space and "^" the place of the cursor.
     Scenario Outline: A button writes its Markdown and takes it away again
@@ -998,7 +1042,7 @@ Feature: View
       Then the editor holds the Markdown "a*x*"
 
   Rule: View.SettingsButton
-    The gear on the toolbar opens VS Code's settings with those of Graspmark.
+    A click on the gear on the toolbar opens the settings screen of VS Code, and it shows only the settings of Graspmark. So the user does not have to search for them. The document does not change.
 
     Scenario: A click on the gear asks VS Code for the settings
       Given the formatted view holds the Markdown "a"
@@ -1016,7 +1060,7 @@ Feature: View
         | Graspmark › Questions: Diagrams    |
 
   Rule: View.ShortcutsWork
-    Each keyboard shortcut of the formatted view does what it is for.
+    The user can format text with the keyboard: each shortcut in the tables below makes the change that stands beside it. While the focus is in the text, these keys belong to the formatted view and not to VS Code. For example, Ctrl+B makes the text bold and does not hide the side bar. Ctrl+Shift+V pastes only the text from the clipboard, without its formatting.
 
     # Texts are Markdown. The cursor is at the end of the last line with text.
     Scenario Outline: A shortcut changes the block at the cursor
@@ -1085,9 +1129,9 @@ Feature: View
       Then the pasted file holds the line "alphabold text"
 
   Rule: View.ThemeColours
-    The formatted view takes its colours from VS Code's theme.
+    The formatted view uses the colours of the VS Code theme for the text, the cursor, the selection and the buttons of the toolbar. So these stay visible in a light and in a dark theme.
 
-    # The library has colours of its own for a light theme. In a dark one they can not be seen.
+    # The library of the editor has colours of its own, made for a light theme. In a dark theme the user could not see them.
     Scenario Outline: A colour of the theme reaches the view
       Given the formatted view holds the Markdown "a"
       When the theme gives "<variable>" a colour of its own

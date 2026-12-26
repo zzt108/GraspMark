@@ -1,9 +1,21 @@
 Feature: Send
+  # - Question file: Claude writes questions into a Markdown file. The user answers in the same file, in the
+  #   formatted view of Graspmark.
+  # - Done box: the tick box with which the user says "I have finished". Its line holds a hidden sign, and only
+  #   this sign makes it a done box. If a file has several, only the last one counts. "Empty" means not ticked.
+  #   To "tick" a box means to put the check mark into it, and this mark is the "tick".
+  # - Bar: the strip below the text. It says whether the answers are sent. Its button is "Send", "Undo" (stops the
+  #   sending) or "Save", or there is none.
+  # - To send: Graspmark ticks the done box and saves the file. Claude notices it and reads the answers.
+  # - Document: the text as it is open in VS Code. File: what is saved on the disk.
+  # - "Another editor" changes the document, for example the plain-text view. "Another program", for example Claude,
+  #   changes the file.
+  #
   # In the texts "\n" stands for a line end and "SIGN" for the sign of the done box,
   # `<!-- graspmark:send -->`. "The question file" holds "question\n\n- [ ] done SIGN\n".
 
   Rule: Send.BarShown
-    A file with a done box has a bar with the button "Send" below the text. Every other file looks as before.
+    Only a file with a done box has the bar below the text, with which the user sends the answers. The sign of the done box is shown only while the cursor is in it.
 
     Scenario: A question file has the bar
       Given the question file is open
@@ -33,7 +45,7 @@ Feature: Send
       Then the view shows the sign
 
   Rule: Send.CountdownFirst
-    "Send" changes nothing for 5 seconds. Until then it can be taken back, and every change of the text takes it back.
+    A click on "Send" changes nothing in the file for 5 seconds, so that the user can still stop it. The button "Undo", the Escape key or a change of the text stops the countdown, but moving the cursor or opening another file does not.
 
     Scenario: Nothing happens before the end of the countdown
       Given the question file is open
@@ -60,12 +72,12 @@ Feature: Send
       When "Send" is pressed and 2 seconds pass
       And the cursor moves
       And 3 seconds pass
-      Then the bar says "Sent" without a button
+      Then the bar says "Sent" and shows no button
 
     Scenario: A double click on "Send" is one click
       Given the question file is open
       When "Send" is clicked twice at once and 5 seconds pass
-      Then the bar says "Sent" without a button
+      Then the bar says "Sent" and shows no button
 
     Scenario: A double click on "Undo" is one click
       Given the question file is open
@@ -81,22 +93,22 @@ Feature: Send
       Then the file on the disk has the ticked box
 
   Rule: Send.TicksAndSaves
-    After the countdown the done box is ticked and the file is saved with every answer.
+    After the 5 seconds of the countdown, Graspmark ticks the done box and saves the file with all answers. Graspmark changes nothing else in it. If the user types after the 5 seconds but before the box is ticked, nothing is sent, so that Claude does not get an unfinished answer.
 
     Scenario: The answers and the tick are saved
       Given the question file is open
       When "yes" is typed at the start
       And "Send" is pressed and 5 seconds pass
       Then the file holds "yesquestion\n\n- [x] done SIGN\n"
-      And the bar says "Sent" without a button
+      And the bar says "Sent" and shows no button
 
-    Scenario: A letter typed before the box was ticked stops the sending
+    Scenario: A letter typed after a click on "Send", but before the box is ticked, stops the sending
       Given the question file is open
-      And VS Code is slow
+      And VS Code does not react yet
       When "a" is typed at the start
       And "Send" is pressed and 5 seconds pass
       And "b" is typed
-      And VS Code catches up
+      And VS Code reacts again
       Then the bar says "Not sent yet" with the button "Send"
       And the done box is empty in the file
 
@@ -108,27 +120,27 @@ Feature: Send
       And the bar in VS Code said "Sent"
 
   Rule: Send.StateTrue
-    The bar says "Sent" only when the file on the disk has the ticked box and all changes.
+    The bar says "Sent" only when the file on the disk holds the ticked done box and everything that the user sees in the text. So "Sent" means that Claude can read all answers.
 
     Scenario: A box ticked by hand still has to be saved
       Given the question file is open
       When the done box is clicked
       Then the bar says "Not saved yet" with the button "Save"
       When "Save" is pressed
-      Then the bar says "Sent" without a button
+      Then the bar says "Sent" and shows no button
       And the file holds "question\n\n- [x] done SIGN\n"
 
     Scenario: A file that was sent before
       Given a file with "question\n\n- [x] done SIGN\n" is open
-      Then the bar says "Sent" without a button
+      Then the bar says "Sent" and shows no button
 
     Scenario: The bar waits for the end of the save
       Given the question file is open
-      When VS Code gets slow
+      When VS Code stops reacting
       And "Send" is pressed and 5 seconds pass
-      Then the bar says "Sending" without a button
-      When VS Code catches up
-      Then the bar says "Sent" without a button
+      Then the bar says "Sending" and shows no button
+      When VS Code reacts again
+      Then the bar says "Sent" and shows no button
 
     Scenario: "Save" also saves a tick that VS Code refused at first
       Given the question file is open
@@ -137,7 +149,7 @@ Feature: Send
       And VS Code accepts changes again
       And "Save" is pressed
       Then the file holds "question\n\n- [x] done SIGN\n"
-      And the bar says "Sent" without a button
+      And the bar says "Sent" and shows no button
 
     Scenario: VS Code refuses the tick
       Given the question file is open
@@ -148,19 +160,19 @@ Feature: Send
     Scenario: A letter typed while the box is saved
       Given the question file is open
       When the done box is clicked
-      And VS Code gets slow
+      And VS Code stops reacting
       And "Save" is pressed
       And another editor adds "x" while the save runs
-      And VS Code catches up
+      And VS Code reacts again
       Then the bar says "Not saved yet" with the button "Save"
       When "Save" is pressed
-      Then the bar says "Sent" without a button
+      Then the bar says "Sent" and shows no button
 
     @slow
     Scenario: VS Code calls a file saved that is not
       Given a question file in VS Code
       When a letter is typed while its ticked box is saved
-      Then VS Code shows no unsaved changes, but the host says "not saved"
+      Then VS Code shows no unsaved changes, but Graspmark says "not saved"
 
     Scenario: Text behind the sign
       Given the question file is open
@@ -173,7 +185,7 @@ Feature: Send
       Then both bars say "Sent"
 
   Rule: Send.UnreadNotSent
-    Questions that arrived from outside are never sent by a countdown that began before.
+    If Claude or another program writes new questions into the file while the user is sending, the sending is aborted and nothing is sent, so that the user can read the new questions first. The bar then says "The file has changed. Not sent.", unless the user has unsaved answers: these stay in the editor, and the new questions stay in the file. A click on "Undo" or "Save" at the moment of the change sends nothing either.
 
     Scenario: New questions during the countdown
       Given the question file is open
@@ -199,11 +211,11 @@ Feature: Send
 
     Scenario: New questions while the sending is on its way
       Given the question file is open
-      And VS Code is slow
+      And VS Code does not react yet
       When "a" is typed at the start
       And "Send" is pressed and 5 seconds pass
       And another editor changes the text to "new\n\n- [ ] done SIGN\n"
-      And VS Code catches up
+      And VS Code reacts again
       Then the bar says "The file has changed. Not sent." with the button "Send"
       And the done box is empty in the document
 
@@ -215,56 +227,56 @@ Feature: Send
       And the bar in VS Code said "Not saved yet"
 
   Rule: Send.ChangeAfterSending
-    A change after sending makes the file unsent again, until "Send" is pressed anew.
+    If the user changes the text in the formatted view after sending, Graspmark empties the done box, so that Claude does not read a half-changed answer. The box stays empty, also after Ctrl+Z, until the user sends again or ticks it.
 
     Scenario: A letter after sending empties the box
       Given the question file was sent
       When "x" is typed at the start
       Then the bar says "Changed after sending" with the button "Send"
       And the document holds "xquestion\n\n- [ ] done SIGN\n"
-      And the letter and the empty box were posted together
+      And VS Code got the letter and the empty box as one change
 
-    Scenario: Undo of that letter leaves the box empty
+    Scenario: Ctrl+Z takes back the letter, but the box stays empty
       Given the question file was sent
       When "x" is typed at the start
-      And undo is pressed
+      And Ctrl+Z is pressed
       Then the document holds "question\n\n- [ ] done SIGN\n"
 
-    Scenario: Undo never damages the box
+    Scenario: Ctrl+Z twice leaves the done box empty
       Given the question file is open
       When the done box is clicked
       And "Save" is pressed
       And "x" is typed at the start
-      And undo is pressed twice
+      And Ctrl+Z is pressed twice
       Then the document holds "question\n\n- [ ] done SIGN\n"
 
     Scenario: A letter while the save runs
       Given the question file is open
-      When VS Code gets slow
+      When VS Code stops reacting
       And "Send" is pressed and 5 seconds pass
       And VS Code ticks the box and starts to save
       And "x" is typed at the start
-      And VS Code catches up
+      And VS Code reacts again
       Then the bar says "Changed after sending" with the button "Send"
       And the document holds "xquestion\n\n- [ ] done SIGN\n"
 
     Scenario: A letter just after "Save"
       Given the question file is open
       When the done box is clicked
-      And VS Code gets slow
+      And VS Code stops reacting
       And "Save" is pressed
       And "x" is typed at the start
-      And VS Code catches up
+      And VS Code reacts again
       Then the bar says "Changed after sending" with the button "Send"
       And the document holds "xquestion\n\n- [ ] done SIGN\n"
 
     Scenario: A box ticked by hand after a letter while the save ran
       Given the question file is open
-      When VS Code gets slow
+      When VS Code stops reacting
       And "Send" is pressed and 5 seconds pass
       And VS Code ticks the box and starts to save
       And "x" is typed at the start
-      And VS Code catches up
+      And VS Code reacts again
       And the done box is clicked
       And "y" is typed at the start
       Then the bar says "Not saved yet" with the button "Save"
@@ -280,7 +292,7 @@ Feature: Send
       When "x" is typed at the start
       And "Send" is pressed and 5 seconds pass
       Then the file holds "xquestion\n\n- [x] done SIGN\n"
-      And the bar says "Sent" without a button
+      And the bar says "Sent" and shows no button
 
     Scenario: The next questions after a change
       Given the question file was sent
@@ -291,9 +303,9 @@ Feature: Send
     Scenario: A change by another program keeps the box
       Given the question file was sent
       When another program writes "read\n\n- [x] done SIGN\n"
-      Then the bar says "Sent" without a button
+      Then the bar says "Sent" and shows no button
 
-    Scenario: A change before a tick by hand was saved
+    Scenario: The user ticks the box by hand and types a letter before saving, and the box stays ticked
       Given the question file is open
       When the done box is clicked
       And "x" is typed at the start

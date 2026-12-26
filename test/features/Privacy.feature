@@ -1,14 +1,21 @@
 Feature: Privacy
+  # - Log: a text in which a program notes what it does and which errors it had. The formatted view and VS Code have
+  #   a log each. A user may send a log to somebody who looks for a mistake.
+  # - Box: stands in the place of an image from the web that is not loaded. It names the server of the image. An image whose
+  #   address begins with `http:` gets no box, because Graspmark never loads it. Only `https:` counts.
+  # - "No request left the page": the formatted view asked no server for anything.
+  # - In a table of examples, `¦` stands for the sign `|`.
 
   Rule: Privacy.NoDocumentTextInLogs
-    Neither the text nor the path of a document appears in a log.
+    Graspmark writes neither the text nor the path of a document into a log, also not if something fails. So the user can pass a log on without showing what they wrote.
 
-    # The page and VS Code have separate logs; both are searched.
+    # The page and VS Code have separate logs; both are searched. The harmless log line is written by the test. It
+    # proves that the test really reads the log.
     @slow
-    Scenario Outline: Working in the formatted view logs no document text
+    Scenario Outline: Working in the formatted view writes no document text into a log
       Given a document with the text "secret-4711"
       When the user does "<action>" in the formatted view
-      Then a harmless log line was captured on both sides
+      Then a harmless log line was found in both logs
       And no log line contains the text "secret-4711"
 
       Examples:
@@ -19,7 +26,7 @@ Feature: Privacy
         | scroll |
 
     # The error that each part gets holds the text, as a real one could.
-    Scenario Outline: A part of the view that fails logs no document text
+    Scenario Outline: A part of the view that fails writes no document text into a log
       Given a document with "secret-4711" in every kind of block
       When the view shows it while <part> fails
       Then the page logged "Graspmark: <line>"
@@ -34,13 +41,13 @@ Feature: Privacy
         | posting a typed change  | the editor failed                |
 
   Rule: Privacy.NoNetworkRequests
-    Opening a document sends no request to the network.
+    Graspmark sends nothing to the network when the user opens a document, also if the document holds images from the web. So no server learns that the document was opened.
 
     Scenario Outline: Opening a document asks for nothing outside the page
       Given a document that holds "<content>"
       When it is shown in the formatted view
       Then no request left the page
-      And the view posted no change
+      And the view did not change the document
 
       Examples:
         | content                                          |
@@ -50,7 +57,7 @@ Feature: Privacy
         | ![in the text](data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==) |
 
   Rule: Privacy.WebImagesAfterClick
-    Images from the web load only after a click. One click loads all of the document, until the view is closed.
+    Graspmark loads images from the web only after the user has clicked on the box of one of them, because the server of an image can see who loads it. One click loads the images of all boxes in the document, also of those that the user adds later, until the user closes the view.
 
     Scenario: One click loads every image
       Given a document that holds "![a](https://example.com/a.png)\n\n![b](https://example.org/b.png)"
@@ -59,7 +66,7 @@ Feature: Privacy
       And boxes name the servers "example.com, example.org"
       When the first box is clicked
       Then the page asked for "https://example.com/a.png, https://example.org/b.png"
-      And the view posted no change
+      And the view did not change the document
       And no request named the page it came from
 
     Scenario: An image that could not be loaded is asked for again after another click
@@ -71,7 +78,7 @@ Feature: Privacy
       When the first box is clicked
       Then the page asked for "https://example.com/a.png, https://example.com/a.png"
 
-    Scenario: The box names the server that it asks after another program changed the address
+    Scenario: If another program changes the address, the box names the new server
       Given a document that holds "![a](https://example.com/a.png)"
       When it is shown in the formatted view
       Then boxes name the servers "example.com"
@@ -121,6 +128,7 @@ Feature: Privacy
       Then boxes name the servers "example.com"
       And no request left the page
 
+    # The last row is an image from the computer. Only its description looks like an address.
     Scenario Outline: An image from the web is not loaded wherever it stands
       Given a document that holds "<content>"
       When it is shown in the formatted view
