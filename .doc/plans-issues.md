@@ -141,6 +141,15 @@ Found in the QA review of the Send button. All low; the user put them here.
 - `keepTabOpen` (`src/markdownEditor.ts`) has no test where it should do nothing.
 - The random orders (`sendOrder.test.ts`) type nothing into the line of the done box, and their VS Code takes the text for the file when the save begins; so they cannot find the last two.
 
+### Rare cases of the `graspmark` skill (2026-12-26)
+
+Found in the QA review of the skill. Low.
+
+- A zero byte in a question file gets lost when `question-file.sh` reads the answers; `question-file.ps1` keeps it. Markdown files have none.
+- If a program writes the question file about 50 times a second, `question-file.sh take` does not end. No editor saves like that.
+- A setting inside a `/* */` comment of `settings.json` counts as set. The specification says that a commented setting gives the default; only `//` works.
+- The tests of the two scripts run on Windows only. Nothing tests `question-file.sh` on macOS or Linux, for example that it drops the `\r` of Windows line ends.
+
 **Next after the `graspmark` skill, as one feature (user, 2026-12-26):** the following three entries. They use the settings screen that comes with the skill.
 
 ### The Send bar takes too much of the screen (bug, 2026-12-26)
@@ -154,6 +163,27 @@ The user's wish, "screen estate economy": the toolbar of the formatted view can 
 ### The kind of the Send button as a setting (2026-12-26)
 
 The user's wish: "the type of the Send button should be configurable". Probably where and how it appears: always in view as a bar, as today, or only at the end of the file; to be confirmed in its Phase 1, also whether "type" means more than that (a smaller button, no countdown). Belongs together with "The Send bar takes too much of the screen" above: one feature could do both, with the end of the file as the default. Graspmark has no setting of its own for the formatted view's look yet.
+
+### Exact and simple wording of all rules (2026-12-26)
+
+The user's wish: it is very important that the feature files and the rules are easy to understand and exact. After PR 9, as a small task of its own.
+
+- Review the text of every rule with the BDD Simple English review of the `test-review` skill: whether the text is exact, whether it is simple, and whether a new reader without any context understands it. The user decides on each new text, from a table with the text of today and the proposed one.
+- Change a step of a scenario only where a reader can misunderstand it, because the steps are bound to the code of the tests. The IDs of the rules and the behaviour of the tests stay.
+- Known examples: `View.ShortcutsWork` says nothing that can be broken, `View.EnterWorks` does not mention Backspace and Tab, `Package.CarriesVersion` can only be understood together with the rule before it.
+- `QuestionFile.OnlyNewAnswers` speaks only of watching, but its scenario "The answers to another round are not read" is about `take`.
+- The user read eight rules with one example each on 2026-12-26. The hardest were the technical terms and that the text does not say why the rule matters. The plain English, the signs (`\n`, `·`, `^`), the tables and the Given / When / Then form were not marked as hard.
+
+  | Rule | Rule clear? | Example clear? | What was not clear |
+  | --- | --- | --- | --- |
+  | `File.ConflictShowsBoth` | no | no | "an outside change change" (grammar), "both sides", "the lines "12"" for one line, "last post". Took about 10 minutes |
+  | `File.LineBreakKept` | yes | yes | Needs to know how Graspmark works inside |
+  | `View.EnterWorks` | no | yes | "what fits the place of the cursor" |
+  | `View.ShortcutsWork` | yes | yes | Nothing |
+  | `Send.StateTrue` | not marked | not marked | "VS Code gets slow", "has the ticked box and all changes" (too short), "without a button" |
+  | `QuestionFile.SameDoneBox` | yes | no | "as Graspmark in every example" |
+  | `Package.VersionFromPr` | yes | yes | Nothing, because the user knows this problem well |
+  | `Privacy.WebImagesAfterClick` | not marked | not marked | "until the view is closed" (what does it have to do with loading?), "all of the document" should be "all of the document's images" |
 
 ### The tests take over the `vscode://` links (bug, 2026-12-26)
 
@@ -170,6 +200,10 @@ The user's wish from the same file. Decided (user, 2026-12-25): the view gives t
 ### A copy button on fenced code blocks (2026-12-25)
 
 Asked by the user while answering a question file in the formatted view: a button or an action that copies the text of a fenced code block (between the ``` lines) to the clipboard, without the fences.
+
+### Colours for code in fenced code blocks (2026-12-26)
+
+The user's wish from the trial of the rules: a fenced code block shows its code in colours (syntax highlighting), for example Gherkin, JSON or TypeScript. Belongs near "More colours in the formatted view" and "A copy button on fenced code blocks".
 
 ## Issues
 

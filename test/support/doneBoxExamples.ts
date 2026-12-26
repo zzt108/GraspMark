@@ -12,6 +12,9 @@ export const WITH_DONE_BOX: [text: string, ticked: boolean][] = [
 	[`- [ ] ${S} text behind it`, false],
 	[`- [ ] ${S}`, false],
 	[`a\n- [x] done ${S}\nb`, true],
+	// The last one counts.
+	[`- [ ] ${S}\n- [x] ${S}`, true],
+	[`- [x] ${S}\n- [ ] ${S}`, false],
 	// Closed blocks before it, one of them inside a longer fence.
 	[`\`\`\`\n- [ ] ${S}\n\`\`\`\n- [x] done ${S}`, true],
 	[`\`\`\`\`\n\`\`\`\n- [ ] ${S}\n\`\`\`\`\n- [x] done ${S}`, true],
@@ -32,6 +35,8 @@ export const WITHOUT_DONE_BOX: string[] = [
 	`    - [ ] four spaces ${S}`,
 	`\`\`\`\n- [ ] done ${S}\n\`\`\``,
 	`~~~ md\n- [ ] done ${S}\n~~~`,
+	// A line separator is no line end here.
+	`\`\`\`a\u2028b\n- [ ] done ${S}`,
 	// Not closed, or closed by the wrong fence only.
 	`\`\`\`\n- [ ] done ${S}`,
 	`\`\`\`\`\n\`\`\`\n- [ ] done ${S}`,

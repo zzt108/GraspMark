@@ -51,6 +51,25 @@ describe('the skill', () => {
 		);
 	});
 
+	it('explains every setting and each of its values, and so does the user guide', () => {
+		const { contributes } = readJson('package.json') as {
+			contributes: { configuration: { properties: Record<string, { enum?: string[] }> } };
+		};
+		const guide = readFileSync(join(ROOT, 'docs', 'user-guide.md'), 'utf8');
+		for (const [name, { enum: values = [] }] of Object.entries(contributes.configuration.properties)) {
+			const short = name.split('.').at(-1)!;
+			// The guide names a setting as VS Code's settings screen does: "askInFile" is "Ask In File" there.
+			const title = short.replaceAll(/([A-Z])/g, ' $1').replace(/^./, (first) => first.toUpperCase());
+			const inSkill = SKILL.split('\n').find((line) => line.startsWith(`| \`${short}\` |`));
+			const inGuide = guide.split('\n').find((line) => line.startsWith(`| ${title} |`));
+			for (const value of values) {
+				expect(inSkill, `${name} in the skill`).toContain(`\`${value}\``);
+				expect(inGuide, `${name} in the guide`).toContain(`\`${value}\``);
+			}
+			expect([inSkill, inGuide], name).not.toContain(undefined);
+		}
+	});
+
 	it('shows an example whose done box is found and empty', () => {
 		const [, example] = /^````markdown\n([\s\S]*?)^````$/m.exec(SKILL) ?? [];
 		expect(findDoneBox(example!)).toMatchObject({ ticked: false });

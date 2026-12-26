@@ -583,8 +583,11 @@ async function openSettings(page: Page, seen: WindowObservations): Promise<void>
 	await formatted(page).locator('.graspmark-toolbar button[aria-label="Settings"]').click();
 	const names = page.locator('.settings-editor .setting-item-contents .setting-item-title');
 	await names.first().waitFor();
-	// The screen fills in steps.
-	await page.waitForTimeout(1500);
+	// The screen fills in steps: wait until no more names come.
+	for (let before = 0, now = await names.count(); before !== now; ) {
+		await page.waitForTimeout(1500);
+		[before, now] = [now, await names.count()];
+	}
 	seen.settingsScreen = await names.evaluateAll((titles) =>
 		titles.map((title) =>
 			['.setting-item-category', '.setting-item-label']

@@ -27,4 +27,22 @@ Specification: `spec.md`. Approved by the user on 2026-12-26. Examples of `Quest
 - [ ] **12. After the merge:** install the plugin from GitHub with a settings folder of its own; copy the skill to the user's computer, and only then the new `dev-workflow`, so that no session is without the rules.
   - **Verification:** `plugin list` names it; a question file is written and answered with the copied skill.
 
+## After the QA review (all findings accepted by the user on 2026-12-26)
+
+- [x] **13. Tests first:** the missing examples: shell signs in the folder (F1), a save while the answers are read (F2), `written` without an empty done box (F5), the remembered text is gone (F7), a write-protected file (F9), U+2028 behind an opening fence (F11).
+  - **Verification:** each is red before the fix, in the scripts it concerns.
+- [x] **14. Scripts and `src/doneBox.ts`:** F1, F2, F5, F7, F9 (writing first, then remembering), F11.
+  - **Verification:** the examples of task 13 are green, and all others still are.
+- [x] **15. Texts:** `SKILL.md` (F3, F4, F8, F10), `docs/user-guide.md` (F6), `spec.md`; the zero byte of F9 goes into the backlog.
+  - **Verification:** `plugin.test.ts`; lint, type check, `npm run check:page`.
+- [x] **16. All tests,** also the slow ones, then the re-review, Phase 5 and Phase 6 (both chosen by the user).
+  - **Verification:** green, no known failures; the findings are marked in `review.md`.
+
+## After the three reviews (accepted by the user on 2026-12-26)
+
+- [x] **17. Tests:** T1 to T10, T12, T13, D1, D3, and the new wording of `QuestionFile.OnlyNewAnswers` (T11).
+  - **Verification:** each protection that a review removed without a red test now turns one red, in both scripts.
+- [x] **18. Scripts and `SKILL.md`:** R1 to R6, D2. R7 and the `/* */` comment of T9 go into the backlog. D4 is dropped (user).
+  - **Verification:** the examples for R1 and D2 are red before and green after; the fast tests, lint and type check are green.
+
 **Bug class:** not a bug fix. The one bug found on the way (the no-break space behind a closing fence) gets its example in task 1.

@@ -169,7 +169,7 @@ The skill `graspmark` teaches [Claude Code](https://claude.com/claude-code) to a
 /plugin install graspmark --marketplace zzt108/GraspMark
 ```
 
-In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plugin install graspmark@graspmark`. For a newer version of the skill, run `/plugin update graspmark@graspmark`, then start Claude Code again.
+In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plugin install graspmark@graspmark`. For a newer version of the skill, run `claude plugin update graspmark@graspmark` in your shell, outside of a session, then start Claude Code again.
 
 **Or copy it,** for example when you use only the Claude desktop app: copy the folder `claude-plugin/skills/graspmark` of this repository into the folder `.claude/skills` of your user folder. Use one of the two ways, not both, or Claude sees the skill twice.
 
@@ -180,7 +180,7 @@ In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plug
 | Setting | Choices |
 | --- | --- |
 | Ask In File | `whenUseful`: several questions, or one that needs an explanation. `always`: every question. `onlyWhenAsked`: only when you ask for a file. |
-| Folder | Another folder for the question file, relative to the project. |
+| Folder | Another folder for the question file, relative to the project. Its name may hold letters, digits, spaces and `.`, `_`, `-`, `/`; with any other sign the setting does not count. |
 | Diagrams | `plantuml`, `images` or `none`. |
 
 What you write in the chat or in a `CLAUDE.md` wins over the settings.

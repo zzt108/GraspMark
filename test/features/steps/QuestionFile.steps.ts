@@ -16,13 +16,16 @@ const BOM = '\ufeff';
 
 const tickDone = (text: string) => text.replace('- [ ] done', '- [x] done');
 const tickAnswer = (text: string) => text.replace('- [ ] yes', '- [x] yes');
-const anotherRound = (text: string) => tickDone(text.replace(HEADING, '# Round 2'));
+const anotherRound = (text: string) => text.replace(HEADING, '# Round 2');
+/** What the texts of the examples stand for: "\n" is a line end, "\u00e9" the letter with this number. */
+const decoded = (text: string) => JSON.parse(`"${text}"`) as string;
 
 const CHANGES: Record<string, (text: string) => string> = {
 	'ticks the done box': tickDone,
 	'ticks an answer only': tickAnswer,
 	'changes the first line only': (text) => text.replace('> waiting', '> changed'),
 	'does nothing': (text) => text,
+	'adds an invisible sign to an answer': (text) => text.replace('yes', 'yes\u00ad'),
 };
 
 const TEXTS: Record<string, string> = {
@@ -40,10 +43,6 @@ const SETTINGS_FILES: Record<string, string | undefined> = {
 	'settings files with other settings': '{\n\t"editor.fontSize": 14,\n\t"graspmark.questions.diagramsOld": "none"\n}\n',
 	'settings files with commented settings': '{\n\t// "graspmark.questions.diagrams": "none",\n}\n',
 };
-
-/** Longer than two looks of a watching script. */
-const GOES_ON_MS = 2500;
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** One script with its question file. */
 class Round {
@@ -69,8 +68,8 @@ class Round {
 		await this.script.say('written', this.file);
 	}
 	/** How the watching ends. */
-	watch(): Promise<string> {
-		this.watching ??= this.script.say('watch', this.file, HEADING).then((said) => `ends with ${said.split(':')[0]}`);
+	watch(heading = HEADING): Promise<string> {
+		this.watching ??= this.script.watch(this.file, heading).then((said) => `ends with ${said.split(':')[0]}`);
 		return this.watching;
 	}
 	async take(): Promise<Result> {
@@ -144,30 +143,39 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		And('the answers were read', () => expectOfBoth(async (round) => (await round.take()).code, 0));
 		And('the scripts watch', async () => {
 			await both((round) => void round.watch());
-			await pause(1000);
+			await expectOfBoth((round) => round.script.goesOn(), true);
 		});
 		for (const Step of [When, And]) {
 			Step('the user {string}', (_ctx, does: string) => both((round) => round.write(CHANGES[does]!(round.read()))));
 			Step('{string}', async (_ctx, what: string) => {
-				if (what === 'another round is written and ticked') return both((round) => round.write(anotherRound(WRITTEN)));
-				expect(what).toBe('the file is missing for 2 seconds and comes back ticked');
-				await both((round) => rmSync(round.file));
-				await pause(2000);
+				if (what === 'another round is written') return both((round) => round.write(anotherRound(WRITTEN)));
+				if (what === 'another round is written and ticked') {
+					return both((round) => round.write(tickDone(anotherRound(WRITTEN))));
+				}
+				const lose = {
+					'the file is missing for a moment and comes back ticked': (round: Round) => rmSync(round.file),
+					'the file is empty for a moment and comes back ticked': (round: Round) => round.write(''),
+				}[what]!;
+				await both(lose);
+				await expectOfBoth((round) => round.script.goesOn(), true);
 				await both((round) => round.write(tickDone(WRITTEN)));
 			});
 			Step('the answers are read', () => both((round) => round.take()));
 		}
 		Then('watching {string}', (_ctx, expected: string) => {
 			const goesOn = 'goes on';
-			// What should end may take its time.
-			return expectOfBoth(
-				(round) =>
-					expected === goesOn
-						? Promise.race([round.watch(), pause(GOES_ON_MS).then(() => goesOn)])
-						: round.watch(),
-				expected,
-			);
+			return expectOfBoth(async (round) => {
+				const end = round.watch();
+				// What should end may take its time.
+				return expected === goesOn && (await round.script.goesOn()) ? goesOn : end;
+			}, expected);
 		});
+		And('the question file was written with {string} in the place of its heading', (_ctx, lines: string) =>
+			both((round) => round.written(WRITTEN.replace(HEADING, decoded(lines)))),
+		);
+		And('the scripts watch for the heading {string}', (_ctx, heading: string) =>
+			both((round) => void round.watch(decoded(heading))),
+		);
 		Then('the scripts say that the round was replaced, and the file is unchanged', () =>
 			expectOfBoth(
 				(round) => ({
@@ -175,13 +183,13 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 					said: round.result!.out.toString().split(':')[0],
 					text: round.read(),
 				}),
-				{ code: 3, said: 'replaced', text: anotherRound(WRITTEN) },
+				{ code: 3, said: 'replaced', text: tickDone(anotherRound(WRITTEN)) },
 			),
 		);
 
 		And('a question file with {string}', async (_ctx, name: string) => {
 			text = TEXTS[name]!;
-			await both((round) => round.written(text));
+			await both((round) => round.write(text));
 		});
 		Then('only the first line is new and the scripts have printed the old text', () =>
 			expectOfBoth(
@@ -194,7 +202,11 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			'{string} is set to {string} by the user and to {string} by the project',
 			(_ctx, name: string, user: string, project: string) => {
 				settingName = name;
-				const lineOf = (value: string) => (value === '-' ? '' : `\t"graspmark.questions.${name}": "${value}",\n`);
+				const lineOf = (value: string) => {
+					if (value === '-') return '';
+					const number = /^the number (\d+)$/.exec(value)?.[1];
+					return `\t"graspmark.questions.${name}": ${number ?? `"${value}"`},\n`;
+				};
 				return both(({ script }) => {
 					script.writeSettings('user', `{\n\t"editor.fontSize": 14,\n${lineOf(user)}}\n`);
 					script.writeSettings('project', `{\r\n${lineOf(project).replace('\n', '\r\n')}}\r\n`);

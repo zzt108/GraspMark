@@ -12,7 +12,7 @@ export interface DoneBox {
 }
 
 const TASK = /^ {0,3}[-*+] \[([ xX])\] /;
-const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/s;
 
 /**
  * The last task whose line holds the sign, outside of fenced code blocks. `text` has `\n` as line

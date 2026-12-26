@@ -11,7 +11,7 @@ What the user says in the chat, in a `CLAUDE.md` or in another skill wins over t
 
 ## 1. Read the settings
 
-Do this before every round of questions, because the user can change them at any time:
+Do this before every round of questions, because the user can change them at any time. If the path of the main folder holds `$`, a backtick or a quotation mark, it cannot go into the commands of this skill: ask in the chat then.
 
 ```
 bash "${CLAUDE_SKILL_DIR}/scripts/question-file.sh" settings "<main folder of the project>"
@@ -27,7 +27,7 @@ It prints three settings, each with its source (project, user or default):
 
 When a question does not belong into a file, ask it in the chat, and leave out the rest of this skill.
 
-**Which script:** use `question-file.sh` when your own shell is bash (on Windows: Git Bash). Else use the PowerShell script, which has the same commands:
+**Which script:** use the same one for a whole round, because each remembers the text for itself. Use `question-file.sh` when you have a tool that runs bash (on Windows: Git Bash). Do not start `bash` from PowerShell on Windows, because that can be the one of WSL. Else use the PowerShell script, which has the same commands:
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_SKILL_DIR}/scripts/question-file.ps1" settings "<main folder of the project>"
@@ -39,7 +39,7 @@ One file for each project, always the same one, so that it can stay open in one 
 
 - **The main folder** is the main working tree of the Git repository, also when your session works in a linked worktree. It is the first line of `git worktree list`. Without Git it is the folder of the project.
 - **The file** is `<Project>-dialogue.md`, where `<Project>` is the name of the main folder. It lies in the folder from the settings, else in `.doc/` when the main folder has one, else in the main folder.
-- **Keep it out of Git.** Check with `git check-ignore <file>`. If Git does not ignore it, add the line `<Project>-dialogue*` to the file that `git rev-parse --git-path info/exclude` names. If Git already tracks the file, take another name, and never commit the answers.
+- **Keep it out of Git,** together with its images and the files of other sessions. `git -C "<main folder>" check-ignore -- "<file>" "<folder of the file>/<Project>-dialogue-2.md" "<folder of the file>/<Project>-dialogue-images/a.png"` has to print all three. If one is missing, add the line `<Project>-dialogue*` to the file that `git rev-parse --git-path info/exclude` names. If Git already tracks the file, take another name, and never commit the answers.
 - **Another session is asking.** If the state line says that the file waits, and the questions are not yours, use `<Project>-dialogue-2.md` (then `-3`). Say in the chat which file still waits, and that deleting it frees the place.
 
 ## 3. Write the questions
@@ -63,8 +63,8 @@ Remark:
 - [ ] **Done, go ahead** <!-- graspmark:send -->
 ````
 
-- **The first line is the state line.** It says whose turn it is. It must not contain `"`.
-- **The heading** (the first line that begins with `# `) names the topic and the round. The script tells the rounds apart by it, so no two rounds may have the same one. It must not contain quotation marks, `$` or backticks.
+- **The first line is the state line.** It says whose turn it is. It must not contain quotation marks, apostrophes, `$` or backticks.
+- **The heading** (the first line that begins with `# `) names the topic and the round. The script tells the rounds apart by it, so no two rounds may have the same one. It must not contain quotation marks, apostrophes, `$` or backticks.
 - **Each decision has boxes of its own.** "Shall I do A and B?" is two questions.
 - **Explain before you ask:** the situation, what happens today, what would change, what it costs. The user has not read your code, and may not remember the chat.
 - **Keep the context:** what you have found or done since the last round, and what comes next.
@@ -72,6 +72,7 @@ Remark:
 - **Tick your recommendation in advance,** and mark it as recommended. Leave the boxes of what cannot be undone empty, such as a deletion or a merge.
 - **An approval shows exactly what a yes covers.** For a commit: the full message, the branch and the list of files.
 - **The done box is the last line,** with the sign `<!-- graspmark:send -->`. Never tick it yourself.
+- **A code block that holds another one** needs a longer fence outside, such as four backticks. Else the done box can end up inside a code block, where it does not count.
 
 ## 4. Wait for the answer
 
@@ -80,6 +81,7 @@ Before you write a new round, read the file. If the user has changed something s
 1. Write the file.
 2. Remember what you wrote:
    `bash "${CLAUDE_SKILL_DIR}/scripts/question-file.sh" written "<file>"`
+   It ends with an error when the heading or an empty done box is missing. Correct the file then, and repeat this step. If it says that the box is `ticked` and you did not tick it, the user has already answered: do not write into the file, and read the answers with `take`.
 3. Start watching **in the background**, with the heading exactly as in the file:
    `bash "${CLAUDE_SKILL_DIR}/scripts/question-file.sh" watch "<file>" '# Questions: export to PDF, round 1'`
 4. Tell the user in the chat that questions wait, with a link to the file. If the file is new or has moved, say that it has to be opened, and that Shift+Alt+V shows it in Graspmark with the Send button.
@@ -89,10 +91,13 @@ When the script ends, look at its output:
 - **`answered: <file>`**: read the answers. This also writes the new state line:
   `bash "${CLAUDE_SKILL_DIR}/scripts/question-file.sh" take "<file>" '<heading>' '> ✅ **ANSWERED, in progress.** Nothing for you to do.'`
   Do this before any other work. Then start `watch` again, so that you notice a later correction. Do not write into the file until the next round, because the user may be typing in it.
-- **`replaced: <file>`**: the file holds the round of another session. Its answers are not for you. Ask your questions again in a file of your own.
+- **`replaced: <file>`**: the file has another heading than yours. Read the file, and look at the questions:
+  - **They are yours,** and the user has only changed the heading: start `watch` again with the heading that stands there now. In bash, write an apostrophe in it as `'\''`, and in PowerShell double every `'`, `‘`, `’`, `‚` and `‛`.
+  - **They are those of another session,** and you do not have your answers yet: ask again in a file of your own. The answers in this file are not for you.
+  - **They are those of another session,** and you have already taken your answers: go on with your work, and do not ask again. You only no longer notice later corrections.
 - **Anything else** is not an answer. Do not act on it.
 
-`take` ends with code 3 and says `replaced` in the same case.
+`take` ends with code 3 and says `replaced` in the same case. When it ends with another error, the answer does not count as read: remove the cause and repeat it.
 
 The watching ends with your session. After that, or where neither script can run, the user writes "done" in the chat.
 
@@ -111,5 +116,5 @@ The watching ends with your session. After that, or where neither script can run
 - Short paragraphs, and headings that say something. Lists for three or more parallel items.
 - Tables only with short cells. Long text belongs below the table.
 - No HTML and no formulas: Graspmark shows their source.
-- Diagrams as the setting `diagrams` says. PlantUML goes into a code block with the language `plantuml`. Graspmark shows its source for now. Do not draw diagrams with text characters.
+- Diagrams as the setting `diagrams` says. PlantUML goes into a code block with the language `plantuml`; Graspmark shows its source for now. PlantUML draws more than UML, for example JSON, mind maps, schedules and sketches of screens: use the kind that fits. For an image, prefer SVG; PNG is for screenshots and photos. Do not draw diagrams with text characters.
 - An image from the computer has a path relative to the file. Put images made for a question file into `<Project>-dialogue-images/` beside it.

@@ -85,9 +85,14 @@ setting_in() {
 		END { if (found != "") print found }'
 }
 
+# The folder goes into a command of a shell, so of ASCII only harmless signs may be in it. The block of
+# Unicode from U+2000 to U+203F holds quotation marks that PowerShell takes for its own.
 is_folder_inside() {
+	case $(printf %s "$1" | tr -d '\200-\377') in
+	*[!A-Za-z0-9\ ._/-]*) return 1 ;;
+	esac
 	case $1 in
-	/* | '~'* | *:* | *\\*) return 1 ;;
+	/* | *$'\xe2\x80'*) return 1 ;;
 	esac
 	case "/$1/" in
 	*/../*) return 1 ;;
@@ -135,6 +140,8 @@ check)
 written)
 	text=$(read_file "$file")
 	[ -n "$(printf %s "${text%.}" | heading_of)" ] || fail 'the file has no line that begins with "# "'
+	box=$(printf %s "${text%.}" | done_box)
+	[ "$box" = empty ] || fail "the done box has to be empty, but it is: $box"
 	memory=$(memory_of "$file")
 	printf %s "${text%.}" | body > "$memory"
 	;;
@@ -163,20 +170,27 @@ watch)
 take)
 	heading=${3:?the heading is needed}
 	state=${4:?the state line is needed}
-	# Read once, so that what is printed is what is remembered.
-	text=$(read_file "$file")
-	text=${text%.}
-	if is_replaced "$text" "$heading"; then
-		echo "replaced: $file"
-		exit 3
-	fi
 	memory=$(memory_of "$file")
+	now=$(read_file "$file")
+	while :; do
+		read=$now
+		text=${read%.}
+		if is_replaced "$text" "$heading"; then
+			echo "replaced: $file"
+			exit 3
+		fi
+		first=${text%%$'\n'*}
+		new=$state
+		[[ $first == "$BOM"* ]] && new=$BOM$new
+		[[ $first == *$'\r' ]] && new+=$'\r'
+		new+=${text:${#first}}
+		# Somebody may have saved the file meanwhile. Then start over with the new text.
+		now=$(read_file "$file")
+		[ "$now" != "$read" ] || break
+	done
+	printf %s "$new" > "$file"
+	# Only now, so that an answer counts as read only when that worked.
 	printf %s "$text" | body > "$memory"
-	first=${text%%$'\n'*}
-	rest=${text:${#first}}
-	[[ $first == "$BOM"* ]] && state=$BOM$state
-	[[ $first == *$'\r' ]] && state+=$'\r'
-	printf '%s%s' "$state" "$rest" > "$file"
 	printf %s "$text"
 	;;
 settings)

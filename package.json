@@ -76,7 +76,7 @@
 					"type": "string",
 					"default": "",
 					"order": 2,
-					"markdownDescription": "The folder of the question file, relative to the project, for example `docs/questions`. Empty: the folder `.doc` when the project has one, else the main folder of the project. A folder outside the project is not used."
+					"markdownDescription": "The folder of the question file, relative to the project, for example `docs/questions`. Empty: the folder `.doc` when the project has one, else the main folder of the project. A folder outside the project is not used, nor one whose name holds other signs than letters, digits, spaces, `.`, `_`, `-` and `/`."
 				},
 				"graspmark.questions.diagrams": {
 					"type": "string",

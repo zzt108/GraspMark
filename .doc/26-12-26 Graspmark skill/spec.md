@@ -63,7 +63,7 @@ Changed:
 | `graspmark.questions.folder` | empty: the fixed place above | a folder, relative to the project |
 | `graspmark.questions.diagrams` | `plantuml`, with an image for what it cannot draw | `images`, `none` |
 
-The extension itself does nothing with them; it only declares them, so that VS Code shows them with a description. Claude does not run in VS Code, so the script reads them from VS Code's files. `settings <project folder>` looks into `.vscode/settings.json` of the project and into the `settings.json` of the user (Windows `%APPDATA%\Code\User`, macOS `~/Library/Application Support/Code/User`, Linux `~/.config/Code/User`), and prints the three values that hold, each with where it comes from: project, user or default. The project's value wins. A value that is none of the listed ones counts as the default, and so does a folder outside the project, because the settings of a project can come from a stranger. Only the name and the value are printed, never the line. Claude asks before every round, so a change counts from the next round on.
+The extension itself does nothing with them; it only declares them, so that VS Code shows them with a description. Claude does not run in VS Code, so the script reads them from VS Code's files. `settings <project folder>` looks into `.vscode/settings.json` of the project and into the `settings.json` of the user (Windows `%APPDATA%\Code\User`, macOS `~/Library/Application Support/Code/User`, Linux `~/.config/Code/User`), and prints the three values that hold, each with where it comes from: project, user or default. The project's value wins. A value that is none of the listed ones counts as the default, and so does a folder outside the project, or one that holds other signs than letters, digits, spaces, `.`, `_`, `-` and `/`: the settings of a project can come from a stranger, and Claude writes the folder into a command, where a shell would run what stands in `$(...)`. Only the name and the value are printed, never the line. Claude asks before every round, so a change counts from the next round on.
 
 It searches lines instead of reading the whole format: VS Code's settings screen writes each value on a line of its own.
 
@@ -74,9 +74,9 @@ What the user says in the chat, in a `CLAUDE.md` or in another skill wins over t
 **The scripts** have the same five commands and the same results. Besides `settings`:
 
 - `check <file>` says whether the done box is `none`, `empty` or `ticked`.
-- `written <file>` remembers the text without its first line, for this file and the heading of this round.
+- `written <file>` remembers the text without its first line. It ends with an error when the file has no heading or no empty done box, because nobody could answer that round.
 - `watch <file>` ends when the last done box is ticked and the text without its first line differs from the remembered one. It looks once a second. When the heading is another one, it ends with `replaced` instead.
-- `take <file> <state line>` prints the text, remembers it, and replaces the first line. When the heading is not that of the last `written` of this session, it changes nothing and says `replaced`; for that, `watch` and `take` get the heading as an argument.
+- `take <file> <state line>` replaces the first line, remembers the text and prints it, in this order, so that an answer counts as read only when writing worked. When somebody saves the file meanwhile, it starts over with the new text. Only a save in the last moment before writing can still get lost. When the heading is not that of the last `written` of this session, it changes nothing and says `replaced`; for that, `watch` and `take` get the heading as an argument.
 
 `question-file.ps1` runs in Windows PowerShell 5.1 and in PowerShell 7. It is written in ASCII, reads and writes UTF-8, keeps a byte order mark if the file has one and adds none, and prints UTF-8. An error ends it with a code other than 0. The skill starts it with `-NoProfile -ExecutionPolicy Bypass -File`, because Windows may refuse scripts otherwise; this holds for that one start only.
 
@@ -86,7 +86,7 @@ What the user says in the chat, in a `CLAUDE.md` or in another skill wins over t
 
 ## 4. Edge Cases & Risks
 
-- **Two sessions in one project:** a session that finds a waiting round that is not its own takes `<Project>-dialogue-2.md` (then `-3`), and says in the chat which file waits, and that deleting it frees the place. The heading keeps the answers apart: no session takes those to another one's questions. Two sessions that begin in the same second, or use the same heading, are not covered.
+- **Two sessions in one project:** a session that finds a waiting round that is not its own takes `<Project>-dialogue-2.md` (then `-3`), and says in the chat which file waits, and that deleting it frees the place. The heading keeps the answers apart: no session takes those to another one's questions. A session whose file has another heading looks whether the questions are its own (the user can change the heading) and whether it already has its answers. Two sessions that begin in the same second, or use the same heading, are not covered.
 - **The user types while Claude writes:** Claude writes into the file only to begin a new round, after reading it. With unsaved changes in VS Code the new round does not show there; the user guide describes that case.
 - **A session in a worktree** may have to ask the user before it writes into the main working tree. To try in the manual check.
 - **The file is missing or half written for a moment:** `watch` goes on.
@@ -108,7 +108,7 @@ New area `QuestionFile`, in `test/features/QuestionFile.feature`. Each example r
 | Rule | Description |
 | --- | --- |
 | `QuestionFile.SameDoneBox` | The scripts and Graspmark agree on which box is the done box and whether it is ticked. |
-| `QuestionFile.OnlyNewAnswers` | Watching ends only when the done box is ticked and the text differs from what was written or read last. |
+| `QuestionFile.OnlyNewAnswers` | Watching ends only when the user has sent something new, or when the file holds the round of another session. |
 | `QuestionFile.SettingsRead` | Claude gets the settings that the user or the project has set on VS Code's settings screen. |
 | `View.SettingsButton` | The gear on the toolbar opens VS Code's settings with those of Graspmark. |
 | `QuestionFile.TextKept` | Reading the answers changes only the first line of the file. |

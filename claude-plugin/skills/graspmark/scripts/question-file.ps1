@@ -95,10 +95,22 @@ function Get-MemoryPath([string]$Path) {
 	return Join-Path ([IO.Path]::GetTempPath()) "question-file-$name"
 }
 
+# Nothing when a program has cleaned the temporary folder.
+function Read-Memory([string]$Path) {
+	try {
+		return [IO.File]::ReadAllText($Path, $Utf8)
+	} catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] {
+		return $null
+	}
+}
+
+# Sign by sign. "-ceq" follows the rules of a language and skips some signs.
+function Test-Same([string]$One, [string]$Other) { return [string]::Equals($One, $Other) }
+
 # Whether the text holds a round with another heading.
 function Test-Replaced([string]$Text) {
 	$now = Get-Heading $Text
-	return $now -and $now -cne $Heading
+	return $now -and -not (Test-Same $now $Heading)
 }
 
 function Get-UserSettingsFile {
@@ -120,8 +132,10 @@ function Get-SettingIn([string]$Path, [string]$Name) {
 	return $found
 }
 
+# The folder goes into a command of a shell, so of ASCII only harmless signs may be in it. The block of
+# Unicode from U+2000 to U+203F holds quotation marks that PowerShell takes for its own.
 function Test-FolderInside([string]$Folder) {
-	return $Folder -notmatch '^[/~]|[:\\]' -and "/$Folder/" -notmatch '/\.\./'
+	return $Folder -cmatch '\A(?!/)[A-Za-z0-9 ._/\-\u0080-\u1FFF\u2040-\uFFFF]*\z' -and "/$Folder/" -notmatch '/\.\./'
 }
 
 # The folder has no list of values.
@@ -155,6 +169,8 @@ switch -CaseSensitive ($Command) {
 	'written' {
 		$text = ConvertTo-Text (Read-Bytes $File)
 		if (-not (Get-Heading $text)) { throw 'the file has no line that begins with "# "' }
+		$box = Get-DoneBox $text
+		if ($box -ne 'empty') { throw "the done box has to be empty, but it is: $box" }
 		[IO.File]::WriteAllText((Get-MemoryPath $File), (Get-Body $text), $Utf8)
 	}
 	'watch' {
@@ -164,13 +180,13 @@ switch -CaseSensitive ($Command) {
 		while ($true) {
 			# The file can be missing for a moment while a program writes it.
 			$text = try { ConvertTo-Text (Read-Bytes $File) } catch { $last }
-			if ($text -cne $last) {
+			if (-not (Test-Same $text $last)) {
 				$last = $text
 				if (Test-Replaced $text) {
 					Write-Text "replaced: $given"
 					exit 0
 				}
-				if ((Get-DoneBox $text) -eq 'ticked' -and (Get-Body $text) -cne [IO.File]::ReadAllText($memory, $Utf8)) {
+				if ((Get-DoneBox $text) -eq 'ticked' -and -not (Test-Same (Get-Body $text) (Read-Memory $memory))) {
 					Write-Text "answered: $given"
 					exit 0
 				}
@@ -180,25 +196,30 @@ switch -CaseSensitive ($Command) {
 	}
 	'take' {
 		if (-not $StateLine) { throw 'the state line is needed' }
-		# Read once, so that what is printed is what is remembered.
-		$bytes = Read-Bytes $File
-		$text = ConvertTo-Text $bytes
-		if (Test-Replaced $text) {
-			Write-Text "replaced: $given"
-			exit 3
-		}
-		[IO.File]::WriteAllText((Get-MemoryPath $File), (Get-Body $text), $Utf8)
-		$end = [Array]::IndexOf($bytes, [byte]10)
-		if ($end -lt 0) { $end = $bytes.Length }
-		if ($end -gt 0 -and $bytes[$end - 1] -eq 13) { $end-- }
-		$new = New-Object IO.MemoryStream
-		if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
-			$new.Write($bytes, 0, 3)
-		}
 		$state = $Utf8.GetBytes($StateLine)
-		$new.Write($state, 0, $state.Length)
-		$new.Write($bytes, $end, $bytes.Length - $end)
+		$now = Read-Bytes $File
+		do {
+			$bytes = $now
+			$text = ConvertTo-Text $bytes
+			if (Test-Replaced $text) {
+				Write-Text "replaced: $given"
+				exit 3
+			}
+			$end = [Array]::IndexOf($bytes, [byte]10)
+			if ($end -lt 0) { $end = $bytes.Length }
+			if ($end -gt 0 -and $bytes[$end - 1] -eq 13) { $end-- }
+			$new = New-Object IO.MemoryStream
+			if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+				$new.Write($bytes, 0, 3)
+			}
+			$new.Write($state, 0, $state.Length)
+			$new.Write($bytes, $end, $bytes.Length - $end)
+			# Somebody may have saved the file meanwhile. Then start over with the new text.
+			$now = Read-Bytes $File
+		} while ([Convert]::ToBase64String($now) -cne [Convert]::ToBase64String($bytes))
 		[IO.File]::WriteAllBytes($File, $new.ToArray())
+		# Only now, so that an answer counts as read only when that worked.
+		[IO.File]::WriteAllText((Get-MemoryPath $File), (Get-Body $text), $Utf8)
 		Write-Bytes $bytes
 	}
 	'settings' {

@@ -52,9 +52,9 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
 | QuestionFile.SameDoneBox | The scripts and Graspmark agree on which box is the done box and whether it is ticked. | ✅ | 1 | 1 |  | QuestionFile.feature |
-| QuestionFile.OnlyNewAnswers | Watching ends only when the done box is ticked and the text differs from what was written or read last. | ✅ | 4 | 8 |  | QuestionFile.feature |
+| QuestionFile.OnlyNewAnswers | Watching ends only when the user has sent something new, or when the file holds the round of another session. | ✅ | 5 | 16 |  | QuestionFile.feature |
 | QuestionFile.TextKept | Reading the answers changes only the first line of the file. | ✅ | 1 | 5 |  | QuestionFile.feature |
-| QuestionFile.SettingsRead | Claude gets the settings that the user or the project has set on VS Code's settings screen. | ✅ | 2 | 13 |  | QuestionFile.feature |
+| QuestionFile.SettingsRead | Claude gets the settings that the user or the project has set on VS Code's settings screen. | ✅ | 2 | 26 |  | QuestionFile.feature |
 
 ## RoundTrip
 
