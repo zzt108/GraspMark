@@ -397,3 +397,10 @@ Found in the test review of Milestone 1b. All low. "Not noticed" means: the fast
 - The conflict table in `outsideChange.test.ts` does not say which part is the user's. The check of a very large text has a time limit of 3 seconds.
 - "Typing is posted again after an outside change that was taken back" rests on a check of the counter that its step does not name. "A line without line end" gets a line end from its step; the unit test has the exact case.
 - Step phrases that nearly repeat each other in `View.steps.ts` and `File.steps.ts`. "... was opened with the installed package" means another observation in each of the two files. "A number replaced on both sides" repeats the setup of an undo example. The window trial with two views waits fixed times.
+
+### Gaps in the checks of the build (2026-12-26)
+
+Found while the rules of `Package` were reworded. Read in the code, not tried out.
+
+- `npm run check:page` checks only the messages of `src/markdownEditorInitScript.js`. The files in `src/editor/` send messages too (for example `openSettings`), and a mistyped name there is not found.
+- `npm run webpack` does not notice that `package.json` names another version of an editor library, as long as `npm ci` has not run and no source has changed: `package.json` is not in the list of inputs in `scripts/editorBuild.ts`. `npm run package` notices it.

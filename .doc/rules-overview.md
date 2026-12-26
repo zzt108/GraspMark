@@ -33,19 +33,19 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| Package.OnlyNeededFiles | The package contains exactly the files the extension needs. | ✅ | 1 | 1 |  | Package.feature |
-| Package.VersionFromPr | The last number of the package version is the highest pull request number in `.version/`. | ✅ | 2 | 14 |  | Package.feature |
-| Package.CarriesVersion | The built package carries that version, and building it does not change `package.json`. | ✅ | 1 | 1 |  | Package.feature |
-| Package.EditorUpToDate | The editor file is built from its source whenever it is missing or out of date. | ✅ | 2 | 11 |  | Package.feature |
-| Package.PageScriptChecked | The build stops when the page's script does not fit the messages. | ✅ | 2 | 3 |  | Package.feature |
+| Package.OnlyNeededFiles | The package holds exactly the files that VS Code needs to install and run Graspmark, with its licence and its readme. So no test, note or private file of the author gets to the users. | ✅ | 1 | 1 |  | Package.feature |
+| Package.VersionFromPr | The last number of the version of Graspmark is the highest pull request number in the folder `.version/`, so that a package with a newer pull request has a higher version. If a name in the folder or the version in `package.json` does not have the expected form, no package is built, and the error names what is wrong. | ✅ | 2 | 14 |  | Package.feature |
+| Package.CarriesVersion | The package that was built has the version number that comes from the highest pull request number in `.version/`, so that VS Code shows which version is installed. Building it does not change `package.json`. | ✅ | 1 | 1 |  | Package.feature |
+| Package.EditorUpToDate | The build for trying out Graspmark (`npm run webpack`) makes the editor file only if it is missing, if its last build was interrupted, or if anything that it is made from has changed. So the developer does not try out an old editor, and does not wait for a build that is not needed. If the editor file has to be made and an installed editor library is not the version that `package.json` names, the build stops, and the error names the command `npm ci`, which installs the right one. | ✅ | 2 | 11 |  | Package.feature |
+| Package.PageScriptChecked | The commands `npm run webpack` and `npm run package` first check the messages that the page's script sends to the host. If the host does not know one of them, the build stops. So a mistyped name of a message in this script is found before the package reaches a user. | ✅ | 2 | 3 |  | Package.feature |
 
 ## Privacy
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| Privacy.NoDocumentTextInLogs | Neither the text nor the path of a document appears in a log. | ✅ | 2 | 9 |  | Privacy.feature |
-| Privacy.NoNetworkRequests | Opening a document sends no request to the network. | ✅ | 1 | 4 |  | Privacy.feature |
-| Privacy.WebImagesAfterClick | Images from the web load only after a click. One click loads all of the document, until the view is closed. | ✅ | 10 | 21 |  | Privacy.feature |
+| Privacy.NoDocumentTextInLogs | Graspmark writes neither the text nor the path of a document into a log, also not if something fails. So the user can pass a log on without showing what they wrote. | ✅ | 2 | 9 |  | Privacy.feature |
+| Privacy.NoNetworkRequests | Graspmark sends nothing to the network when the user opens a document, also if the document holds images from the web. So no server learns that the document was opened. | ✅ | 1 | 4 |  | Privacy.feature |
+| Privacy.WebImagesAfterClick | Graspmark loads images from the web only after the user has clicked on the box of one of them, because the server of an image can see who loads it. One click loads the images of all boxes in the document, also of those that the user adds later, until the user closes the view. | ✅ | 10 | 21 |  | Privacy.feature |
 
 ## QuestionFile
 
@@ -60,7 +60,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| RoundTrip.BytesKept | A document that went through the formatted view has the same bytes, apart from the user's edit. | ✅ | 2 | 42 |  | RoundTrip.feature |
+| RoundTrip.BytesKept | Graspmark changes only what the user edits in a document. After saving, every other byte of the file is the same as before, also in Markdown that Graspmark cannot show as formatted text. The line endings stay the same too, if all lines of the file end in the same way. | ✅ | 2 | 42 |  | RoundTrip.feature |
 
 ## Send
 
