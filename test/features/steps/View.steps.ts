@@ -134,6 +134,22 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(elsewhere.tabsAfter).toEqual([file]);
 		});
 
+		let cancelled: NonNullable<ReturnType<typeof readWindowObservations>['cancelled']>[number];
+		Given('{string} was typed behind the line {string} in the {string} and not saved', (_ctx, typedKeys: string, openedText: string, view: string) => {
+			cancelled = readWindowObservations().cancelled!.find((one) => one.from === view)!;
+			expect(cancelled).toMatchObject({ typedKeys, openedText });
+		});
+		When('the user switches with {string} and answers "Cancel"', (_ctx, using: string) => {
+			expect(cancelled.with).toBe(using);
+		});
+		Then('the only tab still shows {string} in the {string}', (_ctx, text: string, view: string) => {
+			expect(cancelled.tabsAfter).toHaveLength(1);
+			expect(cancelled).toMatchObject({ viewAfter: view, shownText: text });
+		});
+		And('the changes are still unsaved', () => {
+			expect(cancelled).toMatchObject({ unsaved: true, fileText: `${cancelled.openedText}\n` });
+		});
+
 		let openedView: string | undefined;
 		When('{string} is opened from the Explorer', (_ctx, file: string) => {
 			const seen = readWindowObservations().openedFromExplorer;
@@ -212,6 +228,14 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			const found = text.indexOf(before + after);
 			expect(found, `"${before + after}" in the text`).toBeGreaterThanOrEqual(0);
 			await page!.placeCursor(found + before.length);
+		});
+		When('the cursor or the selection is at {string}', async (_ctx, place: string) => {
+			const parts = lines(place).split('^');
+			const [before, selected] = parts.length === 3 ? [parts[0]!, parts[1]!] : [parts[0]!, ''];
+			expect(await page!.editorText()).toBe(`${parts.join('')}\n`);
+			await page!.placeCursor(before.length);
+			await page!.extendSelection(selected.length);
+			expect(await page!.selectedText()).toBe(selected);
 		});
 		Then('the editor holds exactly {string}', async (_ctx, text: string) => {
 			expect(await page!.editorText()).toBe(lines(text));

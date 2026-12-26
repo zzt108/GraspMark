@@ -42,6 +42,8 @@ export interface EditorPage {
 	placeCursor(characters: number): Promise<void>;
 	/** Selects the given number of characters from the start. */
 	selectText(characters: number): Promise<void>;
+	/** Selects the given number of characters behind the cursor. */
+	extendSelection(characters: number): Promise<void>;
 	/** Puts the cursor at the end of the last line with text. */
 	placeCursorAtEnd(): Promise<void>;
 	/** What the view shows, which is not the text of the file once something is drawn over it. */
@@ -422,6 +424,9 @@ export async function openEditorPage(
 		},
 		async selectText(characters) {
 			await opened.placeCursor(0);
+			await opened.extendSelection(characters);
+		},
+		async extendSelection(characters) {
 			for (let i = 0; i < characters; i++) await page.keyboard.press('Shift+ArrowRight');
 			await failOnPageError();
 		},

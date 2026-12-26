@@ -54,6 +54,16 @@ export interface WindowObservations {
 		tabsAfter: string[];
 		viewAfter: View;
 	}[];
+	/** The view of a file with unsaved changes was switched, and the question about them answered with "Cancel". */
+	cancelled?: (Typed & {
+		from: View;
+		with: SwitchWith;
+		viewAfter: View;
+		tabsAfter: string[];
+		unsaved: boolean;
+		shownText: string;
+		fileText: string;
+	})[];
 	/** Typed at the end of a text in the formatted view and saved. */
 	typed?: Typed & {
 		shownText: string;

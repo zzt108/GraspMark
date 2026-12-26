@@ -20,6 +20,13 @@ function activeMarkdownFile(): vscode.Uri | undefined {
 	return uri && isMarkdown(uri) ? uri : undefined;
 }
 
+/** Replaces the active tab with the file in the other view, unless the user answers "Cancel" when asked whether to save. */
+async function switchActiveTab(uri: vscode.Uri, view: string): Promise<void> {
+	const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+	if (tab === undefined || !(await vscode.window.tabGroups.close(tab))) return;
+	await vscode.commands.executeCommand('vscode.openWith', uri, view);
+}
+
 export function activate(context: vscode.ExtensionContext) {
 	// Register our custom editor providers
 	context.subscriptions.push(MarkdownEditorProvider.register(context));
@@ -38,11 +45,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 
 		// The button gives the file, the key does not.
-		uri = uri ?? file;
-
-		vscode.commands.executeCommand('workbench.action.closeActiveEditor').then(() => {
-			vscode.commands.executeCommand('vscode.openWith', uri, MarkdownEditorProvider.viewType);
-		});
+		await switchActiveTab(uri ?? file, MarkdownEditorProvider.viewType);
 	});
 
 	registerCommand('graspmark.openPlainText', async (uri: vscode.Uri) => {
@@ -53,10 +56,7 @@ export function activate(context: vscode.ExtensionContext) {
 			return;
 		}
 
-		uri = uri ?? document.uri;
-		vscode.commands.executeCommand('workbench.action.closeActiveEditor').then(() => {
-			vscode.commands.executeCommand('vscode.openWith', uri, 'default');
-		});
+		await switchActiveTab(uri ?? document.uri, 'default');
 	});
 
 	registerCommand('graspmark.openSettings', () =>

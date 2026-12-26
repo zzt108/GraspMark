@@ -481,14 +481,23 @@ const noFormatting = (state) => {
 	return state.readOnly || (isKept(block) && block.name !== 'Table');
 };
 
+/** Whether the cursor or an end of the selection is inside inline code, where a sign would only be text. */
+const endsInCode = (state) => {
+	const { from, to } = state.selection.main;
+	return [from, to].some((place) => {
+		const code = around(state, 'InlineCode', place, place);
+		return code && code.from < place && place < code.to;
+	});
+};
+
 /** Puts the signs around the selection, or takes them away if it has them. */
 export const format = (name) => (view) => {
 	const { state } = view;
 	if (noFormatting(state)) return true;
 	const [sign, nodeName] = FORMATS[name];
 	const { from, to, empty } = state.selection.main;
-	// Inside code a sign would be text of the code.
-	if (name !== 'code' && around(state, 'InlineCode', from, to)) return true;
+	// The button for code takes the code away again.
+	if (name !== 'code' && endsInCode(state)) return true;
 	if (empty) {
 		const between =
 			state.sliceDoc(from - sign.length, from) === sign && state.sliceDoc(from, from + sign.length) === sign;
@@ -526,6 +535,7 @@ export function link(view) {
 		run(view, replacing(existing.from, existing.to, text));
 		return true;
 	}
+	if (endsInCode(state)) return true;
 	const text = state.sliceDoc(from, to);
 	const insert = `[${text}]()`;
 	run(view, { changes: { from, to, insert }, selection: { anchor: from + (text ? insert.length - 1 : 1) } });
@@ -534,7 +544,7 @@ export function link(view) {
 
 export function image(view) {
 	const { state } = view;
-	if (noFormatting(state) || crossesKept(state)) return true;
+	if (noFormatting(state) || crossesKept(state) || endsInCode(state)) return true;
 	const { from, to } = state.selection.main;
 	const insert = `![${state.sliceDoc(from, to)}]()`;
 	run(view, { changes: { from, to, insert }, selection: { anchor: from + insert.length - 1 } });

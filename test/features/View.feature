@@ -33,7 +33,7 @@ Feature: View
 
   @slow
   Rule: View.SwitchCommands
-    The button above the text and the keys Shift+Alt+V switch the Markdown file of the active tab from the plain-text editor to the formatted view, and back. The keys also work if the focus is outside the text, for example in the Explorer. If the active tab is not a Markdown file, the keys change nothing.
+    The button above the text and the keys Shift+Alt+V switch the Markdown file of the active tab from the plain-text editor to the formatted view, and back. The keys also work if the focus is outside the text, for example in the Explorer. If the active tab is not a Markdown file, the keys change nothing. If the file has unsaved changes, VS Code asks whether to save them. After "Cancel" the view does not change and the changes stay.
 
     Scenario Outline: Switching the view of a document
       Given the active view of a document is "<from>"
@@ -71,6 +71,17 @@ Feature: View
       Given "cells.ipynb" is the active tab and the focus is in the "Markdown cell"
       When the user presses "Shift+Alt+V" there
       Then "cells.ipynb" is still the only tab
+
+    Scenario Outline: "Cancel" at the question whether to save
+      Given "x" was typed behind the line "alpha" in the "<view>" and not saved
+      When the user switches with "<with>" and answers "Cancel"
+      Then the only tab still shows "alphax" in the "<view>"
+      And the changes are still unsaved
+
+      Examples:
+        | view           | with        |
+        | plain text     | button      |
+        | formatted view | Shift+Alt+V |
 
   @slow
   Rule: View.PlainTextByDefault
@@ -888,7 +899,7 @@ Feature: View
         | ab | a^ | ab |
 
   Rule: View.ToolbarWorks
-    Each button of the toolbar changes the Markdown at the cursor or of the selected text, so that the user does not have to know the signs. A second click directly after the first one takes the signs away again, except for headings and for the buttons that insert an image, a table or a line. In front matter, HTML and code blocks the buttons do nothing, because there the signs would only be text. The one exception is the button for code blocks, which also removes a code block.
+    Each button of the toolbar changes the Markdown at the cursor or of the selected text, so that the user does not have to know the signs. A second click directly after the first one takes the signs away again, except for headings and for the buttons that insert an image, a table or a line. In front matter, HTML and code blocks the buttons do nothing, because there the signs would only be text. The one exception is the button for code blocks, which also removes a code block. The buttons for bold, italic, struck, link and image also do nothing if the cursor or an end of the selection is inside inline code.
 
     # The sign of a heading goes away with "Paragraph" in the menu of the heading button, not with a second click.
     # In a table the buttons for headings, lists, quotes, code blocks, tables and lines do nothing.
@@ -929,7 +940,6 @@ Feature: View
         | Image | ab | ab^ | ab![]() |
         | Line | ab | ab^ | ab\n\n--- |
         | Bold | a | a^ | a**** |
-        | Bold | `ab` | a^ | `ab` |
         | Numbered·list | 1.·a\n\nb | b^ | 1.·a\n\n2.·b |
         | Numbered·list | -·a\n··```\n··x\n··```\n-·b | a^ | 1.·a\n···```\n···x\n···```\n-·b |
         | Numbered·list | -·a\n\n··¦·t·¦\n··¦·-·¦ | a^ | 1.·a\n\n···¦·t·¦\n···¦·-·¦ |
@@ -996,6 +1006,51 @@ Feature: View
         | ```\nx\n``` | Image |
         | ```\nx\n``` | Table |
         | ```\nx\n``` | Line |
+
+    # One "^" is the place of the cursor. The text between two of them is selected.
+    Scenario Outline: A button does nothing inside inline code
+      Given the formatted view holds the Markdown "<text>"
+      When the cursor or the selection is at "<place>"
+      And the button "<button>" is clicked
+      Then the editor holds the Markdown "<text>"
+
+      Examples:
+        | button | text | place |
+        | Bold | `ab` | `a^b` |
+        | Italic | `ab` | `a^b` |
+        | Struck | `ab` | `a^b` |
+        | Link | `ab` | `a^b` |
+        | Image | `ab` | `a^b` |
+        | Bold | `ab` | `^ab^` |
+        | Italic | `ab` | `^ab^` |
+        | Struck | `ab` | `^ab^` |
+        | Link | `ab` | `^ab^` |
+        | Image | `ab` | `^ab^` |
+        | Bold | x·`ab` | ^x·`a^b` |
+        | Italic | x·`ab` | ^x·`a^b` |
+        | Struck | x·`ab` | ^x·`a^b` |
+        | Link | x·`ab` | ^x·`a^b` |
+        | Image | x·`ab` | ^x·`a^b` |
+        | Image | [`ab`](u) | [`a^b`](u) |
+
+    # The last example takes a link away, so its signs do not get into the code.
+    Scenario Outline: A button works beside inline code and on all of it
+      Given the formatted view holds the Markdown "<before>"
+      When the cursor or the selection is at "<place>"
+      And the button "<button>" is clicked
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | button | before | place | after |
+        | Bold | `ab` | `ab`^ | `ab`**** |
+        | Bold | `ab` | ^`ab`^ | **`ab`** |
+        | Bold | **`ab`** | **^`ab`^** | `ab` |
+        | Italic | `ab` | ^`ab`^ | *`ab`* |
+        | Struck | `ab` | ^`ab`^ | ~~`ab`~~ |
+        | Link | `ab` | `ab`^ | `ab`[]() |
+        | Link | `ab` | ^`ab`^ | [`ab`]() |
+        | Image | `ab` | `ab`^ | `ab`![]() |
+        | Link | [`ab`](u) | [`a^b`](u) | `ab` |
 
     Scenario Outline: A button that inserts keeps the selected text
       Given the formatted view holds the Markdown "ab"
