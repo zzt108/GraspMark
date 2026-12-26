@@ -151,7 +151,7 @@ Found in the QA review of the skill. Low.
 - A setting inside a `/* */` comment of `settings.json` counts as set. The specification says that a commented setting gives the default; only `//` works.
 - The tests of the two scripts run on Windows only. Nothing tests `question-file.sh` on macOS or Linux, for example that it drops the `\r` of Windows line ends.
 
-**Next after the `graspmark` skill, as one feature (user, 2026-12-26):** the following three entries. They use the settings screen that comes with the skill. Before it comes a small bug branch (user, 2026-12-26): the `vscode://` links, the link and image buttons in inline code, and "Cancel" at the save question.
+**Next after the `graspmark` skill, as one feature (user, 2026-12-26):** the following three entries. They use the settings screen that comes with the skill. Before it came a small bug branch (PR 11): the `vscode://` links, the link and image buttons in inline code, and "Cancel" at the save question.
 
 ### The Send bar takes too much of the screen (bug, 2026-12-26)
 
@@ -209,11 +209,15 @@ The user's wish: it is very important that the feature files and the rules are e
   | `Package.VersionFromPr` | yes | yes | Nothing, because the user knows this problem well |
   | `Privacy.WebImagesAfterClick` | not marked | not marked | "until the view is closed" (what does it have to do with loading?), "all of the document" should be "all of the document's images" |
 
-### The link and image buttons write signs into inline code (bug, 2026-12-26)
+### [Fixed in PR 11] The link and image buttons write signs into inline code (bug, 2026-12-26)
+
+Specification and tasks: [Three small bugs](<26-12-26 Three small bugs/spec.md>).
 
 - Found by reading the code while the rule `View.ToolbarWorks` was reworded, not tried in the view. Repeated on 2026-12-26 by running the commands in Node: a link in `` `code` `` gives `` `co[]()de` ``. With the cursor inside inline code, the buttons for a link and an image write `[]()` and `![]()` there, where they are only text. The buttons for bold, italic and struck do nothing in this place. Cause: `link` and `image` in `src/editor/commands.js` look only at the block, not at inline code.
 
-### The tests take over the `vscode://` links (bug, 2026-12-26)
+### [Fixed in PR 11] The tests take over the `vscode://` links (bug, 2026-12-26)
+
+Specification and tasks: [Three small bugs](<26-12-26 Three small bugs/spec.md>).
 
 - **Actual:** after a slow test run or a manual check, Windows opens `vscode://` links with the VS Code in `.vscode-test/`. **Expected:** the user's own VS Code keeps them. Cause: every VS Code registers itself for the links when it starts, unless it runs in portable mode (the variable `VSCODE_PORTABLE`). To try: start it in portable mode in `test/support/runProbe.ts` and `test/window/realVsCode.ts`, and see that the separate user data and extension folders still work. The links were set back by hand on 2026-12-26. The real entry of Windows was still right later that day. A program inside the Claude app reads and writes a copy of the registry of its own, and there the entry named the test copy; so check the real entry from outside the app. (Reported 26-12-26 during Phase 1 of the `graspmark` skill.)
 - First seen on 2026-12-23: `HKCU\Software\Classes\vscode\shell\open\command` points to `.vscode-test/`, and a link clicked in another program opened the test copy with the user's own profile. The cause was read in its `mainImpl.js`. Until it is repaired, starting the normal VS Code puts the entry right. If portable mode does not work: put the entry back after the run.
@@ -246,7 +250,9 @@ Reported by the user while the follow-ups of the switch key were made: bad for s
 - **Expected:** the cursor lands at the letter that was clicked, and dragging selects from there.
 - **Cause** (from reading `src/editor/tables.js`): a click anywhere in a cell sends the cursor to one fixed place of that cell, `content.cursor`; the place of the mouse is not used. The table then turns into its source, so the text also moves under the mouse, and a drag does not start a selection.
 
-### "Cancel" at the save question still opens the formatted view (2026-12-25)
+### [Fixed in PR 11] "Cancel" at the save question still opens the formatted view (2026-12-25)
+
+Specification and tasks: [Three small bugs](<26-12-26 Three small bugs/spec.md>).
 
 Found in the QA review of the switch key; older than it. With unsaved changes the switch asks whether to save. After "Cancel" the other view opens anyway, in a second tab. Cause: `src/extension.ts` does not look at whether the tab was closed.
 
@@ -366,15 +372,23 @@ Found in Milestone 0c, seen in Chromium; the old editor does the same. Ctrl+Shif
 - Branch `bug/table-in-quote`, to be created when picked up.
 - (Reported 26-12-26 during the rule wording work, PR 10, with a screenshot.)
 
+### The switch of the view can close the tab of another file (2026-12-26)
+
+Found in the review of PR 11 by reading the code, not tried; older than that PR. The switch closes the active tab, also when the file to show is another one. VS Code asks before it drops unsaved changes, so no text is lost. Two ways to get there:
+
+- Several tab groups, with VS Code's setting `workbench.editor.alwaysShowEditorActions` on: the button of a group that is not active.
+- "Open plain text" from the command palette, after another tab became active.
+
 ### Toolbar and Enter in the formatted view can change how neighbouring lines read (2026-12-24)
 
 Found by the button and key sweep of the test review of Milestone 1a. No letter is lost, and one undo takes each back. Repeated on 2026-12-26 by running the commands in Node, all cases.
 
-- Struck at the start of a line writes `~~~~`, which opens a code block: the rest of the document shows as code until a word is typed. `test/support/sweep.ts` leaves this one case out; take the exception out with the fix.
+- Struck at the start of a line writes `~~~~`, which opens a code block: the rest of the document shows as code until a word is typed. `test/support/sweep.ts` leaves this one case out; take the exception out with the fix. Since PR 11 it also happens with the cursor in front of inline code at the start of a line.
 - Enter at the start of an item directly under a paragraph or under the text of its parent item (on 2026-12-26 only with a numbered parent, not with a bullet): the new empty `- ` is read as an underline, so that text shows as a heading until a word is typed.
 - Bullet list on an empty line under text or a table does the same to the text above.
 - Table or Line inside a list item that goes on: the lines below leave the item.
 - A formatting button in the line of dashes of a table: it is no table any more.
+- Bold, italic and struck on a selection that begins or ends with a sign and touches a letter there: `(ab)` in `x(ab)`, and since PR 11 also `` `todo` `` in `` `todo`s ``. The signs stay visible as text, and every further click adds more. Ctrl+Z takes them back. To be solved for all texts at once (user, 2026-12-26).
 
 ### Numbered lists and list buttons can leave a quote or code outside its item (2026-12-24)
 
@@ -419,6 +433,7 @@ Found in the test review of Milestone 1a.
 - The button sweep does not check the block that holds the cursor, beyond lost letters and undo. Its document has no rule, indented code, image, link definition, footnote or comment.
 - The page harness stops comparing the texts once a part is broken on purpose, and accepts the last text the page ever posted.
 - "Within one second" is not checked for a file that another program writes; it was measured by hand at about 0.2 s (review of Milestone 1b).
+- The switch of the view with unsaved changes is only tried with "Cancel", not with "Save" and "Don't Save" (review of PR 11).
 - No scenario for the build that stops because the repair of `@codemirror/view` no longer fits.
 - The examples for typing above a table sit under `View.TableDrawn`. `File` and `View` have two step vocabularies and escape alphabets.
 - `.trim()` on the text of the window hides spaces; `placeCursor` does not check where the cursor landed; fixed waits; the files under `.doc/` are test data.

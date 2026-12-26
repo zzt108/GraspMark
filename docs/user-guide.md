@@ -72,7 +72,7 @@ The key works for the `.md` file in the active tab, also when the focus is outsi
 
 The signs of Markdown, such as `**`, are hidden. They appear where the cursor is, so you can edit them too.
 
-Each formatting has a button in the toolbar, and most have a key. With text selected, it formats the selection. Used again, most take their formatting away; for a heading, choose "Paragraph". Inside inline code, bold, italic, struck, link and image do nothing, because their signs would only be text there. On a Mac, read Cmd for Ctrl; the keys were not tried there.
+Each formatting has a button in the toolbar, and most have a key. With text selected, it formats the selection. Used again, most take their formatting away; for a heading, choose "Paragraph". Inside inline code, bold, italic, struck, link and image do nothing, because their signs would only be text there. The link button still takes away a link whose text is the code. On a Mac, read Cmd for Ctrl; the keys were not tried there.
 
 | Formatting | Key |
 | --- | --- |

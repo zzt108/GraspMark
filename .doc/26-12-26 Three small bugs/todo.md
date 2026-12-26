@@ -33,6 +33,13 @@ The slow tests take about 2.5 minutes for each run and need the approval of the 
 - **Bug class:** the stop of both runs outside portable mode (task 1); the examples with "Cancel" (task 2); the examples in inline code for all five buttons (task 5).
 - **Manual check:** none, see section 5 of `spec.md`.
 
+## Follow-ups of the QA review (decided by the user on 2026-12-26)
+
+- [x] **8. Texts** (F3 of the QA review): the rule `View.ToolbarWorks` and the user guide say that "Link" still takes a link away; the example has a scenario of its own.
+  - **Verification:** `npm test`, then the slow run: all green, no known failure.
+- **To the backlog:** F1, F2, F5 and F6. **Stays as it is:** F4.
+- **No re-review:** only texts and the place of one example change.
+
 ## State on 2026-12-26
 
 - Phase 3 is finished. The last slow run: 2883 passed, no known failure. `npm test`, lint and type check are green.

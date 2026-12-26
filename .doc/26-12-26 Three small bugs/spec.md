@@ -55,7 +55,7 @@ VS Code deletes the variable at its start when it is not in portable mode. So th
 Texts of the rules, approved by the user on 2026-12-26:
 
 - `View.SwitchCommands`, at the end: "If the file has unsaved changes, VS Code asks whether to save them. After "Cancel" the view does not change and the changes stay."
-- `View.ToolbarWorks`, behind the sentence about front matter: "The buttons for bold, italic, struck, link and image also do nothing if the cursor or an end of the selection is inside inline code."
+- `View.ToolbarWorks`, behind the sentence about front matter: "The buttons for bold, italic, struck, link and image also do nothing if the cursor or an end of the selection is inside inline code." Added after the QA review: "The button for links still takes away a link whose text is the code." The user decided on 2026-12-26 that the button for links otherwise does nothing in inline code.
 
 `^` is the cursor, `[ ]` in the column "Place" names the selection:
 

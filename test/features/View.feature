@@ -899,7 +899,7 @@ Feature: View
         | ab | a^ | ab |
 
   Rule: View.ToolbarWorks
-    Each button of the toolbar changes the Markdown at the cursor or of the selected text, so that the user does not have to know the signs. A second click directly after the first one takes the signs away again, except for headings and for the buttons that insert an image, a table or a line. In front matter, HTML and code blocks the buttons do nothing, because there the signs would only be text. The one exception is the button for code blocks, which also removes a code block. The buttons for bold, italic, struck, link and image also do nothing if the cursor or an end of the selection is inside inline code.
+    Each button of the toolbar changes the Markdown at the cursor or of the selected text, so that the user does not have to know the signs. A second click directly after the first one takes the signs away again, except for headings and for the buttons that insert an image, a table or a line. In front matter, HTML and code blocks the buttons do nothing, because there the signs would only be text. The one exception is the button for code blocks, which also removes a code block. The buttons for bold, italic, struck, link and image also do nothing if the cursor or an end of the selection is inside inline code. The button for links still takes away a link whose text is the code.
 
     # The sign of a heading goes away with "Paragraph" in the menu of the heading button, not with a second click.
     # In a table the buttons for headings, lists, quotes, code blocks, tables and lines do nothing.
@@ -1033,7 +1033,6 @@ Feature: View
         | Image | x·`ab` | ^x·`a^b` |
         | Image | [`ab`](u) | [`a^b`](u) |
 
-    # The last example takes a link away, so its signs do not get into the code.
     Scenario Outline: A button works beside inline code and on all of it
       Given the formatted view holds the Markdown "<before>"
       When the cursor or the selection is at "<place>"
@@ -1050,7 +1049,12 @@ Feature: View
         | Link | `ab` | `ab`^ | `ab`[]() |
         | Link | `ab` | ^`ab`^ | [`ab`]() |
         | Image | `ab` | `ab`^ | `ab`![]() |
-        | Link | [`ab`](u) | [`a^b`](u) | `ab` |
+
+    Scenario: The button for links takes away a link whose text is inline code
+      Given the formatted view holds the Markdown "[`ab`](u)"
+      When the cursor or the selection is at "[`a^b`](u)"
+      And the button "Link" is clicked
+      Then the editor holds the Markdown "`ab`"
 
     Scenario Outline: A button that inserts keeps the selected text
       Given the formatted view holds the Markdown "ab"
