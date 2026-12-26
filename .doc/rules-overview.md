@@ -51,10 +51,10 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| QuestionFile.SameDoneBox | The scripts and Graspmark agree on which box is the done box and whether it is ticked. | ✅ | 1 | 1 |  | QuestionFile.feature |
-| QuestionFile.OnlyNewAnswers | Watching ends only when the user has sent something new, or when the file holds the round of another session. | ✅ | 5 | 16 |  | QuestionFile.feature |
-| QuestionFile.TextKept | Reading the answers changes only the first line of the file. | ✅ | 1 | 5 |  | QuestionFile.feature |
-| QuestionFile.SettingsRead | Claude gets the settings that the user or the project has set on VS Code's settings screen. | ✅ | 2 | 26 |  | QuestionFile.feature |
+| QuestionFile.SameDoneBox | The scripts find the same done box in a file as Graspmark does, and agree with it whether the box is ticked. Otherwise Graspmark could say "Sent" while Claude still waits. | ✅ | 1 | 1 |  | QuestionFile.feature |
+| QuestionFile.OnlyNewAnswers | The script waits until the done box is ticked and something below the first line is new since Claude last wrote or read the file. If the file holds another round, the script tells Claude so and does not read its answers, because they belong to other questions. | ✅ | 5 | 16 |  | QuestionFile.feature |
+| QuestionFile.TextKept | While the script reads the answers for Claude, it replaces only the first line of the file, which says whose turn it is. Every other character stays the same, also the line ends, so nothing that the user wrote is changed. | ✅ | 1 | 5 |  | QuestionFile.feature |
+| QuestionFile.SettingsRead | The settings of VS Code say when Claude asks in a file, in which folder and with which diagrams: the value of the project holds, else the value of the user, else the default. A wrong value in the project counts as the default, so that a project from a stranger cannot name a folder outside the project or hide a command in the name. | ✅ | 2 | 26 |  | QuestionFile.feature |
 
 ## RoundTrip
 
@@ -66,12 +66,12 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| Send.BarShown | A file with a done box has a bar with the button "Send" below the text. Every other file looks as before. | ✅ | 4 | 7 |  | Send.feature |
-| Send.CountdownFirst | "Send" changes nothing for 5 seconds. Until then it can be taken back, and every change of the text takes it back. | ✅ | 6 | 8 |  | Send.feature |
-| Send.TicksAndSaves | After the countdown the done box is ticked and the file is saved with every answer. | ✅ | 3 | 3 |  | Send.feature |
-| Send.StateTrue | The bar says "Sent" only when the file on the disk has the ticked box and all changes. | ✅ | 9 | 9 |  | Send.feature |
-| Send.UnreadNotSent | Questions that arrived from outside are never sent by a countdown that began before. | ✅ | 4 | 5 |  | Send.feature |
-| Send.ChangeAfterSending | A change after sending makes the file unsent again, until "Send" is pressed anew. | ✅ | 12 | 12 |  | Send.feature |
+| Send.BarShown | Only a file with a done box has the bar below the text, with which the user sends the answers. The sign of the done box is shown only while the cursor is in it. | ✅ | 4 | 7 |  | Send.feature |
+| Send.CountdownFirst | A click on "Send" changes nothing in the file for 5 seconds, so that the user can still stop it. The button "Undo", the Escape key or a change of the text stops the countdown, but moving the cursor or opening another file does not. | ✅ | 6 | 8 |  | Send.feature |
+| Send.TicksAndSaves | After the 5 seconds of the countdown, Graspmark ticks the done box and saves the file with all answers. Graspmark changes nothing else in it. If the user types after the 5 seconds but before the box is ticked, nothing is sent, so that Claude does not get an unfinished answer. | ✅ | 3 | 3 |  | Send.feature |
+| Send.StateTrue | The bar says "Sent" only when the file on the disk holds the ticked done box and everything that the user sees in the text. So "Sent" means that Claude can read all answers. | ✅ | 9 | 9 |  | Send.feature |
+| Send.UnreadNotSent | If Claude or another program writes new questions into the file while the user is sending, the sending is aborted and nothing is sent, so that the user can read the new questions first. The bar then says "The file has changed. Not sent.", unless the user has unsaved answers: these stay in the editor, and the new questions stay in the file. A click on "Undo" or "Save" at the moment of the change sends nothing either. | ✅ | 4 | 5 |  | Send.feature |
+| Send.ChangeAfterSending | If the user changes the text in the formatted view after sending, Graspmark empties the done box, so that Claude does not read a half-changed answer. The box stays empty, also after Ctrl+Z, until the user sends again or ticks it. | ✅ | 12 | 12 |  | Send.feature |
 
 ## View
 
