@@ -139,8 +139,8 @@ Claude, or another program, can ask you something in a Markdown file. When the f
 Answer in the file, then press "Send". The bar counts down 5 seconds. Then Graspmark ticks the box and saves the file, and the program that waits for the ticked box can go on.
 
 - **To take it back,** press "Undo" or Escape during the countdown. Typing stops it too.
-- **When you change something after sending,** the box becomes empty again. Press "Send" once more when you are ready.
-- **You can still tick the box yourself.** The bar then offers "Save"; Ctrl+S does the same.
+- **When you change something after sending,** the box becomes empty again. Press "Send" once more when you are ready. This holds for the formatted view only: after a change in the plain text the box stays ticked, so empty it yourself or the change counts as sent as soon as it is saved.
+- **You can still tick the box yourself.** The bar then offers "Save"; Ctrl+S does the same. If VS Code saves your files by itself (the setting `files.autoSave`), a tick by hand is sent without a countdown.
 - Ctrl+Z does not change the "done" box. Click it instead.
 - Closing the view or switching to the plain text during the countdown sends nothing. You can open another file meanwhile: the tab stays, also when you had opened it with one click only.
 
@@ -154,7 +154,7 @@ Answer in the file, then press "Send". The bar counts down 5 seconds. Then Grasp
 | The file has changed. Not sent. | New text arrived from outside. Read it, then press "Send" again. |
 | Could not be sent. | VS Code did not accept the change. Press "Send" again. |
 
-If it stays at "Not saved yet" after "Save", another program has written the file while you had unsaved changes. VS Code then shows a message and lets you compare the two.
+If it stays at "Not saved yet" after "Save", VS Code could not save the file, and shows a message with the reason. Often another program has written the file while you had unsaved changes; then VS Code lets you compare the two.
 
 The sign works in the line of a task, not inside a code block. With several, the last one counts.
 

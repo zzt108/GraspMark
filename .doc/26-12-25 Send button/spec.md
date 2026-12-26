@@ -56,7 +56,7 @@ The page shows and counts; the host changes the file. The page never ticks the d
 
 A ticked box always wins over the last two rows, so two views of one file agree. These two stay until the next press of the button or the next change by the user. "Changed after sending" stays until the next press or the next text from outside. "Sent" has a tooltip: "Saved with the done box ticked. If Claude does not react, write to it in the chat."
 
-**Countdown** (page). It ends at a point in time, so that the slower timers of a hidden page do not make it longer than about a second. Undo, Escape and every change of the text stop it, whoever made the change; moving the cursor and leaving the view do not. Escape works wherever the focus is in the page. The second click of a double click on "Send" does not count as "Undo". "Save" has no countdown and posts `save`: the box is ticked already, and Ctrl+S would do the same.
+**Countdown** (page). It ends at a point in time, so that the slower timers of a hidden page do not make it longer than about a second. Undo, Escape and every change of the text stop it, whoever made the change; moving the cursor and leaving the view do not. Escape works wherever the focus is in the page. The second click of a double click on "Send" does not count as "Undo", nor that on "Undo" as "Send". When a change stops the countdown, "Undo" becomes "Send" under the user's hand; for half a second after that a click does nothing, because it was meant for the old name. The same holds after "Save", and after the user's own "Undo" or Escape. "Save" has no countdown and posts `save`: the box is ticked already, and Ctrl+S would do the same. A change after "Save" empties the box, as after "Send". Both post a text again that may not have reached the document, because VS Code can have refused it.
 
 **Send** (host). The page posts `send` with the number of its last edit and of the newest outside change that it knows. The host lets the edits finish that wait at this moment, then runs alone:
 
@@ -115,6 +115,11 @@ Examples:
 | CountdownFirst | Send, Escape | the same |
 | CountdownFirst | Send as the first click in the view, Escape | the same |
 | CountdownFirst | double click on Send | the countdown runs |
+| CountdownFirst | double click on Undo | not sent |
+| StateTrue | a tick by hand that VS Code refused, then Save | saved and "Sent" |
+| ChangeAfterSending | a letter just after Save | the box is empty |
+| ChangeAfterSending | a letter while the save ran, a tick by hand, a letter | the box stays ticked |
+| UnreadNotSent | new questions, a click on the old "Undo" or "Save" at once | not sent |
 | CountdownFirst | Send, type a letter | stopped; the letter is in the text |
 | CountdownFirst | Send, move the cursor | goes on and sends |
 | CountdownFirst | Send, the view is hidden (@slow) | is sent |

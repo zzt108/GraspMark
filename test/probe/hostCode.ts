@@ -384,7 +384,7 @@ export async function writeByProgram(
 	}
 }
 
-/** Two views of one document: the first posts a letter, then the second one adds its own to what it got. */
+/** A change while the document is saved: VS Code then removes its mark although the file lacks the change. */
 export async function changeWhileSaving(file: string, content: string): Promise<ChangedWhileSaving> {
 	fs.writeFileSync(file, 'first\n');
 	const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
@@ -410,6 +410,7 @@ export async function changeWhileSaving(file: string, content: string): Promise<
 	return { ...seen, savedAgain };
 }
 
+/** Two views of one document: the first posts a letter, then the second one adds its own to what it got. */
 export async function editInTwoViews(
 	file: string,
 	contentBefore: string,

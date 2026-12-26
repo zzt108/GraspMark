@@ -102,6 +102,9 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 				await settle();
 				file.change(textOf(text));
 			});
+			Step('{string} is clicked twice at once and {number} seconds pass', (_ctx, button: string, seconds: number) =>
+				pressAndWait(button, seconds, 2),
+			);
 			Step('undo is pressed', () => page().press('Control+z'));
 			Step('undo is pressed twice', async () => {
 				await page().press('Control+z');
@@ -115,6 +118,18 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			// Without a click into the text before it.
 			if (what === 'Escape') return page().pressAnywhere(what);
 			return typeAtStart('x');
+		});
+		When('{string}', async (_ctx, before: string) => {
+			if (before === 'the countdown runs') return pressAndWait('Send', 2);
+			await page().clickFirstCheckbox();
+			await barHasButton('Save');
+			await expect.poll(() => file.text, REACT_LIMIT).toContain('[x]');
+			await settle();
+		});
+		And('another editor changes the text to {string} and the button is clicked at once', async (_ctx, text: string) => {
+			await page().clickSendBarAtChange();
+			file.change(textOf(text));
+			await expect.poll(() => page().editorText(), REACT_LIMIT).toBe(textOf(text));
 		});
 		And('the cursor moves', () => page().setCursor(3));
 		And('another editor adds {string} while the save runs', async (_ctx, text: string) => {
@@ -130,9 +145,10 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		When('VS Code refuses every change', () => {
 			file.refusesChanges = true;
 		});
-		When('{string} is clicked twice at once and {number} seconds pass', (_ctx, button: string, seconds: number) =>
-			pressAndWait(button, seconds, 2),
-		);
+		And('VS Code accepts changes again', async () => {
+			await expect.poll(() => file.errors, REACT_LIMIT).toEqual(['refused']);
+			file.refusesChanges = false;
+		});
 		When('the cursor is in the first line', () => page().setCursor(0));
 		When('the cursor is in the sign', () => page().setCursor(QUESTION.indexOf(SEND_SIGN) + 6));
 		When('{string} is typed behind the sign', async (_ctx, keys: string) => {

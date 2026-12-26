@@ -49,7 +49,7 @@ function createMarkdownEditor(parent, post, folders) {
 	const pictures = new Images(folders);
 	const sendBar = new SendBar({
 		send: () => pageText.send(),
-		save: () => post({ type: 'save' }),
+		save: () => pageText.save(),
 		keepOpen: () => post({ type: 'keepOpen' }),
 		isWaiting: () => pageText.isWaiting,
 	});

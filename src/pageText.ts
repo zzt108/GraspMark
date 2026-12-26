@@ -39,9 +39,19 @@ export class PageText {
 
 	/** Asks the host to tick the done box and save. */
 	send(): void {
-		// An edit that was refused would block this for ever, so what waits goes once more.
-		if (this.isWaiting) this.edited(this.view.text());
+		this.postWaitingAgain();
 		this.post({ type: 'send', edit: this.editCount, outside: this.outsideChanges });
+	}
+
+	/** Asks the host to save. */
+	save(): void {
+		this.postWaitingAgain();
+		this.post({ type: 'save' });
+	}
+
+	/** An edit that was refused would be missing for ever, so what waits goes once more. */
+	private postWaitingAgain(): void {
+		if (this.isWaiting) this.edited(this.view.text());
 	}
 
 	receive(message: TextMessage): void {

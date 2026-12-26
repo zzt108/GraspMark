@@ -55,3 +55,9 @@ it('posts a waiting text once more before it sends, because the edit may have be
 		{ type: 'send', edit: 2, outside: 0 },
 	]);
 });
+
+it('posts a waiting text once more before it saves', () => {
+	const { page, posted } = pageWithOneEdit();
+	page.save();
+	expect(posted).toEqual([{ type: 'webviewChanged', text: 'ab\n', edit: 2, outside: 0 }, { type: 'save' }]);
+});

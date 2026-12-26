@@ -6,6 +6,8 @@ import { showPanel } from '@codemirror/view';
 import { doneBox, tickOutsideHistory } from './doneBox.js';
 
 const COUNTDOWN_MS = 5000;
+/** A click that comes this soon after "Undo" or "Save" became "Send" was meant for the old name. */
+const OLD_NAME_MS = 500;
 
 const REASONS = {
 	changed: 'The file has changed. Not sent.',
@@ -24,7 +26,7 @@ export class SendBar {
 		this.timer = undefined;
 		/** From the end of the countdown until the host reports the end of the sending. */
 		this.sending = false;
-		/** The box is ticked because of "Send" or is about to be. */
+		/** The box is ticked because of "Send" or is about to be, or "Save" was pressed for it. */
 		this.asked = false;
 		/** The user changed the text after sending. */
 		this.changed = false;
@@ -32,6 +34,8 @@ export class SendBar {
 		this.reason = undefined;
 		/** Whether the file has the whole text, as the host says. */
 		this.saved = false;
+		/** When the button last stopped being "Undo" or "Save". */
+		this.renamed = 0;
 
 		this.dom = document.createElement('div');
 		this.dom.className = 'graspmark-send';
@@ -65,13 +69,14 @@ export class SendBar {
 	}
 
 	pressed(event) {
+		// The second click of a double click on "Send" is no "Undo", and the other way round.
+		if (event.detail > 1) return;
 		if (this.end !== undefined) {
-			// The second click of a double click on "Send" is no "Undo".
-			if (event.detail > 1) return;
 			this.stop();
 		} else if (this.box?.ticked) {
+			this.asked = true;
 			this.host.save();
-		} else if (!this.sending) {
+		} else if (!this.sending && Date.now() - this.renamed >= OLD_NAME_MS) {
 			this.reason = undefined;
 			this.changed = false;
 			this.end = Date.now() + COUNTDOWN_MS;
@@ -157,11 +162,15 @@ export class SendBar {
 
 	ended(result) {
 		this.sending = false;
+		if (!this.box?.ticked) this.asked = false;
 		if (result !== 'done') {
 			this.asked = false;
 			// The user's own change needs no message.
 			if (!this.changed) this.reason = result;
 			this.changed = false;
+		} else {
+			// Nothing stopped the countdown, so nobody is about to press "Undo".
+			this.renamed = 0;
 		}
 		this.show();
 	}
@@ -180,6 +189,8 @@ export class SendBar {
 		// Unchanged text is not set again, because a screen reader would say it again.
 		if (this.text.textContent !== text) this.text.textContent = text;
 		this.text.title = text === 'Sent' ? SENT_HINT : '';
+		const before = this.button.textContent;
+		if (before !== (button ?? '') && (before === 'Undo' || before === 'Save')) this.renamed = Date.now();
 		this.button.textContent = button ?? '';
 		this.button.hidden = !button;
 	}

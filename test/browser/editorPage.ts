@@ -114,6 +114,8 @@ export interface EditorPage {
 	sendBar(): Promise<{ text: string; button: string } | undefined>;
 	/** Clicks the button of the bar. */
 	clickSendBar(button: string, clicks?: number): Promise<void>;
+	/** Clicks the button of the bar in the moment in which its text changes; to be called before that. */
+	clickSendBarAtChange(): Promise<void>;
 	/** Presses a key wherever the focus is; before the first click into the text it is not there. */
 	pressAnywhere(key: string): Promise<void>;
 	/** Moves the clock of a page that is connected to a host. */
@@ -395,6 +397,15 @@ export async function openEditorPage(
 			await page.locator('.graspmark-send button', { hasText: button }).click({ clickCount: clicks });
 			await failOnPageError();
 		},
+		clickSendBarAtChange: () =>
+			page.evaluate(() => {
+				const bar = document.querySelector('.graspmark-send')!;
+				const observer = new MutationObserver(() => {
+					observer.disconnect();
+					bar.querySelector('button')!.click();
+				});
+				observer.observe(bar.querySelector('span')!, { childList: true });
+			}),
 		pressAnywhere: (key) => page.keyboard.press(key),
 		passTime: (ms) => page.clock.fastForward(ms),
 		keysLeftToVsCode: () => page.evaluate(() => (window as unknown as PageWindow).left),

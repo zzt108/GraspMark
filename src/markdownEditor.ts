@@ -82,10 +82,16 @@ const withLineEndings = (text: string, lineEnding: '\n' | '\r\n') =>
 
 /** A tab that was opened with one click is replaced by the next file; this makes it a lasting one. */
 function keepTabOpen(document: vscode.TextDocument, { viewColumn }: vscode.WebviewPanel): void {
-	const group = vscode.window.tabGroups.all.find((candidate) => candidate.viewColumn === viewColumn);
-	if (!group?.activeTab?.isPreview) return;
-	const options = { viewColumn, preview: false };
-	void vscode.commands.executeCommand('vscode.openWith', document.uri, MarkdownEditorProvider.viewType, options);
+	const { viewType } = MarkdownEditorProvider;
+	const tab = vscode.window.tabGroups.all.find((group) => group.viewColumn === viewColumn)?.activeTab;
+	// Another file may have come to the front since the press.
+	const isOwn =
+		tab?.input instanceof vscode.TabInputCustom &&
+		tab.input.viewType === viewType &&
+		tab.input.uri.toString() === document.uri.toString();
+	if (!isOwn || !tab.isPreview) return;
+	const options = { viewColumn, preview: false, preserveFocus: true };
+	void vscode.commands.executeCommand('vscode.openWith', document.uri, viewType, options);
 }
 
 /** Whether the file on the disk has the text of the document. */

@@ -12,7 +12,7 @@ import { PageText } from '../../src/pageText.ts';
 import { COLLECT_MS } from '../../src/pageSync.ts';
 
 const RUNS = Number(process.env.GRASPMARK_ORDER_RUNS ?? 5000);
-const EVENTS = 60;
+const EVENTS = 75;
 const COUNTDOWN_MS = 5000;
 const START = `a\n\nb\n\n- [ ] done ${SEND_SIGN}\n`;
 /** Each typed or written letter is a new one, so that it can be followed. */
@@ -142,7 +142,7 @@ class Page {
 			},
 			save: () => {
 				this.release(this.text());
-				this.toHost.push({ type: 'save' });
+				this.pageText.save();
 			},
 			keepOpen: () => undefined,
 			isWaiting: () => this.pageText.isWaiting,
@@ -205,7 +205,7 @@ class Page {
 	hostReceives(): boolean {
 		const message = this.toHost.shift();
 		// Like Ctrl+S it saves the document, also with what was typed in the other view by then.
-		if (message?.type === 'save') this.world.pages.forEach((page) => this.release(page.text()));
+		if (message?.type === 'save') this.world.pages.forEach((page) => page !== this && this.release(page.text()));
 		if (message) this.host.receive(message);
 		return message !== undefined;
 	}
@@ -270,6 +270,8 @@ async function run(seed: number): Promise<World> {
 		else if (kind < 4) world.revert();
 		else if (kind < 7) world.pages[random(2)]!.press();
 		else if (kind < 9) vi.advanceTimersByTime(COUNTDOWN_MS);
+		// A click just after "Undo" became "Send" does nothing.
+		else if (kind < 10) vi.advanceTimersByTime(600);
 		else deliver();
 		await settle();
 	}
@@ -338,4 +340,16 @@ it('empties the box when a letter was typed after the tick, but before the page 
 	expect(page.bar.state()).toEqual(['Changed after sending', 'Send']);
 	expect(findDoneBox(world.text)!.ticked).toBe(false);
 	expect(world.text).toBe(page.text());
+});
+
+it('takes no second click of a double click for a new "Send", also when it comes late', async () => {
+	const world = new World(() => 1);
+	const [{ bar }] = world.pages as [Page, Page];
+	await allArrives(world);
+	bar.pressed({ detail: 1 });
+	bar.pressed({ detail: 1 });
+	// Longer than the half second in which every click is ignored; the time of a double click can be set in Windows.
+	vi.advanceTimersByTime(600);
+	bar.pressed({ detail: 2 });
+	expect(bar.state()).toEqual(['Not sent yet', 'Send']);
 });

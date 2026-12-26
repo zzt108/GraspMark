@@ -67,6 +67,13 @@ Feature: Send
       When "Send" is clicked twice at once and 5 seconds pass
       Then the bar says "Sent" without a button
 
+    Scenario: A double click on "Undo" is one click
+      Given the question file is open
+      When "Send" is pressed and 2 seconds pass
+      And "Undo" is clicked twice at once and 6 seconds pass
+      Then the bar says "Not sent yet" with the button "Send"
+      And the done box is empty in the file
+
     @slow
     Scenario: The countdown goes on while another file is shown
       Given a question file in VS Code, opened with one click
@@ -123,6 +130,15 @@ Feature: Send
       When VS Code catches up
       Then the bar says "Sent" without a button
 
+    Scenario: "Save" also saves a tick that VS Code refused at first
+      Given the question file is open
+      When VS Code refuses every change
+      And the done box is clicked
+      And VS Code accepts changes again
+      And "Save" is pressed
+      Then the file holds "question\n\n- [x] done SIGN\n"
+      And the bar says "Sent" without a button
+
     Scenario: VS Code refuses the tick
       Given the question file is open
       When VS Code refuses every change
@@ -166,6 +182,20 @@ Feature: Send
       Then the bar says "The file has changed. Not sent." with the button "Send"
       When 6 seconds pass
       Then the file holds "new\n\n- [ ] done SIGN\n"
+
+    Scenario Outline: New questions just before a click on the old button
+      Given the question file is open
+      When "<before>"
+      And another editor changes the text to "new\n\n- [ ] done SIGN\n" and the button is clicked at once
+      And 6 seconds pass
+      Then the done box is empty in the file
+      When "Send" is pressed and 1 seconds pass
+      Then the bar says "Sending in 4" with the button "Undo"
+
+      Examples:
+        | before              |
+        | the countdown runs  |
+        | the box is ticked   |
 
     Scenario: New questions while the sending is on its way
       Given the question file is open
@@ -217,6 +247,28 @@ Feature: Send
       And VS Code catches up
       Then the bar says "Changed after sending" with the button "Send"
       And the document holds "xquestion\n\n- [ ] done SIGN\n"
+
+    Scenario: A letter just after "Save"
+      Given the question file is open
+      When the done box is clicked
+      And VS Code gets slow
+      And "Save" is pressed
+      And "x" is typed at the start
+      And VS Code catches up
+      Then the bar says "Changed after sending" with the button "Send"
+      And the document holds "xquestion\n\n- [ ] done SIGN\n"
+
+    Scenario: A box ticked by hand after a letter while the save ran
+      Given the question file is open
+      When VS Code gets slow
+      And "Send" is pressed and 5 seconds pass
+      And VS Code ticks the box and starts to save
+      And "x" is typed at the start
+      And VS Code catches up
+      And the done box is clicked
+      And "y" is typed at the start
+      Then the bar says "Not saved yet" with the button "Save"
+      And the document holds "yxquestion\n\n- [x] done SIGN\n"
 
     Scenario: Two quick letters in the line of the done box
       Given the question file was sent

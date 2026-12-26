@@ -58,11 +58,11 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
 | Send.BarShown | A file with a done box has a bar with the button "Send" below the text. Every other file looks as before. | ✅ | 4 | 7 |  | Send.feature |
-| Send.CountdownFirst | "Send" changes nothing for 5 seconds. Until then it can be taken back, and every change of the text takes it back. | ✅ | 5 | 7 |  | Send.feature |
+| Send.CountdownFirst | "Send" changes nothing for 5 seconds. Until then it can be taken back, and every change of the text takes it back. | ✅ | 6 | 8 |  | Send.feature |
 | Send.TicksAndSaves | After the countdown the done box is ticked and the file is saved with every answer. | ✅ | 3 | 3 |  | Send.feature |
-| Send.StateTrue | The bar says "Sent" only when the file on the disk has the ticked box and all changes. | ✅ | 8 | 8 |  | Send.feature |
-| Send.UnreadNotSent | Questions that arrived from outside are never sent by a countdown that began before. | ✅ | 3 | 3 |  | Send.feature |
-| Send.ChangeAfterSending | A change after sending makes the file unsent again, until "Send" is pressed anew. | ✅ | 10 | 10 |  | Send.feature |
+| Send.StateTrue | The bar says "Sent" only when the file on the disk has the ticked box and all changes. | ✅ | 9 | 9 |  | Send.feature |
+| Send.UnreadNotSent | Questions that arrived from outside are never sent by a countdown that began before. | ✅ | 4 | 5 |  | Send.feature |
+| Send.ChangeAfterSending | A change after sending makes the file unsent again, until "Send" is pressed anew. | ✅ | 12 | 12 |  | Send.feature |
 
 ## View
 

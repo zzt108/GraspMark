@@ -36,4 +36,15 @@ Specification: `spec.md`. Approved by the user on 2026-12-25. Examples go into `
   - **Verification:** screenshots in the chat, the result in `manual-check.md`.
   - **Result:** one finding, the replaced tab; "Send" now makes it a lasting tab, with an example that runs in VS Code.
 
+Follow-ups of the QA review (accepted by the user, 2026-12-26):
+
+- [x] **13. F1 and F2:** a double click on "Undo", and a click on "Undo" or "Save" just after the button became "Send", do not start a countdown.
+  - **Verification:** examples in `Send.CountdownFirst` and `Send.UnreadNotSent`, and a late second click in `sendOrder.test.ts`; red without the protection.
+- [x] **14. F3:** "Send" keeps its own tab only and does not move the focus. "Compare Selected" shows the plain text, so there is no bar; other ways to compare were not tried.
+  - **Verification:** seen in the test copy of VS Code; the `@slow` example.
+- [x] **15. F6 and F9:** a tick by hand stays after a letter during an earlier save; "Save" posts a refused text again. Found on the way by the random orders: a letter typed just after "Save" was sent with it; it now empties the box.
+  - **Verification:** an example each, red without the protection.
+- [x] **16. F10, F11:** two sentences in the user guide, the misplaced comment in `test/probe/hostCode.ts`; F4, F5, F7 and F8 into the backlog.
+- [x] **17. Re-review, `npm run test:all`, manual check** steps 1, 6 and 7 again.
+
 **Bug class:** not a fix. The forgotten save that led to this feature is covered by `Send.StateTrue`.
