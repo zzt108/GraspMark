@@ -68,3 +68,10 @@ The request is in `001 screen space.md`.
 - "Sent" appears only in the view that sent.
 - The setting of the toolbar is only for the user, not for one project.
 - All other findings of `spec-review.md` are accepted. Phase 2 may start.
+
+## Seen in VS Code 1.151.1, task 1 (2026-12-26)
+
+- With an unsaved answer and a file that another program wrote during the countdown, VS Code refuses the save. The file keeps the text of the other program, the document stays unsaved, and the answer stays in the view.
+- The message of VS Code has the buttons "Compare" and "Overwrite".
+- "File: Revert File" is in the command palette while the formatted view is active. It brings the new text into the view and takes the mark of unsaved changes away.
+- Decided by the user, round 6 (2026-12-26): the user guide warns about "Overwrite", the bar does not. Neither button was tried.

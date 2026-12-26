@@ -9,7 +9,7 @@ import { _electron, type ElectronApplication, type FrameLocator, type Locator, t
 import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
 import { picture } from '../support/picture.ts';
 import { PORTABLE_VARIABLE, type PortableVsCode, portableVsCode } from '../support/portableVsCode.ts';
-import type { SwitchWith, View, WindowObservations } from './observations.ts';
+import type { CrossedState, SwitchWith, View, WindowObservations } from './observations.ts';
 
 const RUN_LIMIT_MS = 180000;
 const STEP_LIMIT_MS = 20000;
@@ -17,6 +17,8 @@ const STEP_LIMIT_MS = 20000;
 const KEY_LIMIT_MS = 2000;
 /** For the Explorer to open and take the focus. */
 const EXPLORER_LIMIT_MS = 10000;
+/** For the command palette to open, and then to show the command. */
+const PALETTE_LIMIT_MS = 10000;
 
 const EXPLORER_FILE = 'a.md';
 /** The text of the files that are typed into. */
@@ -402,6 +404,22 @@ async function writeByProgram(page: Page, work: string, seen: WindowObservations
 	};
 }
 
+/** Chooses a command in the command palette, as a person does. Returns whether it was offered. */
+async function chooseCommand(page: Page, name: string): Promise<boolean> {
+	await pressKeys(page, ['F1']);
+	const palette = page.locator('.quick-input-widget');
+	const input = palette.locator('.quick-input-box input').first();
+	const row = palette.locator('.quick-input-list .monaco-list-row').filter({ hasText: name }).first();
+	const offered = await input
+		.fill(`>${name}`, { timeout: PALETTE_LIMIT_MS })
+		.then(() => row.waitFor({ timeout: PALETTE_LIMIT_MS }))
+		.then(() => true, () => false);
+	if (offered) await row.click();
+	else await page.keyboard.press('Escape');
+	await palette.waitFor({ state: 'hidden' });
+	return offered;
+}
+
 const QUESTION_FILES = ['question.md', BEHIND_FILE, 'question-crossed.md'] as const;
 const QUESTION_TEXT = 'question\r\n\r\n- [ ] done <!-- graspmark:send -->\r\n';
 
@@ -409,7 +427,7 @@ async function sendQuestions(page: Page, work: string, seen: WindowObservations)
 	const [name, behind, crossed] = QUESTION_FILES;
 	const fileText = (file: string) => readFileSync(join(work, file), 'utf8');
 	const bar = () => formatted(page).locator('.graspmark-send');
-	const button = (label: string) => bar().getByRole('button', { name: label, exact: true });
+	const sendButton = () => formatted(page).getByRole('button', { name: 'Send', exact: true });
 	const says = async (text: string) => {
 		await bar().getByText(text, { exact: true }).waitFor();
 		return bar().innerText();
@@ -428,11 +446,11 @@ async function sendQuestions(page: Page, work: string, seen: WindowObservations)
 	const secondAnswer = 'no ';
 	await openToAnswer(name);
 	await page.keyboard.type(answer);
-	await button('Send').click();
+	await sendButton().click();
 	const first = { bar: await says('Sent'), file: fileText(name) };
 	await page.keyboard.type(secondAnswer);
 	const changedBar = await says('Changed after sending');
-	await button('Send').click();
+	await sendButton().click();
 	await says('Sent');
 	const second = { changedBar, file: fileText(name) };
 
@@ -440,7 +458,7 @@ async function sendQuestions(page: Page, work: string, seen: WindowObservations)
 	await openToAnswer(behind);
 	// VS Code writes the name of a tab that the next file replaces in italics.
 	const wasPreview = (await page.locator('.tabs-container .tab.active .italic').count()) > 0;
-	await button('Send').click();
+	await sendButton().click();
 	await openFromExplorer(page, EXPLORER_FILE);
 	const end = Date.now() + STEP_LIMIT_MS;
 	while (fileText(behind) === QUESTION_TEXT && Date.now() < end) await page.waitForTimeout(100);
@@ -448,10 +466,34 @@ async function sendQuestions(page: Page, work: string, seen: WindowObservations)
 
 	await openToAnswer(crossed);
 	await page.keyboard.type(answer);
-	await button('Send').click();
-	const written = QUESTION_TEXT.replace('question', 'new question');
+	await sendButton().click();
+	const newQuestion = 'new question';
+	const written = QUESTION_TEXT.replace('question', newQuestion);
 	writeFileSync(join(work, crossed), written);
-	const crossedBar = await says('Not saved yet');
+	const content = formatted(page).locator('.cm-content');
+	const crossedState = async (): Promise<CrossedState> => {
+		// Nothing more should happen, so there is nothing to wait for.
+		await page.waitForTimeout(1500);
+		return {
+			file: fileText(crossed),
+			unsaved: (await page.locator('.tabs-container .tab.active.dirty').count()) === 1,
+			shownText: await viewText(content),
+			sendButtons: await sendButton().count(),
+			bar: (await bar().isVisible())
+				? {
+						text: await bar().locator('span').first().innerText(),
+						button: (await bar().getByRole('button').allInnerTexts()).join(),
+					}
+				: undefined,
+			messages: await page.locator('.notifications-toasts .notification-list-item').allInnerTexts(),
+		};
+	};
+	await bar().getByText(/^Sending/).waitFor({ state: 'hidden' });
+	const refused = await crossedState();
+	const revertChosen = await chooseCommand(page, 'File: Revert File');
+	// If the text does not come, the observation shows what is there instead.
+	await content.getByText(newQuestion).waitFor().catch(() => undefined);
+	const reverted = await crossedState();
 	seen.sentFile = {
 		before: QUESTION_TEXT,
 		answer,
@@ -459,7 +501,7 @@ async function sendQuestions(page: Page, work: string, seen: WindowObservations)
 		first,
 		second,
 		inBackground,
-		crossed: { bar: crossedBar, written, file: fileText(crossed) },
+		crossed: { written, refused, revertChosen, reverted },
 	};
 }
 

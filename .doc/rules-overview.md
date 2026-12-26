@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 47 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 48 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## File
 
@@ -70,7 +70,8 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Send.CountdownFirst | A click on "Send" changes nothing in the file for 5 seconds, so that the user can still stop it. The button "Undo", the Escape key or a change of the text stops the countdown, but moving the cursor or opening another file does not. | ✅ | 6 | 8 |  | Send.feature |
 | Send.TicksAndSaves | After the 5 seconds of the countdown, Graspmark ticks the done box and saves the file with all answers. Graspmark changes nothing else in it. If the user types after the 5 seconds but before the box is ticked, nothing is sent, so that Claude does not get an unfinished answer. | ✅ | 3 | 3 |  | Send.feature |
 | Send.StateTrue | The bar says "Sent" only when the file on the disk holds the ticked done box and everything that the user sees in the text. So "Sent" means that Claude can read all answers. | ✅ | 9 | 9 |  | Send.feature |
-| Send.UnreadNotSent | If new questions arrive from another program or another editor while the user is sending, nothing is sent, so that the user can read the new questions first. The countdown stops, and the bar says "The file has changed. Not sent.". One case is different: if the user has unsaved answers and another program writes the file, the countdown goes on, but VS Code refuses to save. The new questions then stay in the file, the answers stay in the editor, and the bar says "Not saved yet". A click on "Undo" or "Save" at the moment of the change sends nothing either. | ✅ | 4 | 5 |  | Send.feature |
+| Send.UnsavedExplained | If the done box is ticked but the answers are not saved, the bar says so and what the user can do. If another program has written newer text into the file, "Save" would fail, so the bar says how to see the new text, and has no button. | ✅ | 1 | 1 |  | Send.feature |
+| Send.UnreadNotSent | If new questions arrive from another program or another editor while the user is sending, nothing is sent, so that the user can read the new questions first. The countdown stops, and the bar says "The file has changed. Not sent.". One case is different: if the user has unsaved answers and another program writes the file, the countdown goes on because VS Code does not tell Graspmark about the new file. The new questions then stay in the file, the answers stay in the editor, and the bar says that the file has newer text. A click on "Undo" or "Save" at the moment of the change sends nothing either. | ✅ | 4 | 5 |  | Send.feature |
 | Send.ChangeAfterSending | If the user changes the text in the formatted view after sending, Graspmark empties the done box, so that Claude does not read a half-changed answer. The box stays empty, also after Ctrl+Z, until the user sends again or ticks it. | ✅ | 12 | 12 |  | Send.feature |
 
 ## View

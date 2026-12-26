@@ -92,7 +92,7 @@ If the document was unsaved already when the view was opened, there is nothing t
 - **Notifications of VS Code** may lie over the floating button and the bar (not checked). They can be closed.
 - **The file is written before the first unsaved change, and VS Code has not loaded it yet:** it counts as newer text, because the host compares with the text of the document, not with an earlier reading of the file.
 - **Newer text with the same number of bytes:** VS Code does not refuse the save and overwrites it (read in its program files). So it is today; the backlog has an entry for Milestone 1d.
-- **"File: Revert File" in the formatted view** is assumed to work, not tried. A slow test shows it. If it does not work, the text has to change: ask the user.
+- **"File: Revert File" in the formatted view** works: the slow run of task 1 showed the new text in the view, and the mark of unsaved changes was gone.
 - **The setting cannot be written** (for example a broken `settings.json`): VS Code gives the error only to the extension (read, not tried; a slow test shows it), so the host shows a message of its own. The toolbar stays as it is, because the page waits for the message `toolbar`.
 - **The view is in the background when the sending ends:** "Sent" can be over when the user comes back. The ticked done box shows it. A failure stays in the bar.
 - **The tooltip of "Sent"** ("If Claude does not react, write to it in the chat") is too short in view to be read. The sentence goes into the user guide.

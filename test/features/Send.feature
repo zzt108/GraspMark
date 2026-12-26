@@ -184,8 +184,21 @@ Feature: Send
       When "Send" is pressed in both and 5 seconds pass in the first
       Then both bars say "Sent"
 
+  Rule: Send.UnsavedExplained
+    If the done box is ticked but the answers are not saved, the bar says so and what the user can do. If another program has written newer text into the file, "Save" would fail, so the bar says how to see the new text, and has no button.
+
+    @slow
+    Scenario: "File: Revert File" shows the newer text of the file
+      Given a question file in VS Code
+      When an answer is typed, "Send" is pressed and another program writes the file
+      And the command "File: Revert File" is run after the countdown
+      Then the formatted view shows the text of the other program
+      And VS Code shows no unsaved changes
+      And the formatted view has the button "Send"
+      And the formatted view has no bar
+
   Rule: Send.UnreadNotSent
-    If new questions arrive from another program or another editor while the user is sending, nothing is sent, so that the user can read the new questions first. The countdown stops, and the bar says "The file has changed. Not sent.". One case is different: if the user has unsaved answers and another program writes the file, the countdown goes on, but VS Code refuses to save. The new questions then stay in the file, the answers stay in the editor, and the bar says "Not saved yet". A click on "Undo" or "Save" at the moment of the change sends nothing either.
+    If new questions arrive from another program or another editor while the user is sending, nothing is sent, so that the user can read the new questions first. The countdown stops, and the bar says "The file has changed. Not sent.". One case is different: if the user has unsaved answers and another program writes the file, the countdown goes on because VS Code does not tell Graspmark about the new file. The new questions then stay in the file, the answers stay in the editor, and the bar says that the file has newer text. A click on "Undo" or "Save" at the moment of the change sends nothing either.
 
     Scenario: New questions during the countdown
       Given the question file is open
@@ -224,7 +237,8 @@ Feature: Send
       Given a question file in VS Code
       When an answer is typed, "Send" is pressed and another program writes the file
       Then the file on the disk is the one of the other program
-      And the bar in VS Code said "Not saved yet"
+      And the answer is still in the editor, not saved
+      And the bar in VS Code has no button and says 'Not sent: the file has newer text from another program. Copy your answers, then run "File: Revert File" to see it. A later version will merge the two.'
 
   Rule: Send.ChangeAfterSending
     If the user changes the text in the formatted view after sending, Graspmark empties the done box, so that Claude does not read a half-changed answer. The box stays empty, also after Ctrl+Z, until the user sends again or ticks it.

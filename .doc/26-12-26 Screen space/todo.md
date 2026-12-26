@@ -8,7 +8,7 @@ Each new or changed example is seen red before the code that makes it green.
 
 ## First: what VS Code really does
 
-- [ ] **1. Slow examples of newer text, seen red** (`Send.UnsavedExplained`, `Send.UnreadNotSent`, `test/features/Send.feature`, `@slow`; `test/window/realVsCode.ts`, `observations.ts`): another program writes the file during the countdown; after that "File: Revert File". With the new texts of the two rules. Also `.version/pr-<N>`.
+- [x] **1. Slow examples of newer text, seen red** (`Send.UnsavedExplained`, `Send.UnreadNotSent`, `test/features/Send.feature`, `@slow`; `test/window/realVsCode.ts`, `observations.ts`): another program writes the file during the countdown; after that "File: Revert File". With the new texts of the two rules. Also `.version/pr-<N>`.
   - **Verification:** slow run. Red is the text of the bar and nothing else new. The run shows that VS Code refuses the save and that "File: Revert File" brings the new text into the formatted view. If it does not, stop: the text of the bar has to change, and the user decides.
 
 ## The toolbar
@@ -38,7 +38,7 @@ Each new or changed example is seen red before the code that makes it green.
   - **Verification:** type check, lint and `npm test` are green. The slow run of task 9 shows the rest.
 - [ ] **9. All slow examples are green,** also those of task 1.
   - **Verification:** slow run, no known failure.
-- [ ] **10. Texts:** `docs/user-guide.md` (bar, table, way out, toolbar, Zen Mode, the sentence of the old tooltip of "Sent", when the settings count), `README.md`, `NOTES.md` (times of the tests), `npm --prefix test run rules:overview`.
+- [ ] **10. Texts:** `docs/user-guide.md` (bar, table, way out, toolbar, Zen Mode, the sentence of the old tooltip of "Sent", when the settings count, a warning about the button "Overwrite" in the message of VS Code), `README.md`, `NOTES.md` (times of the tests), `npm --prefix test run rules:overview`.
   - **Verification:** `npm test`, lint and type check are green. Each text of the bar in the user guide is the same as in the code.
 - [ ] **11. Guided manual check (manual, with the user):** in the test copy of VS Code, section 5 of `spec.md`: a light and a dark theme, the floating buttons over real text, Zen Mode, a narrow split view, a notification of VS Code beside the floating buttons. Test data: two generated question files and a plain `.md` file.
   - **Verification:** the user sees each expected result in `manual-check.md`; the sent file has its box ticked and saved. If code changed after task 9, a slow run follows: all green, no known failure.

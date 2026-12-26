@@ -227,8 +227,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(first.file).toBe(`${answer}${before.replace('[ ]', '[x]')}`);
 		});
 		And('the bar in VS Code said {string}', (_ctx, text: string) => {
-			const { first, crossed } = seenInWindow();
-			expect(text === 'Sent' ? first.bar : crossed.bar).toContain(text);
+			expect(seenInWindow().first.bar).toContain(text);
 		});
 		Then('the file on the disk has both answers and the ticked box', () => {
 			const { before, answer, secondAnswer, second } = seenInWindow();
@@ -237,7 +236,32 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 		Then('the file on the disk is the one of the other program', () => {
 			const { crossed } = seenInWindow();
-			expect(crossed.file).toBe(crossed.written);
+			expect(crossed.refused.file).toBe(crossed.written);
+		});
+		And('the answer is still in the editor, not saved', () => {
+			const { answer, crossed } = seenInWindow();
+			expect(crossed.refused.shownText.split('\n')[0]).toBe(`${answer}question`);
+			expect(crossed.refused.unsaved, 'mark of unsaved changes').toBe(true);
+		});
+		And('the bar in VS Code has no button and says {string}', (_ctx, text: string) => {
+			expect(seenInWindow().crossed.refused.bar).toEqual({ text, button: '' });
+		});
+		And('the command "File: Revert File" is run after the countdown', () => {
+			expect(seenInWindow().crossed.revertChosen, 'the command palette has the command').toBe(true);
+		});
+		Then('the formatted view shows the text of the other program', () => {
+			const { written, reverted } = seenInWindow().crossed;
+			expect(reverted.shownText.split('\n')[0]).toBe(written.split('\r\n')[0]);
+			expect(reverted.file).toBe(written);
+		});
+		And('VS Code shows no unsaved changes', () => {
+			expect(seenInWindow().crossed.reverted.unsaved).toBe(false);
+		});
+		And('the formatted view has the button "Send"', () => {
+			expect(seenInWindow().crossed.reverted.sendButtons).toBe(1);
+		});
+		And('the formatted view has no bar', () => {
+			expect(seenInWindow().crossed.reverted.bar).toBeUndefined();
 		});
 		Then('VS Code shows no unsaved changes, but Graspmark says "not saved"', () => {
 			const { changedWhileSaving } = readObservations();
