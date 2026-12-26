@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { _electron, type ElectronApplication, type FrameLocator, type Locator, type Page } from 'playwright';
 import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
 import { picture } from '../support/picture.ts';
+import { PORTABLE_VARIABLE, type PortableVsCode, portableVsCode } from '../support/portableVsCode.ts';
 import type { SwitchWith, View, WindowObservations } from './observations.ts';
 
 const RUN_LIMIT_MS = 180000;
@@ -36,13 +37,13 @@ const SETTINGS = {
 	'workbench.startupEditor': 'none',
 };
 
-function install(executable: string, args: string[]): void {
+function install(executable: string, { args, env }: PortableVsCode): void {
 	const cli = join(dirname(executable), 'bin', 'code.cmd');
 	// One string, because a `.cmd` file needs a shell.
 	const command = [cli, ...args, '--install-extension', PACKAGE_PATH]
 		.map((part) => `"${part}"`)
 		.join(' ');
-	const result = spawnSync(command, { shell: true, encoding: 'utf8', timeout: RUN_LIMIT_MS });
+	const result = spawnSync(command, { env, shell: true, encoding: 'utf8', timeout: RUN_LIMIT_MS });
 	if (result.status !== 0) {
 		throw new Error(`Installing the package failed:\n${result.stdout}${result.stderr}`);
 	}
@@ -50,6 +51,10 @@ function install(executable: string, args: string[]): void {
 
 const OTHER_LANGUAGE_FILE = 'SKILL.md';
 const NOTEBOOK_FILE = 'cells.ipynb';
+const CANCELLED = [
+	{ file: 'cancel-plain.md', from: 'plain text', using: 'button' },
+	{ file: 'cancel-formatted.md', from: 'formatted view', using: 'Shift+Alt+V' },
+] as const;
 const SWITCH_KEYS = ['Shift', 'Alt', 'V'];
 /** VS Code's own keys. */
 const EXPLORER_KEYS = ['Control', 'Shift', 'E'];
@@ -169,6 +174,13 @@ async function switchFromExplorer(page: Page, seen: WindowObservations): Promise
 	await page.locator('.tabs-container .tab').waitFor({ state: 'detached' });
 }
 
+/** Closes all tabs; none of them may have unsaved changes. */
+async function closeTabs(page: Page): Promise<void> {
+	await pressKeys(page, ['Control', 'K']);
+	await pressKeys(page, ['Control', 'W']);
+	await page.locator('.tabs-container .tab').first().waitFor({ state: 'detached' });
+}
+
 const tabNames = (page: Page) => page.locator('.tabs-container .tab .label-name').allInnerTexts();
 
 /** Leaves the panel closed and no tab open. */
@@ -176,12 +188,7 @@ async function pressElsewhere(page: Page, seen: WindowObservations): Promise<voi
 	const pressed: NonNullable<WindowObservations['pressedElsewhere']> = [];
 	seen.pressedElsewhere = pressed;
 	const key = nameOf(SWITCH_KEYS);
-	const closeTabs = async () => {
-		await pressKeys(page, ['Control', 'K']);
-		await pressKeys(page, ['Control', 'W']);
-		await page.locator('.tabs-container .tab').first().waitFor({ state: 'detached' });
-	};
-	await closeTabs();
+	await closeTabs(page);
 
 	await openFromExplorer(page, EXPLORER_FILE);
 	await viewAfterWaiting(page, 'plain text');
@@ -195,7 +202,7 @@ async function pressElsewhere(page: Page, seen: WindowObservations): Promise<voi
 	pressed.push({ file: EXPLORER_FILE, focus: 'Output panel', key, tabsBefore, tabsAfter: await tabNames(page), viewAfter });
 	await pressKeys(page, ['Control', 'J']);
 	await output.waitFor({ state: 'hidden' });
-	await closeTabs();
+	await closeTabs(page);
 
 	await openFromExplorer(page, NOTEBOOK_FILE);
 	// VS Code draws the cell in a page of its own and hides the row, so the keyboard opens it.
@@ -212,7 +219,57 @@ async function pressElsewhere(page: Page, seen: WindowObservations): Promise<voi
 	// Without a key of ours VS Code opens its menu: Alt+V is its access key.
 	await page.keyboard.press('Escape');
 	await page.keyboard.press('Escape');
-	await closeTabs();
+	await closeTabs(page);
+}
+
+/** Switches the view of a file with unsaved changes and answers "Cancel". Needs no open tab and leaves none. */
+async function cancelSwitches(page: Page, work: string, seen: WindowObservations): Promise<void> {
+	const cancelled: NonNullable<WindowObservations['cancelled']> = [];
+	seen.cancelled = cancelled;
+	for (const { file, from, using } of CANCELLED) {
+		await openFromExplorer(page, file);
+		await viewAfterWaiting(page, 'plain text');
+		if (from === 'formatted view') {
+			await page.getByRole('button', { name: /^Open formatted view/ }).click();
+			await goToEndOfText(page, formatted(page).locator('.cm-content'));
+		} else {
+			await page.locator('.editor-instance .monaco-editor .view-lines').first().getByText(OPENED_TEXT).click();
+			await page.keyboard.press('End');
+		}
+		const typedKeys = 'x';
+		await page.keyboard.type(typedKeys);
+		await page.locator('.tabs-container .tab.active.dirty').waitFor();
+		if (using === 'button') {
+			const name = from === 'plain text' ? /^Open formatted view/ : /^Open plain text/;
+			await page.getByRole('button', { name }).click();
+		} else {
+			await pressKeys(page, SWITCH_KEYS);
+		}
+		const dialog = page.locator('.monaco-dialog-box');
+		await dialog.getByRole('button', { name: 'Cancel' }).click();
+		await dialog.waitFor({ state: 'detached' });
+		// Nothing should happen, so there is nothing to wait for.
+		await page.waitForTimeout(3000);
+		const view = await currentView(page);
+		const shown =
+			view === 'formatted view'
+				? await formatted(page).locator('.cm-content').innerText()
+				: await page.locator('.editor-instance .monaco-editor .view-lines').first().innerText();
+		cancelled.push({
+			from,
+			with: using,
+			openedText: OPENED_TEXT,
+			typedKeys,
+			viewAfter: view,
+			tabsAfter: await tabNames(page),
+			unsaved: (await page.locator('.tabs-container .tab.active.dirty').count()) === 1,
+			shownText: shown.trim(),
+			fileText: readFileSync(join(work, file), 'utf8'),
+		});
+		await page.keyboard.press('Control+S');
+		await saved(page);
+		await closeTabs(page);
+	}
 }
 
 /** Waits until the active tab has no unsaved changes. */
@@ -657,6 +714,7 @@ async function use(app: ElectronApplication, page: Page, work: string, seen: Win
 	if (firstView === 'plain text') {
 		await switchOtherLanguage(page, seen);
 		await pressElsewhere(page, seen);
+		await cancelSwitches(page, work, seen);
 		await typeFast(page, work, seen);
 		await undoAndRedo(page, work, seen);
 		await pressBold(page, work, seen);
@@ -682,16 +740,14 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 	};
 	try {
 		const work = join(temporary, 'window-work');
-		const userData = join(temporary, 'window-user-data');
-		const folders = [`--user-data-dir=${userData}`, `--extensions-dir=${join(temporary, 'window-extensions')}`];
+		const portable = portableVsCode(join(temporary, 'window-portable'), SETTINGS);
 		mkdirSync(work);
-		mkdirSync(join(userData, 'User'), { recursive: true });
-		writeFileSync(join(userData, 'User', 'settings.json'), JSON.stringify(SETTINGS));
 		writeFileSync(join(work, EXPLORER_FILE), 'first\n');
 		writeFileSync(join(work, 'table.md'), TABLE_TEXT);
 		for (const name of [
 			'alpha.md',
 			OTHER_LANGUAGE_FILE,
+			...CANCELLED.map(({ file }) => file),
 			'fast.md',
 			'at-once.md',
 			'undo-at-once.md',
@@ -710,9 +766,7 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 		const outside = join(temporary, 'window-outside');
 		mkdirSync(outside);
 		writeFileSync(join(outside, OTHER_LANGUAGE_FILE), `${OPENED_TEXT}\n`);
-		install(executable, folders);
-		const env = { ...process.env } as Record<string, string>;
-		delete env.ELECTRON_RUN_AS_NODE;
+		install(executable, portable);
 		const limit = new Promise<never>((_resolve, reject) => {
 			timer = setTimeout(
 				() => reject(new Error(`VS Code did not finish within ${RUN_LIMIT_MS} ms.`)),
@@ -722,11 +776,11 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 		const run = async () => {
 			app = await _electron.launch({
 				executablePath: executable,
-				env,
+				env: portable.env,
 				args: [
 					work,
 					join(outside, OTHER_LANGUAGE_FILE),
-					...folders,
+					...portable.args,
 					'--no-sandbox',
 					'--disable-gpu-sandbox',
 					'--disable-updates',
@@ -735,6 +789,8 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 					'--disable-workspace-trust',
 				],
 			});
+			const portableIn = await app.evaluate((_electronApp, name) => process.env[name], PORTABLE_VARIABLE);
+			if (!portableIn) throw new Error('VS Code does not run in portable mode.');
 			const page = await app.firstWindow();
 			page.setDefaultTimeout(STEP_LIMIT_MS);
 			await use(app, page, work, seen);

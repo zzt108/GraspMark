@@ -26,6 +26,7 @@ import { buildPackage } from './buildPackage.ts';
 import { observeRealVsCode } from '../window/realVsCode.ts';
 import { collectEditorTexts } from './editorTexts.ts';
 import { OBSERVATIONS_PATH, OUT, ROOT, WINDOW_OBSERVATIONS_PATH } from './paths.ts';
+import { portableVsCode } from './portableVsCode.ts';
 import { exactText, openedFiles, roundTripCases, sampleBytes, sampleNames } from './samples.ts';
 
 const VSCODE_VERSION = '1.151.1';
@@ -141,13 +142,12 @@ export default async function runProbe(): Promise<void> {
 		for (const name of sampleNames()) {
 			writeFileSync(join(work, 'samples', `${name}.md`), sampleBytes(name, 'LF'));
 		}
+		const portable = portableVsCode(join(temporary, 'portable'));
 		const env: NodeJS.ProcessEnv = {
-			...process.env,
+			...portable.env,
 			GRASPMARK_OBSERVATIONS: OBSERVATIONS_PATH,
 			GRASPMARK_WORK_FOLDER: work,
 		};
-		// Set when the tests are started from another Electron app.
-		delete env.ELECTRON_RUN_AS_NODE;
 		const vsCode = startVsCode(
 			executable,
 			[
@@ -160,8 +160,7 @@ export default async function runProbe(): Promise<void> {
 				'--no-cached-data',
 				'--disable-workspace-trust',
 				'--disable-extensions',
-				`--user-data-dir=${join(temporary, 'user-data')}`,
-				`--extensions-dir=${join(temporary, 'extensions')}`,
+				...portable.args,
 				`--extensionDevelopmentPath=${ROOT.replace(/[\\/]$/, '')}`,
 				`--extensionTestsPath=${join(PROBE_OUT, 'test', 'probe', 'index.js')}`,
 			],

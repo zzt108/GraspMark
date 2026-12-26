@@ -187,6 +187,8 @@ export async function run(): Promise<void> {
 		writtenByProgram: {},
 	};
 	try {
+		// VS Code deletes the variable when it is not portable. Then it takes over the `vscode://` links.
+		if (!process.env.VSCODE_PORTABLE) throw new Error('VS Code does not run in portable mode.');
 		await act(requiredVariable(WORK_FOLDER_VARIABLE), observations);
 	} catch (error) {
 		observations.harnessError = error instanceof Error ? error.message : String(error);
