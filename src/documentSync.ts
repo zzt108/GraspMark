@@ -61,6 +61,17 @@ export class DocumentSync {
 		};
 	}
 
+	/**
+	 * A change by the host that no page asked for, after the edits that wait. `change` returns `undefined` for
+	 * no change. Returns whether nothing is left to do.
+	 */
+	changeText(change: () => string | undefined): Promise<boolean> {
+		return this.queue.alone(async () => {
+			const text = change();
+			return text === undefined || this.document.replaceText(text).catch(() => false);
+		});
+	}
+
 	/** To be called for every change of the text, whoever made it. */
 	documentChanged(): void {
 		const { writing } = this;

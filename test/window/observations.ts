@@ -26,8 +26,26 @@ export interface TypedInBursts {
 	errorMessages: string[];
 }
 
-/** The newer text has the same length as the old one, or the file has an older time of its last change. */
-export type UnnoticedText = 'same length' | 'older time';
+/** How newer text comes: with another length and a newer time, or in a way that VS Code does not notice. */
+export type NewerText = 'another length' | 'same length' | 'older time';
+
+/** How a file with unsaved changes was saved after another program had written it, see `JOIN_CASES`. */
+export type SavedBy = 'Ctrl+S later' | 'Ctrl+S at once' | 'automatic saving' | '"Save" at closing the tab' | '"Merge" and Ctrl+S';
+
+/** Another program wrote a file that has unsaved changes in the formatted view. */
+export interface JoinedFile {
+	savedBy: SavedBy;
+	openedText: string;
+	/** The text of the view with the unsaved changes. */
+	unsavedText: string;
+	/** What the other program wrote, and how. */
+	written: string;
+	how: NewerText;
+	/** Before the save, if there was time to look. */
+	before?: CrossedState;
+	/** After the save. The tab can be closed by then. */
+	after: CrossedState | { file: string };
+}
 
 /** One moment of the question file that another program wrote. */
 export interface CrossedState {
@@ -147,6 +165,10 @@ export interface WindowObservations {
 	bold?: { openedText: string; key: string; bytesAfterSaving: string; sideBarVisible: boolean };
 	/** Another program added a line to the file of the open view, then a letter was typed and saved. */
 	writtenByProgram?: Typed & { addedLine: string; shownText: string; bytesAfterSaving: string };
+	/** The file got bytes that UTF-8 does not know, then "File: Revert File" was chosen. */
+	reverted?: { unsavedText: string; offered: boolean; before: CrossedState; after: CrossedState };
+	/** Another program held the file, so that a save was refused, and VS Code was closed at once. Times of the file. */
+	closedAfterRefusal?: { written: string; unsavedText: string; file: string; real: number; whileRefused: number; afterClosing: number };
 	/** Two views side by side: a letter in the first, then one in the second, saved. */
 	twoViews?: {
 		openedText: string;
@@ -189,18 +211,10 @@ export interface WindowObservations {
 		second: { changedBar: string; file: string };
 		/** Another file was opened during the countdown. */
 		inBackground: { wasPreview: boolean; before: string; after: string };
-		/** Another program wrote the file during the countdown, over an unsaved answer. */
-		crossed: {
-			written: string;
-			/** After the end of the countdown. */
-			refused: CrossedState;
-			/** Whether the command palette offered "File: Revert File" and it was chosen there. */
-			revertChosen: boolean;
-			reverted: CrossedState;
-		};
-		/** Another program wrote the file over an unsaved answer before "Send" was pressed, in a way that VS Code does not notice. */
-		unnoticed: { how: UnnoticedText; written: string; after: CrossedState }[];
 	};
+	/** Another program wrote a question file during the countdown, over an unsaved answer. */
+	crossedFiles?: { answer: string; how: NewerText; written: string; after: CrossedState }[];
+	joinedFiles?: JoinedFile[];
 	/** The toolbar of two views of one file, side by side. */
 	toolbar?: {
 		before: ToolbarState;

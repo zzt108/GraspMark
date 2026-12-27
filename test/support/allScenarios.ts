@@ -1,10 +1,18 @@
 import type { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
+import { PART_VARIABLE, partOf } from './parts';
 
 type Feature = Awaited<ReturnType<typeof loadFeature>>;
 type Rule = Parameters<Parameters<typeof describeFeature>[1]>[0]['Rule'];
 
-/** Registers every scenario of a feature whose steps are all defined with `defineSteps`. */
+/** Registers the scenarios of a feature, or of the part that this worker runs. Their steps are all defined with `defineSteps`. */
 export function registerAllScenarios(feature: Feature, Rule: Rule): void {
+	const part = process.env[PART_VARIABLE];
+	if (part !== undefined) {
+		// Also taken out of the feature, because vitest-cucumber reports a scenario that is not registered.
+		const kept = partOf(feature.rules, Number(part));
+		for (const { rule, scenarii } of kept) (rule.scenarii as (typeof scenarii)[number][]).splice(0, Infinity, ...scenarii);
+		(feature.rules as Feature['rules'][number][]).splice(0, Infinity, ...kept.map(({ rule }) => rule));
+	}
 	for (const rule of feature.rules) {
 		Rule(rule.name, ({ RuleScenario, RuleScenarioOutline }) => {
 			for (const scenario of rule.scenarii) {

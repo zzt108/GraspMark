@@ -159,6 +159,7 @@
 		"test-compile": "tsc -p ./",
 		"lint": "eslint src test scripts --ext .ts,.js,.mjs",
 		"test": "npm --prefix test test --",
+		"test:skill": "npm --prefix test run test:skill --",
 		"test:all": "npm --prefix test run test:all --"
 	},
 	"devDependencies": {

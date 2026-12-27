@@ -1,12 +1,21 @@
 /** The page's side of keeping a view and its document in step. Knows no editor, so it can be tested alone. */
+import { findDoneBox, withDoneBoxEmptied } from './doneBox';
 import type { MessageFromPage, TextMessage } from './messages';
 import { joinOutsideChange, type Joined } from './outsideChange';
+
+/** What a change from outside means for the sending. */
+export interface OutsideText {
+	/** More has changed than the done box. */
+	hasNewText: boolean;
+	/** Its done box is ticked. */
+	isTicked: boolean;
+}
 
 export interface TextView {
 	/** Shows the first text. */
 	load(text: string): void;
 	/** Takes a change from outside in. Does not count as typing. */
-	join(joined: Joined): void;
+	join(joined: Joined, outside: OutsideText): void;
 	text(): string;
 }
 
@@ -49,6 +58,12 @@ export class PageText {
 		this.post({ type: 'save' });
 	}
 
+	/** Asks the host to join the text of the file with the document. */
+	merge(): void {
+		this.postWaitingAgain();
+		this.post({ type: 'merge' });
+	}
+
 	/** An edit that was refused would be missing for ever, so what waits goes once more. */
 	private postWaitingAgain(): void {
 		if (this.isWaiting) this.edited(this.view.text());
@@ -82,7 +97,10 @@ export class PageText {
 	private changedOutside({ text, edit, outside }: { text: string; edit: number; outside: number }): void {
 		this.confirm(edit);
 		this.outsideChanges = outside;
-		this.view.join(joinOutsideChange(this.documentText, this.view.text(), text));
+		this.view.join(joinOutsideChange(this.documentText, this.view.text(), text), {
+			hasNewText: withDoneBoxEmptied(text) !== withDoneBoxEmptied(this.documentText),
+			isTicked: findDoneBox(text)?.ticked === true,
+		});
 		this.documentText = text;
 		// The host does not write what was made without knowing this change, so it gets the joined text,
 		// also when the change made no difference.

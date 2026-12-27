@@ -12,12 +12,16 @@ import {
 	answersKey,
 	SECRET,
 } from '../../probe/observations';
+import type { JoinedFile } from '../../window/observations';
+import { SEND_SIGN } from '../../../src/doneBox';
+import { OLD_TIME, wait } from '../../../src/fileOnDisk';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
 import { MIXED_DOCUMENT } from '../../support/mixedDocument';
 import { ACTIONS, damageOf, placesOfLines, type Damage } from '../../support/sweep';
 import { expectOrKnownFailure } from '../../support/knownFailures';
 import { readObservations, readWindowObservations } from '../../support/observed';
+import { QuestionFile } from '../../support/questionFile';
 import { type LineEndings, pageTextOf, paragraphs, sampleBytes } from '../../support/samples';
 
 const feature = await loadFeature('features/File.feature');
@@ -39,6 +43,11 @@ let documentText: string;
 let edited: EditedThroughHost;
 let together: PostedTogether;
 let page: EditorPage | undefined;
+/** A file that is open in the page, and in the second one if there is one. */
+let file: QuestionFile;
+let secondPage: EditorPage | undefined;
+let lastSave: Promise<boolean> | undefined;
+let timeBefore: number;
 let shownText: string;
 /** What the texts of the current page end with. */
 let finalNewline: string;
@@ -52,6 +61,38 @@ let answered: AnsweredEdits;
 let shownErrors: string[];
 let list: { items: string[]; sign: string; lineEndings: LineEndings };
 let sampleText: string;
+
+/** A text of a file, whose last line has a line end. */
+const lineEnded = (text: string) => `${shownLines(text).replaceAll('SIGN', SEND_SIGN)}\n`;
+const CAN_MERGE = { text: 'The file has other text than this view. "Merge" keeps the lines of both.', button: 'Merge' };
+const UNREADABLE = {
+	text: 'The file has newer text that Graspmark cannot read. Copy your changes, then run "File: Revert File" to see it.',
+	button: '',
+};
+/** Until the page, the host and the stand-in for VS Code have told each other everything. */
+const REACT_LIMIT = { timeout: 5000 };
+
+async function openFile(onDisk: string, text = onDisk, writtenBefore?: string): Promise<void> {
+	file = new QuestionFile(lineEnded(onDisk), lineEnded(text), writtenBefore && lineEnded(writtenBefore));
+	page = await openFilePage();
+}
+async function openFilePage(): Promise<EditorPage> {
+	const opened = await openEditorPage(builtPageHtml(), undefined, [], file.connect);
+	await expect.poll(() => opened.editorText(), REACT_LIMIT).toBe(file.text);
+	return opened;
+}
+/** Not only in the view: the next step may need the letters in the document. */
+async function typeBehind(keys: string, line: string): Promise<void> {
+	await page!.setCursor(file.text.indexOf(line) + line.length);
+	await page!.type(keys);
+	await expect.poll(() => file.text, REACT_LIMIT).toContain(line + keys);
+}
+/** The view and the document have the text, and it stays so. */
+async function viewShows(text: string): Promise<void> {
+	await expect.poll(async () => [file.text, await page!.editorText()], REACT_LIMIT).toEqual([text, text]);
+	await wait(300);
+	expect([file.text, await page!.editorText()]).toEqual([text, text]);
+}
 
 const inLineEndings = (text: string, lineEndings: LineEndings) =>
 	lineEndings === 'LF' ? text : text.replaceAll('\n', '\r\n');
@@ -88,7 +129,8 @@ vi.setConfig({ testTimeout: 90_000 });
 describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
 	AfterEachScenario(async () => {
 		await page?.close();
-		page = undefined;
+		await secondPage?.close();
+		page = secondPage = lastSave = undefined;
 	});
 	AfterAllScenarios(closeBrowser);
 
@@ -284,6 +326,215 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(shownInWindow).toBe(`${wanted}\n`);
 			expect(fileText()).toBe(`${wanted}\n`);
 		});
+
+		Given('the file {string} is open in the formatted view', (_ctx, text: string) => openFile(text));
+		Given('the file {string} is open in two formatted views', async (_ctx, text: string) => {
+			await openFile(text);
+			secondPage = await openFilePage();
+		});
+		Given('the document {string} of the file {string} is open in the formatted view', (_ctx, text: string, onDisk: string) =>
+			openFile(onDisk, text),
+		);
+		Given(
+			'the document {string} of the file {string} is open in the formatted view after another program wrote {string}',
+			(_ctx, text: string, onDisk: string, written: string) => openFile(onDisk, text, written),
+		);
+		And('VS Code takes half a second to load a file', () => {
+			file.loadsLate = true;
+		});
+		And('VS Code removes spaces at the ends of the lines when it saves', () => {
+			file.trimsSpaces = true;
+		});
+		const write = (text: string) => {
+			file.writeOnDisk(lineEnded(text));
+			timeBefore = file.time;
+		};
+		const writeSameLength = (text: string) => {
+			expect(lineEnded(text)).toHaveLength(file.onDisk.length);
+			file.writeOnDisk(lineEnded(text), 'same length');
+		};
+		const savedInTime = () => expect(lastSave).resolves.toBe(true);
+		for (const Step of [When, And]) {
+			Step('{string} is typed behind {string} in the view', (_ctx, keys: string, line: string) =>
+				typeBehind(shownLines(keys), line),
+			);
+			Step('another program writes {string}', (_ctx, text: string) => write(text));
+			Step('Ctrl+S is pressed', () => {
+				lastSave = file.save();
+			});
+			Step('another program writes {string} just before Ctrl+S', (_ctx, text: string) => {
+				write(text);
+				lastSave = file.save();
+			});
+			Step('1 second passes', () => wait(1000));
+		}
+		And('1 second later another program writes {string}', async (_ctx, text: string) => {
+			await wait(1000);
+			write(text);
+		});
+		When('{string} is typed slowly behind {string} while another program writes {string}', async (_ctx, keys: string, line: string, text: string) => {
+			await page!.setCursor(file.text.indexOf(line) + line.length);
+			for (const [at, key] of [...keys].entries()) {
+				if (at === 3) write(text);
+				await page!.type(key);
+				await wait(50);
+			}
+		});
+		When('{string} is typed without moving the cursor', (_ctx, keys: string) => page!.type(keys));
+		And('another program empties the file and writes {string} 0.2 seconds later', async (_ctx, text: string) => {
+			file.writeOnDisk('');
+			await wait(200);
+			write(text);
+		});
+		When('{string} is pressed in the view', (_ctx, key: string) => page!.press(key.replace('Ctrl', 'Control')));
+		And('another program writes {string} with the same length', (_ctx, text: string) => writeSameLength(text));
+		And('Ctrl+S is pressed, and {string} is typed behind {string} before VS Code saves', async (_ctx, keys: string, line: string) => {
+			file.readingTakes = 150;
+			let isOver = false;
+			lastSave = file.save();
+			void lastSave.then(() => (isOver = true));
+			await typeBehind(keys, line);
+			expect(isOver, 'typed during the save').toBe(false);
+		});
+		/** From here on the edits and the writing of VS Code wait. */
+		And('another program writes {string} with the same length just before Ctrl+S', async (_ctx, text: string) => {
+			file.watcherIsSilent = true;
+			file.hold();
+			writeSameLength(text);
+			lastSave = file.save();
+			await expect.poll(() => file.waiting, { interval: 5 }).toBe(1);
+		});
+		And('the text changes to {string} in the plain-text editor before Graspmark has written the joined text', (_ctx, text: string) => {
+			file.change(lineEnded(text));
+			file.goOn('all');
+		});
+		And('it writes {string} with the same length before Graspmark has written the joined text', (_ctx, text: string) => {
+			writeSameLength(text);
+			file.goOn('all');
+		});
+		And('another program writes {string} when VS Code begins to write', async (_ctx, text: string) => {
+			file.goOn('one');
+			await expect.poll(() => file.waiting, { interval: 5 }).toBe(1);
+			expect(file.text, 'the text was joined before the save').toContain('THREE');
+			file.watcherIsSilent = false;
+			write(text);
+			file.goOn('all');
+		});
+		Then('VS Code refuses the save', () => expect(lastSave).resolves.toBe(false));
+		And('Ctrl+S is pressed, but VS Code cannot save', async () => {
+			file.refusesSaves = true;
+			expect(await file.save()).toBe(false);
+			expect(file.time, 'an old time was set for the save').toBeLessThan(timeBefore);
+		});
+		And('the file has its real time again 5 seconds later', () =>
+			expect.poll(() => file.time, { timeout: 7000 }).toBe(timeBefore),
+		);
+		And('another program writes {string} in an encoding that the document cannot read', (_ctx, text: string) => {
+			file.makeUnreadable();
+			write(text);
+		});
+		When('"Merge" is pressed in the bar', async () => {
+			// The button does not react in its first half second.
+			await wait(600);
+			await page!.clickSendBar('Merge');
+		});
+		for (const Step of [Then, And]) {
+			Step('the view shows {string}, not saved', async (_ctx, text: string) => {
+				await viewShows(lineEnded(text));
+				expect(file.text).not.toBe(file.onDisk);
+			});
+			Step('the view shows {string}', (_ctx, text: string) => viewShows(lineEnded(text)));
+			Step('the view shows {string}, saved', async (_ctx, text: string) => {
+				await viewShows(lineEnded(text));
+				expect(file.onDisk).toBe(lineEnded(text));
+			});
+			Step('the file still holds {string}', (_ctx, text: string) => expect(file.onDisk).toBe(lineEnded(text)));
+			Step('the file holds {string}', async (_ctx, text: string) => {
+				await savedInTime();
+				await expect.poll(() => file.onDisk, REACT_LIMIT).toBe(lineEnded(text));
+				await viewShows(lineEnded(text));
+			});
+			Step('the bar offers "Merge"', () => expect.poll(() => page!.sendBar(), REACT_LIMIT).toEqual(CAN_MERGE));
+			Step('the view has no bar', async () => {
+				await wait(300);
+				expect(await page!.sendBar()).toBeUndefined();
+			});
+		}
+		Then('both views show {string}', async (_ctx, text: string) => {
+			await viewShows(lineEnded(text));
+			expect(await secondPage!.editorText()).toBe(lineEnded(text));
+		});
+		Then('the bar says that the newer text cannot be read, without a button', () =>
+			expect.poll(() => page!.sendBar(), REACT_LIMIT).toEqual(UNREADABLE),
+		);
+		And('the document has nothing of it', () => expect(file.text).not.toContain('??'));
+
+		let joined: JoinedFile;
+		let unsavedText: string;
+		/** The observation of exactly this file. */
+		const readJoined = (written: string, how: string, savedBy: string) => {
+			const seen = readWindowObservations().joinedFiles;
+			joined = seen!.find((one) => one.written === `${shownLines(written)}\n` && one.how === how && one.savedBy === savedBy)!;
+			expect(joined, `observation of ${savedBy}`).toBeDefined();
+			expect(joined).toMatchObject({ openedText, unsavedText });
+			savedBytes = Buffer.from(joined.after.file).toString('base64');
+			shownErrors = 'messages' in joined.after ? joined.after.messages : [];
+		};
+		When('another program wrote {string} and held the file, so that VS Code refused a save', (_ctx, text: string) => {
+			const closed = readWindowObservations().closedAfterRefusal!;
+			expect(closed).toMatchObject({ unsavedText, written: `${shownLines(text)}\n` });
+			expect(closed.whileRefused, 'an old time was set for the save').toBe(OLD_TIME);
+		});
+		And('VS Code was closed at once', () => undefined);
+		Then('the file holds the text of the other program with its real time', () => {
+			const { file, written: text, afterClosing, real } = readWindowObservations().closedAfterRefusal!;
+			// The disk can keep parts of a millisecond that Node does not set.
+			expect([file, Math.round(afterClosing)]).toEqual([text, Math.round(real)]);
+		});
+		When('another program wrote a text that UTF-8 cannot read', () => {
+			expect(readWindowObservations().reverted).toMatchObject({ unsavedText });
+		});
+		Then('the bar of the window said that the newer text cannot be read, without a button', () => {
+			expect(readWindowObservations().reverted!.before).toMatchObject({ shownText: unsavedText, unsaved: true, bar: UNREADABLE });
+		});
+		When('"File: Revert File" was chosen in the command palette', () => {
+			expect(readWindowObservations().reverted!.offered).toBe(true);
+		});
+		Then('the view of the window shows the text of the file, without unsaved changes and without a bar', () => {
+			const { after } = readWindowObservations().reverted!;
+			expect(after).toMatchObject({ shownText: after.file, unsaved: false });
+			expect(after).not.toHaveProperty('bar');
+		});
+		let written: [text: string, how: string];
+		Given('{string} was opened with the installed package, and {string} was typed behind {string}', (_ctx, text: string, keys: string, line: string) => {
+			openedText = `${shownLines(text)}\n`;
+			unsavedText = openedText.replace(line, line + keys);
+		});
+		Given('the line {string} was added to {string} before the formatted view was opened in the window', (_ctx, line: string, text: string) => {
+			openedText = `${shownLines(text)}\n`;
+			unsavedText = `${openedText}${line}\n`;
+		});
+		When('another program changed the file to {string}', (_ctx, text: string) => readJoined(text, 'another length', 'Ctrl+S later'));
+		Then('the view of the window shows {string} with the mark for unsaved changes', (_ctx, text: string) => {
+			expect(joined.before!.shownText).toBe(`${shownLines(text)}\n`);
+			expect(joined.before!.unsaved).toBe(true);
+		});
+		And('the file still has the text of the other program', () => expect(joined.before!.file).toBe(joined.written));
+		When('another program changed the file to {string} with {string}', (_ctx, text: string, how: string) => {
+			written = [text, how];
+		});
+		And('the file was saved with {string}', (_ctx, savedBy: string) => readJoined(...written, savedBy));
+		When('the file was saved with {string}', (_ctx, savedBy: string) => readJoined(...written, savedBy));
+		Then('the bar of the window said {string} with {string}', (_ctx, text: string, button: string) => {
+			readJoined(...written, '"Merge" and Ctrl+S');
+			expect(joined.before!.bar).toEqual({ text, button });
+		});
+		And('the view of the window shows the saved text, without a bar', () => {
+			const { after } = joined;
+			expect(after).toMatchObject({ shownText: after.file, unsaved: false });
+			expect(after).not.toHaveProperty('bar');
+		});
+		And('no message was shown in the window', () => expect(shownErrors).toEqual([]));
 
 		const bursts = (step: 'undoneAfterPause' | 'redone') => (_ctx: unknown, first: string, later: string) => {
 			const seen = readWindowObservations()[step]!;

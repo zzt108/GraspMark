@@ -47,3 +47,38 @@ export function withDoneBoxTicked(text: string): string | undefined {
 	if (!box || box.ticked) return box && text;
 	return `${text.slice(0, box.letter)}x${text.slice(box.letter + 1)}`;
 }
+
+/** The text with the done box emptied; the same text when it has none. */
+export function withDoneBoxEmptied(text: string): string {
+	const box = findDoneBox(text);
+	return box?.ticked ? `${text.slice(0, box.letter)} ${text.slice(box.letter + 1)}` : text;
+}
+
+/** Where the line of the done box begins and ends. */
+function placeOfLine(text: string): [number, number] | undefined {
+	const box = findDoneBox(text);
+	if (!box) return undefined;
+	const end = text.indexOf('\n', box.sign);
+	return [text.lastIndexOf('\n', box.letter) + 1, end < 0 ? text.length : end];
+}
+
+export function doneBoxLine(text: string): string | undefined {
+	const place = placeOfLine(text);
+	return place && text.slice(...place);
+}
+
+/** The text without the line of the done box. */
+export function withoutDoneBoxLine(text: string): string {
+	const place = placeOfLine(text);
+	if (!place) return text;
+	// With its line end, or the one before it at the end of the text.
+	return place[1] < text.length
+		? text.slice(0, place[0]) + text.slice(place[1] + 1)
+		: text.slice(0, Math.max(0, place[0] - 1));
+}
+
+/** The text with another line in the place of the done box; the same text when it has none. */
+export function withDoneBoxLine(text: string, line: string): string {
+	const place = placeOfLine(text);
+	return place ? text.slice(0, place[0]) + line + text.slice(place[1]) : text;
+}

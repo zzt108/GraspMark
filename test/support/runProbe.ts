@@ -1,6 +1,7 @@
 /**
- * Builds the package and the probe, then starts the pinned VS Code once. The `rules` project uses
- * it as its global setup; `npm run probe` runs it alone.
+ * Builds the package and the probe, then starts the pinned VS Code: once for the probe, and beside it once
+ * for each group of steps in the real window. The `rules` projects use it as their global setup; `npm run probe` runs it alone, with its windows on
+ * the screen, to watch them.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import {
@@ -125,7 +126,37 @@ async function supplyRoundTrips(work: string, hasEnded: () => boolean): Promise<
 	renameSync(`${inputsFile}.part`, inputsFile);
 }
 
-export default async function runProbe(): Promise<void> {
+/** Several projects have this as their setup, each with its own copy of this module; VS Code runs once for all. */
+export default function setup(): Promise<void> {
+	const shared = globalThis as { graspmarkProbe?: Promise<void> };
+	return (shared.graspmarkProbe ??= runOnOwnDesktop());
+}
+
+/** Runs this file as a program, on a desktop of its own: its windows would cover the screen and take the focus. */
+function runOnOwnDesktop(): Promise<void> {
+	const script = join(ROOT, 'test', 'support', 'ownDesktop.ps1');
+	const program = `"${process.execPath}" "${import.meta.filename}"`;
+	return new Promise((resolve, reject) => {
+		const child = spawn(
+			'powershell',
+			['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-CommandLine', program],
+			{ stdio: ['ignore', 'pipe', 'pipe'] },
+		);
+		let output = '';
+		for (const stream of [child.stdout, child.stderr]) {
+			stream.setEncoding('utf8').on('data', (text: string) => {
+				output += text;
+			});
+		}
+		child.on('error', reject);
+		child.on('close', (code) => {
+			if (code === 0) resolve();
+			else reject(new Error(`The run of VS Code failed:\n${output}`));
+		});
+	});
+}
+
+async function runProbe(): Promise<void> {
 	build();
 	const executable = await downloadAndUnzipVSCode({
 		version: VSCODE_VERSION,
@@ -172,16 +203,19 @@ export default async function runProbe(): Promise<void> {
 			ended = true;
 		};
 		vsCode.then(markEnded, markEnded);
-		// Without its texts the probe gives up by itself, so VS Code always ends before the clean-up.
-		const [run, supply] = await Promise.allSettled([vsCode, supplyRoundTrips(work, () => ended)]);
+		// The window half has its own folders and time limit. Without its texts the probe gives up by itself, so
+		// every VS Code ends before the clean-up.
+		const [run, supply, window] = await Promise.allSettled([
+			vsCode,
+			supplyRoundTrips(work, () => ended),
+			observeRealVsCode(executable, temporary),
+		]);
 		if (supply.status === 'rejected') throw supply.reason;
 		if (run.status === 'rejected') throw run.reason;
 		if (!existsSync(OBSERVATIONS_PATH)) {
 			throw new Error('The probe wrote no observations.');
 		}
-		// The window half, with its own folders and time limit. It runs after the probe: side by
-		// side the results varied.
-		await observeRealVsCode(executable, temporary);
+		if (window.status === 'rejected') throw window.reason;
 	} finally {
 		try {
 			rmSync(temporary, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

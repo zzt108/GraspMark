@@ -1,13 +1,14 @@
 import { randomBytes } from 'crypto';
-import { readdirSync } from 'fs';
 import * as vscode from 'vscode';
 import { viewLeft, viewStateChanged } from './activeView';
+import { type DocumentFolders, foldersOf, watchImages } from './documentImages';
 import type { MessageFromPage, MessageToPage } from './messages';
 import { OpenDocument } from './openDocument';
 import { pageHtml } from './pageHtml';
 import { FORMATTED_VIEW } from './switchView';
-import { smallestChange } from './textChange';
+import { smallestChange, withLineEndings } from './textChange';
 import { isToolbarShown, onToolbarSettingChanged, setToolbarShown } from './toolbarSetting';
+import { diskOf, watchFile } from './vsCodeDisk';
 
 // Never log document text or paths. The tests wait for this one line.
 const PAGE_READY_LINE = 'Graspmark: the page is ready';
@@ -20,67 +21,6 @@ const REFUSED_MESSAGE =
 const EDITOR_SCRIPT = 'dist/editor.js';
 const EDITOR_STYLE = 'dist/editor.css';
 const INIT_SCRIPT = 'src/markdownEditorInitScript.js';
-
-const IMAGE_ENDINGS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'ico'];
-/** Changes of image files that follow each other faster are reported together. */
-const COLLECT_IMAGES_MS = 200;
-
-/** The folders in which the images of a document are looked for. */
-interface DocumentFolders {
-	/** The folder of the document. */
-	own: vscode.Uri;
-	workspace?: vscode.Uri;
-}
-
-/** Nothing for a document without a file, such as an untitled one. */
-function foldersOf(document: vscode.TextDocument): DocumentFolders | undefined {
-	const workspace = vscode.workspace.getWorkspaceFolder(document.uri)?.uri;
-	if (!workspace && document.uri.scheme !== 'file') return undefined;
-	return { own: vscode.Uri.joinPath(document.uri, '..'), workspace };
-}
-
-const IMAGE_FILES = `*.{${[...IMAGE_ENDINGS, ...IMAGE_ENDINGS.map((ending) => ending.toUpperCase())].join(',')}}`;
-
-/**
- * The image files to watch. All of the workspace, which VS Code watches anyway. Outside of one only the
- * folder of the document and those directly in it: it can be the home folder, with everything below.
- */
-function imagePatterns({ own, workspace }: DocumentFolders): vscode.RelativePattern[] {
-	if (workspace) return [new vscode.RelativePattern(workspace, `**/${IMAGE_FILES}`)];
-	const folders = [own];
-	try {
-		for (const entry of readdirSync(own.fsPath, { withFileTypes: true })) {
-			if (entry.isDirectory()) folders.push(vscode.Uri.joinPath(own, entry.name));
-		}
-	} catch {
-		// Without the list the folder of the document is still watched.
-	}
-	return folders.map((folder) => new vscode.RelativePattern(folder, IMAGE_FILES));
-}
-
-/** Calls `changed` after an image file of the document's folders was written, created or deleted. */
-function watchImages(folders: DocumentFolders, changed: () => void): vscode.Disposable {
-	const watchers = imagePatterns(folders).map((pattern) => vscode.workspace.createFileSystemWatcher(pattern));
-	let collecting: ReturnType<typeof setTimeout> | undefined;
-	const collect = () => {
-		collecting ??= setTimeout(() => {
-			collecting = undefined;
-			changed();
-		}, COLLECT_IMAGES_MS);
-	};
-	for (const watcher of watchers) {
-		watcher.onDidChange(collect);
-		watcher.onDidCreate(collect);
-		watcher.onDidDelete(collect);
-	}
-	return new vscode.Disposable(() => {
-		if (collecting !== undefined) clearTimeout(collecting);
-		for (const watcher of watchers) watcher.dispose();
-	});
-}
-
-const withLineEndings = (text: string, lineEnding: '\n' | '\r\n') =>
-	text.replace(/\r\n|\r|\n/g, lineEnding);
 
 /** A tab that was opened with one click is replaced by the next file; this makes it a lasting one. */
 function keepTabOpen(document: vscode.TextDocument, { viewColumn }: vscode.WebviewPanel): void {
@@ -96,16 +36,8 @@ function keepTabOpen(document: vscode.TextDocument, { viewColumn }: vscode.Webvi
 	void vscode.commands.executeCommand('vscode.openWith', document.uri, viewType, options);
 }
 
-/** The text of the file on the disk. */
-async function readFile(document: vscode.TextDocument): Promise<string> {
-	const bytes = await vscode.workspace.fs.readFile(document.uri);
-	const saved = await vscode.workspace.decode(bytes, { encoding: document.encoding });
-	// VS Code gives mixed line endings one form when it opens a file.
-	return withLineEndings(saved, '\n');
-}
-
 export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
-	public static register(context: vscode.ExtensionContext): vscode.Disposable {
+	public static register(context: vscode.ExtensionContext): MarkdownEditorProvider {
 		const provider = new MarkdownEditorProvider(context);
 		const providerRegistration = vscode.window.registerCustomEditorProvider(
 			MarkdownEditorProvider.viewType,
@@ -114,7 +46,8 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				webviewOptions: { retainContextWhenHidden: true },
 			}
 		);
-		return providerRegistration;
+		context.subscriptions.push(providerRegistration);
+		return provider;
 	}
 
 	static readonly viewType = FORMATTED_VIEW;
@@ -130,6 +63,11 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		private readonly showError = (message: string): Thenable<unknown> =>
 			vscode.window.showErrorMessage(message)
 	) {}
+
+	/** To be called when the extension stops. No file may keep the old time that was set for a save. */
+	async stop(): Promise<void> {
+		await Promise.all([...this.openDocuments.values()].map((opened) => opened.stop()));
+	}
 
 	// Called when our custom editor is opened.
 	public async resolveCustomTextEditor(
@@ -217,7 +155,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				readText: () => withLineEndings(document.getText(), '\n'),
 				replaceText: (text) => this.updateTextDocument(document, text),
 				isDirty: () => document.isDirty,
-				readFile: () => readFile(document),
+				disk: diskOf(document),
 				save: async () => document.save(),
 			},
 			() => void this.showError(REFUSED_MESSAGE),
@@ -234,11 +172,12 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				else opened.markChanged();
 			}),
 			vscode.workspace.onWillSaveTextDocument((e) => {
-				if (e.document === document) opened.saveStarts();
+				if (e.document === document) e.waitUntil(opened.saveStarts());
 			}),
 			vscode.workspace.onDidSaveTextDocument((saved) => {
 				if (saved === document) opened.fileSaved();
-			})
+			}),
+			...(document.isUntitled ? [] : [watchFile(document, () => opened.fileChanged())])
 		);
 		this.openDocuments.set(document, opened);
 		return opened;

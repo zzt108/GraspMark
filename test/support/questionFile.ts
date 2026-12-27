@@ -1,14 +1,12 @@
-/**
- * A question file with the real host code. Only VS Code's document and the disk are stand-ins; they
- * behave as measured with VS Code 1.151.1 (`.doc/26-12-25 Send button/todo.md`, task 1).
- */
+/** A question file with the real host code. Only VS Code's document and the disk are stand-ins. */
 import type { MessageFromPage, MessageToPage } from '../../src/messages.ts';
 import { OpenDocument } from '../../src/openDocument.ts';
+import { wait } from '../../src/fileOnDisk.ts';
+import { VsCodeFile, type WrittenHow } from './vsCodeFile.ts';
 
 export class QuestionFile {
-	text: string;
-	dirty = false;
-	/** The next changes and saves wait until `goOn`. */
+	private readonly vsCode: VsCodeFile;
+	/** The next edits and saves wait until `goOn`. */
 	private held: (() => void)[] | undefined;
 	/** VS Code refuses the changes that are asked for. */
 	refusesChanges = false;
@@ -16,89 +14,97 @@ export class QuestionFile {
 	refusesSaves = false;
 	/** VS Code takes away the spaces at the ends of the lines when it saves. */
 	trimsSpaces = false;
+	/** VS Code loads the file only after half a second. */
+	loadsLate = false;
+	/** The file watcher does not tell of a change. */
+	watcherIsSilent = false;
+	/** How long each reading of the file takes, in milliseconds. */
+	readingTakes = 0;
 	readonly errors: string[] = [];
 	readonly host: OpenDocument;
 
-	/** With a `text` of its own the document has unsaved changes before the first view is opened. */
-	constructor(public onDisk: string, text = onDisk) {
-		this.text = text;
-		this.dirty = text !== onDisk;
+	/**
+	 * With a `text` of its own the document has unsaved changes before the first view is opened. Another
+	 * program has written `writtenBefore` by then, over the text that VS Code knows.
+	 */
+	constructor(onDisk: string, text = onDisk, writtenBefore?: string) {
+		this.vsCode = new VsCodeFile(onDisk, text, {
+			step: async (run, what) => {
+				if (what === 'watch' && this.watcherIsSilent) return new Promise(() => undefined);
+				if (what === 'load' && this.loadsLate) await wait(500);
+				if ((what === 'edit' || what === 'write') && this.held) await new Promise<void>((resolve) => this.held!.push(resolve));
+				return run();
+			},
+			reading: async (run) => {
+				if (this.readingTakes) await wait(this.readingTakes);
+				return run();
+			},
+		});
+		if (writtenBefore !== undefined) this.vsCode.file = { text: writtenBefore, time: this.vsCode.file.time + 1 };
+		this.vsCode.refusesEdit = () => this.refusesChanges;
+		this.vsCode.refusesSave = () => this.refusesSaves;
+		this.vsCode.formatter = (written) => (this.trimsSpaces ? written.replace(/ +$/gm, '') : written);
 		this.host = new OpenDocument(
 			{
-				readText: () => this.text,
-				replaceText: async (text) => {
-					const before = this.text;
-					await this.turn();
-					if (this.refusesChanges || this.text !== before) return false;
-					this.change(text);
-					return true;
-				},
-				isDirty: () => this.dirty,
-				readFile: async () => this.onDisk,
-				save: () => this.save(),
+				readText: () => this.vsCode.text,
+				replaceText: (newText) => this.vsCode.edit(newText),
+				isDirty: () => this.vsCode.isMarked,
+				disk: this.vsCode.disk,
+				save: () => this.vsCode.save(),
 			},
 			() => this.errors.push('refused'),
 			() => undefined,
 		);
+		this.vsCode.host = this.host;
+	}
+
+	get text(): string {
+		return this.vsCode.text;
+	}
+
+	get onDisk(): string {
+		return this.vsCode.file.text;
+	}
+
+	/** The time of the file. */
+	get time(): number {
+		return this.vsCode.file.time;
+	}
+
+	/** The encoding of the document cannot read the file any more. */
+	makeUnreadable(): void {
+		this.vsCode.isReadable = false;
 	}
 
 	/** Takes a page in, as `connectHost` of the editor page. */
 	readonly connect = (send: (message: MessageToPage) => void): ((message: MessageFromPage) => void) =>
 		this.host.addPage(send).receive;
 
-	/** From another editor or, without unsaved changes, from the disk. */
+	/** From another editor. */
 	change(text: string): void {
-		if (text === this.text) return;
-		this.text = text;
-		// VS Code tells of the text first and sets its mark afterwards.
-		this.host.textChanged();
-		this.dirty = this.text !== this.onDisk;
-		this.host.markChanged();
+		this.vsCode.change(text);
 	}
 
 	/** Another program writes the file. VS Code takes it in only without unsaved changes. */
-	writeOnDisk(text: string): void {
-		const { dirty } = this;
-		this.onDisk = text;
-		if (dirty) this.newerOnDisk = true;
-		else this.change(text);
-	}
-	private newerOnDisk = false;
-
-	/** The same, but with the length of the old text or an older time: VS Code would save over it. */
-	writeUnnoticed(text: string): void {
-		this.onDisk = text;
+	writeOnDisk(text: string, how?: WrittenHow): void {
+		this.vsCode.writeOnDisk(text, how);
 	}
 
-	/** "File: Revert File": VS Code loads the file, whatever the document holds. */
+	/** "File: Revert File". */
 	revert(): void {
-		this.newerOnDisk = false;
-		this.text = this.onDisk;
-		this.host.textChanged();
-		this.dirty = false;
-		this.host.markChanged();
+		this.vsCode.revert();
 	}
 
-	async save(): Promise<boolean> {
-		if (!this.dirty && this.text === this.onDisk) return true;
-		this.host.saveStarts();
-		if (this.trimsSpaces) this.change(this.text.replace(/ +$/gm, ''));
-		const { text } = this;
-		await this.turn();
-		if (this.newerOnDisk || this.refusesSaves) return false;
-		this.onDisk = text;
-		// Also when the text has changed meanwhile: then the mark says too little.
-		this.dirty = false;
-		this.host.markChanged();
-		this.host.fileSaved();
-		return true;
+	/** Ctrl+S. */
+	save(): Promise<boolean> {
+		return this.vsCode.save();
 	}
 
 	hold(): void {
 		this.held ??= [];
 	}
 
-	/** How many changes and saves wait. */
+	/** How many edits and saves wait. */
 	get waiting(): number {
 		return this.held?.length ?? 0;
 	}
@@ -109,9 +115,5 @@ export class QuestionFile {
 		const { held } = this;
 		this.held = undefined;
 		held?.forEach((run) => run());
-	}
-
-	private turn(): Promise<void> {
-		return this.held ? new Promise((resolve) => this.held!.push(resolve)) : Promise.resolve();
 	}
 }

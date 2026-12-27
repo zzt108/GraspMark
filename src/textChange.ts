@@ -43,6 +43,16 @@ export interface Run {
 	added: number;
 }
 
+/** For texts that differ too much to be compared: one run from the first to the last difference. */
+export function betweenEqualEnds(before: string[], after: string[], isSame = (a: string, b: string) => a === b): Run {
+	const shorter = Math.min(before.length, after.length);
+	let start = 0;
+	while (start < shorter && isSame(before[start]!, after[start]!)) start++;
+	let end = 0;
+	while (end < shorter - start && isSame(before[before.length - 1 - end]!, after[after.length - 1 - end]!)) end++;
+	return { before: start, removed: before.length - start - end, after: start, added: after.length - start - end };
+}
+
 /** The runs of differing lines (Myers), or `undefined` for more than `MAX_DIFFERENT_LINES` of them. */
 export function differingRuns(before: string[], after: string[]): Run[] | undefined {
 	const max = Math.min(before.length + after.length, MAX_DIFFERENT_LINES);
@@ -120,3 +130,6 @@ export function smallestChanges(before: string, after: string): TextChange[] {
 	}
 	return changes;
 }
+
+export const withLineEndings = (text: string, lineEnding: '\n' | '\r\n'): string =>
+	text.replace(/\r\n|\r|\n/g, lineEnding);

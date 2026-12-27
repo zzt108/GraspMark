@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { ROOT_PACKAGE_JSON } from './paths.ts';
 import { QuestionScript, SHELLS } from './questionScripts.ts';
 
@@ -17,12 +17,15 @@ const settings = Object.entries(contributes.configuration.properties).filter(([n
 const NEEDED = 'a command and a file are needed';
 const round = (box: ' ' | 'x', rest = '') => `> waiting\n# R\n${rest}- [${box}] a <!-- graspmark:send -->\n`;
 
-let script: QuestionScript;
-afterEach(() => script.close());
+function open(shell: (typeof SHELLS)[number]): QuestionScript {
+	const script = new QuestionScript(shell);
+	onTestFinished(() => script.close());
+	return script;
+}
 
 describe.each(SHELLS)('the script for %s', (shell) => {
 	it('knows the settings of the extension, their values and their defaults', async () => {
-		script = new QuestionScript(shell);
+		const script = open(shell);
 		const said = async () => (await script.say('settings', script.project)).trimEnd().split('\n').map((line) => line.trimEnd());
 		expect(await said()).toEqual(settings.map(([name, one]) => `${name} (default): ${one.default}`.trimEnd()));
 
@@ -36,7 +39,7 @@ describe.each(SHELLS)('the script for %s', (shell) => {
 	}, 30_000);
 
 	it('ends with an error code when it cannot do what it should', async () => {
-		script = new QuestionScript(shell);
+		const script = open(shell);
 		const file = join(script.project, 'a.md');
 		const missing = join(script.project, 'missing.md');
 		const noHeading = join(script.project, 'no heading.md');
@@ -78,7 +81,7 @@ describe.each(SHELLS)('the script for %s', (shell) => {
 	}, 30_000);
 
 	it('keeps two files of the same name apart', async () => {
-		script = new QuestionScript(shell);
+		const script = open(shell);
 		const [one, two] = ['one', 'two'].map((folder) => {
 			mkdirSync(join(script.project, folder));
 			return join(script.project, folder, 'a b é.md');
@@ -94,7 +97,7 @@ describe.each(SHELLS)('the script for %s', (shell) => {
 	}, 30_000);
 
 	it('understands a file with Windows line ends', async () => {
-		script = new QuestionScript(shell);
+		const script = open(shell);
 		const file = join(script.project, 'a.md');
 		const lines = (box: ' ' | 'x') => round(box, '```\ncode\n```\n').replaceAll('\n', '\r\n');
 		writeFileSync(file, lines(' '));
@@ -107,7 +110,7 @@ describe.each(SHELLS)('the script for %s', (shell) => {
 	}, 30_000);
 
 	it('keeps what is saved while it reads the answers', async () => {
-		script = new QuestionScript(shell);
+		const script = open(shell);
 		const file = join(script.project, 'a.md');
 		writeFileSync(file, round('x'));
 		const { code, out } = await script.runWithSave(file, round('x', 'later\n'), 'take', file, '# R', '> done');
@@ -117,7 +120,7 @@ describe.each(SHELLS)('the script for %s', (shell) => {
 	}, 30_000);
 
 	it('notices the answer when the remembered text is gone', async () => {
-		script = new QuestionScript(shell);
+		const script = open(shell);
 		const file = join(script.project, 'a.md');
 		writeFileSync(file, round(' '));
 		await script.say('written', file);
@@ -129,7 +132,7 @@ describe.each(SHELLS)('the script for %s', (shell) => {
 	}, 30_000);
 
 	it('does not take an answer as read when it cannot write the file', async () => {
-		script = new QuestionScript(shell);
+		const script = open(shell);
 		const file = join(script.project, 'a.md');
 		writeFileSync(file, round(' '));
 		await script.say('written', file);

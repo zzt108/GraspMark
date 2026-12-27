@@ -72,18 +72,24 @@ Finished on 2026-12-25: [feature folder](<26-12-25 Backups and leftovers/spec.md
 - From Milestone 0b: `src/messages.ts` holds the types of the messages, but the build does not check the page's script against them; only the editor does.
 - From Milestone 0b: that images from `*.vscode-cdn.net` are blocked was seen in Chromium, not with a real image inside VS Code. Check it together with loading images after a click.
 
-### [ ] Milestone 1d: Joining unsaved changes with the file on disk
+### [x] Milestone 1d: Joining unsaved changes with the file on disk
+
+Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). What is still open is under Issues.
 
 - Decided 2026-12-24, in Phase 1 of Milestone 1b: when the user has unsaved changes and another program writes the file, the two are joined automatically if they do not touch the same part, else the user is asked. The unsaved text has to be thrown away for a moment, and 1c builds no backups (2026-12-25), so this milestone needs a temporary copy of its own.
-- Decided 2026-12-26: comes after the feature about screen space, the bug package and the links (see "Next" under Ideas), and before Milestone 2. The better text of the bar's "Not saved yet" is not part of it: it belongs to the feature about screen space (user, 2026-12-26).
+- Decided 2026-12-26: comes after the feature about screen space, the bug package and the links (see "Next" under Ideas), and before Milestone 2. Changed on 2026-12-27 (user): it comes before the links. The better text of the bar's "Not saved yet" is not part of it: it belongs to the feature about screen space (user, 2026-12-26).
 - "Send" and "Save" over newer text of the same length or with an older time are part of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send/spec.md>). Left for this milestone: Ctrl+S, automatic saving, and "Save" in the question at the switch of the view can still overwrite it (tried with Ctrl+S on 2026-12-27).
 - Newer text of the same length (read in the program files of VS Code 1.151.1 on 2026-12-26): VS Code refuses a save only when the file is newer and its size differs. If another program wrote text with the same number of bytes, the save overwrites it without a message. Found in the spec review of the feature about screen space; the host reads the file there anyway and could notice it. Tried in VS Code 1.151.1 on 2026-12-27, with an unsaved answer and "Send": the same happens when the text has another length but the modification time of the file is the same as before or older, for example after a copy that keeps the time. The bar said "Sent", and the text of the other program was gone. With a time that was 1 ms newer, VS Code refused the save and the bar said so. The buttons "Send" and "Save" no longer do this since PR 13.
 - Trials, first design and its open risks: `facts.md` (2, 3, 9, 10) and `roast.md` (E) in the [feature folder of 1b](<26-12-24 Outside changes/roast.md>).
+- Built on 2026-12-27, see the [feature folder](<26-12-27 Unsaved changes/spec.md>). Limits that stay: "File: Save without Formatting" and closing the window are not protected; text that nobody could read before the save, or that came during a save of more than 2 seconds, can get lost; network drives are not tried (`spec.md` §4).
 
-### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
+### [ ] Milestone 2: [PlantUML and Mermaid diagrams](project-starting-spec.md#2-plantuml)
 
 - The user wants this as a following feature (2026-12-26): question files have PlantUML diagrams, and the formatted view shows their source. PlantUML also draws other things than UML, such as JSON.
 - Decided 2026-12-26: comes after Milestone 1d (on 2026-12-25 it was before it). Needs only Milestones 1a to 1c.
+- Decided 2026-12-27 (user): the formatted view draws Mermaid diagrams too. The starting specification planned them for later. Mermaid needs a renderer of its own; its licence, its size and the page policy it needs are not checked yet.
+- Decided 2026-12-27 (user): Git graphs (`gitGraph`), Sankey diagrams, user journeys and Kanban boards are created in Mermaid. Everything else stays with PlantUML, especially Salt (sketches of screens), ArchiMate and timing diagrams. The rule also has to go into the `graspmark` skill and the texts of the setting `graspmark.questions.diagrams`, which name only PlantUML today.
+- Decided 2026-12-27 (user): documents for users, such as the user guide, get an SVG that is generated from PlantUML. Open for Phase 1: which documents count, who generates the SVG (a command of Graspmark, a script or the `graspmark` skill), and where the PlantUML source stays, so that the SVG can be made again, and whether the four kinds from Mermaid get an SVG too.
 - Open question: do any diagrams use `!include` with local files? Assumed: no.
 - (R) Licence: `@plantuml/core` is MIT, but its layout file `viz-global.js` contains Graphviz (EPL 1.0) and Expat. The EPL may conflict with GPLv3. Fine for personal use; settle it before giving the `.vsix` to anyone.
 - (R) No check covers comments on a diagram with the two-diagram preview.
@@ -111,11 +117,10 @@ Finished on 2026-12-25: [feature folder](<26-12-25 Backups and leftovers/spec.md
 
 ## Ideas
 
-**Next (decided by the user on 2026-12-26), in this order:**
+**Next (order of 2026-12-26, changed by the user on 2026-12-27), in this order:**
 
-1. A [bug package where the formatted view meets VS Code](<26-12-27 Shortcuts, switch and send/spec.md>) (repaired on 2026-12-27 in PR 13, which is not merged yet): "The second key of a VS Code shortcut is also typed into the text", "The switch of the view can close the tab of another file", the tab group that is lost when its only tab is switched, "Send" and "Save" over newer text, and the focus that did not come back after the command palette, Zen Mode or "Cancel" (found in the manual check and the QA review). "Undo does not take the unsaved mark away" was left out (user, 2026-12-27). It comes before Milestone 1d, because 1d is about documents with the unsaved mark.
-2. "A link cannot be opened from the formatted view".
-3. Milestone 1d, then Milestone 2.
+1. "A link cannot be opened from the formatted view".
+2. Milestone 2.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -147,17 +152,19 @@ The user's wish after the manual check of Milestone 1a: change the text size of 
 
 Found in the QA review of the Send button. All low; the user put them here.
 
-- Cutting the line of the done box after sending and pasting it again brings the tick back. The bar says "Not saved yet"; with automatic saving, new text would go out without "Send".
+- Cutting the line of the done box after sending and pasting it again brings the tick back. The bar says "Ticked, but not saved"; with automatic saving, new text would go out without "Send".
 - A code block that begins in the line of a list item (``- ```ts``) hides the done box, so there is no bar (`src/doneBox.ts`; the scripts of the `graspmark` skill have the same definition).
 - A letter typed in the line of the done box a few milliseconds before the tick arrives doubles the line. The bar is right.
-- Two views of one file: typing in the second while the save of the first runs keeps the tick. Both bars say "Not saved yet".
+- Two views of one file: typing in the second while the save of the first runs keeps the tick. Both bars say "Ticked, but not saved".
 - Three rare ways past the half second in which the bar ignores a click meant for the old name: "Undo" that becomes "Save"; new questions during the save that ends well; a "changed" of the host that comes more than half a second after the countdown (`src/editor/sendBar.js`).
 - Quick further clicks after a click in that half second do nothing either until the user pauses. The bar tells the truth.
 - `keepTabOpen` (`src/markdownEditor.ts`) has no test where it should do nothing.
 - The random orders (`sendOrder.test.ts`) type nothing into the line of the done box, and their VS Code takes the text for the file when the save begins; so they cannot find the last two.
-- From the QA review of the feature about screen space (2026-12-27): "Save" is pressed and has not reached the host, the host reports newer text, the user reverts the file, whose box is ticked, and types a letter within milliseconds. The waiting "Save" then saves the letter with a ticked box (`src/editor/sendBar.js`, `saveStateChanged`). With 40000 random orders instead of 5000, `sendOrder.test.ts` finds 3 wrong sendings (5400, 17240, 25672); the code before that feature had 1 (25672). The cause of the other two is not known.
-- From the same review: with a ticked box and unsaved text, a letter typed between VS Code writing the file (Ctrl+S, automatic save) and reporting the save lets the bar say "newer text" until the report. No text is lost. Smallest fix: read the file again after about 200 ms before saying it for the first time (`src/saveState.ts`).
+- From the QA review of the feature about screen space (2026-12-27): "Save" is pressed and has not reached the host, the host reports newer text, the user reverts the file, whose box is ticked, and types a letter within milliseconds. The waiting "Save" then saves the letter with a ticked box (`src/editor/sendBar.js`, `saveStateChanged`). With 40000 random orders instead of 5000, `sendOrder.test.ts` finds 3 wrong sendings (5400, 17240, 25672); the code before that feature had 1 (25672). The cause of the other two is not known. On 2026-12-27, after PR 13, 40000 random orders found none. The test itself changed in PR 13, so this does not prove that the case is gone. With the test of Milestone 1d the fault still comes, rarely: "sent what nobody sent" in 15 of 840000 random orders, and in 2 of 60000 at the end (40015101, 40031141). In the one order that was followed, a letter typed in a second view goes into the save of the first.
+- From the same review: with a ticked box and unsaved text, a letter typed between VS Code writing the file (Ctrl+S, automatic save) and reporting the save lets the bar say "newer text" until the report. No text is lost. Smallest fix: read the file again after about 200 ms before saying it for the first time (`src/saveState.ts`). Gone with Milestone 1d (2026-12-27): the bar no longer has this message, and a text of our own save does not count as newer.
 - From the same review: a file that was sent before is opened, and reading it takes longer than half a second. The bar can say "Ticked, but not saved" and then "Sent" for 3 seconds, although nothing was sent now. Read, not tried: a view that opens during a slow save can also say "Sent". Nothing is lost. A fix needs a message "still comparing" from the host.
+- From the QA review of Milestone 1d (2026-12-27), left out by the user: a reading of the file that never ends, for example on a network drive that has gone away, lets the bar say "Sending" for ever. Only the handler before a save has a time limit (`FileSync.hasNewText`). Tried with the stand-in for VS Code.
+- From the same review, left out by the user: in a document with two done boxes only the last one counts. If the user ticks the first, and another program removes the last and adds a question, the ticked box is the only one left, and the next save sends a question that nobody has read (`joinWithFile` in `src/fileJoin.ts`). Found in 1 of 840000 random orders.
 - Accepted by the user on 2026-12-27: if another editor ticks the box and the user saves with Ctrl+S, the bar goes without "Sent".
 
 ### Rare cases of the `graspmark` skill (2026-12-26)
@@ -214,7 +221,7 @@ Found in the reviews of the switch key. All low.
 
 - VS Code's own Markdown preview is the active tab: Shift+Alt+V shows "The active tab is not a Markdown file." VS Code does not tell an extension which file the preview shows.
 - From reading only: the merge editor and a comparison of several files show the same message.
-- Which files are ours is written in three ways in `package.json` and `src/extension.ts`. Put them together only when a second ending such as `.markdown` is wanted.
+- Which files are ours is written in three ways in `package.json` and `src/switchView.ts`. Put them together only when a second ending such as `.markdown` is wanted.
 - The example with the notebook waits a fixed 3 seconds to see that nothing happens.
 - A pinned tab loses its pin when the view is switched (read in the review of PR 11, not tried).
 
@@ -223,6 +230,7 @@ Found in the reviews of the switch key. All low.
 Found in the backlog review. All low.
 
 - The switch key on a Mac, and whether Alt+Shift changes the keyboard language in Windows when V is pressed with it.
+- The key after Cmd+K on a Mac (`src/editor/shortcuts.js`).
 - The formatted view in a theme with high contrast (left out of the manual check of Milestone 0c).
 - Installing the plugin of the `graspmark` skill from GitHub: its `todo.md` says done, its `manual-check.md` says open. The user does not remember such an installation (2026-12-26), so try it again.
 
@@ -243,8 +251,12 @@ Found in the re-review of Milestone 1c. All low.
 Found in the structure review of Milestone 1c. Low.
 
 - `src/imageAddress.ts`, `src/pageText.ts` and `src/outsideChange.ts` are used only by the page but lie in `src/`, so `scripts/editorBuild.ts`, `tsconfig.json` and the steps of `Package` list them by hand. Move them to `src/editor/` when Milestone 2 adds the next file of the page.
-- `SendBar` (`src/editor/sendBar.js`) both decides what is shown and draws it. Found in the DRY and SOLID analysis of the feature about screen space (2026-12-27). Look at it again in Milestone 1d, and split it only if it grows.
-- The watching of image files in `src/markdownEditor.ts` can move to a file of its own when the folders that are not watched are taken up.
+- `SendBar` (`src/editor/sendBar.js`) both decides what is shown and draws it. Found in the DRY and SOLID analysis of the feature about screen space (2026-12-27). Looked at again in Milestone 1d: it grew a little, and only on the side that decides. Split it if a second place draws the state of the sending, or if its texts are translated.
+- Done in Milestone 1d: the watching of image files has a file of its own, `src/documentImages.ts`.
+
+### A click beside a table: the table was gone twice (2026-12-27)
+
+The example "A click beside a table does nothing" (`View.TableClicked`) failed twice in Milestone 1d: once in a slow run, and once in the fast tests on a reviewer's copy. After the click the view showed no table, so probably its source, as if the cursor stood in it. Not seen again in more than 5000 targeted tries, also on a busy computer. The cause is not known: a clumsy test, or a rare real fault. No text is changed. A failure now also tells where the focus was: keep the output if it happens again.
 
 ### Slow tests that type can fail while the computer is in use (2026-12-25)
 
@@ -318,11 +330,10 @@ Found in the review of Milestone 1a, measured in Chromium and in Node.
 Found in the test review of Milestone 1a.
 
 - No example for: numbering after leaving a numbered list from an empty inner item, Ctrl+Shift+Z, a reference link, formatting in table cells, the drawn line of `---`, the place of the cursor after Link and Image.
-- In VS Code only Ctrl+Z, Ctrl+Y and Ctrl+B are pressed; that the other keys are kept from it is not checked.
+- Of the keys of the formatted view, only Ctrl+Z, Ctrl+Y, Ctrl+B, Ctrl+Shift+V and the key after Ctrl+K (Z) are pressed in VS Code; that the other keys are kept from it is not checked.
 - The button sweep does not check the block that holds the cursor, beyond lost letters and undo. Its document has no rule, indented code, image, link definition, footnote or comment.
 - The page harness stops comparing the texts once a part is broken on purpose, and accepts the last text the page ever posted.
 - "Within one second" is not checked for a file that another program writes; it was measured by hand at about 0.2 s (review of Milestone 1b).
-- The switch of the view with unsaved changes is only tried with "Cancel", not with "Save" and "Don't Save" (review of PR 11).
 - No scenario for the build that stops because the repair of `@codemirror/view` no longer fits.
 - The examples for typing above a table sit under `View.TableDrawn`. `File` and `View` have two step vocabularies and escape alphabets.
 - `.trim()` on the text of the window hides spaces; `placeCursor` does not check where the cursor landed; fixed waits; the files under `.doc/` are test data.
@@ -356,6 +367,12 @@ Found while the rules of `Package` were reworded. Read in the code, not tried ou
 ## Done
 
 Ideas and issues that are finished. Their texts are as they were.
+
+### [Fixed in PR 13] Shortcuts, focus, switching and sending (bug package, 2026-12-27)
+
+Specification and tasks: [Shortcuts, switch and send](<26-12-27 Shortcuts, switch and send/spec.md>).
+
+Repaired: "The second key of a VS Code shortcut is also typed into the text", "The switch of the view can close the tab of another file", the tab group that is lost when its only tab is switched, "Send" and "Save" over newer text, and the focus that did not come back after the command palette, Zen Mode or "Cancel" (found in the manual check and the QA review). "Undo does not take the unsaved mark away" was left out (user, 2026-12-27) and stays under Ideas.
 
 ### A Send button in the formatted view (2026-12-25, done in PR 8)
 

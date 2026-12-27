@@ -6,8 +6,9 @@
 		"node": ">=24.5 <25"
 	},
 	"scripts": {
-		"test": "vitest run --project meta --project page",
-		"test:all": "vitest run --project meta --project rules",
+		"test": "vitest run --project meta --project page-*",
+		"test:skill": "vitest run --project skill-*",
+		"test:all": "vitest run --project meta --project skill-* --project rules-*",
 		"probe": "node support/runProbe.ts",
 		"known-failures:record": "node scripts/record-known-failures.mjs",
 		"rules:overview": "node scripts/rules-overview.mjs",

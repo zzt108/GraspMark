@@ -19,14 +19,29 @@ async function trySave(save: () => Promise<void>): Promise<void> {
 	}
 }
 
-export async function sendDocument(view: SentView, known: KnownByPage, save: () => Promise<void>): Promise<SendEnd> {
+export interface SentFile {
+	/** Brings newer text of the file into the document. Returns whether there was some, so that the user reads it first. */
+	hasNewText(): Promise<boolean>;
+	/** Counts how often that happened, also before a save. */
+	readonly joinCount: number;
+}
+
+export async function sendDocument(
+	view: SentView,
+	known: KnownByPage,
+	file: SentFile,
+	save: () => Promise<void>,
+): Promise<SendEnd> {
+	if (await file.hasNewText()) return 'changed';
+	const { joinCount } = file;
 	const result = await view.changeText(known, withDoneBoxTicked);
 	if (result !== 'written') return result;
 	await trySave(save);
-	return 'done';
+	// New text has emptied the box again.
+	return joinCount === file.joinCount ? 'done' : 'changed';
 }
 
-export async function saveDocument(view: SentView, save: () => Promise<void>): Promise<void> {
+export async function saveDocument(view: SentView, file: SentFile, save: () => Promise<void>): Promise<void> {
 	await view.whenWritten();
-	await trySave(save);
+	if (!(await file.hasNewText())) await trySave(save);
 }
