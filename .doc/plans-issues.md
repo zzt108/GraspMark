@@ -203,6 +203,12 @@ Found in the QA review of the skill. Low.
 - Asked for by the user: Graspmark gives a sound when a question waits for the user. Today only the state line of the question file and the chat say so. One sound is not enough: the Bluetooth speaker of the user needs time to wake up, so there are two sounds, 10 to 15 seconds apart. They differ: a short one that wakes the speaker (`chimes.wav`), then the signal (`Ring01.wav`, chosen by the user). Until this is built, a rule in the user-level `CLAUDE.md` lets Claude play them.
 - Proposed place: the scripts of the `graspmark` skill (`written` or the start of `watch`), because they run for every round, also when the question file is not open in VS Code. To decide in Phase 1: the place, a setting to turn it off, which sound, macOS and Linux.
 
+### A button that leads to new text (2026-12-27)
+
+The user's wish: "move to top/change button when something new appears in the editor". When another program changes the document, for example when Claude writes the next round of questions, the formatted view keeps its place, so the user may not notice the new text or has to look for it. A small button that shows only then leads to the top of the text or to the change. It could float beside "Show toolbar" and "Send" (`src/editor/corner.js`).
+
+To be decided in its Phase 1: one button or two (top, change); where it leads when several places changed or the whole text was replaced; when it goes away; whether the new text is marked too.
+
 ### The outline of a document in VS Code while the formatted view is open (2026-12-25)
 
 The user's wish: VS Code's Outline shows the headings of the document in the formatted view too, and a click goes there. To check first: whether VS Code lets a custom editor fill the Outline. If not, a list of headings of our own is the other way.

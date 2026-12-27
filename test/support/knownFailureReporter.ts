@@ -2,7 +2,7 @@ import type { Reporter, TestModule, TestRunEndReason, Vitest } from 'vitest/node
 import type { CheckedResult } from './knownFailures';
 import { isRecording, type KnownFailures, readKnownFailures, writeRecords } from './records.ts';
 
-/** Measured on 23 December 2026. */
+/** Measured on 27 December 2026. */
 const SLOW_RUN_TIME = 'about 4 minutes';
 
 /** The one place that sees the results of all test files, whichever worker ran them. */

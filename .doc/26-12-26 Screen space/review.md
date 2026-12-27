@@ -58,6 +58,8 @@ So both bug classes have tests, and these fail without the fix.
 
 ### 1. "Show toolbar" can cut off the line of the cursor (low, run)
 
+**Status after the follow-ups: fixed.** See section 10.
+
 - **Where:** `src/editor/editor.js:188`.
 - **Order of events:** the toolbar is hidden, the cursor is in the lowest line in view, the user clicks "Show toolbar" or runs the command.
 - **What the user sees:** the toolbar takes 35 px from the text, and the line of the cursor is partly below the edge. Measured: the line ends at 731 px, the text area at 720 px. The next letter or movement of the cursor scrolls it back.
@@ -65,6 +67,8 @@ So both bug classes have tests, and these fail without the fix.
 - **Smallest fix:** wrap the change in the function that is there already: `keepFocus(view, () => keepInView(view, () => view.dispatch(...)))`. Tried in the copy: the line then ends at 715 px, and the examples of `View.ToolbarHidden` stay green.
 
 ### 2. The half second is too short for a slow disk or a slow save (low, run)
+
+**Status after the follow-ups: 2a fixed. 2b still open, it was not to be fixed.** See section 10.
 
 - **Where:** `src/editor/sendBar.js:17` (`COMPARE_MS`), `:255` and `:259`.
 - **Order of events, a:** two views of one file. The first one sends, and the save takes longer than half a second, for example because of a formatter on save or a network drive.
@@ -76,6 +80,8 @@ So both bug classes have tests, and these fail without the fix.
 
 ### 3. Two branches have no test (low, run)
 
+**Status after the follow-ups: fixed.** See section 10.
+
 The tests stay green when these lines are taken out:
 
 - `src/editor/editor.js:66`: the page does not have the focus, for example because the command palette is open, while a focused button goes away. The text should get the focus when the page gets it back.
@@ -85,6 +91,8 @@ The tests stay green when these lines are taken out:
 
 ### 4. The random test finds a rare wrong sending when it runs longer (low, run)
 
+**Status after the follow-ups: still open, it was not to be fixed.** It is in the backlog. See section 10.
+
 - **Where:** `src/editor/sendBar.js:210`; test `test/support/sendOrder.test.ts`.
 - **Seen:** with 40000 runs instead of 5000, 3 runs say "sent what nobody sent" (5400, 17240 and 25672). On `origin/main` it is 1 run of 40000 (25672).
 - **Order of events in run 5400:** "Save" was pressed and has not reached the host. The host reports newer text, so the page forgets that "Save" was pressed. The user reverts the file, whose box is ticked, and types a letter before the page knows of the new state. The waiting "Save" then saves the letter with a ticked box.
@@ -92,6 +100,8 @@ The tests stay green when these lines are taken out:
 - **Smallest fix:** none now. Put it into the backlog entry "Rare cases of the Send button".
 
 ### 5. The date beside the time of the slow run is wrong (low, read)
+
+**Status after the follow-ups: fixed.** See section 10.
 
 - **Where:** `test/support/knownFailureReporter.ts:5-6`. The comment says "Measured on 23 December 2026", but the value below it was changed to "about 4 minutes" on 27 December.
 - **Smallest fix:** correct the date.
@@ -235,3 +245,57 @@ reason --> unsaved : D4: box ticked by hand
 ```
 
 Deviations from the diagram in `spec.md`: the transitions D1 to D4 are in the code but not in that diagram. All four follow from the table or the edge cases of `spec.md`, so the diagram there is only incomplete.
+
+## 10. Re-review of the follow-ups
+
+Done on 2026-12-27 by a fresh subagent that did not write the code. Scope: the uncommitted changes (`git diff HEAD`) and the code that calls them.
+
+**Verdict: accepted.** Findings 1, 2a, 3 and 5 are fixed. There is no new finding of critical, high or medium severity. There are two new findings of low severity. The user can decide whether to accept R1.
+
+### What was checked
+
+- **Finding 1:** the change of the toolbar now runs inside `keepInView`. Before the first text the compartment is not there, so nothing changes and the function returns. When the toolbar is hidden, the text gets more height, so the function returns without scrolling (read).
+- **Finding 2a:** every place that sets or reads `tickedOutside` was followed. A view that pressed "Send" or "Save" has `asked` set, so `tickedOutside` does not take "Sent" from it. This holds with two views and "Send" in both, also with a slow save (run), and with "Save" in a view whose box was ticked from outside (run). "File: Revert File" with a ticked box keeps the earlier value (read). See R1 and R2 for the two cases without a press.
+- **Finding 3:** both new examples turn red when their branch is taken out (run).
+- **Finding 5:** the comment has the new date.
+- **The new examples without the fix:** in a copy outside the repository, with `sendBar.js` and `editor.js` of `HEAD`, the two new "Sent" examples and the new toolbar example fail (run). The two examples of finding 3 test code that was there before, so they pass there.
+- **Words:** the changed row in `spec.md` agrees with the code, except for R2. `docs/user-guide.md` still agrees: it says that Ctrl+S does the same as "Save" for a box that the user ticks in the view, and that is still true.
+- **Backlog:** finding 4 and rare case 1 are in "Rare cases of the Send button" in `.doc/plans-issues.md`.
+
+### New findings
+
+**R1. No "Sent" after a tick from outside and a save without the button (low, run).**
+
+- **Where:** `src/editor/sendBar.js:257`.
+- **Input:** another editor ticks the box, for example the plain text beside the formatted view. The bar says "Ticked, but not saved. Save to send your answers." The user saves with Ctrl+S, or the automatic save runs.
+- **What the user sees:** the bar disappears without "Sent". The code before this change said "Sent". The button "Save" still leads to "Sent".
+- **Note:** the new row in `spec.md` asks for this. The page cannot know which view or editor saved. Nothing is lost.
+- **Smallest fix:** none needed if the user accepts it.
+
+**R2. "Sent" comes back after typing (low, run).**
+
+- **Where:** `src/editor/sendBar.js:158` (`changedByUser` clears `tickedOutside`).
+- **Input:** another editor ticks the box. The user types one letter in the formatted view. The file is saved without the button "Save".
+- **What the user sees:** "Sent" for 3 seconds. The row in `spec.md` says "Not if the box was ticked from outside and "Save" was not pressed here". The code before this change did the same.
+- **Note:** the text is true, because the file has the tick and the letter.
+- **Smallest fix:** add to the row in `spec.md`: "and the user did not type here after that".
+
+Also seen by reading, not run: a view that opens during a slow save gets a ticked box with the first text, so it can say "Sent". This belongs to finding 2b.
+
+### Test results
+
+Run one after the other, on the working tree:
+
+| Command | Result |
+| --- | --- |
+| `npm run lint` | green |
+| `npm --prefix test run typecheck` | green |
+| `npm run check:page` | green |
+| `npm test` | green: 26 files, 2766 passed, 390 skipped (`@slow`), 0 known failures, 112 s |
+| `sendOrder.test.ts`, 20000 runs | 2 failed (5400, 17240), as in finding 4 |
+| `sendOrder.test.ts`, 40000 runs | 3 failed (5400, 17240, 25672), as in finding 4 |
+
+### Not checked
+
+- `npm run test:all` (task 15), `npm run package`, `npm run webpack` and any VS Code.
+- The order of the messages and the focus in a real VS Code.

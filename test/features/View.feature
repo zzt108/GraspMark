@@ -1149,6 +1149,13 @@ Feature: View
       When "x" is typed
       Then the editor holds the Markdown "one\ntwxo"
 
+    Scenario: The line of the cursor stays in view when the toolbar comes back
+      Given the toolbar is hidden and the view holds 100 lines, with a scroll bar of 20 pixels
+      And the cursor is in the lowest line of the view
+      When the button "Show toolbar" is clicked
+      Then the toolbar is in view
+      And the line of the cursor is still in view
+
     Scenario: A view that opens with the toolbar hidden never shows it
       Given the toolbar is hidden and the view holds the Markdown "a"
       Then no toolbar was in the page at any moment
@@ -1176,6 +1183,14 @@ Feature: View
         | buttons                       |
         | Hide toolbar                  |
         | Hide toolbar and Show toolbar |
+
+    Scenario: The pressed button goes away while the focus is outside the view
+      Given the formatted view holds the Markdown "a"
+      When the button "Hide toolbar" has the focus, and the focus goes to the command palette
+      And the toolbar is hidden from there
+      And the focus comes back to the view
+      And the keyboard types "x"
+      Then the editor holds the Markdown "xa"
 
     # The next three examples run in a real VS Code, with two views of one document side by side.
 

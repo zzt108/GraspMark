@@ -62,7 +62,7 @@ export class SendBar {
 		this.shown = {};
 		/** What `phase` said last. */
 		this.lastPhase = undefined;
-		/** The box was ticked from outside, for example by "Send" in another view. */
+		/** The ticked box was ticked from outside, for example by "Send" in another view. */
 		this.tickedOutside = false;
 
 		this.dom = document.createElement('div');
@@ -179,7 +179,9 @@ export class SendBar {
 	changedOutside(view, annotations) {
 		const wasTicked = this.box?.ticked;
 		this.box = view.state.field(doneBox);
-		this.tickedOutside = !this.sending && !wasTicked && this.box?.ticked === true;
+		if (!this.box?.ticked) this.tickedOutside = false;
+		// A later change keeps the tick, for example by a formatter that runs with the save.
+		else if (!wasTicked) this.tickedOutside = !this.sending;
 		// It may be the file, loaded again. Then a later "saved" is not about what this view wanted to send.
 		if (!this.sending && this.unsavedReason === 'refused') this.asked = false;
 		if (this.stop()) this.reason = 'changed';
@@ -252,7 +254,7 @@ export class SendBar {
 		this.lastPhase = now;
 		const { text } = this.shown;
 		if (now === 'saved') {
-			const wasMeant = text === NOT_SAVED || (this.asked && (before === 'sending' || text === SAVE_REFUSED));
+			const wasMeant = (text === NOT_SAVED && (this.asked || !this.tickedOutside)) || (this.asked && (before === 'sending' || text === SAVE_REFUSED));
 			if (wasMeant) this.sentUntil = Date.now() + SENT_MS;
 		} else if (now === 'unsaved') {
 			const atOnce = text !== undefined && text !== SENT && before !== 'newer' && !this.tickedOutside;

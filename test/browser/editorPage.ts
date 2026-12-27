@@ -80,6 +80,13 @@ export interface EditorPage {
 	mouseBy(x: number, y: number): Promise<void>;
 	/** Presses a key while this button of the toolbar has the focus. */
 	pressOnButton(name: string, key: string): Promise<void>;
+	/** This button has the focus, and then the page says that something outside of it has. */
+	focusOutside(name: string): Promise<void>;
+	/** The page gets the focus back. */
+	focusComesBack(): Promise<void>;
+	textHasFocus(): Promise<boolean>;
+	/** The host tells the page whether the toolbar is shown, for example after the command. */
+	receiveToolbar(shown: boolean): Promise<void>;
 	/** Turns the wheel down until this text is shown. */
 	wheelTo(text: string): Promise<void>;
 	mouseDown(button?: 'left' | 'right', clicks?: number): Promise<void>;
@@ -640,6 +647,21 @@ export async function openEditorPage(
 			await failOnPageError();
 		},
 		pressOnButton: (name, key) => page.getByRole('button', { name }).first().press(key),
+		async focusOutside(name) {
+			await page.getByRole('button', { name }).first().focus();
+			// Playwright's page always has the focus.
+			await page.evaluate(() => { document.hasFocus = () => false; });
+		},
+		focusComesBack: () =>
+			page.evaluate(() => {
+				document.hasFocus = () => true;
+				window.dispatchEvent(new Event('focus'));
+			}),
+		textHasFocus: () => editable.evaluate((element) => document.activeElement === element),
+		async receiveToolbar(shown) {
+			await page.evaluate((value) => window.postMessage({ type: 'toolbar', shown: value }, '*'), shown);
+			await failOnPageError();
+		},
 		async wheelTo(text) {
 			const wanted = editable.getByText(text, { exact: true });
 			// The editor draws more than the window shows.

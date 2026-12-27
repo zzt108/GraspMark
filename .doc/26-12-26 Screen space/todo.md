@@ -43,6 +43,19 @@ Each new or changed example is seen red before the code that makes it green.
 - [x] **11. Guided manual check (manual, with the user):** in the test copy of VS Code, section 5 of `spec.md`: a light and a dark theme, the floating buttons over real text, Zen Mode, a narrow split view, a notification of VS Code beside the floating buttons. Test data: two generated question files and a plain `.md` file.
   - **Verification:** the user sees each expected result in `manual-check.md`; the sent file has its box ticked and saved. If code changed after task 9, a slow run follows: all green, no known failure.
 
+## Follow-ups of the QA review
+
+- [x] **12. "Show toolbar" keeps the line of the cursor in view** (finding 1): `src/editor/editor.js`, `View.ToolbarHidden`.
+  - **Verification:** the new example is red without the fix, `npm test` is green.
+- [x] **13. No "Sent" in a view that did not send, also when the save takes long** (finding 2a): `src/editor/sendBar.js`, `Send.BarShown`, table in `spec.md`.
+  - **Verification:** the two new examples are red without the fix, `npm test` is green.
+- [x] **14. Tests for two branches** (finding 3): `View.ToolbarHidden`, `Send.UnsavedExplained`. The date in `knownFailureReporter.ts` (finding 5).
+  - **Verification:** each example is red when its branch is taken out.
+- [ ] **15. Slow run on the final code.**
+  - **Verification:** `npm run test:all` is green, no known failure.
+
+## Bug classes
+
 - **Bug class, "the bar takes room all the time":** `Send.BarShown`, "no bar at any moment" (tasks 4 and 5).
 - **Bug class, "Not saved yet" without a reason:** `Send.UnsavedExplained` has an example for each kind of failed save (tasks 1 and 7).
 

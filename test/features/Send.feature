@@ -122,6 +122,27 @@ Feature: Send
       Then the bar says "Sent" and shows no button
       And the second view has no bar and no button "Send"
 
+    Scenario: Two views, one of them sends, and the save takes long
+      Given the question file is open in two views
+      And VS Code does not react yet
+      When "Send" is pressed in the first and 5 seconds pass there
+      And VS Code ticks the box and starts to save
+      And 1 seconds pass in the second view
+      Then the second view says "Ticked, but not saved. Save to send your answers." with the button "Save"
+      When VS Code reacts again
+      Then the bar says "Sent" and shows no button
+      And the second view has no bar, and its bar did not say "Sent"
+
+    Scenario: Another editor ticks the box, changes the text again and saves
+      Given the question file is open
+      When another editor changes the text to "question\n\n- [x] done SIGN\n"
+      And another editor changes the text to "new question\n\n- [x] done SIGN\n"
+      And 1 seconds pass
+      Then the bar says "Ticked, but not saved. Save to send your answers." with the button "Save"
+      When another editor saves the file
+      Then there is no button "Send" and no bar
+      And the bar did not say "Sent"
+
     Scenario: Two views, and "Send" is pressed in both
       Given the question file is open in two views
       When "Send" is pressed in both and 5 seconds pass in the first
@@ -371,6 +392,16 @@ Feature: Send
       Given a question file with an unsaved answer is open, and another program has written the file
       When "Send" is pressed and 5 seconds pass
       Then the bar says "VS Code could not save the file. Its message says why." with the button "Save"
+
+    Scenario: The save was refused, and VS Code loads a file with a ticked done box
+      Given a question file with an unsaved answer is open, and another program has written the file
+      When "Send" is pressed and 5 seconds pass
+      Then the bar says "VS Code could not save the file. Its message says why." with the button "Save"
+      When another program writes "new\n\n- [x] done SIGN\n"
+      And VS Code loads the file again
+      Then the document holds "new\n\n- [x] done SIGN\n"
+      And there is no button "Send" and no bar
+      And the bar did not say "Sent"
 
     Scenario Outline: The bar stays while the file has newer text
       Given the bar says that the file has newer text

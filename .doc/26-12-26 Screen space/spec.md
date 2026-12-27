@@ -42,7 +42,7 @@ One object in the page, `SendBar`, still holds the state and decides about each 
 | Box empty, nothing to report | in view | none |
 | Countdown | away | Sending in 5 … 1, "Undo" |
 | Countdown over, until the host reports the end | away | Sending |
-| Box ticked and all saved | away | Sent, for 3 seconds, and only if the bar of this view said "Sending" or "not saved" before |
+| Box ticked and all saved | away | Sent, for 3 seconds, and only if the bar of this view said "Sending" or "not saved" before. Not if the box was ticked from outside, the user has not typed here since, and "Save" was not pressed here |
 | Box ticked, not saved | away | Ticked, but not saved. Save to send your answers. "Save" |
 | Box ticked, VS Code refused the save, reason not known | away | VS Code could not save the file. Its message says why. "Save" |
 | The file has newer text, box ticked or not | away | the text below, no button, until the document is saved or loaded again |

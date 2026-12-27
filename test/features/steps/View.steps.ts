@@ -587,6 +587,25 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		Then('the bar counts down', async () => {
 			expect(await page!.sendBar()).toMatchObject({ button: 'Undo' });
 		});
+		And('the cursor is in the lowest line of the view', async () => {
+			await page!.cursorToLowestLine();
+			const { bottom, areaBottom } = await page!.placeInView('cursor');
+			expect(areaBottom - bottom, 'the toolbar would push the line out').toBeLessThan(30);
+		});
+		And('the line of the cursor is still in view', async () => {
+			const { top, bottom, areaTop, areaBottom } = await page!.placeInView('cursor');
+			expect(top).toBeGreaterThanOrEqual(areaTop);
+			expect(bottom).toBeLessThanOrEqual(areaBottom);
+		});
+		When('the button {string} has the focus, and the focus goes to the command palette', (_ctx, name: string) =>
+			page!.focusOutside(name),
+		);
+		And('the toolbar is hidden from there', async () => {
+			await page!.receiveToolbar(false);
+			await expect.poll(() => page!.toolbarIsInView()).toBe(false);
+			expect(await page!.textHasFocus(), 'the text took the focus from the palette').toBe(false);
+		});
+		And('the focus comes back to the view', () => page!.focusComesBack());
 		When('the buttons {string} are pressed with the Enter key', async (_ctx, names: string) => {
 			for (const name of names.split(' and ')) await page!.pressOnButton(name, 'Enter');
 			await expect.poll(() => page!.toolbarIsInView()).toBe(names.includes('Show'));

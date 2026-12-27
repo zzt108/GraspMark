@@ -153,6 +153,15 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 				await settle();
 				file.change(textOf(text));
 			});
+			Step('{number} seconds pass in the second view', async (_ctx, seconds: number) => {
+				await pages[1]!.passTime(seconds * 1000);
+				await settle();
+			});
+			Step('another editor saves the file', async () => {
+				await settle();
+				expect(await file.save()).toBe(true);
+				await settle();
+			});
 			Step('{string} is clicked twice at once and {number} seconds pass', (_ctx, button: string, seconds: number) =>
 				pressAndWait(button, seconds, 2),
 			);
@@ -401,6 +410,14 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await sendIsIn([], 1);
 			// A countdown of its own is no message about the sending.
 			expect((await pages[1]!.saidByBar()).filter((text) => !/^Sending in \d$/.test(text))).toEqual([]);
+		});
+		Then('the second view says {string} with the button {string}', (_ctx, text: string, button: string) =>
+			barSays(text, button, 1),
+		);
+		And('the second view has no bar, and its bar did not say "Sent"', async () => {
+			await settle();
+			await noBar(1);
+			expect(await pages[1]!.saidByBar()).not.toContain('Sent');
 		});
 		Then('the view does not show the sign', async () => {
 			expect(await page().shownText()).toContain('done');
