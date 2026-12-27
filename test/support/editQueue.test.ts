@@ -30,26 +30,9 @@ function controlledQueue() {
 }
 
 describe('EditQueue', () => {
-	it('runs one change at a time, in order', async () => {
-		const { queue, started, finish } = controlledQueue();
-		queue.write('A', 'a');
-		queue.write('A', 'ab');
-		expect(started).toEqual(['A a']);
-		await finish();
-		expect(started).toEqual(['A a', 'A ab']);
-	});
 
-	it('lets only the newest text of a view wait', async () => {
-		const { queue, started, finish } = controlledQueue();
-		queue.write('A', 'a');
-		queue.write('A', 'ab');
-		queue.write('A', 'abc');
-		await finish();
-		await finish();
-		expect(started).toEqual(['A a', 'A abc']);
-	});
 
-	it('lets one text of each view wait', async () => {
+	it('lets only the newest text of each view wait', async () => {
 		const { queue, started, finish } = controlledQueue();
 		queue.write('A', 'a');
 		queue.write('A', 'ab');

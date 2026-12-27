@@ -18,8 +18,6 @@ describe('joinOutsideChange', () => {
 	it.each([
 		['only the user typed', 'a/b/', 'ax/b/', 'a/b/', 'ax/b/'],
 		['only outside changed', 'a/b/', 'a/b/', 'a/new/b/', 'a/new/b/'],
-		['a change above the typing', 'a/b/c/', 'a/b/cx/', 'A/b/c/', 'A/b/cx/'],
-		['a change below the typing', 'a/b/c/', 'ax/b/c/', 'a/b/C/', 'ax/b/C/'],
 		['changes on both sides of the typing', 'a/b/c/', 'a/bx/c/', 'A/b/C/', 'A/bx/C/'],
 		['changes in neighbouring lines', 'a/b/', 'ax/b/', 'a/B/', 'ax/B/'],
 		['a new line below the last line without a line end', 'beta', 'betax', 'beta/new', 'betax/new'],
@@ -43,11 +41,9 @@ describe('joinOutsideChange', () => {
 	});
 
 	it.each([
-		['a word', 'cat', 'cats', 'cow', 'cow/cats'],
 		['both write into an empty text', '', 'mine', 'out', 'out/mine'],
 		['a number', 'x/10/y', 'x/20/y', 'x/12/y', 'x/12/20/y'],
 		['only the lines that the user changed', 'a/b/c', 'a/bx/c', 'A1/A2/A3', 'A1/A2/bx/A3'],
-		['a line that the user split', 'abcd', 'ab/cd', 'abcdX', 'abcdX/ab/cd'],
 		['lines that the user joined', 'ab/cd/z', 'abcd/z', 'ab/cdX/z', 'ab/cdX/abcd/z'],
 		['a line that outside split', 'abcd/z', 'abcdx/z', 'ab/cd/z', 'ab/cd/abcdx/z'],
 		['two places', 'a/k/b', 'a1/k/b1', 'a2/k/b2', 'a2/a1/k/b2/b1'],

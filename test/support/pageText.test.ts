@@ -1,20 +1,26 @@
 import { expect, it } from 'vitest';
+import { SEND_SIGN } from '../../src/doneBox.ts';
 import type { MessageFromPage } from '../../src/messages.ts';
-import { PageText } from '../../src/pageText.ts';
+import { type OutsideText, PageText, type TextView } from '../../src/pageText.ts';
 
 /** A page that shows "a", in which "ab" was typed: edit 1. */
 function pageWithOneEdit() {
 	let shown = '';
 	const posted: MessageFromPage[] = [];
+	const outsideTexts: OutsideText[] = [];
+	const join: TextView['join'] = (joined, outside) => {
+		shown = joined.text;
+		outsideTexts.push(outside);
+	};
 	const page = new PageText(
-		{ load: (text) => (shown = text), join: (joined) => (shown = joined.text), text: () => shown },
+		{ load: (text) => (shown = text), join, text: () => shown },
 		(message) => posted.push(message),
 	);
 	page.receive({ type: 'load', text: 'a\n', edit: 0, outside: 0 });
 	shown = 'ab\n';
 	page.edited(shown);
 	posted.length = 0;
-	return { page, posted, shown: () => shown };
+	return { page, posted, outsideTexts, shown: () => shown };
 }
 
 it('posts nothing for an outside change that holds all its edits', () => {
@@ -22,6 +28,17 @@ it('posts nothing for an outside change that holds all its edits', () => {
 	page.receive({ type: 'documentChanged', text: 'ab\nc\n', edit: 1, outside: 1 });
 	expect(shown()).toBe('ab\nc\n');
 	expect(posted).toEqual([]);
+});
+
+it('tells the view whether the done box of an outside change is ticked, and whether more has changed', () => {
+	const { page, outsideTexts } = pageWithOneEdit();
+	const box = (letter: string) => `ab\n- [${letter}] done ${SEND_SIGN}\n`;
+	page.receive({ type: 'documentChanged', text: box(' '), edit: 1, outside: 1 });
+	page.receive({ type: 'documentChanged', text: box('x'), edit: 1, outside: 2 });
+	expect(outsideTexts).toEqual([
+		{ hasNewText: true, isTicked: false },
+		{ hasNewText: false, isTicked: true },
+	]);
 });
 
 it('lets go of an edit as soon as the host reports that it is written', () => {
