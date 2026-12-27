@@ -1100,6 +1100,11 @@ Feature: View
       And the keyboard types "x"
       Then the editor holds the Markdown "a*x*"
 
+    Scenario: The names in the heading menu do not touch its edge
+      Given the formatted view holds the Markdown "a"
+      When the button "Heading" is clicked
+      Then each name in the heading menu has 12 pixels of room at both sides
+
   Rule: View.SettingsButton
     A click on the gear on the toolbar opens the settings screen of VS Code, and it shows only the settings of Graspmark. So the user does not have to search for them. The document does not change.
 

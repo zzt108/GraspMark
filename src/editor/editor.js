@@ -87,6 +87,9 @@ function keepInView(view, change) {
 	view.dispatch({ effects: EditorView.scrollIntoView(range) });
 }
 
+/** Runs a change that shows, hides or moves parts around the text. */
+const changeLayout = (view, change) => keepFocus(view, () => keepInView(view, change));
+
 /** `post` sends a message to the host; `folders` are those of `ImageFolders`. */
 function createMarkdownEditor(parent, post, folders) {
 	const pictures = new Images(folders);
@@ -96,13 +99,11 @@ function createMarkdownEditor(parent, post, folders) {
 		keepOpen: () => post({ type: 'keepOpen' }),
 		isWaiting: () => pageText.isWaiting,
 		draw: (shown, change) =>
-			keepFocus(view, () =>
-				keepInView(view, () => {
-					change();
-					if (shown === (barPlace.get(view.state) === sendBar.panel)) return;
-					view.dispatch({ effects: barPlace.reconfigure(shown ? sendBar.panel : []) });
-				}),
-			),
+			changeLayout(view, () => {
+				change();
+				if (shown === (barPlace.get(view.state) === sendBar.panel)) return;
+				view.dispatch({ effects: barPlace.reconfigure(shown ? sendBar.panel : []) });
+			}),
 	});
 	const { sendButton } = sendBar;
 	const setToolbar = (shown) => post({ type: 'setToolbar', shown });
@@ -185,9 +186,7 @@ function createMarkdownEditor(parent, post, folders) {
 			if (message.shown === toolbarShown) return;
 			toolbarShown = message.shown;
 			// Without effect before the first text, which brings the compartment.
-			keepFocus(view, () =>
-				keepInView(view, () => view.dispatch({ effects: toolbarPlace.reconfigure(toolbarShown ? toolbar : corner) }))
-			);
+			changeLayout(view, () => view.dispatch({ effects: toolbarPlace.reconfigure(toolbarShown ? toolbar : corner) }));
 		} else if (message.type === 'saveState') {
 			sendBar.saveStateChanged(message);
 		} else if (message.type === 'sendEnded') {

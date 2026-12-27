@@ -150,6 +150,8 @@ export interface EditorPage {
 	toolbarIsInView(): Promise<boolean>;
 	/** The names of the buttons of the toolbar that are in view, from left to right, and how far the last one is from its right edge, in pixels. */
 	toolbarButtons(): Promise<{ names: string[]; fromRight: number }>;
+	/** The room beside each name in the open heading menu, in pixels. */
+	headingMenuRoom(): Promise<{ left: number; right: number }[]>;
 	/** The buttons of the toolbar that are in view, with their places in the window. */
 	toolbarPlaces(): Promise<ButtonPlace[]>;
 	/**
@@ -843,6 +845,13 @@ export async function openEditorPage(
 					fromRight: bar.getBoundingClientRect().right - parseFloat(paddingRight) - buttons.at(-1)!.getBoundingClientRect().right,
 				};
 			}),
+		headingMenuRoom: () =>
+			page.getByRole('menuitem').evaluateAll((entries) =>
+				entries.map((entry) => {
+					const { paddingLeft, paddingRight } = getComputedStyle(entry);
+					return { left: parseFloat(paddingLeft), right: parseFloat(paddingRight) };
+				}),
+			),
 		toolbarPlaces: () =>
 			page.locator('.graspmark-toolbar > button').evaluateAll((buttons) =>
 				buttons

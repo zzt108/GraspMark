@@ -56,6 +56,7 @@ export function icon(path) {
 export function button(name, onClick) {
 	const element = document.createElement('button');
 	element.type = 'button';
+	element.className = 'graspmark-button';
 	element.title = name;
 	element.setAttribute('aria-label', name);
 	element.addEventListener('mousedown', (event) => event.preventDefault());
@@ -102,7 +103,7 @@ function toolbar(view, { openSettings, hide, sendButton }) {
 	const settings = button('Settings', openSettings);
 	settings.append(icon(SETTINGS_ICON));
 	const hideButton = button('Hide toolbar', hide);
-	hideButton.className = 'graspmark-at-end';
+	hideButton.classList.add('graspmark-at-end');
 	hideButton.append(icon(HIDE_ICON));
 	dom.append(settings, hideButton, sendButton);
 	return {

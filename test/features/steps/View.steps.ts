@@ -621,6 +621,10 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(names.at(-1)).toBe(name);
 			expect(fromRight).toBeCloseTo(0, 0);
 		});
+		Then('each name in the heading menu has {number} pixels of room at both sides', async (_ctx, pixels: number) => {
+			// "Paragraph" and six headings.
+			expect(await page!.headingMenuRoom()).toEqual(Array(7).fill({ left: pixels, right: pixels }));
+		});
 		And('no button floats over the text', async () => {
 			expect(await page!.floatingButtons()).toEqual([]);
 		});

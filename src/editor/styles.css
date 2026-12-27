@@ -207,8 +207,8 @@ body {
 	padding: 4px 8px;
 }
 
-.graspmark-toolbar button:not(.graspmark-send-button),
-.graspmark-corner button:not(.graspmark-send-button) {
+/* The buttons of `button()` in `toolbar.js`. "Send" has a style of its own, see below. */
+.graspmark-button {
 	display: inline-flex;
 	align-items: center;
 	padding: 4px;
@@ -220,7 +220,7 @@ body {
 	cursor: pointer;
 }
 
-.graspmark-toolbar button:not(.graspmark-send-button):hover {
+.graspmark-button:hover {
 	background: var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.25));
 }
 
@@ -276,14 +276,14 @@ body {
 	margin-bottom: 12px;
 }
 
-.graspmark-corner button:not(.graspmark-send-button) {
+.graspmark-corner .graspmark-button {
 	border: 1px solid var(--vscode-contrastBorder, var(--vscode-editorWidget-border, rgba(127, 127, 127, 0.5)));
 	background-color: var(--vscode-editorWidget-background, var(--vscode-editor-background, Canvas));
 	color: var(--vscode-editorWidget-foreground, var(--vscode-editor-foreground, inherit));
 }
 
 /* The colour lets the text through, so it lies over the one of the button. */
-.graspmark-corner button:not(.graspmark-send-button):hover {
+.graspmark-corner .graspmark-button:hover {
 	background-image: linear-gradient(
 		var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.25)) 0 100%
 	);

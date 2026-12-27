@@ -51,7 +51,11 @@ Each new or changed example is seen red before the code that makes it green.
   - **Verification:** the two new examples are red without the fix, `npm test` is green.
 - [x] **14. Tests for two branches** (finding 3): `View.ToolbarHidden`, `Send.UnsavedExplained`. The date in `knownFailureReporter.ts` (finding 5).
   - **Verification:** each example is red when its branch is taken out.
-- [ ] **15. Slow run on the final code.**
+- [x] **16. The entries of the heading menu have their room again** (DRY and SOLID analysis, finding 1): the buttons of `button()` get a class of their own; `styles.css`, `toolbar.js`, `View.ToolbarWorks`.
+  - **Verification:** the new example is red with the old style.
+- [x] **17. One place for each of two repeated pieces** (DRY and SOLID analysis, findings 2 and 3): `changeLayout` in `editor.js`, `allSaved` in `sendBar.js`. No change of behaviour.
+  - **Verification:** `npm test` is green.
+- [x] **15. Slow run on the final code.**
   - **Verification:** `npm run test:all` is green, no known failure.
 
 ## Bug classes

@@ -19,6 +19,8 @@ Compared: `git diff origin/main` with the uncommitted fixes in the working tree.
 
 ### 1. The style of the icon buttons names its exception five times (medium)
 
+**Status: fixed** (re-review, 2026-12-27). The class is `graspmark-button`.
+
 - **Where:** `src/editor/styles.css:210`, `:211`, `:223`, `:279` and `:286`.
 - **Principle:** Open/Closed Principle: a new kind of button should not force a change of the old rules. Also DRY: the same exception stands in five selectors.
 - **Evidence:** each selector says `button:not(.graspmark-send-button)`. The next button with another look needs its own exception in all five places.
@@ -39,6 +41,8 @@ Compared: `git diff origin/main` with the uncommitted fixes in the working tree.
 
 ### 2. Each change of the layout must remember two protections (low)
 
+**Status: fixed** (re-review, 2026-12-27).
+
 - **Where:** `src/editor/editor.js:99-100` (the bar) and `:188-189` (the toolbar).
 - **Principle:** DRY. The repeated knowledge is: "a change that moves the parts of the page must keep the focus and keep the cursor in view".
 - **Evidence:** both places write `keepFocus(view, () => keepInView(view, ...))`. The two functions have no other caller. Finding 1 of the QA review was this mistake: the second place had only `keepFocus`, and "Show toolbar" cut off the line of the cursor.
@@ -55,6 +59,8 @@ Compared: `git diff origin/main` with the uncommitted fixes in the working tree.
 - **Recommendation: do now.** The lines are being changed for the QA finding anyway.
 
 ### 3. The rule "everything is saved" is written twice (low)
+
+**Status: fixed** (re-review, 2026-12-27). The getter is `allSaved`.
 
 - **Where:** `src/editor/sendBar.js:161` and `:246`.
 - **Principle:** DRY.
@@ -94,3 +100,12 @@ Compared: `git diff origin/main` with the uncommitted fixes in the working tree.
 - Nothing was run: no build, no test, no VS Code. The effect in finding 1 follows from the rules of CSS (Cascading Style Sheets) for the strength of selectors. It was not measured in a page.
 - The test support code was only searched for repeated knowledge, not read as a whole.
 - Whether the finished fixes of the QA findings are correct. That belongs to the re-review.
+
+## Re-review
+
+Done on 2026-12-27, on the uncommitted diff only. **Verdict: findings 1, 2 and 3 are fixed. No new finding.**
+
+- **Finding 1:** a script built the editor from `HEAD` and from the working tree, loaded each page into Chromium and compared all computed styles of all buttons. It covered light and dark colour scheme, with and without theme variables, the normal, hover and hover with focus states, the toolbar, the open menu, the corner and the button "Save" of the bar. The only differences: the menu entries have 12 px side padding instead of 4 px, and the width and origin values that follow from it.
+- **The new example** `View.ToolbarWorks`, "The names in the heading menu do not touch its edge", measures both sides of all 7 entries. It fails when another rule overrules their side padding. It does not look at other properties; the menu rule sets no other.
+- **Findings 2 and 3:** `changeLayout` and `allSaved` run the same calls in the same order as before.
+- **Not checked:** VS Code, forced colours, the pressed state (`:active`, no rule uses it). `npm test` did not run again.

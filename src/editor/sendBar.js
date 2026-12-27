@@ -158,7 +158,7 @@ export class SendBar {
 		this.tickedOutside = false;
 		this.stop();
 		this.reason = undefined;
-		const wasSent = before?.ticked && (this.asked || (this.saved && !this.host.isWaiting()));
+		const wasSent = before?.ticked && (this.asked || this.allSaved);
 		if (this.sending && !before?.ticked && !this.hasNewerText) {
 			// The tick is still to come.
 			this.changed = true;
@@ -235,6 +235,11 @@ export class SendBar {
 		this.show();
 	}
 
+	/** The document is saved, and no edit is on its way to the host. */
+	get allSaved() {
+		return this.saved && !this.host.isWaiting();
+	}
+
 	/** Which row of the table in the specification holds, apart from the reasons. */
 	phase() {
 		if (!this.box) return 'none';
@@ -243,7 +248,7 @@ export class SendBar {
 		if (this.end !== undefined) return 'countdown';
 		if (this.sending) return 'sending';
 		if (!this.box.ticked) return 'empty';
-		return this.saved && !this.host.isWaiting() ? 'saved' : 'unsaved';
+		return this.allSaved ? 'saved' : 'unsaved';
 	}
 
 	/** To be called at each change: some rows depend on what was there before. */
