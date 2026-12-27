@@ -72,7 +72,9 @@ Finished on 2026-12-25: [feature folder](<26-12-25 Backups and leftovers/spec.md
 - From Milestone 0b: `src/messages.ts` holds the types of the messages, but the build does not check the page's script against them; only the editor does.
 - From Milestone 0b: that images from `*.vscode-cdn.net` are blocked was seen in Chromium, not with a real image inside VS Code. Check it together with loading images after a click.
 
-### [ ] Milestone 1d: Joining unsaved changes with the file on disk
+### [x] Milestone 1d: Joining unsaved changes with the file on disk
+
+Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). What is still open is under Issues.
 
 - Decided 2026-12-24, in Phase 1 of Milestone 1b: when the user has unsaved changes and another program writes the file, the two are joined automatically if they do not touch the same part, else the user is asked. The unsaved text has to be thrown away for a moment, and 1c builds no backups (2026-12-25), so this milestone needs a temporary copy of its own.
 - Decided 2026-12-26: comes after the feature about screen space, the bug package and the links (see "Next" under Ideas), and before Milestone 2. Changed on 2026-12-27 (user): it comes before the links. The better text of the bar's "Not saved yet" is not part of it: it belongs to the feature about screen space (user, 2026-12-26).
@@ -117,9 +119,8 @@ Finished on 2026-12-25: [feature folder](<26-12-25 Backups and leftovers/spec.md
 
 **Next (order of 2026-12-26, changed by the user on 2026-12-27), in this order:**
 
-1. Milestone 1d.
-2. "A link cannot be opened from the formatted view".
-3. Milestone 2.
+1. "A link cannot be opened from the formatted view".
+2. Milestone 2.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -159,7 +160,7 @@ Found in the QA review of the Send button. All low; the user put them here.
 - Quick further clicks after a click in that half second do nothing either until the user pauses. The bar tells the truth.
 - `keepTabOpen` (`src/markdownEditor.ts`) has no test where it should do nothing.
 - The random orders (`sendOrder.test.ts`) type nothing into the line of the done box, and their VS Code takes the text for the file when the save begins; so they cannot find the last two.
-- From the QA review of the feature about screen space (2026-12-27): "Save" is pressed and has not reached the host, the host reports newer text, the user reverts the file, whose box is ticked, and types a letter within milliseconds. The waiting "Save" then saves the letter with a ticked box (`src/editor/sendBar.js`, `saveStateChanged`). With 40000 random orders instead of 5000, `sendOrder.test.ts` finds 3 wrong sendings (5400, 17240, 25672); the code before that feature had 1 (25672). The cause of the other two is not known. On 2026-12-27, after PR 13, 40000 random orders found none. The test itself changed in PR 13, so this does not prove that the case is gone. With the stricter test of Milestone 1d, 100000 random orders found none.
+- From the QA review of the feature about screen space (2026-12-27): "Save" is pressed and has not reached the host, the host reports newer text, the user reverts the file, whose box is ticked, and types a letter within milliseconds. The waiting "Save" then saves the letter with a ticked box (`src/editor/sendBar.js`, `saveStateChanged`). With 40000 random orders instead of 5000, `sendOrder.test.ts` finds 3 wrong sendings (5400, 17240, 25672); the code before that feature had 1 (25672). The cause of the other two is not known. On 2026-12-27, after PR 13, 40000 random orders found none. The test itself changed in PR 13, so this does not prove that the case is gone. With the test of Milestone 1d the fault still comes, rarely: "sent what nobody sent" in 15 of 840000 random orders, and in 2 of 60000 at the end (40015101, 40031141). In the one order that was followed, a letter typed in a second view goes into the save of the first.
 - From the same review: with a ticked box and unsaved text, a letter typed between VS Code writing the file (Ctrl+S, automatic save) and reporting the save lets the bar say "newer text" until the report. No text is lost. Smallest fix: read the file again after about 200 ms before saying it for the first time (`src/saveState.ts`). Gone with Milestone 1d (2026-12-27): the bar no longer has this message, and a text of our own save does not count as newer.
 - From the same review: a file that was sent before is opened, and reading it takes longer than half a second. The bar can say "Ticked, but not saved" and then "Sent" for 3 seconds, although nothing was sent now. Read, not tried: a view that opens during a slow save can also say "Sent". Nothing is lost. A fix needs a message "still comparing" from the host.
 - From the QA review of Milestone 1d (2026-12-27), left out by the user: a reading of the file that never ends, for example on a network drive that has gone away, lets the bar say "Sending" for ever. Only the handler before a save has a time limit (`FileSync.hasNewText`). Tried with the stand-in for VS Code.

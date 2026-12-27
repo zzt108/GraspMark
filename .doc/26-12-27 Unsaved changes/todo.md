@@ -195,3 +195,9 @@ A decision about the product or its checks stands in front of the first task tha
 
 - [x] **32. All tests** on the final code, as in task 27.
   - Done: one slow run in 140 seconds, 3584 passed, 0 known failures. Of 60000 new random orders 2 were red ("sent what nobody sent"), the known fault in the backlog. The same two are red without task 28, and with the code of `c4f69da`.
+
+## Closing
+
+**Decision (user, 2026-12-27):** accept that the cause of the two failures of `View.TableClicked` is not known, now with the right description. It stays in the backlog. **Why:** nothing points to a loss of text, 4378 more tries did not show it, and no table code has changed.
+
+`review.md` and `dry-solid.md`, which this file names, are deleted at the closing. The history of the branch keeps them: `git show d731a19`.
