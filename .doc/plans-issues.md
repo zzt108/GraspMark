@@ -153,7 +153,7 @@ Found in the review of PR 11 by reading the code, not tried; older than that PR.
 - **Actual:** a click on a link in the formatted view only puts the cursor there. Example: `[feladatlista](<26-12-26 Three small bugs/todo.md>)` in the question file. **Expected:** there is a way to open it with the mouse. Cause: never built; it was left out on purpose in Milestone 1a (`.doc/26-12-23 Editor replacement/spec.md`, section 1) and stood in this backlog as half a sentence. The user asks for it a second time: the `graspmark` skill puts links to other files into its questions, and the user cannot follow them there.
 - To decide in Phase 1: which click opens (Ctrl+click as in the plain-text editor, or a plain click); what opens a `.md` file (the formatted view or the user's default); headings (`#name`), web addresses, and files that do not exist. Neighbour: links in tables. (Reported 26-12-26 during Phase 2 of the three small bugs.)
 
-### Two sentences in the documentation (2026-12-26)
+### [Fixed in the feature about screen space] Two sentences in the documentation (2026-12-26)
 
 - `NOTES.md` gives old times for the tests: "seconds" for the fast ones and "about 1.5 minutes" for all. Today it is about 1 minute and about 2.5 minutes.
 - `docs/user-guide.md` should say how the formatted view fills the screen in Zen Mode: with `"zenMode.centerLayout": false`. The report behind it follows.

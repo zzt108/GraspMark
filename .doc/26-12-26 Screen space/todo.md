@@ -40,7 +40,7 @@ Each new or changed example is seen red before the code that makes it green.
   - **Verification:** slow run, no known failure.
 - [x] **10. Texts:** `docs/user-guide.md` (bar, table, way out, toolbar, Zen Mode, the sentence of the old tooltip of "Sent", when the settings count, a warning about the button "Overwrite" in the message of VS Code), `README.md`, `NOTES.md` (times of the tests), `npm --prefix test run rules:overview`.
   - **Verification:** `npm test`, lint and type check are green. Each text of the bar in the user guide is the same as in the code.
-- [ ] **11. Guided manual check (manual, with the user):** in the test copy of VS Code, section 5 of `spec.md`: a light and a dark theme, the floating buttons over real text, Zen Mode, a narrow split view, a notification of VS Code beside the floating buttons. Test data: two generated question files and a plain `.md` file.
+- [x] **11. Guided manual check (manual, with the user):** in the test copy of VS Code, section 5 of `spec.md`: a light and a dark theme, the floating buttons over real text, Zen Mode, a narrow split view, a notification of VS Code beside the floating buttons. Test data: two generated question files and a plain `.md` file.
   - **Verification:** the user sees each expected result in `manual-check.md`; the sent file has its box ticked and saved. If code changed after task 9, a slow run follows: all green, no known failure.
 
 - **Bug class, "the bar takes room all the time":** `Send.BarShown`, "no bar at any moment" (tasks 4 and 5).
