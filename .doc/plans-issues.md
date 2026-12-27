@@ -76,7 +76,8 @@ Finished on 2026-12-25: [feature folder](<26-12-25 Backups and leftovers/spec.md
 
 - Decided 2026-12-24, in Phase 1 of Milestone 1b: when the user has unsaved changes and another program writes the file, the two are joined automatically if they do not touch the same part, else the user is asked. The unsaved text has to be thrown away for a moment, and 1c builds no backups (2026-12-25), so this milestone needs a temporary copy of its own.
 - Decided 2026-12-26: comes after the feature about screen space, the bug package and the links (see "Next" under Ideas), and before Milestone 2. The better text of the bar's "Not saved yet" is not part of it: it belongs to the feature about screen space (user, 2026-12-26).
-- Newer text of the same length (read in the program files of VS Code 1.151.1, not tried, 2026-12-26): VS Code refuses a save only when the file is newer and its size differs. If another program wrote text with the same number of bytes, the save overwrites it without a message. Found in the spec review of the feature about screen space; the host reads the file there anyway and could notice it. Tried in VS Code 1.151.1 on 2026-12-27, with an unsaved answer and "Send": the same happens when the text has another length but the modification time of the file is the same as before or older, for example after a copy that keeps the time. The bar said "Sent", and the text of the other program was gone. With a time that was 1 ms newer, VS Code refused the save and the bar said so. `Send.UnreadNotSent` says that the new questions stay in the file; that is not true in these cases.
+- "Send" and "Save" over newer text of the same length or with an older time are part of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send/spec.md>). Left for this milestone: Ctrl+S, automatic saving, and "Save" in the question at the switch of the view can still overwrite it (tried with Ctrl+S on 2026-12-27).
+- Newer text of the same length (read in the program files of VS Code 1.151.1 on 2026-12-26): VS Code refuses a save only when the file is newer and its size differs. If another program wrote text with the same number of bytes, the save overwrites it without a message. Found in the spec review of the feature about screen space; the host reads the file there anyway and could notice it. Tried in VS Code 1.151.1 on 2026-12-27, with an unsaved answer and "Send": the same happens when the text has another length but the modification time of the file is the same as before or older, for example after a copy that keeps the time. The bar said "Sent", and the text of the other program was gone. With a time that was 1 ms newer, VS Code refused the save and the bar said so. `Send.UnreadNotSent` says that the new questions stay in the file; that is not true in these cases.
 - Trials, first design and its open risks: `facts.md` (2, 3, 9, 10) and `roast.md` (E) in the [feature folder of 1b](<26-12-24 Outside changes/roast.md>).
 
 ### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
@@ -112,17 +113,18 @@ Finished on 2026-12-25: [feature folder](<26-12-25 Backups and leftovers/spec.md
 
 **Next (decided by the user on 2026-12-26), in this order:**
 
-1. A bug package where the formatted view meets VS Code: "The second key of a VS Code shortcut is also typed into the text", "Undo does not take the unsaved mark away" and "The switch of the view can close the tab of another file". It comes before Milestone 1d, because 1d is about documents with the unsaved mark.
+1. A [bug package where the formatted view meets VS Code](<26-12-27 Shortcuts, switch and send/spec.md>) (in progress since 2026-12-27): "The second key of a VS Code shortcut is also typed into the text", "The switch of the view can close the tab of another file", the tab group that is lost when its only tab is switched, and "Send" and "Save" over newer text. "Undo does not take the unsaved mark away" was left out (user, 2026-12-27). It comes before Milestone 1d, because 1d is about documents with the unsaved mark.
 2. "A link cannot be opened from the formatted view".
 3. Milestone 1d, then Milestone 2.
 
 ### The second key of a VS Code shortcut is also typed into the text (bug, 2026-12-26)
 
-- **Actual:** Ctrl+K, then Z in the formatted view starts Zen Mode, but also writes a "z" into the document. **Expected:** Zen Mode starts and the text stays as it was. Probable cause (read, not tried): the view leaves Ctrl+K to VS Code, but the page does not know that VS Code now waits for a second key. The "z" goes to VS Code and is also typed as a letter. Neighbours: probably every shortcut that starts with Ctrl+K and ends with a key that writes something, such as Ctrl+K V. The example "Ctrl+K is left to VS Code" of `View.ShortcutsWork` presses only the first key. (Reported 26-12-26 during Phase 1 of the three small bugs.)
+- **Actual:** Ctrl+K, then Z in the formatted view starts Zen Mode, but also writes a "z" into the document. **Expected:** Zen Mode starts and the text stays as it was. Probable cause (read, not tried): the view leaves Ctrl+K to VS Code, but the page does not know that VS Code now waits for a second key. The "z" goes to VS Code and is also typed as a letter. Neighbours: probably every shortcut that starts with Ctrl+K and ends with a key that writes something, such as Ctrl+K V. The example "Ctrl+K is left to VS Code" of `View.ShortcutsWork` presses only the first key. (Reported 26-12-26 during Phase 1 of the three small bugs. Seen again on 2026-12-27 in the manual check of PR 12.)
 
 ### Undo does not take the unsaved mark away (bug, 2026-12-26)
 
 - **Actual:** after typing a letter in the formatted view, Ctrl+Z takes it out again, but the document stays marked as unsaved, although its text is the same as in the file. **Expected:** the mark goes away when undo brings back the saved text, as in the plain-text editor. Probable cause (read, not tried): the formatted view has an undo history of its own (`src/editor/editor.js`). The undo reaches the document as one more edit (`applyEdit` in `src/markdownEditor.ts`), not as an undo of VS Code. Until it is fixed, saving takes the mark away. Neighbours: redo, and Milestone 1d, because a document with the mark counts as having unsaved changes when another program writes the file. (Reported 26-12-26 during Phase 1 of the three small bugs.)
+- **Left out by the user on 2026-12-27.** Tried: "Revert File" takes the mark away and keeps the text and the redo history. But the command takes no file and works on the active tab, so a change of the tab at that very moment can throw away the unsaved changes of another file. During a running save it takes the mark away without loading the file. VS Code's own undo took back only one of three typed letters. Wait for a way of VS Code to do this for one file. Details: `spec-review.md` (H2, M1, M2) and `facts.md` of the [bug package](<26-12-27 Shortcuts, switch and send/spec.md>).
 
 ### The switch of the view can close the tab of another file (2026-12-26)
 
@@ -207,7 +209,7 @@ A long-term goal of the user (2026-12-25): Graspmark leads the user through a ma
 
 Open questions from its review:
 
-- Does the user want to do the manual checks, if they were easier? Claude carried out the last two.
+- Does the user want to do the manual checks, if they were easier? The last one (PR 12, 8 steps) was done with the user.
 - Claude and the user write into the same file: needs Milestone 1d, or saving before each send.
 - Testing Graspmark with Graspmark can open the page in the wrong window.
 
@@ -221,6 +223,7 @@ Found in the reviews of the switch key. All low.
 - From reading only: the merge editor and a comparison of several files show the same message.
 - Which files are ours is written in three ways in `package.json` and `src/extension.ts`. Put them together only when a second ending such as `.markdown` is wanted.
 - The example with the notebook waits a fixed 3 seconds to see that nothing happens.
+- A pinned tab loses its pin when the view is switched (read in the review of PR 11, not tried).
 
 ### Checks that were never made (2026-12-26)
 
@@ -335,7 +338,6 @@ Found in the test review of Milestone 1a.
 
 From the QA review of PR 10.
 
-- `Send.UnreadNotSent`: the slow test of new questions over unsaved answers checks the file and the bar, but not that the answers are still in the editor.
 - `Privacy.WebImagesAfterClick`: no example for an image from the web that another program adds after the click. By the code it loads without another click.
 
 ### Gaps in the tests of outside changes (2026-12-24)
