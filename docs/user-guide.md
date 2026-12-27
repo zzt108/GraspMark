@@ -51,6 +51,8 @@ A `.md` file opens in VS Code's plain-text editor as usual. To switch to the for
 
 The key works for the `.md` file in the active tab, also when the focus is outside the text, for example in the Explorer. For a Markdown file with another ending, or one that is not saved yet, the focus has to be in the text.
 
+The other view replaces the tab in the same tab group. If you have unsaved changes, VS Code first asks whether to save them. If it is the only tab of its group, an empty tab keeps the group open until the other view is there.
+
 **In the terminal** the key goes to the program that runs there. To switch from the terminal too, add this to your VS Code settings (`settings.json`):
 
 ```json
@@ -100,6 +102,8 @@ Other keys:
 | Ctrl+S | Save, as everywhere in VS Code |
 
 In front matter, HTML and code the formatting buttons do nothing, because the signs would be ordinary text there.
+
+Many shortcuts of VS Code begin with Ctrl+K, for example Ctrl+K, then Z for Zen Mode. After Ctrl+K the formatted view leaves the next key to VS Code and does not write it into the text, for 5 seconds. If you have given Ctrl+K alone another meaning in VS Code, the next key within 5 seconds is lost. After another first key than Ctrl+K, the second key is also typed.
 
 ### Hide the toolbar
 
@@ -216,6 +220,7 @@ You can keep a file open while another program, such as Claude Code, changes it.
 - The change appears in the formatted view at once, and typing keeps it.
 - If you and the other side change the same line at the same moment, both versions stay: yours directly below the other one. Delete the one you do not want.
 - If you have unsaved changes and another program writes the file, VS Code keeps your text and warns you when you save, as in its plain-text editor. The button "Overwrite" in that warning replaces the text of the other program in the file.
+- The buttons "Send" and "Save" of Graspmark do not overwrite newer text in the file. Ctrl+S and automatic saving can do so without a warning, if the newer text is exactly as long as the old one or the file has an older time.
 
 ## Getting an older text back
 

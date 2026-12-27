@@ -33,7 +33,7 @@ Feature: View
 
   @slow
   Rule: View.SwitchCommands
-    The button above the text and the keys Shift+Alt+V switch the Markdown file of the active tab from the plain-text editor to the formatted view, and back. The keys also work if the focus is outside the text, for example in the Explorer. If the active tab is not a Markdown file, the keys change nothing. If the file has unsaved changes, VS Code asks whether to save them. After "Cancel" the view does not change and the changes stay.
+    The button above the text and the keys Shift+Alt+V switch the Markdown file of the active tab from the plain-text editor to the formatted view, and back. The keys also work if the focus is outside the text, for example in the Explorer. If the active tab is not a Markdown file, the keys change nothing. If the file has unsaved changes, VS Code asks whether to save them. After "Cancel" the view does not change and the changes stay. Only a tab of the switched file is replaced. The other view opens in the same tab group, also if that tab was the only one there. If the active tab is not a formatted view, the command "Open plain text" changes nothing, and a message says why.
 
     Scenario Outline: Switching the view of a document
       Given the active view of a document is "<from>"
@@ -82,6 +82,42 @@ Feature: View
         | view           | with        |
         | plain text     | button      |
         | formatted view | Shift+Alt+V |
+
+    Scenario: "Open plain text" while another file is the active tab
+      Given "palette.md" is open in the formatted view, and the plain text of "a.md" is the active tab
+      When the command "Open plain text" is chosen in the command palette
+      Then both tabs are still there and "a.md" is the active one
+      And a message says "The active tab is not a formatted view."
+
+    # VS Code can show the buttons of a tab group that is not active too.
+    Scenario Outline: The button of the right one of two tab groups
+      Given two tab groups with one tab each: the "<left>" of one file and the "<right>" of another
+      And the "<active>" group is active
+      When the button in the right group is clicked
+      Then the button was "<button>"
+      And the only tab of the right group is the same file in the "<after>"
+      And the left group is as it was
+
+      Examples:
+        | left           | right          | active | button              | after          |
+        | plain text     | plain text     | right  | Open formatted view | formatted view |
+        | plain text     | formatted view | right  | Open plain text     | plain text     |
+        | plain text     | plain text     | left   | Open formatted view | formatted view |
+        | formatted view | plain text     | left   | Open formatted view | formatted view |
+
+    Scenario Outline: The only tab of a group has unsaved changes
+      Given two tab groups, and "x" was typed behind the line "alpha" in the only tab of the right one
+      When the button in the right group is clicked and the answer is "<answer>"
+      Then the only tab of the right group shows "<text>" in the "<after>"
+      And its unsaved changes are "<changes>" and the file holds "<file>"
+      And the left group is as it was
+
+      # With "Don't Save" the left file has unsaved changes too, and its group is active.
+      Examples:
+        | answer     | after          | text   | changes | file   |
+        | Cancel     | plain text     | alphax | there   | alpha  |
+        | Save       | plain text     | alphax | gone    | alphax |
+        | Don't Save | formatted view | alpha  | gone    | alpha  |
 
   @slow
   Rule: View.PlainTextByDefault
@@ -1262,13 +1298,6 @@ Feature: View
         | Ctrl+Shift+C | `ab`   |
         | Ctrl+Shift+X | ~~ab~~ |
 
-    # VS Code starts several of its shortcuts with Ctrl+K, so the view does not take it.
-    Scenario: Ctrl+K is left to VS Code
-      Given the formatted view holds the Markdown "ab"
-      When the shortcut "Ctrl+K" is pressed
-      Then the editor holds the Markdown "ab"
-      And the key "k" with Ctrl is left to VS Code
-
     @slow
     Scenario: Ctrl+B in VS Code makes the text bold and leaves the side bar
       Given a document with the line "alpha", opened with the installed package
@@ -1287,6 +1316,101 @@ Feature: View
       Given a text with formatting on the clipboard: "bold text" from "<b>bold</b> <i>text</i>"
       When "Ctrl+Shift+V" is pressed at the end of "alpha" in VS Code, and the document is saved
       Then the pasted file holds the line "alphabold text"
+
+  Rule: View.VsCodeShortcuts
+    Some shortcuts of VS Code have two parts and begin with Ctrl+K, for example Ctrl+K, then Z for Zen Mode. They also work in the formatted view: the key after Ctrl+K goes only to VS Code and is not typed into the text, also if VS Code has no shortcut for it. If no second key follows within 5 seconds, typing works as usual.
+
+    Scenario Outline: Keys after Ctrl+K
+      Given the formatted view holds the Markdown "ab"
+      And the cursor is at its end
+      When the keys "<keys>" are pressed one after the other
+      Then the editor holds the Markdown "<after>"
+      And VS Code gets the keys "<keys>"
+
+      # VS Code has no shortcut with Ctrl+K, then Q.
+      Examples:
+        | keys              | after |
+        | Ctrl+K            | ab    |
+        | Ctrl+K, z         | ab    |
+        | Ctrl+K, q         | ab    |
+        | Ctrl+K, Enter     | ab    |
+        | Ctrl+K, Backspace | ab    |
+        | Ctrl+K, Ctrl+B    | ab    |
+        | Ctrl+K, Shift+z   | ab    |
+        | Ctrl+K, z, z      | abz   |
+
+    # AltGr counts as Ctrl and Alt together. With K it writes a letter on some keyboards.
+    Scenario Outline: Other keys with K are no first part
+      Given the formatted view holds the Markdown "ab"
+      And the cursor is at its end
+      When the keys "<keys>" are pressed one after the other
+      Then the editor holds the Markdown "abz"
+
+      Examples:
+        | keys            |
+        | Ctrl+Alt+K, z   |
+        | Ctrl+Shift+K, z |
+
+    # The clock of the test loses up to a second before it stops.
+    Scenario Outline: The time for the second key is 5 seconds
+      Given the formatted view holds the Markdown "ab"
+      And the cursor is at its end
+      When the keys "Ctrl+K" are pressed one after the other
+      And "<seconds>" seconds pass before "z" is typed
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | seconds | after |
+        | 3       | ab    |
+        | 6       | abz   |
+
+    Scenario: The focus leaves the text after Ctrl+K
+      Given the formatted view holds the Markdown "ab"
+      And the cursor is at its end
+      When the keys "Ctrl+K" are pressed one after the other
+      And the text loses the focus and gets it back before "z" is typed
+      Then the editor holds the Markdown "abz"
+
+    @slow
+    Scenario: Ctrl+K, then Z in VS Code
+      Given a document with the line "alpha", open in VS Code in the formatted view
+      When Ctrl+K and then Z is pressed
+      Then VS Code is in Zen Mode
+      And the view still shows "alpha"
+
+  Rule: View.FocusReturns
+    The text has the focus again as soon as VS Code gives it back to the formatted view, for example after the command palette or when Zen Mode starts or ends. The cursor is where it was, so the user can go on typing without a click. If a button of the view had the focus, that button gets it back.
+
+    Scenario: The text had the focus
+      Given the formatted view holds the Markdown "ab"
+      And the cursor is at its end
+      When VS Code takes the focus from the view and gives it back
+      And "c" is typed without a click
+      Then the editor holds the Markdown "abc"
+
+    Scenario: A button had the focus
+      Given the formatted view holds the Markdown "ab"
+      And the button "Bold" has the focus
+      When VS Code takes the focus from the view and gives it back
+      Then the focus is on the button "Bold"
+
+    # A view that opens must not take the focus, for example from the Explorer.
+    Scenario: Nothing in the view had the focus yet
+      Given the formatted view holds the Markdown "ab"
+      When VS Code gives the focus to the view for the first time
+      Then nothing in the view has the focus
+
+    @slow
+    Scenario Outline: Typing goes on in VS Code
+      Given the cursor is at the end of "alpha" in VS Code in the formatted view
+      When "<what happens>" and "x" is typed without a click
+      Then the view in VS Code shows "alphax"
+
+      Examples:
+        | what happens                             |
+        | Zen Mode starts                          |
+        | Zen Mode ends                            |
+        | the command palette is opened and closed |
 
   Rule: View.ThemeColours
     The formatted view uses the colours of the VS Code theme for the text, the cursor, the selection and the buttons of the toolbar. So these stay visible in a light and in a dark theme.

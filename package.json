@@ -118,22 +118,22 @@
 				{
 					"command": "graspmark.openFormattedView",
 					"group": "navigation@-1",
-					"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && !graspmark.formattedViewActive"
+					"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && activeCustomEditorId != 'graspmark.formattedView'"
 				},
 				{
 					"command": "graspmark.openPlainText",
 					"group": "navigation@-1",
-					"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && graspmark.formattedViewActive"
+					"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && activeCustomEditorId == 'graspmark.formattedView'"
 				},
 				{
 					"command": "markdown.showPreviewToSide",
 					"group": "navigation@1",
-					"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && graspmark.formattedViewActive"
+					"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && activeCustomEditorId == 'graspmark.formattedView'"
 				},
 				{
 					"command": "graspmark.openSettings",
 					"group": "graspmark",
-					"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && graspmark.formattedViewActive"
+					"when": "(resourceLangId == markdown || resourceExtname =~ /^\\.md$/i) && activeCustomEditorId == 'graspmark.formattedView'"
 				}
 			]
 		},

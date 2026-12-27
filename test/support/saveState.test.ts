@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SaveState } from '../../src/saveState.ts';
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -136,9 +136,10 @@ describe('SaveState, the reason', () => {
 	it('is none while a save of ours runs', async () => {
 		const { state, type, fileHolds, reports, readings } = savedDocument();
 		type('ab');
-		await fileHolds('a');
 		let end!: (accepted: boolean) => void;
 		void state.duringSave(() => new Promise((resolve) => (end = resolve)));
+		// Read before the save.
+		await fileHolds('a');
 		// The file has the text of the save already, and the document a newer one.
 		type('abc');
 		await fileHolds('ab');
@@ -150,10 +151,13 @@ describe('SaveState, the reason', () => {
 	});
 
 	it('does not believe a reading during which a save of ours began', async () => {
-		const { state, type, fileHolds, reports } = savedDocument();
+		const { state, type, fileHolds, reports, readings } = savedDocument();
 		type('ab');
+		const [check] = readings.splice(0);
 		void state.duringSave(() => new Promise(() => undefined));
-		await fileHolds('half');
+		await fileHolds('a');
+		check!.resolve('half');
+		await settle();
 		expect(reports).toEqual([]);
 	});
 
@@ -252,5 +256,83 @@ describe('SaveState, the reason', () => {
 		await fileHolds('abcd');
 		await saving;
 		expect(reports).toEqual([REFUSED, NOT_SAVED, REFUSED, SAVED]);
+	});
+});
+
+describe('SaveState, before a save of ours', () => {
+	/** A document with unsaved changes, and a save that notes that it was called. */
+	const unsavedDocument = async () => {
+		const document = savedDocument();
+		document.type('ab');
+		await document.fileHolds('a');
+		const save = vi.fn(async () => true);
+		return { ...document, save };
+	};
+
+	it('does not save over newer text, and says so', async () => {
+		const { state, fileHolds, save } = await unsavedDocument();
+		void state.duringSave(save);
+		await fileHolds('new');
+		expect(save).not.toHaveBeenCalled();
+		expect(state.current).toEqual(NEWER);
+	});
+
+	it.each(['a', 'ab'])('saves when the file holds "%s"', async (text) => {
+		const { state, fileHolds, save } = await unsavedDocument();
+		void state.duringSave(save);
+		await fileHolds(text);
+		expect(save).toHaveBeenCalledOnce();
+	});
+
+	it('saves when the file cannot be read', async () => {
+		const { state, readings, save } = await unsavedDocument();
+		void state.duringSave(save);
+		readings.splice(0).forEach(({ reject }) => reject(new Error('gone')));
+		await settle();
+		expect(save).toHaveBeenCalledOnce();
+	});
+
+	it('saves without reading while another save runs', async () => {
+		const { state, readings, save } = await unsavedDocument();
+		state.saveStarts();
+		let readBefore: number | undefined;
+		void state.duringSave(() => {
+			readBefore = readings.length;
+			return save();
+		});
+		await settle();
+		expect(readBefore).toBe(0);
+	});
+
+	it('does not believe a reading during which another save began', async () => {
+		const { state, fileHolds, save } = await unsavedDocument();
+		void state.duringSave(save);
+		state.saveStarts();
+		await fileHolds('half');
+		expect(save).toHaveBeenCalledOnce();
+	});
+
+	it('looks again for newer text after a save of ours has failed', async () => {
+		const { state, fileHolds, save } = await unsavedDocument();
+		const failed = state.duringSave(async () => {
+			state.saveStarts();
+			return false;
+		});
+		await fileHolds('a');
+		await failed;
+		void state.duringSave(save);
+		await fileHolds('new');
+		expect(save).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['saves', 'Save', false, 1],
+		['does not save', 'Send', true, 0],
+	])('%s what was typed during the reading, for "%s"', async (_what, _button, onlyThisText, saves) => {
+		const { state, type, fileHolds, save } = await unsavedDocument();
+		void state.duringSave(save, onlyThisText);
+		type('abc');
+		await fileHolds('a');
+		expect(save).toHaveBeenCalledTimes(saves);
 	});
 });

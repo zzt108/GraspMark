@@ -14,7 +14,8 @@ const { contributes } = JSON.parse(readFileSync(ROOT_PACKAGE_JSON, 'utf8')) as {
 };
 const buttons = contributes.menus['editor/title'];
 const keys = contributes.keybindings;
-const CONDITION = /^\(resourceLangId == markdown \|\| resourceExtname =~ \/(.+)\/(i?)\) && !?graspmark\.formattedViewActive$/;
+/** The view of the button's own tab group; `graspmark.formattedViewActive` is the same for all groups. */
+const CONDITION = /^\(resourceLangId == markdown \|\| resourceExtname =~ \/(.+)\/(i?)\) && activeCustomEditorId (==|!=) '(.+)'$/;
 
 /** VS Code gives some `.md` files another language, such as `SKILL.md`. */
 describe('the buttons of the switch', () => {
@@ -28,10 +29,15 @@ describe('the buttons of the switch', () => {
 	});
 
 	it.each(buttons)('$command looks at the ending of the name too: $when', ({ when }) => {
-		const [, pattern, flags] = CONDITION.exec(when) ?? [];
+		const [, pattern, flags, , view] = CONDITION.exec(when) ?? [];
 		expect(pattern, when).toBeDefined();
 		const ending = new RegExp(pattern!, flags);
 		expect(['.md', '.MD', '.mdx', '.amd', '.txt'].filter((name) => ending.test(name))).toEqual(['.md', '.MD']);
+		expect(view).toBe(contributes.customEditors[0]!.viewType);
+	});
+
+	it('show the way to the other view', () => {
+		expect(buttons.map(({ when }) => CONDITION.exec(when)?.[3])).toEqual(['!=', '==', '==', '==']);
 	});
 });
 

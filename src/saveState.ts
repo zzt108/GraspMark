@@ -29,6 +29,10 @@ export class SaveState {
 	private afterSave: symbol | undefined;
 	/** How many saves of ours are running. */
 	private saves = 0;
+	/** VS Code saves the document, whoever asked for it. It does not tell when a save fails, only when one works. */
+	private isSaving = false;
+	/** Counts the saves that began or ended. */
+	private saveEvents = 0;
 	/** VS Code refused our last save. */
 	private refused = false;
 
@@ -63,8 +67,16 @@ export class SaveState {
 		void this.check();
 	}
 
+	/** VS Code begins to save the document, whoever asked for it. */
+	saveStarts(): void {
+		this.isSaving = true;
+		this.saveEvents++;
+	}
+
 	/** VS Code has saved the document, whoever asked for it. */
 	fileSaved(): void {
+		this.isSaving = false;
+		this.saveEvents++;
 		this.wasDirty = this.document.isDirty();
 		this.typedOrLoaded = undefined;
 		this.refused = false;
@@ -72,15 +84,39 @@ export class SaveState {
 		void this.check();
 	}
 
-	/** Runs a save of ours. `save` returns whether VS Code did it. */
-	async duringSave(save: () => Promise<boolean>): Promise<void> {
+	/**
+	 * Runs a save of ours, but not over newer text: VS Code would overwrite one of the same length, or in a
+	 * file with an older time. `save` returns whether VS Code did it. With `onlyThisText` it also saves
+	 * nothing that was typed while the file was read.
+	 */
+	async duringSave(save: () => Promise<boolean>, onlyThisText = false): Promise<void> {
+		const text = this.document.readText();
+		if (await this.isFileNewer()) return this.check();
+		if (onlyThisText && text !== this.document.readText()) return this.check();
 		this.saves++;
 		try {
 			this.refused = !(await save());
 		} finally {
 			this.saves--;
+			// It can have been refused, and then nothing else tells its end.
+			if (this.saves === 0) this.isSaving = false;
 			await this.check();
 		}
+	}
+
+	/** Whether another program has written the file. "No" also when that cannot be told. */
+	private async isFileNewer(): Promise<boolean> {
+		// During a save the file can have its text already. Just after one, its text is not known yet.
+		const isUnclear = () => this.loaded === undefined || this.isSaving || this.saves > 0 || this.afterSave !== undefined;
+		if (isUnclear()) return false;
+		const { saveEvents } = this;
+		const inFile = await this.document.readFile().catch(() => undefined);
+		if (isUnclear() || saveEvents !== this.saveEvents) return false;
+		return this.isNewer(inFile);
+	}
+
+	private isNewer(inFile: string | undefined): boolean {
+		return inFile !== undefined && this.loaded !== undefined && inFile !== this.loaded && inFile !== this.document.readText();
 	}
 
 	/** To be called for every event that can change the state. Reads the file only if the answer needs it. */
@@ -99,9 +135,8 @@ export class SaveState {
 			this.afterSave = undefined;
 		}
 		if (event !== this.events) return;
-		const differs = inFile !== undefined && this.loaded !== undefined && inFile !== this.loaded && inFile !== document.readText();
 		// During a save of ours the file can have the text of the save, or a part of it.
-		const isNewer = differs && (holdsNewer || (needed && document.isDirty() && this.saves === 0));
+		const isNewer = this.isNewer(inFile) && (holdsNewer || (needed && document.isDirty() && this.saves === 0));
 		const saved = needed && !document.isDirty() && inFile === document.readText();
 		this.set(saved, isNewer ? 'newer text' : this.reasonWithoutNewer());
 	}

@@ -40,11 +40,14 @@ The tab is closed first and the other view opens afterwards, as today, and VS Co
 
 **Newer text.** `SaveState.duringSave` reads the file before it saves. If the file has another text than the one that VS Code loaded or saved last, and also another one than the document, it does not save. The check that follows finds "newer text", and the bar shows the message that exists today. If a save has just ended and its text was not read yet, the text of the file counts as the last saved one, so that our own save is not taken for another program. While another save of the document runs, also one by the user or by VS Code, the file can already have its text. Then the check is left out, and the save runs as today. `onWillSaveTextDocument` tells the start of a save and `onDidSaveTextDocument` its end.
 
+The reading takes a moment, and another view can change the text in it. "Send" then does not save, because nobody has sent this text; the view that typed empties the box again, and the bar says "Changed after sending". "Save" saves all there is, like Ctrl+S. (Found in Phase 3 with the random orders of `sendOrder.test.ts`.)
+
 ## 4. Edge Cases & Risks
 
 - **Ctrl+K has another meaning** in the user's own key bindings: the next key within 5 seconds is lost (accepted by the user on 2026-12-27).
 - **VS Code waits up to half a second longer than the page.** A key in that half second is also typed, as today.
 - **A save that failed** sends no end. Graspmark knows it for its own saves. After a failed save by the user or by VS Code, "Send" and "Save" do not look for newer text until the next save ends, as today.
+- **"Send" while a save by the user or by VS Code still runs:** VS Code saves again after it, with the text of that later moment. A letter typed in another view in between is then in the file with the ticked box, as today.
 - **The file cannot be read** (deleted, untitled): a save runs as today.
 - **The document was unsaved before the view was opened:** the last loaded text is not known, and the save runs as today.
 - **Another program writes between the reading and the save** (milliseconds): the text can still be overwritten.
@@ -59,6 +62,7 @@ Example Mapping: yes (user, 2026-12-27).
 | Rule ID | New / Changed | Open questions | Feature file |
 | --- | --- | --- | --- |
 | `View.VsCodeShortcuts` | New; takes the example "Ctrl+K is left to VS Code" from `View.ShortcutsWork` | none | `View.feature` |
+| `View.FocusReturns` | New, found in the manual check | none | `View.feature` |
 | `View.SwitchCommands` | Changed | none | `View.feature` |
 | `Send.UnreadNotSent` | Changed: one sentence and examples | none | `Send.feature` |
 
@@ -73,6 +77,17 @@ Example Mapping: yes (user, 2026-12-27).
 | Ctrl+K, then `z` after 6 seconds | `z` is in the text |
 | Ctrl+K, a click outside the text and back, `z` | `z` is in the text |
 | Ctrl+K, then Z in VS Code (`@slow`) | Zen Mode is on, the text stays |
+
+**Rule: View.FocusReturns.** The text has the focus again as soon as VS Code gives it back to the formatted view, for example after the command palette or when Zen Mode starts or ends. The cursor is where it was, so the user can go on typing without a click. If a button of the view had the focus, that button gets it back.
+
+Found by the user in the manual check on 2026-12-27; older than this feature. VS Code takes the focus from the text and gives it back only to the page (its `window`), so letters went nowhere until a click. `src/editor/editor.js` remembers the element that had the focus. A view that has just opened has none, so it takes the focus from nobody.
+
+| Input | Expected |
+| --- | --- |
+| the text had the focus, VS Code takes it and gives it back, `c` | `c` is at the cursor |
+| the button "Bold" had the focus | "Bold" has it again |
+| nothing in the view had the focus yet | nothing gets it |
+| Zen Mode starts, Zen Mode ends, the command palette opens and closes (`@slow`), then `x` | `x` is in the text |
 
 **Rule: View.SwitchCommands,** added at the end: "Only a tab of the switched file is replaced. The other view opens in the same tab group, also if that tab was the only one there. If the active tab is not a formatted view, the command "Open plain text" changes nothing, and a message says why."
 

@@ -460,7 +460,7 @@ Feature: Send
       And the formatted view has no bar
 
   Rule: Send.UnreadNotSent
-    If new questions arrive from another program or another editor while the user is sending, nothing is sent, so that the user can read the new questions first. The countdown stops, and the bar says "The file has changed. Not sent.". One case is different: if the user has unsaved answers and another program writes the file, the countdown goes on because VS Code does not tell Graspmark about the new file. The new questions then stay in the file, the answers stay in the editor, and the bar says that the file has newer text. A click on "Undo" or "Save" at the moment of the change sends nothing either.
+    If new questions arrive from another program or another editor while the user is sending, nothing is sent, so that the user can read the new questions first. The countdown stops, and the bar says "The file has changed. Not sent.". One case is different: if the user has unsaved answers and another program writes the file, the countdown goes on because VS Code does not tell Graspmark about the new file. At its end nothing is sent: the new questions stay in the file, the answers stay in the editor, and the bar says that the file has newer text. The bar says so even if the newer text is as long as the old one, or if the time of the last change of the file is older. A click on "Undo" or "Save" at the moment of the change sends nothing either.
 
     Scenario: New questions during the countdown
       Given the question file is open
@@ -501,6 +501,48 @@ Feature: Send
       Then the file on the disk is the one of the other program
       And the answer is still in the editor, not saved
       And the bar in VS Code has no button and says 'Not sent: the file has newer text from another program. Copy your answers, then run "File: Revert File" to see it. A later version will merge the two.'
+
+    # VS Code would save here, and overwrite the file without a message.
+    @slow
+    Scenario Outline: Newer text that VS Code does not notice
+      Given a question file with an unsaved answer in VS Code
+      When another program writes newer text with the "<how>" and "Send" is pressed
+      Then the file on the disk still has the newer text
+      And the unsaved answer is still in the editor
+      And the bar in VS Code says that the file has newer text
+
+      Examples:
+        | how         |
+        | same length |
+        | older time  |
+
+    Scenario: "Send" over newer text that VS Code does not notice
+      Given the question file is open
+      When "a" is typed at the start
+      And another program writes "new\n\n- [ ] done SIGN\n" and VS Code does not notice it
+      And "Send" is pressed and 6 seconds pass
+      Then the file holds "new\n\n- [ ] done SIGN\n"
+      And the document still starts with "aquestion"
+      And the bar says that the file has newer text, without a button
+
+    # "Save" is there only while the box is ticked and the text is not saved.
+    Scenario: "Save" over newer text that VS Code does not notice
+      Given a question file with a ticked box and unsaved changes is open
+      When another program writes "new\n\n- [ ] done SIGN\n" and VS Code does not notice it
+      And "Save" is pressed and 1 seconds pass
+      Then the file holds "new\n\n- [ ] done SIGN\n"
+      And the bar says that the file has newer text, without a button
+
+    Scenario: Sending twice when VS Code changes the text while it saves
+      Given the question file is open
+      And VS Code trims the spaces at the ends of lines when it saves
+      When another editor changes the text to "a··\n\n- [ ] done SIGN\n"
+      And "Send" is pressed and 6 seconds pass
+      Then the file holds "a\n\n- [x] done SIGN\n"
+      When "b" is typed at the start
+      And "Send" is pressed and 7 seconds pass
+      Then the file holds "ba\n\n- [x] done SIGN\n"
+      And the bar never said that the file has newer text
 
   Rule: Send.ChangeAfterSending
     If the user changes the text in the formatted view after sending, Graspmark empties the done box, so that Claude does not read a half-changed answer. The box stays empty, also after Ctrl+Z, until the user sends again or ticks it.

@@ -52,13 +52,13 @@ export class OpenDocument {
 						view.pageEdited(message);
 						return;
 					case 'send':
-						void sendDocument(view, message, this.save).then((result) => {
+						void sendDocument(view, message, () => this.save(true)).then((result) => {
 							// VS Code throws for a page that was closed in the meantime.
 							if (this.pages.has(send)) send({ type: 'sendEnded', result });
 						});
 						return;
 					case 'save':
-						void saveDocument(view, this.save);
+						void saveDocument(view, () => this.save(false));
 				}
 			},
 			close: () => {
@@ -80,10 +80,18 @@ export class OpenDocument {
 		this.saveState.markChanged();
 	}
 
+	/** To be called when a save begins, also one by the user or by VS Code itself. */
+	saveStarts(): void {
+		this.saveState.saveStarts();
+	}
+
 	/** To be called after every save, also one by the user or by VS Code itself. */
 	fileSaved(): void {
 		this.saveState.fileSaved();
 	}
 
-	private readonly save = (): Promise<void> => this.saveState.duringSave(() => this.document.save());
+	/** Only what was sent may be saved with the ticked box. "Save" saves all there is, like Ctrl+S. */
+	private save(onlyThisText: boolean): Promise<void> {
+		return this.saveState.duringSave(() => this.document.save(), onlyThisText);
+	}
 }
