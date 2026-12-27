@@ -10,8 +10,8 @@ npm --prefix test ci
 
 npm run webpack                     # development build
 npm run package                     # production build and .vsix
-npm test                            # fast tests, without VS Code (seconds)
-npm run test:all                    # all tests, starts VS Code twice (about 1.5 minutes)
+npm test                            # fast tests, without VS Code (about 2 minutes)
+npm run test:all                    # all tests, starts VS Code twice (about 4 minutes)
 npm run lint
 npm --prefix test run typecheck
 
@@ -26,7 +26,7 @@ The editor packages (`@codemirror/*`, `@lezer/*`) are pinned to exact versions i
 
 ## Architecture
 
-- `src/extension.ts` registers the custom editor and the three commands.
+- `src/extension.ts` registers the custom editor and the four commands.
 - `src/markdownEditor.ts` (`MarkdownEditorProvider`) is the host side: it shows the webview and writes its text into the document.
 - `src/pageSync.ts` decides which text the page gets and when; `src/messages.ts` lists the messages between page and host.
 - `src/activeView.ts` knows which formatted view is active.

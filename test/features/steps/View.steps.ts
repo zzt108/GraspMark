@@ -621,6 +621,50 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			const { top } = await onlyOneFloats(name);
 			await expect.poll(() => page!.bottomOfLastLine()).toBeLessThanOrEqual(top);
 		});
+		let toolbar: NonNullable<ReturnType<typeof readWindowObservations>['toolbar']>;
+		/** What the window showed after the click of this example, and after its step `When`. */
+		let afterClick: typeof toolbar.hidden;
+		let toolbarAfter: typeof toolbar.hidden;
+		const seeToolbar = () => {
+			toolbar = readWindowObservations().toolbar!;
+			expect(toolbar, 'observation of the toolbar').toBeDefined();
+		};
+		const inBoth = (shown: boolean) => ({ toolbars: [shown, shown], showButtons: shown ? [0, 0] : [1, 1] });
+		Given('two views of one document, opened with the installed package', () => {
+			seeToolbar();
+			expect(toolbar.before).toMatchObject(inBoth(true));
+			afterClick = toolbar.hidden;
+		});
+		Given('two views of one document in VS Code, with the toolbar hidden', () => {
+			seeToolbar();
+			expect(toolbar.hidden).toMatchObject(inBoth(false));
+		});
+		Given('two views of one document in VS Code, and a settings file with a syntax error', () => {
+			seeToolbar();
+			expect(toolbar.shownAgain).toMatchObject(inBoth(true));
+			afterClick = toolbar.refused;
+		});
+		When('{string} is clicked in one of them', (_ctx, name: string) => {
+			expect(name).toBe('Hide toolbar');
+			toolbarAfter = afterClick;
+		});
+		When('the command {string} is run', (_ctx, name: string) => {
+			expect(toolbar.commandOffered, `the command palette has "${name}"`).toBe(true);
+			toolbarAfter = toolbar.shownAgain;
+		});
+		Then('neither view has the toolbar, and each has the button {string}', (_ctx, _name: string) => {
+			expect(toolbarAfter).toMatchObject(inBoth(false));
+		});
+		Then('both views have the toolbar, and neither has the button {string}', (_ctx, _name: string) => {
+			expect(toolbarAfter).toMatchObject(inBoth(true));
+		});
+		And('the setting of the toolbar is false', () => {
+			expect(toolbarAfter.setting).toBe(false);
+		});
+		And('VS Code shows a message that says {string}', (_ctx, text: string) => {
+			expect(toolbar.refused.fileUnchanged, 'the settings file is as before the click').toBe(true);
+			expect(toolbar.refused.messages.join('\n')).toContain(text);
+		});
 		And('Enter is pressed on the button {string}', (_ctx, name: string) => page!.pressOnButton(name, 'Enter'));
 		And('the button is pressed for the second time and the mouse moved to {string}', async (_ctx, to: string) => {
 			await page!.mouseDown('left', 2);

@@ -34,11 +34,11 @@ Each new or changed example is seen red before the code that makes it green.
 
 ## Finish
 
-- [ ] **8. The other slow examples** (`View.ToolbarHidden`, `test/features/View.feature`, `@slow`): two views, the command, a setting that cannot be written. `realVsCode.ts` looks for "Send" outside the bar.
+- [x] **8. The other slow examples** (`View.ToolbarHidden`, `test/features/View.feature`, `@slow`): two views, the command, a setting that cannot be written. `realVsCode.ts` looks for "Send" outside the bar.
   - **Verification:** type check, lint and `npm test` are green. The slow run of task 9 shows the rest.
-- [ ] **9. All slow examples are green,** also those of task 1.
+- [x] **9. All slow examples are green,** also those of task 1.
   - **Verification:** slow run, no known failure.
-- [ ] **10. Texts:** `docs/user-guide.md` (bar, table, way out, toolbar, Zen Mode, the sentence of the old tooltip of "Sent", when the settings count, a warning about the button "Overwrite" in the message of VS Code), `README.md`, `NOTES.md` (times of the tests), `npm --prefix test run rules:overview`.
+- [x] **10. Texts:** `docs/user-guide.md` (bar, table, way out, toolbar, Zen Mode, the sentence of the old tooltip of "Sent", when the settings count, a warning about the button "Overwrite" in the message of VS Code), `README.md`, `NOTES.md` (times of the tests), `npm --prefix test run rules:overview`.
   - **Verification:** `npm test`, lint and type check are green. Each text of the bar in the user guide is the same as in the code.
 - [ ] **11. Guided manual check (manual, with the user):** in the test copy of VS Code, section 5 of `spec.md`: a light and a dark theme, the floating buttons over real text, Zen Mode, a narrow split view, a notification of VS Code beside the floating buttons. Test data: two generated question files and a plain `.md` file.
   - **Verification:** the user sees each expected result in `manual-check.md`; the sent file has its box ticked and saved. If code changed after task 9, a slow run follows: all green, no known failure.

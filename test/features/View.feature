@@ -1177,6 +1177,28 @@ Feature: View
         | Hide toolbar                  |
         | Hide toolbar and Show toolbar |
 
+    # The next three examples run in a real VS Code, with two views of one document side by side.
+
+    @slow
+    Scenario: "Hide toolbar" takes the toolbar away in all views
+      Given two views of one document, opened with the installed package
+      When "Hide toolbar" is clicked in one of them
+      Then neither view has the toolbar, and each has the button "Show toolbar"
+      And the setting of the toolbar is false
+
+    @slow
+    Scenario: The command brings the toolbar back in all views
+      Given two views of one document in VS Code, with the toolbar hidden
+      When the command "Graspmark: Show or hide the toolbar" is run
+      Then both views have the toolbar, and neither has the button "Show toolbar"
+
+    @slow
+    Scenario: The setting cannot be written
+      Given two views of one document in VS Code, and a settings file with a syntax error
+      When "Hide toolbar" is clicked in one of them
+      Then both views have the toolbar, and neither has the button "Show toolbar"
+      And VS Code shows a message that says 'the setting "graspmark.view.toolbar" could not be written'
+
   Rule: View.ShortcutsWork
     The user can format text with the keyboard: each shortcut in the example tables of this rule in `View.feature` makes the change that stands beside it. While the focus is in the text, these keys belong to the formatted view and not to VS Code. For example, Ctrl+B makes the text bold and does not hide the side bar. Ctrl+Shift+V pastes only the text from the clipboard, without its formatting.
 

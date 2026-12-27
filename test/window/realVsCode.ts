@@ -9,7 +9,7 @@ import { _electron, type ElectronApplication, type FrameLocator, type Locator, t
 import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
 import { picture } from '../support/picture.ts';
 import { PORTABLE_VARIABLE, type PortableVsCode, portableVsCode } from '../support/portableVsCode.ts';
-import type { CrossedState, SwitchWith, View, WindowObservations } from './observations.ts';
+import type { CrossedState, SwitchWith, ToolbarState, View, WindowObservations } from './observations.ts';
 
 const RUN_LIMIT_MS = 180000;
 const STEP_LIMIT_MS = 20000;
@@ -505,16 +505,21 @@ async function sendQuestions(page: Page, work: string, seen: WindowObservations)
 	};
 }
 
+/** The pages of the two formatted views that are in view, the left one first. */
+async function sideBySide(page: Page): Promise<[FrameLocator, FrameLocator]> {
+	await expectCount(page.locator('iframe.webview:visible'), 2);
+	const views = await page.locator('iframe.webview:visible').all();
+	const boxes = await Promise.all(views.map(async (view) => (await view.boundingBox())!.x));
+	return [boxes[0]! < boxes[1]! ? 0 : 1, boxes[0]! < boxes[1]! ? 1 : 0].map((i) =>
+		views[i]!.contentFrame().frameLocator('iframe#active-frame'),
+	) as [FrameLocator, FrameLocator];
+}
+
 async function typeInTwoViews(page: Page, work: string, seen: WindowObservations): Promise<void> {
 	const name = 'two-views.md';
 	await openAtEndOfText(page, name);
 	await page.getByRole('button', { name: /^Split Editor Right/ }).first().click();
-	await expectCount(page.locator('iframe.webview:visible'), 2);
-	const views = await page.locator('iframe.webview:visible').all();
-	const boxes = await Promise.all(views.map(async (view) => (await view.boundingBox())!.x));
-	const [first, second] = [boxes[0]! < boxes[1]! ? 0 : 1, boxes[0]! < boxes[1]! ? 1 : 0].map((i) =>
-		views[i]!.contentFrame().frameLocator('iframe#active-frame').locator('.cm-content'),
-	) as [Locator, Locator];
+	const [first, second] = (await sideBySide(page)).map((view) => view.locator('.cm-content')) as [Locator, Locator];
 	const keys: [string, string] = ['L', 'R'];
 	// A view that is still opening can take the focus away from the other one.
 	await second.getByText(OPENED_TEXT).waitFor();
@@ -699,6 +704,70 @@ async function openSettings(page: Page, seen: WindowObservations): Promise<void>
 	await names.first().waitFor({ state: 'hidden' });
 }
 
+const TOOLBAR_SETTING = 'graspmark.view.toolbar';
+const TOOLBAR_COMMAND = 'Graspmark: Show or hide the toolbar';
+/** For the message about a setting that was not written. */
+const MESSAGE_LIMIT_MS = 10000;
+
+/**
+ * Hides and shows the toolbar in two views of one file, also while the settings file of this test copy
+ * cannot be written. Needs the two views that `typeInTwoViews` leaves open.
+ */
+async function hideToolbar(page: Page, settingsFile: string, seen: WindowObservations): Promise<void> {
+	const views = await sideBySide(page);
+	const setting = (): unknown => {
+		try {
+			const settings = JSON.parse(readFileSync(settingsFile, 'utf8')) as Record<string, unknown>;
+			return settings[TOOLBAR_SETTING] ?? 'not set';
+		} catch {
+			return 'unreadable';
+		}
+	};
+	const toolbars = () => Promise.all(views.map((view) => view.locator('.graspmark-toolbar').isVisible()));
+	const state = async (): Promise<ToolbarState> => ({
+		toolbars: await toolbars(),
+		showButtons: await Promise.all(views.map((view) => view.getByRole('button', { name: 'Show toolbar' }).count())),
+		setting: setting(),
+	});
+	/** Waits until both views have the toolbar or neither has it, and returns what is there, also when it is not so. */
+	const stateAfterWaiting = async (shown: boolean) => {
+		const end = Date.now() + STEP_LIMIT_MS;
+		while (!(await toolbars()).every((inView) => inView === shown) && Date.now() < end) await page.waitForTimeout(100);
+		return state();
+	};
+	const hide = () => views[0].getByRole('button', { name: 'Hide toolbar' }).click();
+
+	const before = await stateAfterWaiting(true);
+	await hide();
+	const hidden = await stateAfterWaiting(false);
+	const commandOffered = await chooseCommand(page, TOOLBAR_COMMAND);
+	const shownAgain = await stateAfterWaiting(true);
+
+	await chooseCommand(page, 'Notifications: Clear All Notifications');
+	const settings = readFileSync(settingsFile, 'utf8');
+	// Without its last brace the file still gives its values, but VS Code does not write into it.
+	const broken = settings.replace(/\}\s*$/, '');
+	writeFileSync(settingsFile, broken);
+	try {
+		// The time for VS Code to notice the change.
+		await page.waitForTimeout(2000);
+		await hide();
+		const message = page.locator('.notifications-toasts .notification-list-item', { hasText: 'could not be written' });
+		// Without it the observation shows what is there instead.
+		await message.first().waitFor({ timeout: MESSAGE_LIMIT_MS }).catch(() => undefined);
+		// Nothing more should happen, so there is nothing to wait for.
+		await page.waitForTimeout(1500);
+		const refused = {
+			...(await state()),
+			messages: await errorMessages(page),
+			fileUnchanged: readFileSync(settingsFile, 'utf8') === broken,
+		};
+		seen.toolbar = { before, hidden, commandOffered, shownAgain, refused };
+	} finally {
+		writeFileSync(settingsFile, settings);
+	}
+}
+
 async function expectCount(elements: Locator, count: number): Promise<void> {
 	const end = Date.now() + STEP_LIMIT_MS;
 	while ((await elements.count()) !== count) {
@@ -707,7 +776,13 @@ async function expectCount(elements: Locator, count: number): Promise<void> {
 	}
 }
 
-async function use(app: ElectronApplication, page: Page, work: string, seen: WindowObservations): Promise<void> {
+async function use(
+	app: ElectronApplication,
+	page: Page,
+	work: string,
+	settingsFile: string,
+	seen: WindowObservations,
+): Promise<void> {
 	await switchFromExplorer(page, seen);
 	await openFromExplorer(page, EXPLORER_FILE);
 	// The first view that appears counts: a formatted view may take longer than a plain one.
@@ -766,8 +841,9 @@ async function use(app: ElectronApplication, page: Page, work: string, seen: Win
 		await showImages(page, work, seen);
 		await sendQuestions(page, work, seen);
 		await openSettings(page, seen);
-		// Last, because it leaves a second group open.
+		// These two are last, because they leave a second group open.
 		await typeInTwoViews(page, work, seen);
+		await hideToolbar(page, settingsFile, seen);
 	}
 }
 
@@ -835,7 +911,8 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 			if (!portableIn) throw new Error('VS Code does not run in portable mode.');
 			const page = await app.firstWindow();
 			page.setDefaultTimeout(STEP_LIMIT_MS);
-			await use(app, page, work, seen);
+			const settingsFile = join(temporary, 'window-portable', 'user-data', 'User', 'settings.json');
+			await use(app, page, work, settingsFile, seen);
 		};
 		await Promise.race([run(), limit]);
 	} catch (error) {

@@ -40,6 +40,16 @@ export interface CrossedState {
 	messages: string[];
 }
 
+/** One moment of the toolbar in two views side by side. */
+export interface ToolbarState {
+	/** Whether each view has the toolbar in view, the left one first. */
+	toolbars: boolean[];
+	/** How many buttons "Show toolbar" each view has in view. */
+	showButtons: number[];
+	/** The value of `graspmark.view.toolbar` in the settings file, "not set" or "unreadable". */
+	setting: unknown;
+}
+
 export interface WindowObservations {
 	/** The view that opened when the file was clicked in the Explorer. */
 	openedFromExplorer?: { file: string; view: View };
@@ -149,6 +159,18 @@ export interface WindowObservations {
 			revertChosen: boolean;
 			reverted: CrossedState;
 		};
+	};
+	/** The toolbar of two views of one file, side by side. */
+	toolbar?: {
+		before: ToolbarState;
+		/** After "Hide toolbar" in the left view. */
+		hidden: ToolbarState;
+		/** Whether the command palette offered the command that shows or hides the toolbar. */
+		commandOffered: boolean;
+		/** After that command. */
+		shownAgain: ToolbarState;
+		/** After "Hide toolbar" in the left view while the settings file had a syntax error. */
+		refused: ToolbarState & { messages: string[]; fileUnchanged: boolean };
 	};
 	/** The names on the settings screen after a click on the gear. */
 	settingsScreen?: string[];
