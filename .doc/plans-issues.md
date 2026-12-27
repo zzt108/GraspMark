@@ -113,7 +113,7 @@ Finished on 2026-12-25: [feature folder](<26-12-25 Backups and leftovers/spec.md
 
 **Next (decided by the user on 2026-12-26), in this order:**
 
-1. A [bug package where the formatted view meets VS Code](<26-12-27 Shortcuts, switch and send/spec.md>) (repaired on 2026-12-27 in PR 13, which is not merged yet): "The second key of a VS Code shortcut is also typed into the text", "The switch of the view can close the tab of another file", the tab group that is lost when its only tab is switched, and "Send" and "Save" over newer text. "Undo does not take the unsaved mark away" was left out (user, 2026-12-27). It comes before Milestone 1d, because 1d is about documents with the unsaved mark.
+1. A [bug package where the formatted view meets VS Code](<26-12-27 Shortcuts, switch and send/spec.md>) (repaired on 2026-12-27 in PR 13, which is not merged yet): "The second key of a VS Code shortcut is also typed into the text", "The switch of the view can close the tab of another file", the tab group that is lost when its only tab is switched, "Send" and "Save" over newer text, and the focus that did not come back after the command palette, Zen Mode or "Cancel" (found in the manual check and the QA review). "Undo does not take the unsaved mark away" was left out (user, 2026-12-27). It comes before Milestone 1d, because 1d is about documents with the unsaved mark.
 2. "A link cannot be opened from the formatted view".
 3. Milestone 1d, then Milestone 2.
 

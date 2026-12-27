@@ -51,7 +51,7 @@ A `.md` file opens in VS Code's plain-text editor as usual. To switch to the for
 
 The key works for the `.md` file in the active tab, also when the focus is outside the text, for example in the Explorer. For a Markdown file with another ending, or one that is not saved yet, the focus has to be in the text.
 
-The other view replaces the tab in the same tab group. If you have unsaved changes, VS Code first asks whether to save them. If it is the only tab of its group, an empty tab keeps the group open until the other view is there.
+The other view replaces the tab of this file in the same tab group; other tabs stay. If you have unsaved changes, VS Code first asks whether to save them. After "Cancel" nothing changes, and you can go on typing. If it is the only tab of its group, an empty tab keeps the group open until the other view is there.
 
 **In the terminal** the key goes to the program that runs there. To switch from the terminal too, add this to your VS Code settings (`settings.json`):
 
@@ -104,6 +104,8 @@ Other keys:
 In front matter, HTML and code the formatting buttons do nothing, because the signs would be ordinary text there.
 
 Many shortcuts of VS Code begin with Ctrl+K, for example Ctrl+K, then Z for Zen Mode. After Ctrl+K the formatted view leaves the next key to VS Code and does not write it into the text, for 5 seconds. If you have given Ctrl+K alone another meaning in VS Code, the next key within 5 seconds is lost. After another first key than Ctrl+K, the second key is also typed.
+
+After the command palette, or when Zen Mode starts or ends, the cursor is where it was, and you can go on typing without a click. If you close the command palette with Escape at the very moment it opens, VS Code sometimes does not give the focus back. Then click into the text.
 
 ### Hide the toolbar
 
@@ -252,6 +254,8 @@ Local History does not hold:
 | Shift+Alt+V does nothing | Is the focus in the terminal? See [Open the formatted view](#open-the-formatted-view). |
 | VS Code's View menu opens instead | The active tab is not a `.md` file. |
 | "The active tab is not a Markdown file." | This also appears in VS Code's own Markdown preview, which does not tell which file it shows. Go to the tab with the text and switch there. |
+| "The active tab is not a formatted view." | You ran "Open plain text", but the active tab does not show the formatted view. Go to the tab with the formatted view and run it there. |
+| Letters you type do not appear | Click into the text. See [Write and format](#write-and-format). |
 | An image shows as Markdown | See [Images](#images) for what is shown as a picture. |
 
 Anything else: [open an issue](https://github.com/zzt108/GraspMark/issues). Please do not put private text from your documents into it; issues are public.

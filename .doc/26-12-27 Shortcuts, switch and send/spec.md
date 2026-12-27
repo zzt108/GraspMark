@@ -40,7 +40,7 @@ The tab is closed first and the other view opens afterwards, as today, and VS Co
 
 **Newer text.** `SaveState.duringSave` reads the file before it saves. If the file has another text than the one that VS Code loaded or saved last, and also another one than the document, it does not save. The check that follows finds "newer text", and the bar shows the message that exists today. If a save has just ended and its text was not read yet, the text of the file counts as the last saved one, so that our own save is not taken for another program. While another save of the document runs, also one by the user or by VS Code, the file can already have its text. Then the check is left out, and the save runs as today. `onWillSaveTextDocument` tells the start of a save and `onDidSaveTextDocument` its end.
 
-The reading takes a moment, and another view can change the text in it. "Send" then does not save, because nobody has sent this text; the view that typed empties the box again, and the bar says "Changed after sending". "Save" saves all there is, like Ctrl+S. (Found in Phase 3 with the random orders of `sendOrder.test.ts`.)
+The reading takes a moment, and another view can change the text in it. "Send" then does not save, because nobody has sent this text; the view that typed empties the box again, and the bar says "Changed after sending". If the letter is typed in another view that already knew the tick, the box can stay ticked; then the bar says "Ticked, but not saved". "Save" saves all there is, like Ctrl+S. (Found in Phase 3 with the random orders of `sendOrder.test.ts`.)
 
 ## 4. Edge Cases & Risks
 

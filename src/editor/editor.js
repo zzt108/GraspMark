@@ -69,13 +69,15 @@ function keepFocus(view, change) {
 /**
  * VS Code takes the focus from the element that has it, for example for its command palette or when Zen Mode
  * starts, and gives it back only to the page. So the page remembers the element. An opened view has none yet,
- * so it takes the focus from nobody.
+ * so it takes the focus from nobody. If the element is gone or hidden by then, the text gets the focus.
  */
-function returnFocus() {
+function returnFocus(view) {
 	let last;
 	document.addEventListener('focusin', ({ target }) => (last = target));
 	window.addEventListener('focus', () => {
-		if (document.activeElement === document.body) last?.focus({ preventScroll: true });
+		if (!last || document.activeElement !== document.body) return;
+		last.focus({ preventScroll: true });
+		if (document.activeElement === document.body) view.focus();
 	});
 }
 
@@ -151,7 +153,7 @@ function createMarkdownEditor(parent, post, folders) {
 		state: EditorState.create({ extensions: [EditorState.readOnly.of(true), EditorView.editable.of(false)] }),
 	});
 	parent.append(sendBar.status);
-	returnFocus();
+	returnFocus(view);
 	const text = () => view.state.doc.toString();
 
 	const pageText = new PageText({

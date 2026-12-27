@@ -111,6 +111,7 @@ export interface EditorPage {
 	loseFocus(): Promise<void>;
 	/** As VS Code does it for its command palette: it takes the focus from the element, and gives it back only to the page. */
 	takeFocusAndGiveBack(): Promise<void>;
+	takeFocus(): Promise<void>;
 	/** VS Code gives the focus to the page, not to an element in it. */
 	giveFocus(): Promise<void>;
 	focusButton(name: string): Promise<void>;
@@ -746,9 +747,10 @@ export async function openEditorPage(
 				return Math.abs((box.top + box.bottom) / 2 - mouseY);
 			}, mouse.y),
 		async takeFocusAndGiveBack() {
-			await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+			await opened.takeFocus();
 			await opened.giveFocus();
 		},
+		takeFocus: () => page.evaluate(() => (document.activeElement as HTMLElement).blur()),
 		async giveFocus() {
 			await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 		},

@@ -9,7 +9,7 @@ Review Markdown together with Claude. Graspmark is a VS Code extension that show
 - **You edit the Markdown itself and see it formatted.** Nothing is converted, so an edit changes only what you edit.
 - Signs such as `**` show only where the cursor is. A toolbar and keys for headings, lists, tasks, quotes, code, links, images and tables. You can hide the toolbar.
 - Tables show as tables, images as pictures.
-- **A file that another program changes, such as Claude Code, is up to date at once,** and your typing is kept.
+- **A file that another program changes, such as Claude Code, is up to date at once,** and your typing is kept. If you have unsaved changes and the file has newer text, "Send" does not overwrite it.
 - **A Send button for question files:** Claude asks in a Markdown file, you answer in the formatted view, and one click ticks the "done" box and saves. For 5 seconds you can take it back.
 - **A skill for Claude Code** that teaches Claude to ask this way in any project.
 - **Private:** opening a document sends nothing to the network. Images from the web load only after a click.
@@ -39,7 +39,7 @@ The [user guide](https://github.com/zzt108/GraspMark/blob/main/docs/user-guide.m
 
 ## Use
 
-Open a `.md` file and switch with the button in the editor title bar or with **Shift+Alt+V**. The same key goes back to the plain text. It works in the Explorer too, but not in the terminal, which gets the key itself.
+Open a `.md` file and switch with the button in the editor title bar or with **Shift+Alt+V**. The same key goes back to the plain text. Only the tab of this file is replaced, in the same tab group. The key works in the Explorer too, but not in the terminal, which gets the key itself.
 
 | Command | Does |
 | --- | --- |
@@ -82,4 +82,4 @@ Changed since December 2026:
 - No network requests, except for images from the web after a click. The web font is gone.
 - Document text and paths are not written to logs.
 - The package contains only the files the extension needs.
-- More than 2,200 automatic tests, and counting.
+- More than 3,300 automatic tests, and counting.

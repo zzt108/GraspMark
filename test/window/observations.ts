@@ -65,6 +65,8 @@ export interface SwitchInGroups {
 	after: GroupState[];
 	/** The file of the right group after the switch. */
 	fileText: string;
+	/** After "Cancel" for a formatted view: its text after a "y" without a click. */
+	textAfterLaterKeys: string | undefined;
 }
 
 /** One moment of the toolbar in two views side by side. */
@@ -114,6 +116,9 @@ export interface WindowObservations {
 		unsaved: boolean;
 		shownText: string;
 		fileText: string;
+		/** Typed after all this, without a click. */
+		laterKeys: string;
+		textAfterLaterKeys: string;
 	})[];
 	/** "Open plain text" from the command palette while the plain text of another file is the active tab. */
 	fromPalette?: { offered: boolean; before: GroupState[]; after: GroupState[]; messages: string[] };

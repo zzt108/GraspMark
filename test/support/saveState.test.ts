@@ -312,6 +312,36 @@ describe('SaveState, before a save of ours', () => {
 		expect(save).toHaveBeenCalledOnce();
 	});
 
+	it('does not take the end of a save for newer text while the file was not read yet', async () => {
+		const { state, now, readings, type, saved } = savedDocument();
+		type('ab');
+		state.saveStarts();
+		// Typed during the save, which has written only "ab".
+		now.text = 'abc';
+		saved();
+		type('abcd');
+		const save = vi.fn(async () => true);
+		readings.splice(0);
+		void state.duringSave(save);
+		// Its own reading, if there is one, ends before that of the check.
+		readings.at(-1)?.resolve('ab');
+		await settle();
+		expect(save).toHaveBeenCalledOnce();
+	});
+
+	it('does not believe a reading during which another save began and ended', async () => {
+		const { state, readings, saved, fileHolds, save } = await unsavedDocument();
+		void state.duringSave(save);
+		const [own] = readings.splice(0);
+		state.saveStarts();
+		saved();
+		await fileHolds('ab');
+		// The text from before that save.
+		own!.resolve('a');
+		await settle();
+		expect(save).toHaveBeenCalledOnce();
+	});
+
 	it('looks again for newer text after a save of ours has failed', async () => {
 		const { state, fileHolds, save } = await unsavedDocument();
 		const failed = state.duringSave(async () => {

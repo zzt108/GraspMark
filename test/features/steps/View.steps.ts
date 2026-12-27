@@ -144,6 +144,12 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		When('the user switches with {string} and answers "Cancel"', (_ctx, using: string) => {
 			expect(cancelled.with).toBe(using);
 		});
+		When('the user switches with {string}, answers "Cancel" and types {string} without a click', (_ctx, using: string, laterKeys: string) => {
+			expect(cancelled).toMatchObject({ with: using, laterKeys });
+		});
+		Then('the {string} shows {string}', (_ctx, view: string, text: string) => {
+			expect(cancelled).toMatchObject({ viewAfter: view, textAfterLaterKeys: text });
+		});
 		Then('the only tab still shows {string} in the {string}', (_ctx, text: string, view: string) => {
 			expect(cancelled.tabsAfter).toHaveLength(1);
 			expect(cancelled).toMatchObject({ viewAfter: view, shownText: text });
@@ -211,6 +217,16 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 				expect(inGroups.before[0]).toMatchObject({ active: true, text: 'alphaL', tabs: [{ unsaved: true }] });
 			}
 			expect(inGroups.asked, 'VS Code asked').toBe(true);
+		});
+		Given('two tab groups, and {string} was typed behind the line {string} in the formatted view of the right one', () => {
+			caseOf(({ name }) => name === 'Cancel in the formatted view');
+			expect(inGroups.before[1]).toMatchObject({ view: 'formatted view', text: 'alphax', tabs: [{ unsaved: true }] });
+		});
+		When('the button in the right group is clicked, the answer is {string} and {string} is typed without a click', () => {
+			expect(inGroups.asked, 'VS Code asked').toBe(true);
+		});
+		Then('the formatted view in the right group shows {string}', (_ctx, text: string) => {
+			expect(inGroups.textAfterLaterKeys).toBe(text);
 		});
 		Then('the only tab of the right group shows {string} in the {string}', (_ctx, text: string, view: string) => {
 			rightGroupShows(view, text);
@@ -592,6 +608,8 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		When('VS Code takes the focus from the view and gives it back', async () => {
 			await page!.takeFocusAndGiveBack();
 		});
+		When('VS Code takes the focus from the view', () => page!.takeFocus());
+		And('VS Code gives the focus back to the view', () => page!.giveFocus());
 		When('VS Code gives the focus to the view for the first time', async () => {
 			await page!.giveFocus();
 		});

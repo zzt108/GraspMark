@@ -1379,7 +1379,7 @@ Feature: View
       And the view still shows "alpha"
 
   Rule: View.FocusReturns
-    The text has the focus again as soon as VS Code gives it back to the formatted view, for example after the command palette or when Zen Mode starts or ends. The cursor is where it was, so the user can go on typing without a click. If a button of the view had the focus, that button gets it back.
+    The text has the focus again as soon as VS Code gives it back to the formatted view, for example after the command palette, when Zen Mode starts or ends, or after "Cancel" at the question whether to save. The cursor is where it was, so the user can go on typing without a click. If a button of the view had the focus, that button gets it back. If the button is gone by then, the text gets the focus.
 
     Scenario: The text had the focus
       Given the formatted view holds the Markdown "ab"
@@ -1393,6 +1393,15 @@ Feature: View
       And the button "Bold" has the focus
       When VS Code takes the focus from the view and gives it back
       Then the focus is on the button "Bold"
+
+    Scenario: The button with the focus is gone
+      Given the formatted view holds the Markdown "a"
+      And the button "Hide toolbar" has the focus
+      When VS Code takes the focus from the view
+      And the toolbar is hidden from there
+      And VS Code gives the focus back to the view
+      And "x" is typed without a click
+      Then the editor holds the Markdown "xa"
 
     # A view that opens must not take the focus, for example from the Explorer.
     Scenario: Nothing in the view had the focus yet
@@ -1411,6 +1420,19 @@ Feature: View
         | Zen Mode starts                          |
         | Zen Mode ends                            |
         | the command palette is opened and closed |
+
+    @slow
+    Scenario: Typing goes on after "Cancel" at the question whether to save
+      Given "x" was typed behind the line "alpha" in the "formatted view" and not saved
+      When the user switches with "Shift+Alt+V", answers "Cancel" and types "y" without a click
+      Then the "formatted view" shows "alphaxy"
+
+    # An empty tab holds the group open during the question, and closes after it.
+    @slow
+    Scenario: Typing goes on after "Cancel" for the only tab of a group
+      Given two tab groups, and "x" was typed behind the line "alpha" in the formatted view of the right one
+      When the button in the right group is clicked, the answer is "Cancel" and "y" is typed without a click
+      Then the formatted view in the right group shows "alphaxy"
 
   Rule: View.ThemeColours
     The formatted view uses the colours of the VS Code theme for the text, the cursor, the selection and the buttons of the toolbar. So these stay visible in a light and in a dark theme.

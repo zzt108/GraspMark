@@ -268,20 +268,31 @@ async function cancelSwitches(page: Page, work: string, seen: WindowObservations
 		// Nothing should happen, so there is nothing to wait for.
 		await page.waitForTimeout(3000);
 		const view = await currentView(page);
-		const shown =
-			view === 'formatted view'
-				? await formatted(page).locator('.cm-content').innerText()
-				: await page.locator('.editor-instance .monaco-editor .view-lines').first().innerText();
+		const shownText = async () => {
+			const text =
+				view === 'formatted view'
+					? await formatted(page).locator('.cm-content').innerText()
+					: await page.locator('.editor-instance .monaco-editor .view-lines').first().innerText();
+			return text.trim();
+		};
+		const seenNow = {
+			tabsAfter: await tabNames(page),
+			unsaved: (await page.locator('.tabs-container .tab.active.dirty').count()) === 1,
+			shownText: await shownText(),
+			fileText: readFileSync(join(work, file), 'utf8'),
+		};
+		const laterKeys = 'y';
+		await page.keyboard.type(laterKeys);
+		await page.waitForTimeout(500);
 		cancelled.push({
 			from,
 			with: using,
 			openedText: OPENED_TEXT,
 			typedKeys,
 			viewAfter: view,
-			tabsAfter: await tabNames(page),
-			unsaved: (await page.locator('.tabs-container .tab.active.dirty').count()) === 1,
-			shownText: shown.trim(),
-			fileText: readFileSync(join(work, file), 'utf8'),
+			...seenNow,
+			laterKeys,
+			textAfterLaterKeys: await shownText(),
 		});
 		await page.keyboard.press('Control+S');
 		await saved(page);
@@ -381,8 +392,10 @@ async function typeFast(page: Page, work: string, seen: WindowObservations): Pro
 	const shownText = await content.innerText();
 	await page.keyboard.press('Control+S');
 	await saved(page);
-	// The tab can have been without the mark already, while VS Code empties the file and writes it again.
+	// The mark can be gone before the file is written.
 	await page.waitForTimeout(500);
+	// The file was once read as empty here. Probably VS Code was still writing it: that was not proved.
+	for (let wait = 0; wait < 50 && !read('at-once.md'); wait++) await page.waitForTimeout(100);
 	seen.savedAtOnce = { ...typed, shownText, bytesAfterSecondSave: read('at-once.md') };
 }
 
@@ -891,6 +904,9 @@ async function startZenMode(page: Page, seen: WindowObservations): Promise<void>
 	await page.keyboard.press('F1');
 	const palette = page.locator('.quick-input-widget');
 	await palette.waitFor();
+	// As a person does it. After an Escape at once VS Code did not give the focus back in 6 of 432 tries, and
+	// the page got no event that it could use. After 300 ms it did in all of 430. The user accepted this.
+	await page.waitForTimeout(300);
 	await page.keyboard.press('Escape');
 	await palette.waitFor({ state: 'hidden' });
 	await typeAfter('the command palette is opened and closed');
@@ -920,6 +936,7 @@ const GROUP_CASES: GroupCase[] = [
 	{ name: 'Cancel', left: 'plain text', right: 'plain text', leftIsActive: false, answer: 'Cancel' },
 	{ name: 'Save', left: 'plain text', right: 'formatted view', leftIsActive: false, answer: 'Save' },
 	{ name: "Don't Save", left: 'plain text', right: 'plain text', leftIsActive: true, answer: "Don't Save", typeLeft: true },
+	{ name: 'Cancel in the formatted view', left: 'plain text', right: 'formatted view', leftIsActive: false, answer: 'Cancel' },
 ];
 const rightFile = (index: number) => `right-${index}.md`;
 
@@ -982,7 +999,14 @@ async function switchInGroups(page: Page, work: string, seen: WindowObservations
 		await page.waitForTimeout(1500);
 		const after = await groupStates(page);
 		const fileText = readFileSync(join(work, rightFile(index)), 'utf8');
-		seen.inGroups.push({ name, before, button: label ?? '', asked, after, fileText });
+		let textAfterLaterKeys: string | undefined;
+		if (answer === 'Cancel' && right === 'formatted view') {
+			// Without a click.
+			await page.keyboard.type('y');
+			await page.waitForTimeout(500);
+			textAfterLaterKeys = (await groupStates(page))[1]?.text;
+		}
+		seen.inGroups.push({ name, before, button: label ?? '', asked, after, fileText, textAfterLaterKeys });
 		await dropTabs(page);
 	}
 }

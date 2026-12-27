@@ -75,6 +75,9 @@ export async function switchView(to: ViewId, file?: vscode.Uri): Promise<boolean
 	try {
 		if (await vscode.window.tabGroups.close(tab)) {
 			await vscode.commands.executeCommand('vscode.openWith', uri, to, { viewColumn });
+		} else {
+			// After "Cancel" VS Code does not give the focus back to a formatted view.
+			await vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup');
 		}
 	} finally {
 		empty?.dispose();
