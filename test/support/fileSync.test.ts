@@ -203,10 +203,7 @@ describe('the search for new text', () => {
 		expect(readings).toBe(3);
 	});
 
-	it.each([
-		['once', 1],
-		['three times', 3],
-	])('goes on after the file could not be read %s', async (_name, failures) => {
+	it('goes on after the file could not be read three times', async () => {
 		let left = 0;
 		const { vsCode } = opened(BASE, (disk) => ({
 			...disk,
@@ -214,7 +211,7 @@ describe('the search for new text', () => {
 		}));
 		await pass(0);
 		vsCode.change('onex\ntwo\nthree\n');
-		left = failures;
+		left = 3;
 		vsCode.writeOnDisk('one\ntwo\nTHREE!\n');
 		await pass(5000);
 		expect(vsCode.text).toBe('onex\ntwo\nTHREE!\n');

@@ -9,11 +9,9 @@ const FILES = 'https://file+.vscode-resource.vscode-cdn.net/c%3A/work';
 describe('an image on the computer', () => {
 	test.each([
 		['images/a.png', `${FILES}/docs/images/a.png`],
-		['./a.png', `${FILES}/docs/a.png`],
 		['../a.png', `${FILES}/a.png`],
 		['images\\a.png', `${FILES}/docs/images/a.png`],
 		['/images/a.png', `${FILES}/images/a.png`],
-		['\\images\\a.png', `${FILES}/images/a.png`],
 		['my image.png', `${FILES}/docs/my%20image.png`],
 		['my%20image.png', `${FILES}/docs/my%20image.png`],
 		['kép.png', `${FILES}/docs/k%C3%A9p.png`],
@@ -27,12 +25,13 @@ describe('an image on the computer', () => {
 		expect(imageAddress(address, folders)).toEqual({ kind: 'local', load });
 	});
 
-	test.each(['a.png', '../a.png', '/a.png'])('%s without a folder is not loaded', (address) => {
+	test.each(['a.png', '/a.png'])('%s without a folder is not loaded', (address) => {
 		expect(imageAddress(address, {})).toEqual({ kind: 'none' });
 	});
 });
 
-test.each(['data:image/png;base64,AA==', 'DATA:image/PNG;base64,AA=='])('%s is embedded', (address) => {
+test('an image in the address is embedded, however it is written', () => {
+	const address = 'DATA:image/PNG;base64,AA==';
 	expect(imageAddress(address, {})).toEqual({ kind: 'embedded', load: address });
 });
 

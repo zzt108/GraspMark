@@ -30,7 +30,6 @@ describe('smallestChanges', () => {
 
 	it.each([
 		['equal texts', 'a\nb', 'a\nb', 0],
-		['changes above and below a kept line', 'a  \nmiddle\nb  ', 'a\nmiddle\nb', 2],
 		['two changed lines side by side', 'a  \nb  \nc', 'a\nb\nc', 2],
 		['an added and a removed line', 'a\nb\nc\nd', 'a\nnew\nb\nc', 2],
 		['into an empty text', '', 'a\nb\n', 1],

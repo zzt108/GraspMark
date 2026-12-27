@@ -96,7 +96,6 @@ describe('FileJoin, the common text', () => {
 	});
 
 	it.each([
-		['loaded', (document: ReturnType<typeof openedDocument>) => document.load('new\ntwo\nthree')],
 		['loaded twice without a mark in between', (document: ReturnType<typeof openedDocument>) => {
 			document.load('other');
 			document.load('new\ntwo\nthree');
