@@ -5,6 +5,7 @@ import { viewLeft, viewStateChanged } from './activeView';
 import type { MessageFromPage, MessageToPage } from './messages';
 import { OpenDocument } from './openDocument';
 import { pageHtml } from './pageHtml';
+import { FORMATTED_VIEW } from './switchView';
 import { smallestChange } from './textChange';
 import { isToolbarShown, onToolbarSettingChanged, setToolbarShown } from './toolbarSetting';
 
@@ -116,7 +117,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		return providerRegistration;
 	}
 
-	static readonly viewType = 'graspmark.formattedView';
+	static readonly viewType = FORMATTED_VIEW;
 
 	/** One per document, not per view: two views can show the same document. */
 	private readonly openDocuments = new Map<vscode.TextDocument, OpenDocument>();
@@ -152,8 +153,8 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		webviewPanel.webview.html = this.getHtmlForWebview(webviewPanel.webview, folders);
 
 		// Once here, because onDidChangeViewState does not run on initial load.
-		viewStateChanged(document, webviewPanel);
-		webviewPanel.onDidChangeViewState((e) => viewStateChanged(document, e.webviewPanel));
+		viewStateChanged(webviewPanel);
+		webviewPanel.onDidChangeViewState((e) => viewStateChanged(e.webviewPanel));
 
 		const send = (message: MessageToPage) => void webviewPanel.webview.postMessage(message);
 		const page = this.openDocument(document).addPage(send);
@@ -231,6 +232,9 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				// Without a change in it, the event only says that the unsaved mark has changed.
 				if (e.contentChanges.length > 0) opened.textChanged();
 				else opened.markChanged();
+			}),
+			vscode.workspace.onWillSaveTextDocument((e) => {
+				if (e.document === document) opened.saveStarts();
 			}),
 			vscode.workspace.onDidSaveTextDocument((saved) => {
 				if (saved === document) opened.fileSaved();

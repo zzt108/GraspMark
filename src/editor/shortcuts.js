@@ -1,6 +1,6 @@
 /** The keys of the formatting and block commands. */
 import { Prec } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { EditorView, ViewPlugin } from '@codemirror/view';
 import {
 	bulletList,
 	codeBlock,
@@ -33,6 +33,41 @@ export const paragraphKey = Prec.highest(
 			// Kept from VS Code, as every key of the editor.
 			event.stopPropagation();
 			return heading(0)(view);
+		},
+	})
+);
+
+/** As long as VS Code waits for the second key of a shortcut. */
+const SECOND_KEY_MS = 5000;
+const MODIFIERS = ['Control', 'Shift', 'Alt', 'AltGraph', 'Meta'];
+const isMac = /Mac/.test(navigator.platform);
+
+/** Ctrl+K, on a Mac Cmd+K. By the key code, as VS Code does, so that it is the same key on every layout. */
+const startsShortcut = (event) =>
+	event.keyCode === 75 &&
+	(isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
+	!event.shiftKey &&
+	!event.altKey &&
+	!event.getModifierState('AltGraph');
+
+/**
+ * Many shortcuts of VS Code are Ctrl+K and a second key. VS Code does not tell the page that it waits for
+ * that key, so the page counts the time itself. The key is not stopped, because VS Code gets its keys from
+ * the page, but nothing in the editor may use it.
+ */
+export const secondKey = Prec.highest(
+	ViewPlugin.define(() => ({ waitsUntil: 0 }), {
+		eventHandlers: {
+			keydown(event) {
+				if (MODIFIERS.includes(event.key)) return false;
+				const isSecond = Date.now() < this.waitsUntil;
+				this.waitsUntil = !isSecond && startsShortcut(event) ? Date.now() + SECOND_KEY_MS : 0;
+				// "true" also prevents what the browser does with the key.
+				return isSecond;
+			},
+			blur() {
+				this.waitsUntil = 0;
+			},
 		},
 	})
 );

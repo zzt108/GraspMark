@@ -3,15 +3,15 @@
  * Playwright use it as a person would: open a file, switch the views, type and save.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { _electron, type ElectronApplication, type FrameLocator, type Locator, type Page } from 'playwright';
 import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
 import { picture } from '../support/picture.ts';
 import { PORTABLE_VARIABLE, type PortableVsCode, portableVsCode } from '../support/portableVsCode.ts';
-import type { CrossedState, SwitchWith, ToolbarState, View, WindowObservations } from './observations.ts';
+import type { CrossedState, GroupState, SwitchWith, ToolbarState, View, UnnoticedText, WindowObservations } from './observations.ts';
 
-const RUN_LIMIT_MS = 180000;
+const RUN_LIMIT_MS = 300000;
 const STEP_LIMIT_MS = 20000;
 /** For the answer to one key event; normally a few milliseconds. */
 const KEY_LIMIT_MS = 2000;
@@ -34,6 +34,7 @@ const SETTINGS = {
 	'telemetry.telemetryLevel': 'off',
 	'update.mode': 'none',
 	'window.dialogStyle': 'custom',
+	'zenMode.fullScreen': false,
 	// Opened at once in the formatted view, its tab is one that the next file replaces.
 	'workbench.editorAssociations': { [`*${BEHIND_FILE}`]: 'graspmark.formattedView' },
 	'workbench.startupEditor': 'none',
@@ -130,8 +131,22 @@ async function switchView(page: Page, from: View, using: SwitchWith, to: View) {
 	return { from, with: using, to: seen, activeFile };
 }
 
-function openFromExplorer(page: Page, name: string): Promise<void> {
-	return page.getByRole('treeitem', { name, exact: true }).click();
+/** The Explorer has only the elements of the files in view, so it is scrolled until this one is there. */
+async function explorerItem(page: Page, name: string): Promise<Locator> {
+	const item = page.getByRole('treeitem', { name, exact: true });
+	if (await item.count()) return item;
+	await page.locator('.explorer-folders-view .monaco-list').hover();
+	await page.mouse.wheel(0, -10000);
+	const end = Date.now() + STEP_LIMIT_MS;
+	while (!(await item.count()) && Date.now() < end) {
+		await page.waitForTimeout(100);
+		if (!(await item.count())) await page.mouse.wheel(0, 100);
+	}
+	return item;
+}
+
+async function openFromExplorer(page: Page, name: string): Promise<void> {
+	await (await explorerItem(page, name)).click();
 }
 
 async function switchOtherLanguage(page: Page, seen: WindowObservations): Promise<void> {
@@ -253,20 +268,31 @@ async function cancelSwitches(page: Page, work: string, seen: WindowObservations
 		// Nothing should happen, so there is nothing to wait for.
 		await page.waitForTimeout(3000);
 		const view = await currentView(page);
-		const shown =
-			view === 'formatted view'
-				? await formatted(page).locator('.cm-content').innerText()
-				: await page.locator('.editor-instance .monaco-editor .view-lines').first().innerText();
+		const shownText = async () => {
+			const text =
+				view === 'formatted view'
+					? await formatted(page).locator('.cm-content').innerText()
+					: await page.locator('.editor-instance .monaco-editor .view-lines').first().innerText();
+			return text.trim();
+		};
+		const seenNow = {
+			tabsAfter: await tabNames(page),
+			unsaved: (await page.locator('.tabs-container .tab.active.dirty').count()) === 1,
+			shownText: await shownText(),
+			fileText: readFileSync(join(work, file), 'utf8'),
+		};
+		const laterKeys = 'y';
+		await page.keyboard.type(laterKeys);
+		await page.waitForTimeout(500);
 		cancelled.push({
 			from,
 			with: using,
 			openedText: OPENED_TEXT,
 			typedKeys,
 			viewAfter: view,
-			tabsAfter: await tabNames(page),
-			unsaved: (await page.locator('.tabs-container .tab.active.dirty').count()) === 1,
-			shownText: shown.trim(),
-			fileText: readFileSync(join(work, file), 'utf8'),
+			...seenNow,
+			laterKeys,
+			textAfterLaterKeys: await shownText(),
 		});
 		await page.keyboard.press('Control+S');
 		await saved(page);
@@ -366,6 +392,10 @@ async function typeFast(page: Page, work: string, seen: WindowObservations): Pro
 	const shownText = await content.innerText();
 	await page.keyboard.press('Control+S');
 	await saved(page);
+	// The mark can be gone before the file is written.
+	await page.waitForTimeout(500);
+	// The file was once read as empty here. Probably VS Code was still writing it: that was not proved.
+	for (let wait = 0; wait < 50 && !read('at-once.md'); wait++) await page.waitForTimeout(100);
 	seen.savedAtOnce = { ...typed, shownText, bytesAfterSecondSave: read('at-once.md') };
 }
 
@@ -420,11 +450,11 @@ async function chooseCommand(page: Page, name: string): Promise<boolean> {
 	return offered;
 }
 
-const QUESTION_FILES = ['question.md', BEHIND_FILE, 'question-crossed.md'] as const;
+const QUESTION_FILES = ['question.md', BEHIND_FILE, 'question-crossed.md', 'question-length.md', 'question-time.md'] as const;
 const QUESTION_TEXT = 'question\r\n\r\n- [ ] done <!-- graspmark:send -->\r\n';
 
 async function sendQuestions(page: Page, work: string, seen: WindowObservations): Promise<void> {
-	const [name, behind, crossed] = QUESTION_FILES;
+	const [name, behind, crossed, sameLength, olderTime] = QUESTION_FILES;
 	const fileText = (file: string) => readFileSync(join(work, file), 'utf8');
 	const bar = () => formatted(page).locator('.graspmark-send');
 	const sendButton = () => formatted(page).getByRole('button', { name: 'Send', exact: true });
@@ -471,11 +501,11 @@ async function sendQuestions(page: Page, work: string, seen: WindowObservations)
 	const written = QUESTION_TEXT.replace('question', newQuestion);
 	writeFileSync(join(work, crossed), written);
 	const content = formatted(page).locator('.cm-content');
-	const crossedState = async (): Promise<CrossedState> => {
+	const crossedState = async (file: string): Promise<CrossedState> => {
 		// Nothing more should happen, so there is nothing to wait for.
 		await page.waitForTimeout(1500);
 		return {
-			file: fileText(crossed),
+			file: fileText(file),
 			unsaved: (await page.locator('.tabs-container .tab.active.dirty').count()) === 1,
 			shownText: await viewText(content),
 			sendButtons: await sendButton().count(),
@@ -489,11 +519,29 @@ async function sendQuestions(page: Page, work: string, seen: WindowObservations)
 		};
 	};
 	await bar().getByText(/^Sending/).waitFor({ state: 'hidden' });
-	const refused = await crossedState();
+	const refused = await crossedState(crossed);
 	const revertChosen = await chooseCommand(page, 'File: Revert File');
 	// If the text does not come, the observation shows what is there instead.
 	await content.getByText(newQuestion).waitFor().catch(() => undefined);
-	const reverted = await crossedState();
+	const reverted = await crossedState(crossed);
+
+	const unnoticed: NonNullable<WindowObservations['sentFile']>['unnoticed'] = [];
+	const writeUnnoticed = async (file: string, how: UnnoticedText, text: string) => {
+		const path = join(work, file);
+		const { atime, mtimeMs } = statSync(path);
+		await openToAnswer(file);
+		await page.keyboard.type(answer);
+		await page.locator('.tabs-container .tab.active.dirty').waitFor();
+		const writtenText = QUESTION_TEXT.replace('question', text);
+		writeFileSync(path, writtenText);
+		if (how === 'older time') utimesSync(path, atime, new Date(mtimeMs - 60000));
+		await sendButton().click();
+		await bar().getByText(/^Sending/).waitFor();
+		await bar().getByText(/^Sending/).waitFor({ state: 'hidden' });
+		unnoticed.push({ how, written: writtenText, after: await crossedState(file) });
+	};
+	await writeUnnoticed(sameLength, 'same length', 'QUESTION');
+	await writeUnnoticed(olderTime, 'older time', newQuestion);
 	seen.sentFile = {
 		before: QUESTION_TEXT,
 		answer,
@@ -502,6 +550,7 @@ async function sendQuestions(page: Page, work: string, seen: WindowObservations)
 		second,
 		inBackground,
 		crossed: { written, refused, revertChosen, reverted },
+		unnoticed,
 	};
 }
 
@@ -567,7 +616,7 @@ function writeImagesDocument(work: string): void {
 }
 
 async function showImages(page: Page, work: string, seen: WindowObservations): Promise<void> {
-	await page.getByRole('treeitem', { name: 'docs', exact: true }).click();
+	await openFromExplorer(page, 'docs');
 	const content = await openAtEndOfText(page, IMAGES_FILE);
 	/** The description of each image is its address. */
 	const widthOf = (address: string) =>
@@ -768,6 +817,206 @@ async function hideToolbar(page: Page, settingsFile: string, seen: WindowObserva
 	}
 }
 
+/** All tab groups, the left one first. */
+async function groupStates(page: Page): Promise<GroupState[]> {
+	const groups = await page.locator('.editor-group-container').all();
+	const views = await page.locator('iframe.webview:visible').all();
+	const framed = await Promise.all(views.map(async (view) => ({ view, box: await view.boundingBox() })));
+	const states = await Promise.all(
+		groups.map(async (group) => {
+			const { x, width } = (await group.boundingBox())!;
+			const tabs = await group.locator('.tabs-container .tab').evaluateAll((elements) =>
+				elements.map((tab) => ({
+					name: tab.querySelector('.label-name')?.textContent ?? '',
+					unsaved: tab.classList.contains('dirty'),
+				})),
+			);
+			// VS Code lays the page of a view over the group, outside of its elements.
+			const frame = framed.find(({ box }) => box && box.x + box.width / 2 > x && box.x + box.width / 2 < x + width);
+			const plain = group.locator('.monaco-editor .view-lines').first();
+			let view: View = 'neither';
+			let text = '';
+			if (frame) {
+				const content = frame.view.contentFrame().frameLocator('iframe#active-frame').locator('.cm-content');
+				view = 'formatted view';
+				text = await viewText(content);
+			} else if (await plain.isVisible()) {
+				view = 'plain text';
+				text = await plain.innerText();
+			}
+			const active = await group.evaluate((element) => element.classList.contains('active'));
+			return { x, state: { active, tabs, view, text: text.trimEnd() } };
+		}),
+	);
+	return states.sort((a, b) => a.x - b.x).map(({ state }) => state);
+}
+
+const LEFT_FILE = 'left.md';
+const PALETTE_FILE = 'palette.md';
+const ZEN_FILE = 'zen.md';
+
+/** Needs no open tab and leaves none. */
+async function switchFromPalette(page: Page, seen: WindowObservations): Promise<void> {
+	await openAtEndOfText(page, PALETTE_FILE);
+	// Typing would do the same: a tab that was opened with one click is replaced by the next file.
+	await page.locator('.tabs-container .tab.active').dblclick();
+	await openFromExplorer(page, EXPLORER_FILE);
+	await viewAfterWaiting(page, 'plain text');
+	const before = await groupStates(page);
+	const offered = await chooseCommand(page, 'Open plain text');
+	// Nothing should happen but the message, and without it the observation shows what is there instead.
+	const messages = page.locator('.notifications-toasts .notification-list-item');
+	await messages.first().waitFor({ timeout: 3000 }).catch(() => undefined);
+	seen.fromPalette = { offered, before, after: await groupStates(page), messages: await messages.allInnerTexts() };
+	await chooseCommand(page, 'Notifications: Clear All Notifications');
+	await closeTabs(page);
+}
+
+/** Needs no open tab and leaves none. */
+async function startZenMode(page: Page, seen: WindowObservations): Promise<void> {
+	const content = await openAtEndOfText(page, ZEN_FILE);
+	// Zen Mode hides all that is beside the text.
+	const isOn = async () => !(await page.locator('.part.statusbar').isVisible());
+	const before = await isOn();
+	await pressKeys(page, ['Control', 'K']);
+	await page.keyboard.press('z');
+	await page.locator('.part.statusbar').waitFor({ state: 'hidden' }).catch(() => undefined);
+	await page.waitForTimeout(500);
+	seen.zenMode = { openedText: OPENED_TEXT, before, after: await isOn(), shownText: (await viewText(content)).trimEnd() };
+	seen.focusReturns = {};
+	/** Without a click: that would give the focus to the text. */
+	const typeAfter = async (event: string) => {
+		await page.waitForTimeout(500);
+		await page.keyboard.type('x');
+		await page.waitForTimeout(500);
+		seen.focusReturns![event] = (await viewText(content)).trimEnd();
+		// For the next event the text is as before, and it has the focus.
+		await content.click();
+		await page.keyboard.press('Control+Home');
+		await page.keyboard.press('End');
+		if (seen.focusReturns![event] !== OPENED_TEXT) await page.keyboard.press('Backspace');
+	};
+	await typeAfter('Zen Mode starts');
+	await pressKeys(page, ['Control', 'K']);
+	await page.keyboard.press('z');
+	await page.locator('.part.statusbar').waitFor();
+	await typeAfter('Zen Mode ends');
+	await page.keyboard.press('F1');
+	const palette = page.locator('.quick-input-widget');
+	await palette.waitFor();
+	// As a person does it. After an Escape at once VS Code did not give the focus back in 6 of 432 tries, and
+	// the page got no event that it could use. After 300 ms it did in all of 430. The user accepted this.
+	await page.waitForTimeout(300);
+	await page.keyboard.press('Escape');
+	await palette.waitFor({ state: 'hidden' });
+	await typeAfter('the command palette is opened and closed');
+	await page.keyboard.press('Control+S');
+	await saved(page);
+	await closeTabs(page);
+}
+
+interface GroupCase {
+	name: string;
+	/** Which view the left group shows and the right one has before its switch. */
+	left: View;
+	right: View;
+	/** Whether the left group is active when the button of the right one is clicked. */
+	leftIsActive: boolean;
+	/** Typed into the right file, and the answer to the question of VS Code about it. */
+	answer?: 'Cancel' | 'Save' | "Don't Save";
+	/** Typed into the left file, which then stays unsaved. */
+	typeLeft?: boolean;
+}
+
+const GROUP_CASES: GroupCase[] = [
+	{ name: 'to the formatted view', left: 'plain text', right: 'plain text', leftIsActive: false },
+	{ name: 'to the plain text', left: 'plain text', right: 'formatted view', leftIsActive: false },
+	{ name: 'left active, same view', left: 'plain text', right: 'plain text', leftIsActive: true },
+	{ name: 'left active, other view', left: 'formatted view', right: 'plain text', leftIsActive: true },
+	{ name: 'Cancel', left: 'plain text', right: 'plain text', leftIsActive: false, answer: 'Cancel' },
+	{ name: 'Save', left: 'plain text', right: 'formatted view', leftIsActive: false, answer: 'Save' },
+	{ name: "Don't Save", left: 'plain text', right: 'plain text', leftIsActive: true, answer: "Don't Save", typeLeft: true },
+	{ name: 'Cancel in the formatted view', left: 'plain text', right: 'formatted view', leftIsActive: false, answer: 'Cancel' },
+];
+const rightFile = (index: number) => `right-${index}.md`;
+
+/** Closes all tabs and drops what is unsaved. */
+async function dropTabs(page: Page): Promise<void> {
+	await pressKeys(page, ['Control', 'K']);
+	await pressKeys(page, ['Control', 'W']);
+	const dontSave = page.locator('.monaco-dialog-box').getByRole('button', { name: "Don't Save" });
+	const end = Date.now() + STEP_LIMIT_MS;
+	// No click may wait for a question that does not come: it would answer the next one.
+	while (await page.locator('.tabs-container .tab').count()) {
+		if (Date.now() > end) throw new Error('A tab stays open.');
+		if (await dontSave.isVisible()) await dontSave.click({ force: true, timeout: 1000 }).catch(() => undefined);
+		await page.waitForTimeout(50);
+	}
+}
+
+/**
+ * Clicks the button of the right one of two tab groups, whose only tab it is. Needs the setting that shows
+ * the buttons in groups that are not active too. Leaves no tab open.
+ */
+async function switchInGroups(page: Page, work: string, seen: WindowObservations): Promise<void> {
+	seen.inGroups = [];
+	const group = (at: 0 | 1) => page.locator('.editor-group-container').nth(at);
+	const openPinned = async (name: string, view: View, typedKeys: string) => {
+		await (await explorerItem(page, name)).dblclick();
+		await page.locator('.tabs-container .tab.active').filter({ hasText: name }).waitFor();
+		await viewAfterWaiting(page, 'plain text');
+		if (view === 'formatted view') {
+			await page.getByRole('button', { name: /^Open formatted view/ }).click();
+			await goToEndOfText(page, formatted(page).locator('.cm-content'));
+		} else {
+			await page.locator('.editor-instance .monaco-editor .view-lines').first().getByText(OPENED_TEXT).click();
+			await page.keyboard.press('End');
+		}
+		if (!typedKeys) return;
+		await page.keyboard.type(typedKeys);
+		await page.locator('.tabs-container .tab.active.dirty').waitFor();
+	};
+	for (const [index, { name, left, right, leftIsActive, answer, typeLeft }] of GROUP_CASES.entries()) {
+		await openPinned(LEFT_FILE, left, typeLeft ? 'L' : '');
+		await openPinned(rightFile(index), right, answer ? 'x' : '');
+		await pressKeys(page, ['Control', 'Alt', 'ArrowRight']);
+		await expectCount(page.locator('.editor-group-container'), 2);
+		if (leftIsActive) await group(0).locator('.tabs-container .tab').click();
+		// The buttons follow the active group a moment later.
+		await page.waitForTimeout(700);
+		const before = await groupStates(page);
+		const button = group(1).getByRole('button', { name: /^Open (formatted view|plain text)/ });
+		const label = await button.getAttribute('aria-label');
+		await button.click();
+		const dialog = page.locator('.monaco-dialog-box');
+		let asked = false;
+		if (answer) {
+			asked = await dialog.waitFor({ timeout: 5000 }).then(() => true, () => false);
+			// With "force", because the question closes so fast that Playwright would wait for its button again.
+			if (asked) await dialog.getByRole('button', { name: answer, exact: true }).click({ force: true });
+		}
+		// Long enough for the other view to open and the empty tab to close.
+		await page.waitForTimeout(1500);
+		const after = await groupStates(page);
+		const fileText = readFileSync(join(work, rightFile(index)), 'utf8');
+		let textAfterLaterKeys: string | undefined;
+		if (answer === 'Cancel' && right === 'formatted view') {
+			// Without a click.
+			await page.keyboard.type('y');
+			await page.waitForTimeout(500);
+			textAfterLaterKeys = (await groupStates(page))[1]?.text;
+		}
+		seen.inGroups.push({ name, before, button: label ?? '', asked, after, fileText, textAfterLaterKeys });
+		await dropTabs(page);
+	}
+}
+
+/** Shows the buttons of a tab also in a group that is not active. */
+function showButtonsEverywhere(settingsFile: string): void {
+	const settings = JSON.parse(readFileSync(settingsFile, 'utf8')) as Record<string, unknown>;
+	writeFileSync(settingsFile, JSON.stringify({ ...settings, 'workbench.editor.alwaysShowEditorActions': true }));
+}
+
 async function expectCount(elements: Locator, count: number): Promise<void> {
 	const end = Date.now() + STEP_LIMIT_MS;
 	while ((await elements.count()) !== count) {
@@ -832,6 +1081,8 @@ async function use(
 		await switchOtherLanguage(page, seen);
 		await pressElsewhere(page, seen);
 		await cancelSwitches(page, work, seen);
+		await switchFromPalette(page, seen);
+		await startZenMode(page, seen);
 		await typeFast(page, work, seen);
 		await undoAndRedo(page, work, seen);
 		await pressBold(page, work, seen);
@@ -841,9 +1092,12 @@ async function use(
 		await showImages(page, work, seen);
 		await sendQuestions(page, work, seen);
 		await openSettings(page, seen);
-		// These two are last, because they leave a second group open.
+		// These are last, because they use a second group.
 		await typeInTwoViews(page, work, seen);
 		await hideToolbar(page, settingsFile, seen);
+		await dropTabs(page);
+		showButtonsEverywhere(settingsFile);
+		await switchInGroups(page, work, seen);
 	}
 }
 
@@ -874,6 +1128,10 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 			'program.md',
 			'two-views.md',
 			'paste.md',
+			PALETTE_FILE,
+			ZEN_FILE,
+			LEFT_FILE,
+			...GROUP_CASES.map((_case, index) => rightFile(index)),
 		]) {
 			writeFileSync(join(work, name), `${OPENED_TEXT}\n`);
 		}

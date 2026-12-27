@@ -26,6 +26,9 @@ export interface TypedInBursts {
 	errorMessages: string[];
 }
 
+/** The newer text has the same length as the old one, or the file has an older time of its last change. */
+export type UnnoticedText = 'same length' | 'older time';
+
 /** One moment of the question file that another program wrote. */
 export interface CrossedState {
 	file: string;
@@ -38,6 +41,32 @@ export interface CrossedState {
 	bar?: { text: string; button: string };
 	/** The messages of VS Code in view. */
 	messages: string[];
+}
+
+/** One tab group, the left one first. */
+export interface GroupState {
+	active: boolean;
+	tabs: { name: string; unsaved: boolean }[];
+	/** What the group shows. */
+	view: View;
+	/** The text in view, without empty lines at its end. */
+	text: string;
+}
+
+/** Two tab groups, before and after the view of the right one was switched. */
+export interface SwitchInGroups {
+	/** Names the case, see `GROUP_CASES`. */
+	name: string;
+	before: GroupState[];
+	/** The name of the button that the right group had. */
+	button: string;
+	/** Whether VS Code asked about unsaved changes; the answer is part of the case. */
+	asked: boolean;
+	after: GroupState[];
+	/** The file of the right group after the switch. */
+	fileText: string;
+	/** After "Cancel" for a formatted view: its text after a "y" without a click. */
+	textAfterLaterKeys: string | undefined;
 }
 
 /** One moment of the toolbar in two views side by side. */
@@ -87,7 +116,17 @@ export interface WindowObservations {
 		unsaved: boolean;
 		shownText: string;
 		fileText: string;
+		/** Typed after all this, without a click. */
+		laterKeys: string;
+		textAfterLaterKeys: string;
 	})[];
+	/** "Open plain text" from the command palette while the plain text of another file is the active tab. */
+	fromPalette?: { offered: boolean; before: GroupState[]; after: GroupState[]; messages: string[] };
+	inGroups?: SwitchInGroups[];
+	/** Ctrl+K, then Z in the formatted view. */
+	zenMode?: { openedText: string; before: boolean; after: boolean; shownText: string };
+	/** The text of the formatted view after each event of VS Code that takes the focus and gives it back, and "x" without a click. */
+	focusReturns?: Record<string, string>;
 	/** Typed at the end of a text in the formatted view and saved. */
 	typed?: Typed & {
 		shownText: string;
@@ -159,6 +198,8 @@ export interface WindowObservations {
 			revertChosen: boolean;
 			reverted: CrossedState;
 		};
+		/** Another program wrote the file over an unsaved answer before "Send" was pressed, in a way that VS Code does not notice. */
+		unnoticed: { how: UnnoticedText; written: string; after: CrossedState }[];
 	};
 	/** The toolbar of two views of one file, side by side. */
 	toolbar?: {

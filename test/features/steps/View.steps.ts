@@ -9,7 +9,7 @@ import { readObservations, readWindowObservations } from '../../support/observed
 import { QuestionFile } from '../../support/questionFile';
 import { drawing, embedded } from '../../support/picture';
 import { paragraphs } from '../../support/samples';
-import type { Switch } from '../../window/observations';
+import type { Switch, SwitchInGroups } from '../../window/observations';
 
 const feature = await loadFeature('features/View.feature');
 
@@ -144,12 +144,96 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		When('the user switches with {string} and answers "Cancel"', (_ctx, using: string) => {
 			expect(cancelled.with).toBe(using);
 		});
+		When('the user switches with {string}, answers "Cancel" and types {string} without a click', (_ctx, using: string, laterKeys: string) => {
+			expect(cancelled).toMatchObject({ with: using, laterKeys });
+		});
+		Then('the {string} shows {string}', (_ctx, view: string, text: string) => {
+			expect(cancelled).toMatchObject({ viewAfter: view, textAfterLaterKeys: text });
+		});
 		Then('the only tab still shows {string} in the {string}', (_ctx, text: string, view: string) => {
 			expect(cancelled.tabsAfter).toHaveLength(1);
 			expect(cancelled).toMatchObject({ viewAfter: view, shownText: text });
 		});
 		And('the changes are still unsaved', () => {
 			expect(cancelled).toMatchObject({ unsaved: true, fileText: `${cancelled.openedText}\n` });
+		});
+
+		let fromPalette: NonNullable<ReturnType<typeof readWindowObservations>['fromPalette']>;
+		Given('{string} is open in the formatted view, and the plain text of {string} is the active tab', (_ctx, behind: string, active: string) => {
+			fromPalette = readWindowObservations().fromPalette!;
+			expect(fromPalette.before).toMatchObject([{ view: 'plain text', tabs: [{ name: behind }, { name: active }] }]);
+		});
+		When('the command "Open plain text" is chosen in the command palette', () => {
+			expect(fromPalette.offered).toBe(true);
+		});
+		Then('both tabs are still there and {string} is the active one', () => {
+			expect(fromPalette.after).toEqual(fromPalette.before);
+		});
+		And('a message says {string}', (_ctx, text: string) => {
+			expect(fromPalette.messages.join('\n')).toContain(text);
+		});
+
+		let inGroups: SwitchInGroups;
+		const caseOf = (fits: (one: SwitchInGroups) => boolean) => {
+			inGroups = readWindowObservations().inGroups!.find(fits)!;
+			expect(inGroups, 'observation of the case').toBeDefined();
+			expect(inGroups.before.map(({ tabs }) => tabs.length)).toEqual([1, 1]);
+		};
+		let wantedViews: string[];
+		Given('two tab groups with one tab each: the {string} of one file and the {string} of another', (_ctx, left: string, right: string) => {
+			wantedViews = [left, right];
+		});
+		And('the {string} group is active', (_ctx, active: string) => {
+			caseOf(
+				({ before, asked }) =>
+					!asked &&
+					!before[1]!.tabs[0]!.unsaved &&
+					before.map(({ view }) => view).join() === wantedViews.join() &&
+					before[active === 'left' ? 0 : 1]!.active,
+			);
+		});
+		When('the button in the right group is clicked', () => undefined);
+		Then('the button was {string}', (_ctx, name: string) => {
+			expect(inGroups.button).toMatch(new RegExp(`^${name}`));
+		});
+		const rightGroupShows = (view: string, text: string) => {
+			const [, right] = inGroups.after;
+			// Also no empty tab.
+			expect(right?.tabs.map(({ name }) => name)).toEqual(inGroups.before[1]!.tabs.map(({ name }) => name));
+			expect(right).toMatchObject({ view, text });
+		};
+		And('the only tab of the right group is the same file in the {string}', (_ctx, view: string) => {
+			rightGroupShows(view, inGroups.before[1]!.text);
+		});
+		And('the left group is as it was', () => {
+			expect(inGroups.after).toHaveLength(2);
+			expect({ ...inGroups.after[0], active: undefined }).toEqual({ ...inGroups.before[0], active: undefined });
+		});
+		Given('two tab groups, and {string} was typed behind the line {string} in the only tab of the right one', () => undefined);
+		When('the button in the right group is clicked and the answer is {string}', (_ctx, answer: string) => {
+			caseOf(({ name }) => name === answer);
+			expect(inGroups.before[1]).toMatchObject({ text: 'alphax', tabs: [{ unsaved: true }] });
+			if (answer === "Don't Save") {
+				expect(inGroups.before[0]).toMatchObject({ active: true, text: 'alphaL', tabs: [{ unsaved: true }] });
+			}
+			expect(inGroups.asked, 'VS Code asked').toBe(true);
+		});
+		Given('two tab groups, and {string} was typed behind the line {string} in the formatted view of the right one', () => {
+			caseOf(({ name }) => name === 'Cancel in the formatted view');
+			expect(inGroups.before[1]).toMatchObject({ view: 'formatted view', text: 'alphax', tabs: [{ unsaved: true }] });
+		});
+		When('the button in the right group is clicked, the answer is {string} and {string} is typed without a click', () => {
+			expect(inGroups.asked, 'VS Code asked').toBe(true);
+		});
+		Then('the formatted view in the right group shows {string}', (_ctx, text: string) => {
+			expect(inGroups.textAfterLaterKeys).toBe(text);
+		});
+		Then('the only tab of the right group shows {string} in the {string}', (_ctx, text: string, view: string) => {
+			rightGroupShows(view, text);
+		});
+		And('its unsaved changes are {string} and the file holds {string}', (_ctx, changes: string, text: string) => {
+			expect(inGroups.after[1]!.tabs[0]!.unsaved).toBe(changes === 'there');
+			expect(inGroups.fileText).toBe(`${text}\n`);
 		});
 
 		let openedView: string | undefined;
@@ -491,8 +575,71 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		Then('the editor holds the Markdown {string}', async (_ctx, text: string) => {
 			expect(await page!.editorText()).toBe(`${lines(text)}\n`);
 		});
-		And('the key {string} with Ctrl is left to VS Code', async (_ctx, key: string) => {
-			expect(await page!.keysLeftToVsCode()).toContain(`Control+${key}`);
+		And('the cursor is at its end', () => page!.placeCursorAtEnd());
+		When('the keys {string} are pressed one after the other', async (_ctx, keys: string) => {
+			for (const key of keys.split(', ')) await page!.pressAnywhere(key.replace('Ctrl', 'Control').replace('+K', '+k'));
+		});
+		And('VS Code gets the keys {string}', async (_ctx, keys: string) => {
+			const gets = (await page!.keysForVsCode()).map((key) => key.toLowerCase());
+			expect(gets.slice(0, keys.split(', ').length)).toEqual(keys.toLowerCase().split(', '));
+		});
+		And('{string} seconds pass before {string} is typed', async (_ctx, seconds: string, key: string) => {
+			await page!.stopClock();
+			await page!.passTime(Number(seconds) * 1000);
+			await page!.pressAnywhere(key);
+		});
+		And('the text loses the focus and gets it back before {string} is typed', async (_ctx, key: string) => {
+			await page!.loseFocus();
+			await page!.placeCursorAtEnd();
+			await page!.pressAnywhere(key);
+		});
+		let zen: NonNullable<ReturnType<typeof readWindowObservations>['zenMode']>;
+		Given('a document with the line {string}, open in VS Code in the formatted view', (_ctx, text: string) => {
+			zen = readWindowObservations().zenMode!;
+			expect(zen).toMatchObject({ openedText: text, before: false });
+		});
+		When('Ctrl+K and then Z is pressed', () => undefined);
+		Then('VS Code is in Zen Mode', () => {
+			expect(zen.after).toBe(true);
+		});
+		And('the view still shows {string}', (_ctx, text: string) => {
+			expect(zen.shownText).toBe(text);
+		});
+		When('VS Code takes the focus from the view and gives it back', async () => {
+			await page!.takeFocusAndGiveBack();
+		});
+		When('VS Code takes the focus from the view', () => page!.takeFocus());
+		And('VS Code gives the focus back to the view', () => page!.giveFocus());
+		When('VS Code gives the focus to the view for the first time', async () => {
+			await page!.giveFocus();
+		});
+		And('{string} is typed without a click', async (_ctx, letter: string) => {
+			await page!.pressAnywhere(letter);
+		});
+		And('the button {string} has the focus', async (_ctx, name: string) => {
+			await page!.focusButton(name);
+		});
+		Then('the focus is on the button {string}', async (_ctx, name: string) => {
+			expect(await page!.focusedName()).toContain(name);
+		});
+		Then('nothing in the view has the focus', async () => {
+			expect(await page!.focusedName()).toBeUndefined();
+		});
+		let focusReturns: Record<string, string>;
+		let typedLetter: string;
+		let focusEvent: string;
+		Given('the cursor is at the end of {string} in VS Code in the formatted view', (_ctx, text: string) => {
+			const seen = readWindowObservations();
+			expect(seen.zenMode!.openedText).toBe(text);
+			focusReturns = seen.focusReturns!;
+		});
+		When('{string} and {string} is typed without a click', (_ctx, event: string, letter: string) => {
+			focusEvent = event;
+			typedLetter = letter;
+		});
+		Then('the view in VS Code shows {string}', (_ctx, text: string) => {
+			expect(text.endsWith(typedLetter)).toBe(true);
+			expect(focusReturns[focusEvent]).toBe(text);
 		});
 		And('the page has asked the host for a {string}', async (_ctx, type: string) => {
 			expect(await page!.postedMessages()).toContainEqual({ type });

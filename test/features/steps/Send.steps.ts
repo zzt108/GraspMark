@@ -9,7 +9,7 @@ import { readObservations, readWindowObservations } from '../../support/observed
 
 const feature = await loadFeature('features/Send.feature');
 
-const textOf = (written: string) => written.replaceAll('\\n', '\n').replaceAll('SIGN', SEND_SIGN);
+const textOf = (written: string) => written.replaceAll('\\n', '\n').replaceAll('·', ' ').replaceAll('SIGN', SEND_SIGN);
 const NEWER_TEXT =
 	'Not sent: the file has newer text from another program. Copy your answers, then run "File: Revert File" to see it. A later version will merge the two.';
 const REFUSED = 'VS Code could not save the file. Its message says why.';
@@ -429,7 +429,51 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(texts).toEqual([textOf('xquestion\\n\\n- [ ] done SIGN\\n')]);
 		});
 
+		And('another program writes {string} and VS Code does not notice it', async (_ctx, text: string) => {
+			// The letter typed before has to be in the document by then.
+			await expect.poll(() => file.dirty, REACT_LIMIT).toBe(true);
+			await settle();
+			file.writeUnnoticed(textOf(text));
+		});
+		When('another program writes {string} and VS Code does not notice it', (_ctx, text: string) => file.writeUnnoticed(textOf(text)));
+		Given('a question file with a ticked box and unsaved changes is open', async () => {
+			await open(QUESTION);
+			await typeAtStart('a');
+			file.refusesSaves = true;
+			await pressAndWait('Send', 5);
+			await barHasButton('Save');
+			file.refusesSaves = false;
+		});
+		And('the document still starts with {string}', async (_ctx, text: string) => {
+			await settle();
+			expect(file.text.split('\n')[0]).toBe(text);
+		});
+		And('the bar says that the file has newer text, without a button', () => barSays(NEWER_TEXT, ''));
+		And('the bar never said that the file has newer text', async () => {
+			await settle();
+			expect(await page().saidByBar()).not.toContain(NEWER_TEXT);
+		});
+		And('VS Code trims the spaces at the ends of lines when it saves', () => {
+			file.trimsSpaces = true;
+		});
+
 		// What VS Code did, from the run before the tests.
+		let unnoticed: ReturnType<typeof seenInWindow>['unnoticed'][number];
+		Given('a question file with an unsaved answer in VS Code', () => undefined);
+		When('another program writes newer text with the {string} and "Send" is pressed', (_ctx, how: string) => {
+			unnoticed = seenInWindow().unnoticed.find((one) => one.how === how)!;
+			expect(unnoticed).toBeDefined();
+		});
+		Then('the file on the disk still has the newer text', () => {
+			expect(unnoticed.after.file).toBe(unnoticed.written);
+		});
+		And('the unsaved answer is still in the editor', () => {
+			expect(unnoticed.after.shownText.split('\n')[0]).toBe(`${seenInWindow().answer}question`);
+			expect(unnoticed.after.unsaved, 'mark of unsaved changes').toBe(true);
+		});
+		And('the bar in VS Code says that the file has newer text', () => {
+			expect(unnoticed.after.bar).toEqual({ text: NEWER_TEXT, button: '' });
+		});
 		Given('a question file in VS Code', () => undefined);
 		Given('a question file in VS Code, opened with one click', () => undefined);
 		Given('a question file in VS Code with {string} line endings', () => undefined);

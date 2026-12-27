@@ -109,6 +109,14 @@ export interface EditorPage {
 	/** How far the cursor is from the height of the mouse, in pixels. */
 	cursorFromMouse(): Promise<number>;
 	loseFocus(): Promise<void>;
+	/** As VS Code does it for its command palette: it takes the focus from the element, and gives it back only to the page. */
+	takeFocusAndGiveBack(): Promise<void>;
+	takeFocus(): Promise<void>;
+	/** VS Code gives the focus to the page, not to an element in it. */
+	giveFocus(): Promise<void>;
+	focusButton(name: string): Promise<void>;
+	/** The name of the element that has the focus; undefined if none has it. */
+	focusedName(): Promise<string | undefined>;
 	/** Clicks behind the text of the line. */
 	clickLine(text: string): Promise<void>;
 	/** Sets a variable of VS Code's theme, as VS Code does for a webview. */
@@ -119,8 +127,8 @@ export interface EditorPage {
 	/** From now on drawing a table throws. */
 	breakTables(): Promise<void>;
 	postedMessages(): Promise<PostedMessage[]>;
-	/** The keys pressed with Ctrl that the page neither stopped nor took, so VS Code gets them. */
-	keysLeftToVsCode(): Promise<string[]>;
+	/** All pressed keys that the page did not stop, in order: VS Code gets them, also those that the page took. */
+	keysForVsCode(): Promise<string[]>;
 	/** What the bar of a question file says, and its button; `undefined` without a bar. */
 	sendBar(): Promise<{ text: string; button: string } | undefined>;
 	/** All places where a button "Send" can be pressed now, in the whole page. */
@@ -247,7 +255,7 @@ interface PageWindow extends Window {
 	logged: string[];
 	blocked: string[];
 	blockedImages: string[];
-	left: string[];
+	notStopped: string[];
 	/** The class names of all elements that were in the page. */
 	everInPage: Set<string>;
 	saidByBar: string[];
@@ -375,10 +383,11 @@ export async function openEditorPage(
 	await page.addInitScript(installStandIns, { savedState, toolbar });
 	await page.addInitScript((items) => items.forEach(([name, value]) => localStorage.setItem(name, value)), storage);
 	await page.addInitScript(() => {
-		const left: string[] = [];
-		(window as unknown as PageWindow).left = left;
+		const notStopped: string[] = [];
+		(window as unknown as PageWindow).notStopped = notStopped;
 		window.addEventListener('keydown', (event) => {
-			if (event.ctrlKey && !event.defaultPrevented) left.push(`Control+${event.key}`);
+			const held = [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.shiftKey && 'Shift'].filter(Boolean);
+			if (!['Control', 'Shift', 'Alt'].includes(event.key)) notStopped.push([...held, event.key].join('+'));
 		});
 	});
 	if (connectHost) {
@@ -512,7 +521,7 @@ export async function openEditorPage(
 		pressAnywhere: (key) => page.keyboard.press(key),
 		stopClock: async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000)),
 		passTime: (ms) => page.clock.fastForward(ms),
-		keysLeftToVsCode: () => page.evaluate(() => (window as unknown as PageWindow).left),
+		keysForVsCode: () => page.evaluate(() => (window as unknown as PageWindow).notStopped),
 		async press(key) {
 			await opened.type('');
 			// Playwright sends a capital letter as it is written; a keyboard without Shift does not.
@@ -737,6 +746,21 @@ export async function openEditorPage(
 				const box = view.coordsAtPos(head, assoc || 1);
 				return Math.abs((box.top + box.bottom) / 2 - mouseY);
 			}, mouse.y),
+		async takeFocusAndGiveBack() {
+			await opened.takeFocus();
+			await opened.giveFocus();
+		},
+		takeFocus: () => page.evaluate(() => (document.activeElement as HTMLElement).blur()),
+		async giveFocus() {
+			await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+		},
+		focusButton: (name) => page.getByRole('button', { name }).first().focus(),
+		focusedName: () =>
+			page.evaluate(() => {
+				const { activeElement } = document;
+				if (!activeElement || activeElement === document.body) return undefined;
+				return activeElement.getAttribute('aria-label') ?? activeElement.textContent ?? '';
+			}),
 		async loseFocus() {
 			await editable.evaluate((element) => (element as HTMLElement).blur());
 			// The editor reports it a moment later, and draws its tables then.

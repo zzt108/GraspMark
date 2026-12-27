@@ -9,7 +9,7 @@ import { floatingCorner } from './corner.js';
 import { Images, images } from './images.js';
 import { mouse } from './mouse.js';
 import { parseWholly, preview } from './preview.js';
-import { paragraphKey, shortcutKeymap } from './shortcuts.js';
+import { paragraphKey, secondKey, shortcutKeymap } from './shortcuts.js';
 import { tableMouse } from './tableMouse.js';
 import { doneBox } from './doneBox.js';
 import { SendBar } from './sendBar.js';
@@ -67,6 +67,21 @@ function keepFocus(view, change) {
 }
 
 /**
+ * VS Code takes the focus from the element that has it, for example for its command palette or when Zen Mode
+ * starts, and gives it back only to the page. So the page remembers the element. An opened view has none yet,
+ * so it takes the focus from nobody. If the element is gone or hidden by then, the text gets the focus.
+ */
+function returnFocus(view) {
+	let last;
+	document.addEventListener('focusin', ({ target }) => (last = target));
+	window.addEventListener('focus', () => {
+		if (!last || document.activeElement !== document.body) return;
+		last.focus({ preventScroll: true });
+		if (document.activeElement === document.body) view.focus();
+	});
+}
+
+/**
  * Runs a change that may take height from the text. The line of the cursor and the done box stay in view
  * if they were.
  */
@@ -114,6 +129,8 @@ function createMarkdownEditor(parent, post, folders) {
 	const extensions = [
 		doneBox,
 		undoHistory.of(history()),
+		// Before all other keys.
+		secondKey,
 		paragraphKey,
 		mouse,
 		drawnTables,
@@ -136,6 +153,7 @@ function createMarkdownEditor(parent, post, folders) {
 		state: EditorState.create({ extensions: [EditorState.readOnly.of(true), EditorView.editable.of(false)] }),
 	});
 	parent.append(sendBar.status);
+	returnFocus(view);
 	const text = () => view.state.doc.toString();
 
 	const pageText = new PageText({

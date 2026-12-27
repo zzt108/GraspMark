@@ -14,6 +14,8 @@ export class QuestionFile {
 	refusesChanges = false;
 	/** VS Code refuses the saves, for example because the file is write-protected. */
 	refusesSaves = false;
+	/** VS Code takes away the spaces at the ends of the lines when it saves. */
+	trimsSpaces = false;
 	readonly errors: string[] = [];
 	readonly host: OpenDocument;
 
@@ -63,6 +65,11 @@ export class QuestionFile {
 	}
 	private newerOnDisk = false;
 
+	/** The same, but with the length of the old text or an older time: VS Code would save over it. */
+	writeUnnoticed(text: string): void {
+		this.onDisk = text;
+	}
+
 	/** "File: Revert File": VS Code loads the file, whatever the document holds. */
 	revert(): void {
 		this.newerOnDisk = false;
@@ -74,6 +81,8 @@ export class QuestionFile {
 
 	async save(): Promise<boolean> {
 		if (!this.dirty && this.text === this.onDisk) return true;
+		this.host.saveStarts();
+		if (this.trimsSpaces) this.change(this.text.replace(/ +$/gm, ''));
 		const { text } = this;
 		await this.turn();
 		if (this.newerOnDisk || this.refusesSaves) return false;
