@@ -1,7 +1,7 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect, vi } from 'vitest';
 import { SEND_SIGN } from '../../../src/doneBox';
-import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
+import { type ButtonPlace, closeBrowser, type EditorPage, openEditorPage, type SendPlace } from '../../browser/editorPage';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
 import { QuestionFile } from '../../support/questionFile';
@@ -10,6 +10,9 @@ import { readObservations, readWindowObservations } from '../../support/observed
 const feature = await loadFeature('features/Send.feature');
 
 const textOf = (written: string) => written.replaceAll('\\n', '\n').replaceAll('SIGN', SEND_SIGN);
+const NEWER_TEXT =
+	'Not sent: the file has newer text from another program. Copy your answers, then run "File: Revert File" to see it. A later version will merge the two.';
+const REFUSED = 'VS Code could not save the file. Its message says why.';
 const QUESTION = textOf('question\\n\\n- [ ] done SIGN\\n');
 /** Until the page, the host and the stand-in for VS Code have told each other everything. */
 const REACT_LIMIT = { timeout: 5000 };
@@ -19,18 +22,27 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 let file: QuestionFile;
 let pages: EditorPage[] = [];
 let postedBefore = 0;
+let placesBefore: ButtonPlace[] = [];
+let scrolledBefore = 0;
 
 const page = () => pages[0]!;
 
-async function open(text: string, views = 1): Promise<void> {
-	file = new QuestionFile(text);
+/** `onDisk` is given if the document has unsaved changes before the view is opened. */
+async function open(text: string, views = 1, toolbar?: boolean, onDisk = text): Promise<void> {
+	file = new QuestionFile(onDisk, text);
 	for (let i = 0; i < views; i++) {
-		const opened = await openEditorPage(builtPageHtml(), undefined, [], file.connect);
+		const opened = await openEditorPage(builtPageHtml(), undefined, [], file.connect, toolbar);
 		pages.push(opened);
 		await expect.poll(() => opened.editorText(), REACT_LIMIT).toBe(text);
 	}
 	await settle();
+	placesBefore = await page().toolbarPlaces();
 }
+
+const noBar = (at = 0) => expect.poll(() => pages[at]!.sendBar(), REACT_LIMIT).toBeUndefined();
+/** Where "Send" can be pressed, in the whole page. */
+const sendIsIn = (places: SendPlace[], at = 0) =>
+	expect.poll(() => pages[at]!.sendButtons(), REACT_LIMIT).toEqual(places);
 
 const barSays = (text: string, button: string, at = 0) =>
 	expect.poll(() => pages[at]!.sendBar(), REACT_LIMIT).toEqual({ text, button });
@@ -66,6 +78,27 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 	defineSteps(({ Given, When, Then, And }) => {
 		Given('the question file is open', () => open(QUESTION));
 		Given('the question file is open in two views', () => open(QUESTION, 2));
+		Given('the question file is open, and the toolbar is hidden', () => open(QUESTION, 1, false));
+		Given('a question file with {number} lines is open, and the toolbar is {string}', (_ctx, count: number, toolbar: string) =>
+			open(`${'line\n'.repeat(count - 2)}\n${textOf('- [ ] done SIGN')}`, 1, toolbar === 'shown'),
+		);
+		And('the cursor is in the lowest line in view', async () => {
+			await page().setCursor(0);
+			await page().cursorToLowestLine();
+			const { bottom, areaBottom } = await page().placeInView('cursor');
+			expect(areaBottom - bottom, 'the bar would cover the line').toBeLessThan(28);
+		});
+		And('the cursor is in the first line and the view shows the end of the text', async () => {
+			await page().setCursor(0);
+			await page().scrollTo(1);
+			const { bottom, areaBottom } = await page().placeInView('done box');
+			expect(areaBottom - bottom, 'the bar would cover the done box').toBeLessThan(28);
+		});
+		And('the cursor is in the first line and the view shows the middle of the text', async () => {
+			await page().setCursor(0);
+			scrolledBefore = await page().scrollTo(0.5);
+			expect(scrolledBefore).toBeGreaterThan(100);
+		});
 		Given('a file with {string} is open', (_ctx, text: string) => open(textOf(text)));
 		Given('the question file was sent', async () => {
 			await open(QUESTION);
@@ -73,16 +106,31 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await barSays('Sent', '');
 			postedBefore = (await page().postedMessages()).length;
 		});
+		Given('a question file with an unsaved answer is open, and another program has written the file', async () => {
+			await open(`yes${QUESTION}`, 1, undefined, QUESTION);
+			file.writeOnDisk(`new ${QUESTION}`);
+		});
+		Given('the bar says that the file has newer text', async () => {
+			await open(QUESTION);
+			await typeAtStart('yes');
+			await settle();
+			file.writeOnDisk(`new ${QUESTION}`);
+			await pressAndWait('Send', 5);
+			await barSays(NEWER_TEXT, '');
+			await settle();
+			await page().watchFromNow();
+		});
+		And('{number} seconds pass', async (_ctx, seconds: number) => {
+			await page().passTime(seconds * 1000);
+			await settle();
+		});
 		And('VS Code does not react yet', () => file.hold());
 
 		for (const Step of [When, And]) {
 			Step('{string} is pressed and {number} seconds pass', (_ctx, button: string, seconds: number) =>
 				pressAndWait(button, seconds),
 			);
-			Step('{string} is pressed', async (_ctx, button: string) => {
-				await barHasButton(button);
-				await page().clickSendBar(button);
-			});
+			Step('{string} is pressed', (_ctx, button: string) => page().clickSendBar(button));
 			Step('{number} seconds pass', async (_ctx, seconds: number) => {
 				await page().passTime(seconds * 1000);
 				await settle();
@@ -97,10 +145,22 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 				file.goOn('all');
 				await settle();
 			});
-			Step('another program writes {string}', (_ctx, text: string) => file.writeOnDisk(textOf(text)));
+			Step('another program writes {string}', async (_ctx, text: string) => {
+				await page().watchFromNow();
+				file.writeOnDisk(textOf(text));
+			});
 			Step('another editor changes the text to {string}', async (_ctx, text: string) => {
 				await settle();
 				file.change(textOf(text));
+			});
+			Step('{number} seconds pass in the second view', async (_ctx, seconds: number) => {
+				await pages[1]!.passTime(seconds * 1000);
+				await settle();
+			});
+			Step('another editor saves the file', async () => {
+				await settle();
+				expect(await file.save()).toBe(true);
+				await settle();
 			});
 			Step('{string} is clicked twice at once and {number} seconds pass', (_ctx, button: string, seconds: number) =>
 				pressAndWait(button, seconds, 2),
@@ -113,6 +173,19 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			Step('the done box is clicked', () => page().clickFirstCheckbox());
 		}
 		And('{string} is typed', (_ctx, keys: string) => page().type(keys));
+		const sendAndWaitExactly = async (seconds: number) => {
+			await page().stopClock();
+			await page().clickSendBar('Send');
+			await page().passTime(seconds * 1000);
+		};
+		When('"Send" is pressed and "Undo" is clicked {number} seconds later', async (_ctx, seconds: number) => {
+			await sendAndWaitExactly(seconds);
+			await page().clickSendBar('Undo');
+		});
+		When('"Send" is pressed and the Escape key {number} seconds later', async (_ctx, seconds: number) => {
+			await sendAndWaitExactly(seconds);
+			await page().pressAnywhere('Escape');
+		});
 		And('the user stops it with {string}', (_ctx, what: string) => {
 			if (what === 'Undo') return page().clickSendBar(what);
 			// Without a click into the text before it.
@@ -127,11 +200,27 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await settle();
 		});
 		And('another editor changes the text to {string} and the button is clicked at once', async (_ctx, text: string) => {
-			await page().clickSendBarAtChange();
+			await page().clickSendWhenItComes();
 			file.change(textOf(text));
 			await expect.poll(() => page().editorText(), REACT_LIMIT).toBe(textOf(text));
+			await expect.poll(() => page().cameAndWasClicked(), REACT_LIMIT).toBe(true);
 		});
 		And('the cursor moves', () => page().setCursor(3));
+		When('the buttons {string} of the sending are pressed with the Enter key', async (_ctx, names: string) => {
+			await page().setCursor(0);
+			for (const name of names.split(' and ')) {
+				if (name === 'the box') await page().clickFirstCheckbox();
+				else await page().pressOnButton(name, 'Enter');
+				await settle();
+				await page().passTime(600);
+			}
+		});
+		And('the keyboard types {string}', (_ctx, keys: string) => page().typeWhereTheFocusIs(keys));
+		When('the cursor moves to the last line', () => page().placeCursorAtEnd());
+		And('the button {string} is clicked', (_ctx, name: string) => page().clickButton(name));
+		When('"Send" is pressed in the first and {number} seconds pass there', (_ctx, seconds: number) =>
+			pressAndWait('Send', seconds),
+		);
 		And('another editor adds {string} while the save runs', async (_ctx, text: string) => {
 			await expect.poll(() => file.waiting, REACT_LIMIT).toBe(1);
 			file.change(`${text}${file.text}`);
@@ -148,6 +237,24 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		And('VS Code accepts changes again', async () => {
 			await expect.poll(() => file.errors, REACT_LIMIT).toEqual(['refused']);
 			file.refusesChanges = false;
+		});
+		When('VS Code refuses every save', () => {
+			file.refusesSaves = true;
+		});
+		When('VS Code accepts saves again', () => {
+			file.refusesSaves = false;
+		});
+		When('the user does this: {string}', async (_ctx, what: string) => {
+			if (what.includes('clicks the done box')) await page().clickFirstCheckbox();
+			if (what.includes('types a letter')) await typeAtStart('x');
+			await settle();
+		});
+		And('VS Code loads the file again', async () => {
+			await settle();
+			file.revert();
+			await settle();
+			await page().passTime(600);
+			await settle();
 		});
 		When('the cursor is in the first line', () => page().setCursor(0));
 		When('the cursor is in the sign', () => page().setCursor(QUESTION.indexOf(SEND_SIGN) + 6));
@@ -167,6 +274,17 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		for (const Step of [Then, And]) {
 			Step('the bar says {string} with the button {string}', (_ctx, text: string, button: string) => barSays(text, button));
 			Step('the bar says {string} and shows no button', (_ctx, text: string) => barSays(text, ''));
+			Step('the button "Send" is in view, and there is no bar', async () => {
+				await sendIsIn(['toolbar']);
+				await noBar();
+			});
+			Step('there is no button "Send"', () => sendIsIn([]));
+			Step('there is no bar', () => noBar());
+			Step('there is no button "Send" and no bar', async () => {
+				await sendIsIn([]);
+				await noBar();
+			});
+			Step('the bar says that the file has newer text, and shows no button', () => barSays(NEWER_TEXT, ''));
 			Step('the file holds {string}', (_ctx, text: string) =>
 				expect.poll(() => file.onDisk, REACT_LIMIT).toBe(textOf(text)),
 			);
@@ -192,16 +310,120 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 				expect(file.text).not.toContain('[x]');
 			});
 		}
-		Then('there is no bar', async () => expect(await page().sendBar()).toBeUndefined());
+		Then('"Send" is at the right end of the toolbar', async () => {
+			await sendIsIn(['toolbar']);
+			expect((await page().toolbarButtons()).names.slice(-2)).toEqual(['Hide toolbar', 'Send']);
+			expect((await page().toolbarButtons()).fromRight).toBeCloseTo(0, 0);
+		});
+		Then('"Send" floats directly left of "Show toolbar"', async () => {
+			await sendIsIn(['floating']);
+			const [send, show, ...others] = await page().floatingButtons();
+			expect([send?.name, show?.name, others.length]).toEqual(['Send', 'Show toolbar', 0]);
+			expect(send!.fromBottom).toBeCloseTo(show!.fromBottom, 0);
+			expect(send!.fromRight - show!.fromRight - show!.width).toBeCloseTo(8, 0);
+		});
+		Then('the last line is above the button "Send"', async () => {
+			const send = (await page().floatingButtons()).find(({ name }) => name === 'Send');
+			await expect.poll(() => page().bottomOfLastLine()).toBeLessThanOrEqual(send!.top);
+		});
+		Then('only the bar has a button, and the other buttons of the toolbar are where they were', async () => {
+			await barSays('Sending in 4', 'Undo');
+			await sendIsIn([]);
+			const others = placesBefore.filter(({ name }) => name !== 'Send');
+			expect(others.length).toBeLessThan(placesBefore.length);
+			expect(await page().toolbarPlaces()).toEqual(others);
+		});
+		const staysInView = async (what: 'cursor' | 'done box') => {
+			await barSays('Sending in 5', 'Undo');
+			await settle();
+			const { top, bottom, areaTop, areaBottom } = await page().placeInView(what);
+			expect(top).toBeGreaterThanOrEqual(areaTop);
+			expect(bottom).toBeLessThanOrEqual(areaBottom);
+		};
+		Then('the line of the cursor is still in view, above the bar', () => staysInView('cursor'));
+		Then('the done box is still in view, above the bar', () => staysInView('done box'));
+		And('the text has not moved', async () => {
+			await settle();
+			expect(await page().scrollTo()).toBe(scrolledBefore);
+		});
+		And('a screen reader has heard "Sending in 5", "Sending" and "Sent", each once', async () => {
+			expect(await page().announced()).toEqual(['Sending in 5', 'Sending', 'Sent']);
+		});
+		Then('the text has the {string}', async (_ctx, keys: string) => {
+			await expect.poll(() => page().editorText(), REACT_LIMIT).toContain(keys);
+		});
+		And('only the bar has a button for the sending', () => sendIsIn([]));
+		Then('there was no bar at any moment', async () => {
+			expect(await page().wasEverInPage('cm-content'), 'the text was seen').toBe(true);
+			expect(await page().wasEverInPage('graspmark-send')).toBe(false);
+		});
+		Then('the countdown goes on', async () => {
+			await settle();
+			await barSays('Sending in 5', 'Undo');
+		});
+		/** Also the half second after which the bar would say "not saved". */
+		const changeIsOver = async () => {
+			await expect.poll(() => page().editorText(), REACT_LIMIT).toBe(file.text);
+			await settle();
+			await page().passTime(600);
+			await settle();
+		};
+		When('"Save" is pressed, and VS Code refuses again', async () => {
+			await barSays(REFUSED, 'Save');
+			await settle();
+			await page().watchFromNow();
+			file.hold();
+			await page().clickSendBar('Save');
+			await expect.poll(() => file.waiting, REACT_LIMIT).toBe(1);
+			file.goOn('all');
+			await settle();
+			await barSays(REFUSED, 'Save');
+		});
+		Then('the bar has not changed at any moment', async () => {
+			await settle();
+			expect(await page().sendBar(), 'the bar is in view').toBeDefined();
+			expect(await page().saidByBar()).toEqual([]);
+		});
+		Then('both views say that the file has newer text, without a button', async () => {
+			for (const at of [0, 1]) {
+				await barSays(NEWER_TEXT, '', at);
+				await sendIsIn([], at);
+			}
+		});
+		And('the bar did not say "Sent"', async () => {
+			expect(await page().saidByBar()).not.toContain('Sent');
+		});
+		Then('there was no bar at any moment after the change', async () => {
+			await changeIsOver();
+			expect(await page().wasEverInPage('graspmark-send')).toBe(false);
+			expect(await page().saidByBar()).toEqual([]);
+		});
+		Then('the bar said nothing but "Sent" after the change', async () => {
+			await changeIsOver();
+			await barSays('Sent', '');
+			expect((await page().saidByBar()).filter((text) => text !== 'Sent')).toEqual([]);
+		});
+		And('the second view has no bar and no button "Send"', async () => {
+			await expect.poll(() => pages[1]!.editorText(), REACT_LIMIT).toContain('[x]');
+			await settle();
+			await noBar(1);
+			await sendIsIn([], 1);
+			// A countdown of its own is no message about the sending.
+			expect((await pages[1]!.saidByBar()).filter((text) => !/^Sending in \d$/.test(text))).toEqual([]);
+		});
+		Then('the second view says {string} with the button {string}', (_ctx, text: string, button: string) =>
+			barSays(text, button, 1),
+		);
+		And('the second view has no bar, and its bar did not say "Sent"', async () => {
+			await settle();
+			await noBar(1);
+			expect(await pages[1]!.saidByBar()).not.toContain('Sent');
+		});
 		Then('the view does not show the sign', async () => {
 			expect(await page().shownText()).toContain('done');
 			expect(await page().shownText()).not.toContain('graspmark');
 		});
 		Then('the view shows the sign', async () => expect(await page().shownText()).toContain(SEND_SIGN));
-		Then('both bars say {string}', async (_ctx, text: string) => {
-			await barSays(text, '');
-			await barSays(text, '', 1);
-		});
 		And('VS Code got the letter and the empty box as one change', async () => {
 			const texts = (await page().postedMessages()).slice(postedBefore).map(({ text }) => text);
 			expect(texts).toEqual([textOf('xquestion\\n\\n- [ ] done SIGN\\n')]);
@@ -227,8 +449,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(first.file).toBe(`${answer}${before.replace('[ ]', '[x]')}`);
 		});
 		And('the bar in VS Code said {string}', (_ctx, text: string) => {
-			const { first, crossed } = seenInWindow();
-			expect(text === 'Sent' ? first.bar : crossed.bar).toContain(text);
+			expect(seenInWindow().first.bar).toContain(text);
 		});
 		Then('the file on the disk has both answers and the ticked box', () => {
 			const { before, answer, secondAnswer, second } = seenInWindow();
@@ -237,7 +458,32 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 		Then('the file on the disk is the one of the other program', () => {
 			const { crossed } = seenInWindow();
-			expect(crossed.file).toBe(crossed.written);
+			expect(crossed.refused.file).toBe(crossed.written);
+		});
+		And('the answer is still in the editor, not saved', () => {
+			const { answer, crossed } = seenInWindow();
+			expect(crossed.refused.shownText.split('\n')[0]).toBe(`${answer}question`);
+			expect(crossed.refused.unsaved, 'mark of unsaved changes').toBe(true);
+		});
+		And('the bar in VS Code has no button and says {string}', (_ctx, text: string) => {
+			expect(seenInWindow().crossed.refused.bar).toEqual({ text, button: '' });
+		});
+		And('the command "File: Revert File" is run after the countdown', () => {
+			expect(seenInWindow().crossed.revertChosen, 'the command palette has the command').toBe(true);
+		});
+		Then('the formatted view shows the text of the other program', () => {
+			const { written, reverted } = seenInWindow().crossed;
+			expect(reverted.shownText.split('\n')[0]).toBe(written.split('\r\n')[0]);
+			expect(reverted.file).toBe(written);
+		});
+		And('VS Code shows no unsaved changes', () => {
+			expect(seenInWindow().crossed.reverted.unsaved).toBe(false);
+		});
+		And('the formatted view has the button "Send"', () => {
+			expect(seenInWindow().crossed.reverted.sendButtons).toBe(1);
+		});
+		And('the formatted view has no bar', () => {
+			expect(seenInWindow().crossed.reverted.bar).toBeUndefined();
 		});
 		Then('VS Code shows no unsaved changes, but Graspmark says "not saved"', () => {
 			const { changedWhileSaving } = readObservations();

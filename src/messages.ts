@@ -15,6 +15,8 @@ export type MessageFromPage =
 	| { type: 'save' }
 	/** The gear on the toolbar was clicked. */
 	| { type: 'openSettings' }
+	/** "Hide toolbar" or "Show toolbar" was clicked. The page waits for `toolbar`, which comes when the setting is written. */
+	| { type: 'setToolbar'; shown: boolean }
 	/** Sent by our part of the editor build. */
 	| { type: 'plainPaste' };
 
@@ -37,10 +39,24 @@ export type TextMessage =
  */
 export type SendEnd = 'done' | 'changed' | 'failed';
 
+/**
+ * Why a document could not be saved. `newer text`: another program has written the file since VS Code
+ * loaded or saved it. `refused`: VS Code refused our last save, and the reason is not known.
+ */
+export type UnsavedReason = 'newer text' | 'refused';
+
+export interface SaveStateSeen {
+	/** Whether the file has the whole text. Only true for a document with a ticked done box. */
+	saved: boolean;
+	/** `newer text` holds also after the box was emptied, until the document is saved or loaded again. */
+	reason: UnsavedReason | undefined;
+}
+
 export type MessageToPage =
 	| TextMessage
-	/** Whether the file has the whole text. Only true for a document with a ticked done box. */
-	| { type: 'saveState'; saved: boolean }
+	/** Comes before the first text and at each change of the setting. Without it the toolbar is in view. */
+	| { type: 'toolbar'; shown: boolean }
+	| ({ type: 'saveState' } & SaveStateSeen)
 	| { type: 'sendEnded'; result: SendEnd }
 	/** An image file that the page may read was changed, created or deleted. Does not say which one. */
 	| { type: 'imagesChanged' };

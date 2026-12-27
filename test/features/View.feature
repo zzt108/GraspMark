@@ -1100,6 +1100,11 @@ Feature: View
       And the keyboard types "x"
       Then the editor holds the Markdown "a*x*"
 
+    Scenario: The names in the heading menu do not touch its edge
+      Given the formatted view holds the Markdown "a"
+      When the button "Heading" is clicked
+      Then each name in the heading menu has 12 pixels of room at both sides
+
   Rule: View.SettingsButton
     A click on the gear on the toolbar opens the settings screen of VS Code, and it shows only the settings of Graspmark. So the user does not have to search for them. The document does not change.
 
@@ -1117,6 +1122,102 @@ Feature: View
         | Graspmark › Questions: Ask In File |
         | Graspmark › Questions: Folder      |
         | Graspmark › Questions: Diagrams    |
+        | Graspmark › View: Toolbar          |
+
+  Rule: View.ToolbarHidden
+    The user can hide the toolbar of the formatted view with the button "Hide toolbar" at its right end. Then a small button "Show toolbar" floats over the text in the lower right corner and brings the toolbar back. The command "Show or hide the toolbar" does the same. VS Code keeps the choice in a setting, and it holds for all files, also after a restart.
+
+    # In these examples the test takes the place of VS Code: it answers a click with the new value of the setting.
+    # "^" marks the place of the cursor.
+
+    Scenario: The toolbar is in view when nothing was set
+      Given the formatted view holds the Markdown "a"
+      Then the toolbar is in view
+      And no button floats over the text
+
+    Scenario: "Hide toolbar" takes the toolbar away
+      Given the formatted view holds the Markdown "one\ntwo"
+      When the cursor is placed at "tw^o"
+      Then the button "Hide toolbar" is at the right end of the toolbar
+      When the button "Hide toolbar" is clicked
+      Then the toolbar is not in view
+      And only "Show toolbar" floats over the text, 12 pixels from the lower right corner
+      When "x" is typed
+      Then the editor holds the Markdown "one\ntwxo"
+
+    Scenario: "Show toolbar" brings the toolbar back
+      Given the toolbar is hidden and the view holds the Markdown "one\ntwo"
+      When the cursor is placed at "tw^o"
+      And the button "Show toolbar" is clicked
+      Then the toolbar is in view
+      And no button floats over the text
+      When "x" is typed
+      Then the editor holds the Markdown "one\ntwxo"
+
+    Scenario: The line of the cursor stays in view when the toolbar comes back
+      Given the toolbar is hidden and the view holds 100 lines, with a scroll bar of 20 pixels
+      And the cursor is in the lowest line of the view
+      When the button "Show toolbar" is clicked
+      Then the toolbar is in view
+      And the line of the cursor is still in view
+
+    Scenario: A view that opens with the toolbar hidden never shows it
+      Given the toolbar is hidden and the view holds the Markdown "a"
+      Then no toolbar was in the page at any moment
+      And only "Show toolbar" floats over the text, 12 pixels from the lower right corner
+
+    Scenario: The button is above the bar while the countdown runs
+      Given the toolbar is hidden and a question file is open
+      When the button "Send" is clicked
+      Then the bar counts down
+      And only "Show toolbar" floats over the text, 12 pixels above the bar
+
+    Scenario: The button is left of the scroll bar, and the last line is above the button
+      Given the toolbar is hidden and the view holds 100 lines, with a scroll bar of 20 pixels
+      When the cursor is placed at the end of the text
+      Then the last line is above the button "Show toolbar"
+      And only "Show toolbar" floats over the text, 12 pixels from the lower right corner
+
+    Scenario Outline: The text gets the focus when the pressed button goes away
+      Given the formatted view holds the Markdown "a"
+      When the buttons "<buttons>" are pressed with the Enter key
+      And the keyboard types "x"
+      Then the editor holds the Markdown "xa"
+
+      Examples:
+        | buttons                       |
+        | Hide toolbar                  |
+        | Hide toolbar and Show toolbar |
+
+    Scenario: The pressed button goes away while the focus is outside the view
+      Given the formatted view holds the Markdown "a"
+      When the button "Hide toolbar" has the focus, and the focus goes to the command palette
+      And the toolbar is hidden from there
+      And the focus comes back to the view
+      And the keyboard types "x"
+      Then the editor holds the Markdown "xa"
+
+    # The next three examples run in a real VS Code, with two views of one document side by side.
+
+    @slow
+    Scenario: "Hide toolbar" takes the toolbar away in all views
+      Given two views of one document, opened with the installed package
+      When "Hide toolbar" is clicked in one of them
+      Then neither view has the toolbar, and each has the button "Show toolbar"
+      And the setting of the toolbar is false
+
+    @slow
+    Scenario: The command brings the toolbar back in all views
+      Given two views of one document in VS Code, with the toolbar hidden
+      When the command "Graspmark: Show or hide the toolbar" is run
+      Then both views have the toolbar, and neither has the button "Show toolbar"
+
+    @slow
+    Scenario: The setting cannot be written
+      Given two views of one document in VS Code, and a settings file with a syntax error
+      When "Hide toolbar" is clicked in one of them
+      Then both views have the toolbar, and neither has the button "Show toolbar"
+      And VS Code shows a message that says 'the setting "graspmark.view.toolbar" could not be written'
 
   Rule: View.ShortcutsWork
     The user can format text with the keyboard: each shortcut in the example tables of this rule in `View.feature` makes the change that stands beside it. While the focus is in the text, these keys belong to the formatted view and not to VS Code. For example, Ctrl+B makes the text bold and does not hide the side bar. Ctrl+Shift+V pastes only the text from the clipboard, without its formatting.

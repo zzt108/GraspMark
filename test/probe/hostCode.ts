@@ -41,6 +41,8 @@ const ANSWER_DELAY_MS = 100;
 const LET_GO_MS = 100;
 /** Time for a message or a change that should not come. */
 const SETTLE_MS = 500;
+/** VS Code makes the mistake of `changeWhileSaving` only by chance. */
+const MISTAKE_LIMIT_MS = 20_000;
 /** The compiled probe runs in `test/out/probe/test/probe`. */
 const EXTENSION_URI = vscode.Uri.file(path.resolve(__dirname, '../../../../..'));
 
@@ -392,8 +394,10 @@ export async function changeWhileSaving(file: string, content: string): Promise<
 	page.postText(content);
 	await waitUntil(() => document.getText() === content && document.isDirty, CHANGE_LIMIT_MS);
 	const fileHasText = () => fs.readFileSync(file, 'utf8') === document.getText();
-	// Whether the change comes before VS Code takes the text for the file or after it is chance.
-	for (const delay of [0, 1, 2, 3, 5, 0, 1, 2, 3, 5]) {
+	// The change has to come after VS Code takes the text for the file and before the save is over. Between
+	// the two are only a few milliseconds, so the delay follows the last try. About every second try hits.
+	let delay = 1;
+	for (const end = Date.now() + MISTAKE_LIMIT_MS; Date.now() < end; ) {
 		await addOutside(document, 'x\n');
 		const saving = document.save();
 		if (delay) await sleep(delay);
@@ -401,6 +405,8 @@ export async function changeWhileSaving(file: string, content: string): Promise<
 		await saving;
 		await sleep(SETTLE_MS);
 		if (!document.isDirty && !fileHasText()) break;
+		if (fileHasText()) delay++;
+		else delay = Math.max(0, delay - 1);
 	}
 	const lastState = () => page.saveStates[page.saveStates.length - 1]!;
 	const seen = { markedAsChanged: document.isDirty, fileHasText: fileHasText(), saidSaved: lastState() };

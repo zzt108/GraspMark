@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { lastActiveDocument } from './activeView';
 import { MarkdownEditorProvider } from './markdownEditor';
+import { isToolbarShown, setToolbarShown } from './toolbarSetting';
 
 /** VS Code gives some `.md` files another language, such as `SKILL.md`. The "when" clauses of the buttons in `package.json` ask the same. */
 const isMarkdown = (uri: vscode.Uri) =>
@@ -62,4 +63,6 @@ export function activate(context: vscode.ExtensionContext) {
 	registerCommand('graspmark.openSettings', () =>
 		vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${context.extension.id}`),
 	);
+
+	registerCommand('graspmark.toggleToolbar', () => setToolbarShown(!isToolbarShown()));
 }

@@ -8,10 +8,10 @@ import { saveDocument, sendDocument } from './sending';
 export interface HostDocument extends SyncedDocument {
 	/** VS Code's mark for unsaved changes. */
 	isDirty(): boolean;
-	/** Reads the file and compares it with the document. */
-	matchesFile(): Promise<boolean>;
-	/** Whether it worked is read from the document afterwards. */
-	save(): Promise<unknown>;
+	/** The text of the file as it is on the disk now, with `\n` as line ending. */
+	readFile(): Promise<string>;
+	/** Returns whether VS Code did it. */
+	save(): Promise<boolean>;
 }
 
 export class OpenDocument {
@@ -30,9 +30,10 @@ export class OpenDocument {
 			{
 				isNeeded: () => findDoneBox(document.readText())?.ticked === true,
 				isDirty: () => document.isDirty(),
-				matchesFile: () => document.matchesFile(),
+				readText: () => document.readText(),
+				readFile: () => document.readFile(),
 			},
-			(saved) => this.pages.forEach((send) => send({ type: 'saveState', saved })),
+			(state) => this.pages.forEach((send) => send({ type: 'saveState', ...state })),
 		);
 	}
 
@@ -44,7 +45,7 @@ export class OpenDocument {
 				switch (message.type) {
 					case 'initialized':
 						view.pageLoaded();
-						send({ type: 'saveState', saved: this.saveState.saved });
+						send({ type: 'saveState', ...this.saveState.current });
 						void this.saveState.check();
 						return;
 					case 'webviewChanged':
@@ -74,13 +75,15 @@ export class OpenDocument {
 		this.sync.documentChanged();
 	}
 
-	/** To be called after a save and whenever the mark for unsaved changes was set or removed. */
+	/** To be called whenever the mark for unsaved changes was set or removed. */
 	markChanged(): void {
-		void this.saveState.check();
+		this.saveState.markChanged();
 	}
 
-	private readonly save = async (): Promise<void> => {
-		await this.document.save();
-		await this.saveState.check();
-	};
+	/** To be called after every save, also one by the user or by VS Code itself. */
+	fileSaved(): void {
+		this.saveState.fileSaved();
+	}
+
+	private readonly save = (): Promise<void> => this.saveState.duringSave(() => this.document.save());
 }

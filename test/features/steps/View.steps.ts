@@ -3,8 +3,10 @@ import { expect } from 'vitest';
 import { closeBrowser, type EditorPage, openEditorPage, type ColouredPart } from '../../browser/editorPage';
 import type { ChangedOutside, OpenedAndClosed } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
+import { SEND_SIGN } from '../../../src/doneBox';
 import { builtPageHtml } from '../../support/builtPage';
 import { readObservations, readWindowObservations } from '../../support/observed';
+import { QuestionFile } from '../../support/questionFile';
 import { drawing, embedded } from '../../support/picture';
 import { paragraphs } from '../../support/samples';
 import type { Switch } from '../../window/observations';
@@ -564,6 +566,127 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 		Then('the settings screen shows these settings and no other', (_ctx, table: { setting: string }[]) => {
 			expect(readWindowObservations().settingsScreen).toEqual(table.map(({ setting }) => setting));
+		});
+		const openWithoutToolbar = async (text: string) => {
+			page = await openEditorPage(builtPageHtml(), undefined, [], undefined, false);
+			await page.receive(text);
+		};
+		Given('the toolbar is hidden and the view holds the Markdown {string}', (_ctx, text: string) =>
+			openWithoutToolbar(`${lines(text)}\n`),
+		);
+		Given('the toolbar is hidden and a question file is open', async () => {
+			const file = new QuestionFile(`question\n\n- [ ] done ${SEND_SIGN}\n`);
+			page = await openEditorPage(builtPageHtml(), undefined, [], file.connect, false);
+			await expect.poll(() => page!.editorText()).toBe(file.text);
+		});
+		Given('the toolbar is hidden and the view holds {number} lines, with a scroll bar of {number} pixels', async (_ctx, count: number, width: number) => {
+			await openWithoutToolbar(Array.from({ length: count }, (_, i) => `line ${i}`).join('\n'));
+			await page!.showScrollBar(width);
+		});
+		When('the cursor is placed at the end of the text', () => page!.placeCursorAtEnd());
+		Then('the bar counts down', async () => {
+			expect(await page!.sendBar()).toMatchObject({ button: 'Undo' });
+		});
+		And('the cursor is in the lowest line of the view', async () => {
+			await page!.cursorToLowestLine();
+			const { bottom, areaBottom } = await page!.placeInView('cursor');
+			expect(areaBottom - bottom, 'the toolbar would push the line out').toBeLessThan(30);
+		});
+		And('the line of the cursor is still in view', async () => {
+			const { top, bottom, areaTop, areaBottom } = await page!.placeInView('cursor');
+			expect(top).toBeGreaterThanOrEqual(areaTop);
+			expect(bottom).toBeLessThanOrEqual(areaBottom);
+		});
+		When('the button {string} has the focus, and the focus goes to the command palette', (_ctx, name: string) =>
+			page!.focusOutside(name),
+		);
+		And('the toolbar is hidden from there', async () => {
+			await page!.receiveToolbar(false);
+			await expect.poll(() => page!.toolbarIsInView()).toBe(false);
+			expect(await page!.textHasFocus(), 'the text took the focus from the palette').toBe(false);
+		});
+		And('the focus comes back to the view', () => page!.focusComesBack());
+		When('the buttons {string} are pressed with the Enter key', async (_ctx, names: string) => {
+			for (const name of names.split(' and ')) await page!.pressOnButton(name, 'Enter');
+			await expect.poll(() => page!.toolbarIsInView()).toBe(names.includes('Show'));
+		});
+		Then('the toolbar is in view', () => expect.poll(() => page!.toolbarIsInView()).toBe(true));
+		Then('the toolbar is not in view', () => expect.poll(() => page!.toolbarIsInView()).toBe(false));
+		Then('no toolbar was in the page at any moment', async () => {
+			expect(await page!.wasEverInPage('cm-content'), 'the text was seen').toBe(true);
+			expect(await page!.wasEverInPage('graspmark-toolbar')).toBe(false);
+		});
+		Then('the button {string} is at the right end of the toolbar', async (_ctx, name: string) => {
+			const { names, fromRight } = await page!.toolbarButtons();
+			expect(names.at(-1)).toBe(name);
+			expect(fromRight).toBeCloseTo(0, 0);
+		});
+		Then('each name in the heading menu has {number} pixels of room at both sides', async (_ctx, pixels: number) => {
+			// "Paragraph" and six headings.
+			expect(await page!.headingMenuRoom()).toEqual(Array(7).fill({ left: pixels, right: pixels }));
+		});
+		And('no button floats over the text', async () => {
+			expect(await page!.floatingButtons()).toEqual([]);
+		});
+		const onlyOneFloats = async (name: string) => {
+			await expect.poll(async () => (await page!.floatingButtons()).map((button) => button.name)).toEqual([name]);
+			return (await page!.floatingButtons())[0]!;
+		};
+		And('only {string} floats over the text, {number} pixels from the lower right corner', async (_ctx, name: string, pixels: number) => {
+			const { fromRight, fromBottom } = await onlyOneFloats(name);
+			expect(fromRight).toBeCloseTo(pixels, 0);
+			expect(fromBottom).toBeCloseTo(pixels, 0);
+		});
+		And('only {string} floats over the text, {number} pixels above the bar', async (_ctx, name: string, pixels: number) => {
+			expect((await onlyOneFloats(name)).aboveBar).toBeCloseTo(pixels, 0);
+		});
+		Then('the last line is above the button {string}', async (_ctx, name: string) => {
+			const { top } = await onlyOneFloats(name);
+			await expect.poll(() => page!.bottomOfLastLine()).toBeLessThanOrEqual(top);
+		});
+		let toolbar: NonNullable<ReturnType<typeof readWindowObservations>['toolbar']>;
+		/** What the window showed after the click of this example, and after its step `When`. */
+		let afterClick: typeof toolbar.hidden;
+		let toolbarAfter: typeof toolbar.hidden;
+		const seeToolbar = () => {
+			toolbar = readWindowObservations().toolbar!;
+			expect(toolbar, 'observation of the toolbar').toBeDefined();
+		};
+		const inBoth = (shown: boolean) => ({ toolbars: [shown, shown], showButtons: shown ? [0, 0] : [1, 1] });
+		Given('two views of one document, opened with the installed package', () => {
+			seeToolbar();
+			expect(toolbar.before).toMatchObject(inBoth(true));
+			afterClick = toolbar.hidden;
+		});
+		Given('two views of one document in VS Code, with the toolbar hidden', () => {
+			seeToolbar();
+			expect(toolbar.hidden).toMatchObject(inBoth(false));
+		});
+		Given('two views of one document in VS Code, and a settings file with a syntax error', () => {
+			seeToolbar();
+			expect(toolbar.shownAgain).toMatchObject(inBoth(true));
+			afterClick = toolbar.refused;
+		});
+		When('{string} is clicked in one of them', (_ctx, name: string) => {
+			expect(name).toBe('Hide toolbar');
+			toolbarAfter = afterClick;
+		});
+		When('the command {string} is run', (_ctx, name: string) => {
+			expect(toolbar.commandOffered, `the command palette has "${name}"`).toBe(true);
+			toolbarAfter = toolbar.shownAgain;
+		});
+		Then('neither view has the toolbar, and each has the button {string}', (_ctx, _name: string) => {
+			expect(toolbarAfter).toMatchObject(inBoth(false));
+		});
+		Then('both views have the toolbar, and neither has the button {string}', (_ctx, _name: string) => {
+			expect(toolbarAfter).toMatchObject(inBoth(true));
+		});
+		And('the setting of the toolbar is false', () => {
+			expect(toolbarAfter.setting).toBe(false);
+		});
+		And('VS Code shows a message that says {string}', (_ctx, text: string) => {
+			expect(toolbar.refused.fileUnchanged, 'the settings file is as before the click').toBe(true);
+			expect(toolbar.refused.messages.join('\n')).toContain(text);
 		});
 		And('Enter is pressed on the button {string}', (_ctx, name: string) => page!.pressOnButton(name, 'Enter'));
 		And('the button is pressed for the second time and the mouse moved to {string}', async (_ctx, to: string) => {

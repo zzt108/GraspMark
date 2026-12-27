@@ -51,6 +51,10 @@
 			{
 				"command": "graspmark.openSettings",
 				"title": "Graspmark: Open settings"
+			},
+			{
+				"command": "graspmark.toggleToolbar",
+				"title": "Graspmark: Show or hide the toolbar"
 			}
 		],
 		"configuration": {
@@ -70,7 +74,7 @@
 					],
 					"default": "whenUseful",
 					"order": 1,
-					"markdownDescription": "When Claude asks its questions in a Markdown file instead of the chat. The settings of this group are for the [graspmark skill](https://github.com/zzt108/GraspMark/blob/main/docs/user-guide.md) of Claude Code. Without it they do nothing."
+					"markdownDescription": "When Claude asks its questions in a Markdown file instead of the chat. The settings `graspmark.questions` are for the [graspmark skill](https://github.com/zzt108/GraspMark/blob/main/docs/user-guide.md) of Claude Code. Without it they do nothing."
 				},
 				"graspmark.questions.folder": {
 					"type": "string",
@@ -93,10 +97,23 @@
 					"default": "plantuml",
 					"order": 3,
 					"markdownDescription": "How Claude draws diagrams in a question file."
+				},
+				"graspmark.view.toolbar": {
+					"type": "boolean",
+					"default": true,
+					"scope": "application",
+					"order": 4,
+					"description": "Show the toolbar of the formatted view."
 				}
 			}
 		},
 		"menus": {
+			"commandPalette": [
+				{
+					"command": "graspmark.toggleToolbar",
+					"when": "graspmark.formattedViewActive"
+				}
+			],
 			"editor/title": [
 				{
 					"command": "graspmark.openFormattedView",

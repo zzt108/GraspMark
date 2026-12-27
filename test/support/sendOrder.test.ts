@@ -6,7 +6,7 @@
 import { Annotation, EditorState, type TransactionSpec } from '@codemirror/state';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { findDoneBox, SEND_SIGN } from '../../src/doneBox.ts';
-import type { MessageFromPage, MessageToPage } from '../../src/messages.ts';
+import type { MessageFromPage, MessageToPage, SaveStateSeen } from '../../src/messages.ts';
 import { OpenDocument } from '../../src/openDocument.ts';
 import { PageText } from '../../src/pageText.ts';
 import { COLLECT_MS } from '../../src/pageSync.ts';
@@ -14,6 +14,8 @@ import { COLLECT_MS } from '../../src/pageSync.ts';
 const RUNS = Number(process.env.GRASPMARK_ORDER_RUNS ?? 5000);
 const EVENTS = 75;
 const COUNTDOWN_MS = 5000;
+/** Longer than the half second in which a click on "Undo", or on "Send" after it, does nothing. */
+const PAUSE_MS = 600;
 const START = `a\n\nb\n\n- [ ] done ${SEND_SIGN}\n`;
 /** Each typed or written letter is a new one, so that it can be followed. */
 const FIRST_LETTER = 0xe000;
@@ -23,13 +25,22 @@ interface Bar {
 	pressed(event: { detail: number }): void;
 	changedByUser(update: Record<string, unknown>): boolean;
 	changedOutside(view: Record<string, unknown>, annotations: unknown[]): void;
-	saveStateChanged(saved: boolean): void;
+	saveStateChanged(state: SaveStateSeen): void;
 	ended(result: string): void;
 	show(): void;
-	state(): [string, string?];
+	state(): { text?: string; button?: string };
+	phase(): string;
 	box: unknown;
+	button: Button;
+	sendButton: Button;
 }
-let SendBar: new (host: { send(): void; save(): void; keepOpen(): void; isWaiting(): boolean }) => Bar;
+/** What the stand-in for the page keeps of a button. */
+interface Button {
+	hidden: boolean;
+	disabled: boolean;
+	textContent: string;
+}
+let SendBar: new (host: { send(): void; save(): void; keepOpen(): void; isWaiting(): boolean; draw(shown: boolean, change: () => void): void }) => Bar;
 let doneBox: Parameters<EditorState['field']>[0];
 
 class World {
@@ -38,6 +49,8 @@ class World {
 	readonly released = new Set<string>();
 	readonly faults = new Set<string>();
 	ended = { done: 0, changed: 0, failed: 0 };
+	/** How often a page was told each reason. */
+	readonly reasons = { 'newer text': 0, refused: 0 };
 
 	text = START;
 	disk = START;
@@ -63,7 +76,7 @@ class World {
 					});
 				},
 				isDirty: () => this.dirty,
-				matchesFile: () => later(() => this.disk === this.text),
+				readFile: () => later(() => this.disk),
 				save: () => this.save(later),
 			},
 			() => undefined,
@@ -81,11 +94,11 @@ class World {
 		this.host.markChanged();
 	}
 
-	private async save(later: <T>(run: () => T) => Promise<T>): Promise<void> {
-		if (!this.dirty && this.text === this.disk) return;
+	private async save(later: <T>(run: () => T) => Promise<T>): Promise<boolean> {
+		if (!this.dirty && this.text === this.disk) return true;
 		const { text } = this;
-		await later(() => {
-			if (this.crossed) return;
+		return later(() => {
+			if (this.crossed || this.random(15) === 0) return false;
 			this.disk = text;
 			// Also after a change in the meantime.
 			this.dirty = false;
@@ -95,6 +108,8 @@ class World {
 				}
 			}
 			this.host.markChanged();
+			this.host.fileSaved();
+			return true;
 		});
 	}
 
@@ -132,6 +147,9 @@ class Page {
 	private readonly toPage: MessageToPage[] = [];
 	private readonly host: ReturnType<OpenDocument['addPage']>;
 	private readonly pageText: PageText;
+	private barIsShown = false;
+	/** When "Send" was pressed last. */
+	private begun = 0;
 
 	constructor(private readonly world: World) {
 		this.host = world.host.addPage((message) => this.toPage.push(message));
@@ -146,6 +164,11 @@ class Page {
 			},
 			keepOpen: () => undefined,
 			isWaiting: () => this.pageText.isWaiting,
+			draw: (shown, change) => {
+				change();
+				this.barIsShown = shown;
+				if (this.buttons().length > 1) world.faults.add('more than one button to press');
+			},
 		});
 		this.pageText = new PageText(
 			{
@@ -198,8 +221,23 @@ class Page {
 		this.dispatch({ changes: { from: at, insert: this.world.newLetter() } });
 	}
 
+	/** The names of those that can be pressed. */
+	buttons(): string[] {
+		const { button, sendButton } = this.bar;
+		return [...(this.barIsShown ? [button] : []), sendButton]
+			.filter(({ hidden, disabled }) => !hidden && !disabled)
+			.map(({ textContent }) => textContent);
+	}
+
 	press(): void {
-		if (this.state && this.bar.state()[1]) this.bar.pressed({ detail: 1 });
+		const [button] = this.buttons();
+		if (button === 'Undo' && Date.now() - this.begun < PAUSE_MS) {
+			vi.advanceTimersByTime(PAUSE_MS);
+			// In the meantime this countdown may have stopped.
+			if (this.buttons()[0] !== button) return;
+		}
+		if (button === 'Send') this.begun = Date.now();
+		if (button) this.bar.pressed({ detail: 1 });
 	}
 
 	hostReceives(): boolean {
@@ -213,11 +251,13 @@ class Page {
 	pageReceives(): boolean {
 		const message = this.toPage.shift();
 		if (!message) return false;
-		if (message.type === 'saveState') this.bar.saveStateChanged(message.saved);
-		else if (message.type === 'sendEnded') {
+		if (message.type === 'saveState') {
+			if (message.reason) this.world.reasons[message.reason]++;
+			this.bar.saveStateChanged(message);
+		} else if (message.type === 'sendEnded') {
 			this.world.ended[message.result]++;
 			this.bar.ended(message.result);
-		} else if (message.type !== 'imagesChanged') {
+		} else if (message.type !== 'imagesChanged' && message.type !== 'toolbar') {
 			this.pageText.receive(message);
 			this.bar.show();
 		}
@@ -271,19 +311,26 @@ async function run(seed: number): Promise<World> {
 		else if (kind < 7) world.pages[random(2)]!.press();
 		else if (kind < 9) vi.advanceTimersByTime(COUNTDOWN_MS);
 		// A click just after "Undo" became "Send" does nothing.
-		else if (kind < 10) vi.advanceTimersByTime(600);
+		else if (kind < 10) vi.advanceTimersByTime(PAUSE_MS);
 		else deliver();
 		await settle();
 	}
 	vi.advanceTimersByTime(COUNTDOWN_MS);
 	await allArrives(world);
+	// Longer than the bar still says "Sent" while the host compares the file.
+	vi.advanceTimersByTime(PAUSE_MS);
 	for (const page of world.pages) {
-		const [says] = page.bar.state();
-		if (says === 'Sending') world.faults.add('the sending never ends');
-		if (says === 'Sent' && (world.disk !== page.text() || !findDoneBox(world.disk)?.ticked)) {
+		const phase = page.bar.phase();
+		if (phase === 'sending') world.faults.add('the sending never ends');
+		if (page.bar.state().text === 'Sent' && phase !== 'saved') world.faults.add('"Sent" stays without a saved file');
+		if (phase === 'saved' && (world.disk !== page.text() || !findDoneBox(world.disk)?.ticked)) {
 			world.faults.add('"Sent", but the file is another one');
 		}
 		if (!findDoneBox(page.text())) world.faults.add('the done box is damaged');
+		if (phase === 'newer') {
+			if (world.disk === world.text) world.faults.add('"newer text", but the file has the same text');
+			if (page.buttons().length) world.faults.add('a button beside "newer text"');
+		}
 	}
 	return world;
 }
@@ -309,9 +356,11 @@ it(
 	async () => {
 		const failed: string[] = [];
 		const ended = { done: 0, changed: 0, failed: 0 };
+		const reasons = { 'newer text': 0, refused: 0 };
 		for (let seed = 1; seed <= RUNS; seed++) {
 			const world = await run(seed);
 			for (const how of ['done', 'changed', 'failed'] as const) ended[how] += world.ended[how];
+			for (const reason of ['newer text', 'refused'] as const) reasons[reason] += world.reasons[reason];
 			if (world.faults.size) failed.push(`run ${seed}: ${[...world.faults].join(', ')}`);
 		}
 		expect(failed.slice(0, 5), `${failed.length} of ${RUNS} runs failed`).toEqual([]);
@@ -319,6 +368,8 @@ it(
 		expect(ended.done).toBeGreaterThan(RUNS / 2);
 		expect(ended.changed).toBeGreaterThan(RUNS / 20);
 		expect(ended.failed).toBeGreaterThan(RUNS / 100);
+		expect(reasons['newer text']).toBeGreaterThan(RUNS / 20);
+		expect(reasons.refused).toBeGreaterThan(RUNS / 100);
 	},
 	120000,
 );
@@ -337,7 +388,7 @@ it('empties the box when a letter was typed after the tick, but before the page 
 	expect(findDoneBox(world.text)!.ticked).toBe(true);
 	page.type();
 	await allArrives(world);
-	expect(page.bar.state()).toEqual(['Changed after sending', 'Send']);
+	expect(page.bar.state()).toEqual({ text: 'Changed after sending', button: 'Send' });
 	expect(findDoneBox(world.text)!.ticked).toBe(false);
 	expect(world.text).toBe(page.text());
 });
@@ -347,9 +398,11 @@ it('takes no second click of a double click for a new "Send", also when it comes
 	const [{ bar }] = world.pages as [Page, Page];
 	await allArrives(world);
 	bar.pressed({ detail: 1 });
+	vi.advanceTimersByTime(PAUSE_MS);
 	bar.pressed({ detail: 1 });
+	expect(bar.state()).toEqual({ button: 'Send' });
 	// Longer than the half second in which every click is ignored; the time of a double click can be set in Windows.
-	vi.advanceTimersByTime(600);
+	vi.advanceTimersByTime(PAUSE_MS);
 	bar.pressed({ detail: 2 });
-	expect(bar.state()).toEqual(['Not sent yet', 'Send']);
+	expect(bar.state()).toEqual({ button: 'Send' });
 });

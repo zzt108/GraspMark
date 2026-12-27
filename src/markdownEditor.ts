@@ -6,6 +6,7 @@ import type { MessageFromPage, MessageToPage } from './messages';
 import { OpenDocument } from './openDocument';
 import { pageHtml } from './pageHtml';
 import { smallestChange } from './textChange';
+import { isToolbarShown, onToolbarSettingChanged, setToolbarShown } from './toolbarSetting';
 
 // Never log document text or paths. The tests wait for this one line.
 const PAGE_READY_LINE = 'Graspmark: the page is ready';
@@ -94,12 +95,12 @@ function keepTabOpen(document: vscode.TextDocument, { viewColumn }: vscode.Webvi
 	void vscode.commands.executeCommand('vscode.openWith', document.uri, viewType, options);
 }
 
-/** Whether the file on the disk has the text of the document. */
-async function matchesFile(document: vscode.TextDocument): Promise<boolean> {
+/** The text of the file on the disk. */
+async function readFile(document: vscode.TextDocument): Promise<string> {
 	const bytes = await vscode.workspace.fs.readFile(document.uri);
 	const saved = await vscode.workspace.decode(bytes, { encoding: document.encoding });
 	// VS Code gives mixed line endings one form when it opens a file.
-	return withLineEndings(saved, '\n') === withLineEndings(document.getText(), '\n');
+	return withLineEndings(saved, '\n');
 }
 
 export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
@@ -158,8 +159,12 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		const page = this.openDocument(document).addPage(send);
 		const images = folders && watchImages(folders, () => send({ type: 'imagesChanged' }));
 
+		const sendToolbar = () => send({ type: 'toolbar', shown: isToolbarShown() });
+		const toolbarSetting = onToolbarSettingChanged(sendToolbar);
+
 		webviewPanel.onDidDispose(() => {
 			page.close();
+			toolbarSetting.dispose();
 			images?.dispose();
 			viewLeft(webviewPanel);
 		});
@@ -173,8 +178,13 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				vscode.commands.executeCommand('graspmark.openSettings');
 				return;
 			}
+			if (message.type === 'setToolbar') return void setToolbarShown(message.shown);
 			if (message.type === 'keepOpen') return keepTabOpen(document, webviewPanel);
-			if (message.type === 'initialized') console.log(PAGE_READY_LINE);
+			if (message.type === 'initialized') {
+				console.log(PAGE_READY_LINE);
+				// Before the first text, so that nothing jumps while the page opens.
+				sendToolbar();
+			}
 			page.receive(message);
 		});
 	}
@@ -206,7 +216,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				readText: () => withLineEndings(document.getText(), '\n'),
 				replaceText: (text) => this.updateTextDocument(document, text),
 				isDirty: () => document.isDirty,
-				matchesFile: () => matchesFile(document),
+				readFile: () => readFile(document),
 				save: async () => document.save(),
 			},
 			() => void this.showError(REFUSED_MESSAGE),
@@ -223,7 +233,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				else opened.markChanged();
 			}),
 			vscode.workspace.onDidSaveTextDocument((saved) => {
-				if (saved === document) opened.markChanged();
+				if (saved === document) opened.fileSaved();
 			})
 		);
 		this.openDocuments.set(document, opened);

@@ -21,7 +21,7 @@ Finished on 2026-12-23: [feature folder](<26-12-22 Clean base/spec.md>). What is
 
 - Decided 2026-12-22: the rest of Milestone 0 is split again. 0b changes everything except CKEditor, 0c upgrades CKEditor.
 - From the starting specification's section 0: rename, `.vsix` build, no document text in logs, optional editor for `.md` files.
-- Decided 2026-12-22: two data loss bugs are fixed here, see Issues: "A reopened formatted view can overwrite newer text with old text" and "An edit is lost when one keystroke changes the text twice".
+- Decided 2026-12-22: two data loss bugs are fixed here, see Done: "A reopened formatted view can overwrite newer text with old text" and "An edit is lost when one keystroke changes the text twice".
 - (R) `.vscodeignore`: `!**/dist/**/*` pulls about 1,975 `node_modules` files into the package when the sub-package is installed, and also files from `test/node_modules`. Use anchored paths, drop the source maps, check the packaged file list.
 - (R) Document text is logged by the extension host and by `markdownEditorInitScript.js`. The host also logs document paths, and the script inside the page's HTML (`markdownEditor.ts`) logs the whole editor object. Our code in the editor build (`ckeditor5-build-markdown/src/ckeditor.js`) logs only command names, so it needs no rebuild for this.
 - (R) The scroll listener in `markdownEditor.ts` is never disposed, so closed editors leave listeners behind.
@@ -75,7 +75,8 @@ Finished on 2026-12-25: [feature folder](<26-12-25 Backups and leftovers/spec.md
 ### [ ] Milestone 1d: Joining unsaved changes with the file on disk
 
 - Decided 2026-12-24, in Phase 1 of Milestone 1b: when the user has unsaved changes and another program writes the file, the two are joined automatically if they do not touch the same part, else the user is asked. The unsaved text has to be thrown away for a moment, and 1c builds no backups (2026-12-25), so this milestone needs a temporary copy of its own.
-- Decided 2026-12-26: comes after the feature about screen space and before Milestone 2. The better text of the bar's "Not saved yet" is not part of it: it belongs to the feature about screen space (user, 2026-12-26).
+- Decided 2026-12-26: comes after the feature about screen space, the bug package and the links (see "Next" under Ideas), and before Milestone 2. The better text of the bar's "Not saved yet" is not part of it: it belongs to the feature about screen space (user, 2026-12-26).
+- Newer text of the same length (read in the program files of VS Code 1.151.1, not tried, 2026-12-26): VS Code refuses a save only when the file is newer and its size differs. If another program wrote text with the same number of bytes, the save overwrites it without a message. Found in the spec review of the feature about screen space; the host reads the file there anyway and could notice it. Tried in VS Code 1.151.1 on 2026-12-27, with an unsaved answer and "Send": the same happens when the text has another length but the modification time of the file is the same as before or older, for example after a copy that keeps the time. The bar said "Sent", and the text of the other program was gone. With a time that was 1 ms newer, VS Code refused the save and the bar said so. `Send.UnreadNotSent` says that the new questions stay in the file; that is not true in these cases.
 - Trials, first design and its open risks: `facts.md` (2, 3, 9, 10) and `roast.md` (E) in the [feature folder of 1b](<26-12-24 Outside changes/roast.md>).
 
 ### [ ] Milestone 2: [PlantUML](project-starting-spec.md#2-plantuml)
@@ -109,25 +110,43 @@ Finished on 2026-12-25: [feature folder](<26-12-25 Backups and leftovers/spec.md
 
 ## Ideas
 
+**Next (decided by the user on 2026-12-26), in this order:**
+
+1. A bug package where the formatted view meets VS Code: "The second key of a VS Code shortcut is also typed into the text", "Undo does not take the unsaved mark away" and "The switch of the view can close the tab of another file". It comes before Milestone 1d, because 1d is about documents with the unsaved mark.
+2. "A link cannot be opened from the formatted view".
+3. Milestone 1d, then Milestone 2.
+
+### The second key of a VS Code shortcut is also typed into the text (bug, 2026-12-26)
+
+- **Actual:** Ctrl+K, then Z in the formatted view starts Zen Mode, but also writes a "z" into the document. **Expected:** Zen Mode starts and the text stays as it was. Probable cause (read, not tried): the view leaves Ctrl+K to VS Code, but the page does not know that VS Code now waits for a second key. The "z" goes to VS Code and is also typed as a letter. Neighbours: probably every shortcut that starts with Ctrl+K and ends with a key that writes something, such as Ctrl+K V. The example "Ctrl+K is left to VS Code" of `View.ShortcutsWork` presses only the first key. (Reported 26-12-26 during Phase 1 of the three small bugs.)
+
+### Undo does not take the unsaved mark away (bug, 2026-12-26)
+
+- **Actual:** after typing a letter in the formatted view, Ctrl+Z takes it out again, but the document stays marked as unsaved, although its text is the same as in the file. **Expected:** the mark goes away when undo brings back the saved text, as in the plain-text editor. Probable cause (read, not tried): the formatted view has an undo history of its own (`src/editor/editor.js`). The undo reaches the document as one more edit (`applyEdit` in `src/markdownEditor.ts`), not as an undo of VS Code. Until it is fixed, saving takes the mark away. Neighbours: redo, and Milestone 1d, because a document with the mark counts as having unsaved changes when another program writes the file. (Reported 26-12-26 during Phase 1 of the three small bugs.)
+
+### The switch of the view can close the tab of another file (2026-12-26)
+
+Found in the review of PR 11 by reading the code, not tried; older than that PR. The switch closes the active tab, also when the file to show is another one. VS Code asks before it drops unsaved changes, so no text is lost. Two ways to get there:
+
+- Several tab groups, with VS Code's setting `workbench.editor.alwaysShowEditorActions` on: the button of a group that is not active.
+- "Open plain text" from the command palette, after another tab became active.
+
+### A link cannot be opened from the formatted view (2026-12-26)
+
+- **Actual:** a click on a link in the formatted view only puts the cursor there. Example: `[feladatlista](<26-12-26 Three small bugs/todo.md>)` in the question file. **Expected:** there is a way to open it with the mouse. Cause: never built; it was left out on purpose in Milestone 1a (`.doc/26-12-23 Editor replacement/spec.md`, section 1) and stood in this backlog as half a sentence. The user asks for it a second time: the `graspmark` skill puts links to other files into its questions, and the user cannot follow them there.
+- To decide in Phase 1: which click opens (Ctrl+click as in the plain-text editor, or a plain click); what opens a `.md` file (the formatted view or the user's default); headings (`#name`), web addresses, and files that do not exist. Neighbour: links in tables. (Reported 26-12-26 during Phase 2 of the three small bugs.)
+
 ### Test runs on macOS and Linux
 
 Parked on 2026-12-22: Windows only for now. Take it up when the project has a remote with CI, or before a public release. On 2026-12-26: the public GitHub repository is there, CI is not.
 
 ### What the new editor of the formatted view leaves out (2026-12-23)
 
-From the design of Milestone 1a: editing a table in its cells, tables drawn inside lists and quotes (5 of 380 real tables), pasting formatted text from Word or a web page. Opening a link from the view has an entry of its own: "A link cannot be opened from the formatted view".
+From the design of Milestone 1a: editing a table in its cells, tables drawn inside lists and quotes (5 of 380 real tables; for quotes see "A table in a quote shows broken Markdown with `>` signs"), pasting formatted text from Word or a web page. Opening a link from the view has an entry of its own: "A link cannot be opened from the formatted view".
 
 ### Zoom of the formatted view (2026-12-24)
 
 The user's wish after the manual check of Milestone 1a: change the text size of the formatted view with Ctrl+mouse wheel and/or toolbar buttons. Today the view has no size control of its own, and its text does not follow `editor.fontSize`; only the zoom of the whole VS Code window (Ctrl+= and Ctrl+-) changes it.
-
-### A Send button in the formatted view (2026-12-25, done in PR 8)
-
-The user's wish after answering Claude's questions in a file for the first time: one button that says "filled in, the answer can go back to Claude", instead of saving and writing "done" in the chat. After the press it counts down 5 seconds and offers Undo; only then is the answer sent (user, 2026-12-25). See [its specification](<26-12-25 Send button/spec.md>). Belongs to sketch B of the [long-term goals](<26-12-25 Long-term goals/roast.md>).
-
-### A `graspmark` skill for question files (2026-12-26, done in PR 9)
-
-Decided (user, 2026-12-26): a separate `graspmark` skill for any project. The rules for a question file, which are the sign of the done box, the state line, the ticked recommendation and the watching script, move out of `dev-workflow` into it, and `dev-workflow` then only names it. The skill lives in this repository (user, 2026-12-26). See [its specification](<26-12-26 Graspmark skill/spec.md>).
 
 ### Rare cases of the Send button (2026-12-26)
 
@@ -141,6 +160,10 @@ Found in the QA review of the Send button. All low; the user put them here.
 - Quick further clicks after a click in that half second do nothing either until the user pauses. The bar tells the truth.
 - `keepTabOpen` (`src/markdownEditor.ts`) has no test where it should do nothing.
 - The random orders (`sendOrder.test.ts`) type nothing into the line of the done box, and their VS Code takes the text for the file when the save begins; so they cannot find the last two.
+- From the QA review of the feature about screen space (2026-12-27): "Save" is pressed and has not reached the host, the host reports newer text, the user reverts the file, whose box is ticked, and types a letter within milliseconds. The waiting "Save" then saves the letter with a ticked box (`src/editor/sendBar.js`, `saveStateChanged`). With 40000 random orders instead of 5000, `sendOrder.test.ts` finds 3 wrong sendings (5400, 17240, 25672); the code before that feature had 1 (25672). The cause of the other two is not known.
+- From the same review: with a ticked box and unsaved text, a letter typed between VS Code writing the file (Ctrl+S, automatic save) and reporting the save lets the bar say "newer text" until the report. No text is lost. Smallest fix: read the file again after about 200 ms before saying it for the first time (`src/saveState.ts`).
+- From the same review: a file that was sent before is opened, and reading it takes longer than half a second. The bar can say "Ticked, but not saved" and then "Sent" for 3 seconds, although nothing was sent now. Read, not tried: a view that opens during a slow save can also say "Sent". Nothing is lost. A fix needs a message "still comparing" from the host.
+- Accepted by the user on 2026-12-27: if another editor ticks the box and the user saves with Ctrl+S, the bar goes without "Sent".
 
 ### Rare cases of the `graspmark` skill (2026-12-26)
 
@@ -151,76 +174,16 @@ Found in the QA review of the skill. Low.
 - A setting inside a `/* */` comment of `settings.json` counts as set. The specification says that a commented setting gives the default; only `//` works.
 - The tests of the two scripts run on Windows only. Nothing tests `question-file.sh` on macOS or Linux, for example that it drops the `\r` of Windows line ends.
 
-**Next after the `graspmark` skill, as one feature (user, 2026-12-26):** the following three entries. They use the settings screen that comes with the skill. Before it came a small bug branch (PR 11): the `vscode://` links, the link and image buttons in inline code, and "Cancel" at the save question.
+### A sound when a question waits (2026-12-27)
 
-### The Send bar takes too much of the screen (bug, 2026-12-26)
+- Asked for by the user: Graspmark gives a sound when a question waits for the user. Today only the state line of the question file and the chat say so. One sound is not enough: the Bluetooth speaker of the user needs time to wake up, so there are two sounds, 10 to 15 seconds apart. They differ: a short one that wakes the speaker (`chimes.wav`), then the signal (`Ring01.wav`, chosen by the user). Until this is built, a rule in the user-level `CLAUDE.md` lets Claude play them.
+- Proposed place: the scripts of the `graspmark` skill (`written` or the start of `watch`), because they run for every round, also when the question file is not open in VS Code. To decide in Phase 1: the place, a setting to turn it off, which sound, macOS and Linux.
 
-- The bar of the Send button is in view all the time and takes room from the text. **Actual:** in a question file the bar (about 36 px, over the whole width) stays at the bottom of the view, wherever the user has scrolled. **Expected:** the button is at the end of the file, below the last line, and comes into view only there (the user's suggestion). Cause: by design, not by accident: `src/editor/sendBar.js` adds the bar with `showPanel`, and a CodeMirror panel stays in view; the specification of the Send button says so too ("a CodeMirror panel at the bottom"). To decide in its Phase 1: what the user sees after scrolling away while the countdown runs ("Undo"), or when the bar has something to say ("Not saved yet", "The file has changed. Not sent."). Neighbours: the `Send` rules in `test/features/Send.feature`, `docs/user-guide.md`. (Reported 26-12-26 during Phase 1 of the `graspmark` skill.)
+### A button that leads to new text (2026-12-27)
 
-### "Not saved yet" does not say why, nor what to do (bug, 2026-12-26)
+The user's wish: "move to top/change button when something new appears in the editor". When another program changes the document, for example when Claude writes the next round of questions, the formatted view keeps its place, so the user may not notice the new text or has to look for it. A small button that shows only then leads to the top of the text or to the change. It could float beside "Show toolbar" and "Send" (`src/editor/corner.js`).
 
-- The user has unsaved answers and presses "Send", and Claude writes new questions into the file during the countdown. **Actual:** VS Code refuses to save, and the bar says "Not saved yet" with the button "Save". The user (2026-12-26): "totally meaningless. why? what to do?" **Expected:** the bar says that the file has new questions, that nothing was sent, and what the user can do. Cause: VS Code does not tell the view about the newer file, and `src/editor/sendBar.js` shows the same text for each ticked box that is not saved. The user guide explains it, but the bar does not. Decided (user, 2026-12-26): the text is repaired here, joining the two texts is Milestone 1d.
-
-### A toolbar that can be hidden (2026-12-26)
-
-The user's wish, "screen estate economy": the toolbar of the formatted view can be hidden. It has to be possible to bring it back without the toolbar. Fits together with the two entries about the Send bar.
-
-### In Zen Mode the editor does not reach the edges of the screen (bug, 2026-12-26)
-
-- **Actual:** in Zen Mode an empty band stays at the left and at the right of the whole editor, its tabs included (screenshot of the user: each band is about a fifth of the window). **Expected:** the editor fills the width of the screen. The bands are outside the tab row, which VS Code draws, so they are not part of the page of Graspmark. Cause: VS Code's own setting `zenMode.centerLayout` is on by default and centres the editor; the user's settings do not change it, and `src/editor/styles.css` does not limit the width of the text. Confirmed by the user on 2026-12-26: with `"zenMode.centerLayout": false` the bands are gone. The setting holds for all editors, also plain text. So this is no bug of Graspmark; what is left is a sentence in `docs/user-guide.md`. Neighbour: the feature about screen space. (Reported 26-12-26 during Phase 1 of the three small bugs.)
-
-### The second key of a VS Code shortcut is also typed into the text (bug, 2026-12-26)
-
-- **Actual:** Ctrl+K, then Z in the formatted view starts Zen Mode, but also writes a "z" into the document. **Expected:** Zen Mode starts and the text stays as it was. Probable cause (read, not tried): the view leaves Ctrl+K to VS Code, but the page does not know that VS Code now waits for a second key. The "z" goes to VS Code and is also typed as a letter. Neighbours: probably every shortcut that starts with Ctrl+K and ends with a key that writes something, such as Ctrl+K V. The example "Ctrl+K is left to VS Code" of `View.ShortcutsWork` presses only the first key. (Reported 26-12-26 during Phase 1 of the three small bugs.)
-
-### Undo does not take the unsaved mark away (bug, 2026-12-26)
-
-- **Actual:** after typing a letter in the formatted view, Ctrl+Z takes it out again, but the document stays marked as unsaved, although its text is the same as in the file. **Expected:** the mark goes away when undo brings back the saved text, as in the plain-text editor. Probable cause (read, not tried): the formatted view has an undo history of its own (`src/editor/editor.js`). The undo reaches the document as one more edit (`applyEdit` in `src/markdownEditor.ts`), not as an undo of VS Code. Until it is fixed, saving takes the mark away. Neighbours: redo, and Milestone 1d, because a document with the mark counts as having unsaved changes when another program writes the file. (Reported 26-12-26 during Phase 1 of the three small bugs.)
-
-### A link cannot be opened from the formatted view (2026-12-26)
-
-- **Actual:** a click on a link in the formatted view only puts the cursor there. Example: `[feladatlista](<26-12-26 Three small bugs/todo.md>)` in the question file. **Expected:** there is a way to open it with the mouse. Cause: never built; it was left out on purpose in Milestone 1a (`.doc/26-12-23 Editor replacement/spec.md`, section 1) and stood in this backlog as half a sentence. The user asks for it a second time: the `graspmark` skill puts links to other files into its questions, and the user cannot follow them there.
-- To decide in Phase 1: which click opens (Ctrl+click as in the plain-text editor, or a plain click); what opens a `.md` file (the formatted view or the user's default); headings (`#name`), web addresses, and files that do not exist. Neighbour: links in tables. (Reported 26-12-26 during Phase 2 of the three small bugs.)
-
-### The kind of the Send button as a setting (2026-12-26)
-
-The user's wish: "the type of the Send button should be configurable". Probably where and how it appears: always in view as a bar, as today, or only at the end of the file; to be confirmed in its Phase 1, also whether "type" means more than that (a smaller button, no countdown). Belongs together with "The Send bar takes too much of the screen" above: one feature could do both, with the end of the file as the default. Graspmark has no setting of its own for the formatted view's look yet.
-
-### Exact and simple wording of all rules (2026-12-26, done in PR 10)
-
-The user's wish: it is very important that the feature files and the rules are easy to understand and exact. After PR 9, as a small task of its own.
-
-- Review the text of every rule with the BDD Simple English review of the `test-review` skill: whether the text is exact, whether it is simple, and whether a new reader without any context understands it. The user decides on each new text, from a table with the text of today and the proposed one.
-- Change a step of a scenario only where a reader can misunderstand it, because the steps are bound to the code of the tests. The IDs of the rules and the behaviour of the tests stay.
-- Decided (user, 2026-12-26): in a new session, in small portions, one area after the other, for example first `QuestionFile` and `Send`. After the first portion the user says whether the direction is right.
-- Decided (user, 2026-12-26, after the first portion): the direction is right, but the user does not want to check every rule by hand. Claude learns from the remarks and applies the rest itself, about 10 rules in a portion. Only a text that Claude is not sure about becomes a question. The approval of each commit stays.
-- Known examples: `View.ShortcutsWork` says nothing that can be broken, `View.EnterWorks` does not mention Backspace and Tab, `Package.CarriesVersion` can only be understood together with the rule before it.
-- `QuestionFile.OnlyNewAnswers` speaks only of watching, but its scenario "The answers to another round are not read" is about `take`.
-- The user read eight rules with one example each on 2026-12-26. The hardest were the technical terms and that the text does not say why the rule matters. The plain English, the signs (`\n`, `·`, `^`), the tables and the Given / When / Then form were not marked as hard.
-
-  | Rule | Rule clear? | Example clear? | What was not clear |
-  | --- | --- | --- | --- |
-  | `File.ConflictShowsBoth` | no | no | "an outside change change" (grammar), "both sides", "the lines "12"" for one line, "last post". Took about 10 minutes |
-  | `File.LineBreakKept` | yes | yes | Needs to know how Graspmark works inside |
-  | `View.EnterWorks` | no | yes | "what fits the place of the cursor" |
-  | `View.ShortcutsWork` | yes | yes | Nothing |
-  | `Send.StateTrue` | not marked | not marked | "VS Code gets slow", "has the ticked box and all changes" (too short), "without a button" |
-  | `QuestionFile.SameDoneBox` | yes | no | "as Graspmark in every example" |
-  | `Package.VersionFromPr` | yes | yes | Nothing, because the user knows this problem well |
-  | `Privacy.WebImagesAfterClick` | not marked | not marked | "until the view is closed" (what does it have to do with loading?), "all of the document" should be "all of the document's images" |
-
-### [Fixed in PR 11] The link and image buttons write signs into inline code (bug, 2026-12-26)
-
-Specification and tasks: [Three small bugs](<26-12-26 Three small bugs/spec.md>).
-
-- Found by reading the code while the rule `View.ToolbarWorks` was reworded, not tried in the view. Repeated on 2026-12-26 by running the commands in Node: a link in `` `code` `` gives `` `co[]()de` ``. With the cursor inside inline code, the buttons for a link and an image write `[]()` and `![]()` there, where they are only text. The buttons for bold, italic and struck do nothing in this place. Cause: `link` and `image` in `src/editor/commands.js` look only at the block, not at inline code.
-
-### [Fixed in PR 11] The tests take over the `vscode://` links (bug, 2026-12-26)
-
-Specification and tasks: [Three small bugs](<26-12-26 Three small bugs/spec.md>).
-
-- **Actual:** after a slow test run or a manual check, Windows opens `vscode://` links with the VS Code in `.vscode-test/`. **Expected:** the user's own VS Code keeps them. Cause: every VS Code registers itself for the links when it starts, unless it runs in portable mode (the variable `VSCODE_PORTABLE`). To try: start it in portable mode in `test/support/runProbe.ts` and `test/window/realVsCode.ts`, and see that the separate user data and extension folders still work. The links were set back by hand on 2026-12-26. The real entry of Windows was still right later that day. A program inside the Claude app reads and writes a copy of the registry of its own, and there the entry named the test copy; so check the real entry from outside the app. (Reported 26-12-26 during Phase 1 of the `graspmark` skill.)
-- First seen on 2026-12-23: `HKCU\Software\Classes\vscode\shell\open\command` points to `.vscode-test/`, and a link clicked in another program opened the test copy with the user's own profile. The cause was read in its `mainImpl.js`. Until it is repaired, starting the normal VS Code puts the entry right. If portable mode does not work: put the entry back after the run.
+To be decided in its Phase 1: one button or two (top, change); where it leads when several places changed or the whole text was replaced; when it goes away; whether the new text is marked too.
 
 ### The outline of a document in VS Code while the formatted view is open (2026-12-25)
 
@@ -238,23 +201,17 @@ Asked by the user while answering a question file in the formatted view: a butto
 
 The user's wish from the trial of the rules: a fenced code block shows its code in colours (syntax highlighting), for example Gherkin, JSON or TypeScript. Belongs near "More colours in the formatted view" and "A copy button on fenced code blocks".
 
+### Guided tests (2026-12-26)
+
+A long-term goal of the user (2026-12-25): Graspmark leads the user through a manual check, step by step, with "OK", "Something else" and a comment for each step. The outcome is written into the file, and Claude reads it. Design: sketch D of the [long-term goals](<26-12-25 Long-term goals/roast.md>). It has no place in the order yet.
+
+Open questions from its review:
+
+- Does the user want to do the manual checks, if they were easier? Claude carried out the last two.
+- Claude and the user write into the same file: needs Milestone 1d, or saving before each send.
+- Testing Graspmark with Graspmark can open the page in the wrong window.
+
 ## Issues
-
-### [Fixed in PR 7] A click into a drawn table puts the cursor in another place (2026-12-25)
-
-Specification and tasks: [Click into a table](<26-12-25 Click into a table/spec.md>).
-
-Reported by the user while the follow-ups of the switch key were made: bad for selecting and for editing.
-
-- **Actual:** the cursor lands somewhere else in the cell than where the mouse was clicked.
-- **Expected:** the cursor lands at the letter that was clicked, and dragging selects from there.
-- **Cause** (from reading `src/editor/tables.js`): a click anywhere in a cell sends the cursor to one fixed place of that cell, `content.cursor`; the place of the mouse is not used. The table then turns into its source, so the text also moves under the mouse, and a drag does not start a selection.
-
-### [Fixed in PR 11] "Cancel" at the save question still opens the formatted view (2026-12-25)
-
-Specification and tasks: [Three small bugs](<26-12-26 Three small bugs/spec.md>).
-
-Found in the QA review of the switch key; older than it. With unsaved changes the switch asks whether to save. After "Cancel" the other view opens anyway, in a second tab. Cause: `src/extension.ts` does not look at whether the tab was closed.
 
 ### Smaller rough edges of the switch key (2026-12-25)
 
@@ -271,7 +228,7 @@ Found in the backlog review. All low.
 
 - The switch key on a Mac, and whether Alt+Shift changes the keyboard language in Windows when V is pressed with it.
 - The formatted view in a theme with high contrast (left out of the manual check of Milestone 0c).
-- Installing the plugin of the `graspmark` skill from GitHub: its `todo.md` says done, its `manual-check.md` says open.
+- Installing the plugin of the `graspmark` skill from GitHub: its `todo.md` says done, its `manual-check.md` says open. The user does not remember such an installation (2026-12-26), so try it again.
 
 ### Smaller rough edges of images (2026-12-25)
 
@@ -285,54 +242,17 @@ Found in the re-review of Milestone 1c. All low.
 - From reading only: other content under the same address, without a report (from the web, or in a folder that is not watched), keeps the old width; a click below it can reach the wrong line.
 - From reading only: the `error` event of an old address that arrives just after the new one was set could mark the new one as failed.
 
-### Two files of the images are not in the best place (2026-12-25)
+### Three files of the page and the watching of images are not in the best place (2026-12-25)
 
 Found in the structure review of Milestone 1c. Low.
 
 - `src/imageAddress.ts`, `src/pageText.ts` and `src/outsideChange.ts` are used only by the page but lie in `src/`, so `scripts/editorBuild.ts`, `tsconfig.json` and the steps of `Package` list them by hand. Move them to `src/editor/` when Milestone 2 adds the next file of the page.
+- `SendBar` (`src/editor/sendBar.js`) both decides what is shown and draws it. Found in the DRY and SOLID analysis of the feature about screen space (2026-12-27). Look at it again in Milestone 1d, and split it only if it grows.
 - The watching of image files in `src/markdownEditor.ts` can move to a file of its own when the folders that are not watched are taken up.
 
 ### Slow tests that type can fail while the computer is in use (2026-12-25)
 
 One of three runs of the same code lost the typed letter in two examples of `File.OutsideChangeKept`; the user had another VS Code open then. The next two runs, with nobody at the computer, were green. In a later run on the same day nothing was pasted in "Ctrl+Shift+V in VS Code pastes only the text" (`View.ShortcutsWork`). The cause is not proven; the window may have lost the focus.
-
-### [Fixed in Milestone 0b] A reopened formatted view can overwrite newer text with old text (2026-12-22)
-
-Found in the review of the starting state. When VS Code restores the formatted view, `markdownEditorInitScript.js` loads the text saved in the webview state without suppressing the change event, so the view sends the old text to the host as if the user had typed it, and the host replaces the whole document. Changes made since then can be lost. The webview half was reproduced in a browser harness; the host half is from reading the code, not yet seen in VS Code.
-
-Fix idea: never restore document text from the webview state. Add a check that restarts VS Code with a file changed in the meantime. Planned for Milestone 0b.
-
-### [Fixed in Milestone 0b] Remote images load as soon as a document is opened (2026-12-22)
-
-From reading the code, not run. The webview policy allows it, but the starting specification wants remote content only after a click. Decided 2026-12-22: Milestone 0b blocks all images from the web, Milestone 1c adds loading after a click.
-
-### [Fixed in Milestone 0b] An edit is lost when one keystroke changes the text twice (2026-12-22)
-
-Found in the test review of Milestone 0a. Typing the last `*` of `**b**` makes the editor post two texts directly after each other: first `\*\*b\*\*`, then `**b**`. The host starts the second change without waiting for its first one, and the second is lost. The document keeps `\*\*b\*\*` until the next edit. The two posts were seen in Chromium and the loss in VS Code. Seen with real key presses on 2026-12-22: of letters typed without a pause directly after opening, only the first reaches the file, and after a save the view loses the others too. Known failure in `File.EditReachesFile` ("two texts posted together").
-
-Fix idea: carry out the changes of a document one after the other. Planned for Milestone 0b.
-
-### [Fixed in Milestone 1b] An unsaved outside change does not reach the formatted view (2026-12-22)
-
-Found in the backlog review. When the document changes outside the formatted view, the host only writes a log line; the view gets the new text after the next save. Known failure in `View.OutsideChangeShown`. From reading the code, not run: the next keystroke in the view then replaces the whole document with the view's old text, so the outside change is lost.
-
-Planned for Milestone 1b, which has a check for it ("typing afterwards keeps both changes").
-
-### [Gone in Milestone 1b] The cursor can jump to the start after a save (2026-12-22)
-
-Seen in the spec review of Milestone 0b, in the test copy of VS Code driven by Playwright: in an empty document, `b`, save, `c` gave `cb` instead of `bc` in 1 of 2 trials. Cause not known.
-
-First step: repeat it often enough to see when it happens. Planned for Milestone 1b.
-
-Repeated in Milestone 1b with the new editor: `bc` in 20 of 20.
-
-### [Fixed in Milestone 1a] Underlined text loses its underline when it is saved (2026-12-23)
-
-Found while preparing Milestone 0c, seen in Chromium with the old editor. Ctrl+U and the toolbar button show the text underlined in the formatted view, but nothing is written into the file, because Markdown has no sign for it. After the file is opened again the underline is gone.
-
-Goes away with Milestone 1a: the new editor has no underline that the file does not have.
-
-Fixed in Milestone 1a: the toolbar and the shortcuts offer no underline.
 
 ### The package lacks the licence notices of the bundled libraries (2026-12-23)
 
@@ -340,44 +260,17 @@ Found in the spec review of Milestone 0c. The editor (CodeMirror since Milestone
 
 Must be done before the `.vsix` is given to anyone. Fix idea: the editor build writes a file with the notices from the list of bundled packages. Settle it together with the licence question of Milestone 2.
 
-### [Fixed in Milestone 1a] A paragraph with a line wrap only half becomes a small heading (2026-12-23)
-
-Found in the review of Milestone 0c, seen in Chromium; the old editor does the same. In a paragraph that is wrapped in the file, Ctrl+3 to Ctrl+6 show one heading, but the file gets a heading of the first line and a paragraph of the rest. Headings of level 1 and 2 are not affected.
-
-The code behind it goes away in Milestone 1a. Check the new heading command with such a paragraph.
-
-Checked in Milestone 1a: the line with the cursor becomes a heading alone (`View.ShortcutsWork`).
-
-### [Fixed in Milestone 1a] Typing in a very large document is slow (2026-12-23)
-
-Measured once in the review of Milestone 0c, in Chromium: every keystroke writes the whole document as Markdown again, 0.4 s at 100 KB and 1.8 s at 500 KB. The old editor needed 1.4 s and 34 s.
-
-Milestone 1a replaces the editor; its trial needed about 3 ms at 488 KB, without the host. Measure again there.
-
-Measured in VS Code on 2026-12-24, from a key to the changed document: 33-34 ms (median) at 100 KB, 48-49 ms at 500 KB, worst 65 ms.
-
-### [Fixed in Milestone 1a] The code block shortcut does not turn a code block without a language back into text (2026-12-23)
-
-Found in Milestone 0c, seen in Chromium; the old editor does the same. Ctrl+Shift+Alt+C turns a paragraph into a code block, but pressed again in a code block without a language it does not turn it back into text.
-
 ### A table in a quote shows broken Markdown with `>` signs (2026-12-26)
 
 - **Actual:** with the cursor outside the quote, the first row of the table has the bar of the quote and no `>`. Every row below it shows its `>` and has no bar, so the bar of the quote breaks. The table is not drawn, only its Markdown shows. **Expected:** at least the same look on every line of the quote: the bar, and no `>`. Best: the table is drawn with rows and columns inside the quote.
 - **Cause** (code and syntax tree read, not yet tried in the view): the `>` of the first row stands in front of the `Table` node, but those of the other rows are inside it. For a table in a quote, `table` in `src/editor/preview.js` makes the text grey and returns `false`, so the drawing skips these `QuoteMark` nodes.
-- **Not drawn:** a known limit, a decision of Milestone 1a. `draw` in `src/editor/tables.js` takes only tables at the top level, and a comment in the rule `View.TableDrawn` says so. Drawing it changes that rule.
+- **Not drawn:** a known limit, a decision of Milestone 1a, also named in "What the new editor of the formatted view leaves out". `draw` in `src/editor/tables.js` takes only tables at the top level, and a comment in the rule `View.TableDrawn` says so. Drawing it changes that rule.
 - **Neighbours:** other elements over several lines that `quiet` skips have the same cause by the code: an HTML block and a comment block in a quote.
 - **Example:** a quote with a bold line, an empty quote line, a table of four columns and three rows, an empty quote line and a paragraph (`> **Where to put them**`, `>`, `> | City | Best gain | ...`, `> |---|---|---|---|`, ...).
 - **Repair, small:** every line of the table gets the bar and hides its `>`; the table stays Markdown.
 - **Repair, full (Claude's proposal, not decided):** the table is drawn inside the quote too. The rule `View.TableDrawn` and its comment change. The small repair is still needed for the time when the cursor is in the table and its Markdown shows.
 - Branch `bug/table-in-quote`, to be created when picked up.
 - (Reported 26-12-26 during the rule wording work, PR 10, with a screenshot.)
-
-### The switch of the view can close the tab of another file (2026-12-26)
-
-Found in the review of PR 11 by reading the code, not tried; older than that PR. The switch closes the active tab, also when the file to show is another one. VS Code asks before it drops unsaved changes, so no text is lost. Two ways to get there:
-
-- Several tab groups, with VS Code's setting `workbench.editor.alwaysShowEditorActions` on: the button of a group that is not active.
-- "Open plain text" from the command palette, after another tab became active.
 
 ### Toolbar and Enter in the formatted view can change how neighbouring lines read (2026-12-24)
 
@@ -464,3 +357,154 @@ Found while the rules of `Package` were reworded. Read in the code, not tried ou
 
 - `npm run check:page` checks only the messages of `src/markdownEditorInitScript.js`. The files in `src/editor/` send messages too (for example `openSettings`), and a mistyped name there is not found.
 - `npm run webpack` does not notice that `package.json` names another version of an editor library, if `package-lock.json` has not changed too, `npm ci` has not run and no source has changed: `package.json` is not in the list of inputs in `scripts/editorBuild.ts`. `npm run package` notices it.
+
+## Done
+
+Ideas and issues that are finished. Their texts are as they were.
+
+### A Send button in the formatted view (2026-12-25, done in PR 8)
+
+The user's wish after answering Claude's questions in a file for the first time: one button that says "filled in, the answer can go back to Claude", instead of saving and writing "done" in the chat. After the press it counts down 5 seconds and offers Undo; only then is the answer sent (user, 2026-12-25). See [its specification](<26-12-25 Send button/spec.md>). Belongs to sketch B of the [long-term goals](<26-12-25 Long-term goals/roast.md>).
+
+### A `graspmark` skill for question files (2026-12-26, done in PR 9)
+
+Decided (user, 2026-12-26): a separate `graspmark` skill for any project. The rules for a question file, which are the sign of the done box, the state line, the ticked recommendation and the watching script, move out of `dev-workflow` into it, and `dev-workflow` then only names it. The skill lives in this repository (user, 2026-12-26). See [its specification](<26-12-26 Graspmark skill/spec.md>).
+
+### Exact and simple wording of all rules (2026-12-26, done in PR 10)
+
+The user's wish: it is very important that the feature files and the rules are easy to understand and exact. After PR 9, as a small task of its own.
+
+- Review the text of every rule with the BDD Simple English review of the `test-review` skill: whether the text is exact, whether it is simple, and whether a new reader without any context understands it. The user decides on each new text, from a table with the text of today and the proposed one.
+- Change a step of a scenario only where a reader can misunderstand it, because the steps are bound to the code of the tests. The IDs of the rules and the behaviour of the tests stay.
+- Decided (user, 2026-12-26): in a new session, in small portions, one area after the other, for example first `QuestionFile` and `Send`. After the first portion the user says whether the direction is right.
+- Decided (user, 2026-12-26, after the first portion): the direction is right, but the user does not want to check every rule by hand. Claude learns from the remarks and applies the rest itself, about 10 rules in a portion. Only a text that Claude is not sure about becomes a question. The approval of each commit stays.
+- Known examples: `View.ShortcutsWork` says nothing that can be broken, `View.EnterWorks` does not mention Backspace and Tab, `Package.CarriesVersion` can only be understood together with the rule before it.
+- `QuestionFile.OnlyNewAnswers` speaks only of watching, but its scenario "The answers to another round are not read" is about `take`.
+- The user read eight rules with one example each on 2026-12-26. The hardest were the technical terms and that the text does not say why the rule matters. The plain English, the signs (`\n`, `·`, `^`), the tables and the Given / When / Then form were not marked as hard.
+
+  | Rule | Rule clear? | Example clear? | What was not clear |
+  | --- | --- | --- | --- |
+  | `File.ConflictShowsBoth` | no | no | "an outside change change" (grammar), "both sides", "the lines "12"" for one line, "last post". Took about 10 minutes |
+  | `File.LineBreakKept` | yes | yes | Needs to know how Graspmark works inside |
+  | `View.EnterWorks` | no | yes | "what fits the place of the cursor" |
+  | `View.ShortcutsWork` | yes | yes | Nothing |
+  | `Send.StateTrue` | not marked | not marked | "VS Code gets slow", "has the ticked box and all changes" (too short), "without a button" |
+  | `QuestionFile.SameDoneBox` | yes | no | "as Graspmark in every example" |
+  | `Package.VersionFromPr` | yes | yes | Nothing, because the user knows this problem well |
+  | `Privacy.WebImagesAfterClick` | not marked | not marked | "until the view is closed" (what does it have to do with loading?), "all of the document" should be "all of the document's images" |
+
+### [Fixed in PR 12] The Send bar takes too much of the screen (bug, 2026-12-26)
+
+Specification and tasks: [Screen space](<26-12-26 Screen space/spec.md>). The button is now on the toolbar or floats in the corner, not at the end of the file; the bar appears only when it has something to say.
+
+- The bar of the Send button is in view all the time and takes room from the text. **Actual:** in a question file the bar (about 36 px, over the whole width) stays at the bottom of the view, wherever the user has scrolled. **Expected:** the button is at the end of the file, below the last line, and comes into view only there (the user's suggestion). Cause: by design, not by accident: `src/editor/sendBar.js` adds the bar with `showPanel`, and a CodeMirror panel stays in view; the specification of the Send button says so too ("a CodeMirror panel at the bottom"). To decide in its Phase 1: what the user sees after scrolling away while the countdown runs ("Undo"), or when the bar has something to say ("Not saved yet", "The file has changed. Not sent."). Neighbours: the `Send` rules in `test/features/Send.feature`, `docs/user-guide.md`. (Reported 26-12-26 during Phase 1 of the `graspmark` skill.)
+
+### [Fixed in PR 12] "Not saved yet" does not say why, nor what to do (bug, 2026-12-26)
+
+- The user has unsaved answers and presses "Send", and Claude writes new questions into the file during the countdown. **Actual:** VS Code refuses to save, and the bar says "Not saved yet" with the button "Save". The user (2026-12-26): "totally meaningless. why? what to do?" **Expected:** the bar says that the file has new questions, that nothing was sent, and what the user can do. Cause: VS Code does not tell the view about the newer file, and `src/editor/sendBar.js` shows the same text for each ticked box that is not saved. The user guide explains it, but the bar does not. Decided (user, 2026-12-26): the text is repaired here, joining the two texts is Milestone 1d.
+
+### [Done in PR 12] A toolbar that can be hidden (2026-12-26)
+
+The user's wish, "screen estate economy": the toolbar of the formatted view can be hidden. It has to be possible to bring it back without the toolbar. Fits together with the two entries about the Send bar.
+
+### [Dropped in PR 12] The kind of the Send button as a setting (2026-12-26)
+
+Decided in Phase 1 (user, 2026-12-26): no setting for the Send button.
+
+The user's wish: "the type of the Send button should be configurable". Probably where and how it appears: always in view as a bar, as today, or only at the end of the file; to be confirmed in its Phase 1, also whether "type" means more than that (a smaller button, no countdown). Belongs together with "The Send bar takes too much of the screen" above: one feature could do both, with the end of the file as the default. Graspmark has no setting of its own for the formatted view's look yet.
+
+### [Fixed in PR 12] Two sentences in the documentation (2026-12-26)
+
+- `NOTES.md` gives old times for the tests: "seconds" for the fast ones and "about 1.5 minutes" for all. Today it is about 1 minute and about 2.5 minutes.
+- `docs/user-guide.md` should say how the formatted view fills the screen in Zen Mode: with `"zenMode.centerLayout": false`. The report behind it follows.
+
+Zen Mode, reported as a bug, but no bug of Graspmark:
+
+- **Actual:** in Zen Mode an empty band stays at the left and at the right of the whole editor, its tabs included (screenshot of the user: each band is about a fifth of the window). **Expected:** the editor fills the width of the screen. The bands are outside the tab row, which VS Code draws, so they are not part of the page of Graspmark. Cause: VS Code's own setting `zenMode.centerLayout` is on by default and centres the editor; the user's settings do not change it, and `src/editor/styles.css` does not limit the width of the text. Confirmed by the user on 2026-12-26: with `"zenMode.centerLayout": false` the bands are gone. The setting holds for all editors, also plain text. So this is no bug of Graspmark; what is left is a sentence in `docs/user-guide.md`. Neighbour: the feature about screen space. (Reported 26-12-26 during Phase 1 of the three small bugs.)
+
+### [Fixed in PR 11] The link and image buttons write signs into inline code (bug, 2026-12-26)
+
+Specification and tasks: [Three small bugs](<26-12-26 Three small bugs/spec.md>).
+
+- Found by reading the code while the rule `View.ToolbarWorks` was reworded, not tried in the view. Repeated on 2026-12-26 by running the commands in Node: a link in `` `code` `` gives `` `co[]()de` ``. With the cursor inside inline code, the buttons for a link and an image write `[]()` and `![]()` there, where they are only text. The buttons for bold, italic and struck do nothing in this place. Cause: `link` and `image` in `src/editor/commands.js` look only at the block, not at inline code.
+
+### [Fixed in PR 11] The tests take over the `vscode://` links (bug, 2026-12-26)
+
+Specification and tasks: [Three small bugs](<26-12-26 Three small bugs/spec.md>).
+
+- **Actual:** after a slow test run or a manual check, Windows opens `vscode://` links with the VS Code in `.vscode-test/`. **Expected:** the user's own VS Code keeps them. Cause: every VS Code registers itself for the links when it starts, unless it runs in portable mode (the variable `VSCODE_PORTABLE`). To try: start it in portable mode in `test/support/runProbe.ts` and `test/window/realVsCode.ts`, and see that the separate user data and extension folders still work. The links were set back by hand on 2026-12-26. The real entry of Windows was still right later that day. A program inside the Claude app reads and writes a copy of the registry of its own, and there the entry named the test copy; so check the real entry from outside the app. (Reported 26-12-26 during Phase 1 of the `graspmark` skill.)
+- First seen on 2026-12-23: `HKCU\Software\Classes\vscode\shell\open\command` points to `.vscode-test/`, and a link clicked in another program opened the test copy with the user's own profile. The cause was read in its `mainImpl.js`. Until it is repaired, starting the normal VS Code puts the entry right. If portable mode does not work: put the entry back after the run.
+
+### [Fixed in PR 7] A click into a drawn table puts the cursor in another place (2026-12-25)
+
+Specification and tasks: [Click into a table](<26-12-25 Click into a table/spec.md>).
+
+Reported by the user while the follow-ups of the switch key were made: bad for selecting and for editing.
+
+- **Actual:** the cursor lands somewhere else in the cell than where the mouse was clicked.
+- **Expected:** the cursor lands at the letter that was clicked, and dragging selects from there.
+- **Cause** (from reading `src/editor/tables.js`): a click anywhere in a cell sends the cursor to one fixed place of that cell, `content.cursor`; the place of the mouse is not used. The table then turns into its source, so the text also moves under the mouse, and a drag does not start a selection.
+
+### [Fixed in PR 11] "Cancel" at the save question still opens the formatted view (2026-12-25)
+
+Specification and tasks: [Three small bugs](<26-12-26 Three small bugs/spec.md>).
+
+Found in the QA review of the switch key; older than it. With unsaved changes the switch asks whether to save. After "Cancel" the other view opens anyway, in a second tab. Cause: `src/extension.ts` does not look at whether the tab was closed.
+
+### [Fixed in Milestone 0b] A reopened formatted view can overwrite newer text with old text (2026-12-22)
+
+Found in the review of the starting state. When VS Code restores the formatted view, `markdownEditorInitScript.js` loads the text saved in the webview state without suppressing the change event, so the view sends the old text to the host as if the user had typed it, and the host replaces the whole document. Changes made since then can be lost. The webview half was reproduced in a browser harness; the host half is from reading the code, not yet seen in VS Code.
+
+Fix idea: never restore document text from the webview state. Add a check that restarts VS Code with a file changed in the meantime. Planned for Milestone 0b.
+
+### [Fixed in Milestone 0b] Remote images load as soon as a document is opened (2026-12-22)
+
+From reading the code, not run. The webview policy allows it, but the starting specification wants remote content only after a click. Decided 2026-12-22: Milestone 0b blocks all images from the web, Milestone 1c adds loading after a click.
+
+### [Fixed in Milestone 0b] An edit is lost when one keystroke changes the text twice (2026-12-22)
+
+Found in the test review of Milestone 0a. Typing the last `*` of `**b**` makes the editor post two texts directly after each other: first `\*\*b\*\*`, then `**b**`. The host starts the second change without waiting for its first one, and the second is lost. The document keeps `\*\*b\*\*` until the next edit. The two posts were seen in Chromium and the loss in VS Code. Seen with real key presses on 2026-12-22: of letters typed without a pause directly after opening, only the first reaches the file, and after a save the view loses the others too. Known failure in `File.EditReachesFile` ("two texts posted together").
+
+Fix idea: carry out the changes of a document one after the other. Planned for Milestone 0b.
+
+### [Fixed in Milestone 1b] An unsaved outside change does not reach the formatted view (2026-12-22)
+
+Found in the backlog review. When the document changes outside the formatted view, the host only writes a log line; the view gets the new text after the next save. Known failure in `View.OutsideChangeShown`. From reading the code, not run: the next keystroke in the view then replaces the whole document with the view's old text, so the outside change is lost.
+
+Planned for Milestone 1b, which has a check for it ("typing afterwards keeps both changes").
+
+### [Gone in Milestone 1b] The cursor can jump to the start after a save (2026-12-22)
+
+Seen in the spec review of Milestone 0b, in the test copy of VS Code driven by Playwright: in an empty document, `b`, save, `c` gave `cb` instead of `bc` in 1 of 2 trials. Cause not known.
+
+First step: repeat it often enough to see when it happens. Planned for Milestone 1b.
+
+Repeated in Milestone 1b with the new editor: `bc` in 20 of 20.
+
+### [Fixed in Milestone 1a] Underlined text loses its underline when it is saved (2026-12-23)
+
+Found while preparing Milestone 0c, seen in Chromium with the old editor. Ctrl+U and the toolbar button show the text underlined in the formatted view, but nothing is written into the file, because Markdown has no sign for it. After the file is opened again the underline is gone.
+
+Goes away with Milestone 1a: the new editor has no underline that the file does not have.
+
+Fixed in Milestone 1a: the toolbar and the shortcuts offer no underline.
+
+### [Fixed in Milestone 1a] A paragraph with a line wrap only half becomes a small heading (2026-12-23)
+
+Found in the review of Milestone 0c, seen in Chromium; the old editor does the same. In a paragraph that is wrapped in the file, Ctrl+3 to Ctrl+6 show one heading, but the file gets a heading of the first line and a paragraph of the rest. Headings of level 1 and 2 are not affected.
+
+The code behind it goes away in Milestone 1a. Check the new heading command with such a paragraph.
+
+Checked in Milestone 1a: the line with the cursor becomes a heading alone (`View.ShortcutsWork`).
+
+### [Fixed in Milestone 1a] Typing in a very large document is slow (2026-12-23)
+
+Measured once in the review of Milestone 0c, in Chromium: every keystroke writes the whole document as Markdown again, 0.4 s at 100 KB and 1.8 s at 500 KB. The old editor needed 1.4 s and 34 s.
+
+Milestone 1a replaces the editor; its trial needed about 3 ms at 488 KB, without the host. Measure again there.
+
+Measured in VS Code on 2026-12-24, from a key to the changed document: 33-34 ms (median) at 100 KB, 48-49 ms at 500 KB, worst 65 ms.
+
+### [Fixed in Milestone 1a] The code block shortcut does not turn a code block without a language back into text (2026-12-23)
+
+Found in Milestone 0c, seen in Chromium; the old editor does the same. Ctrl+Shift+Alt+C turns a paragraph into a code block, but pressed again in a code block without a language it does not turn it back into text.

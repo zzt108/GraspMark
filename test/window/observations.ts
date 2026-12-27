@@ -26,6 +26,30 @@ export interface TypedInBursts {
 	errorMessages: string[];
 }
 
+/** One moment of the question file that another program wrote. */
+export interface CrossedState {
+	file: string;
+	/** The mark of unsaved changes on the tab. */
+	unsaved: boolean;
+	shownText: string;
+	/** How many buttons "Send" are in view, wherever they are. */
+	sendButtons: number;
+	/** Missing if no bar is in view. */
+	bar?: { text: string; button: string };
+	/** The messages of VS Code in view. */
+	messages: string[];
+}
+
+/** One moment of the toolbar in two views side by side. */
+export interface ToolbarState {
+	/** Whether each view has the toolbar in view, the left one first. */
+	toolbars: boolean[];
+	/** How many buttons "Show toolbar" each view has in view. */
+	showButtons: number[];
+	/** The value of `graspmark.view.toolbar` in the settings file, "not set" or "unreadable". */
+	setting: unknown;
+}
+
 export interface WindowObservations {
 	/** The view that opened when the file was clicked in the Explorer. */
 	openedFromExplorer?: { file: string; view: View };
@@ -126,8 +150,27 @@ export interface WindowObservations {
 		second: { changedBar: string; file: string };
 		/** Another file was opened during the countdown. */
 		inBackground: { wasPreview: boolean; before: string; after: string };
-		/** Another program wrote the file during the countdown. */
-		crossed: { bar: string; written: string; file: string };
+		/** Another program wrote the file during the countdown, over an unsaved answer. */
+		crossed: {
+			written: string;
+			/** After the end of the countdown. */
+			refused: CrossedState;
+			/** Whether the command palette offered "File: Revert File" and it was chosen there. */
+			revertChosen: boolean;
+			reverted: CrossedState;
+		};
+	};
+	/** The toolbar of two views of one file, side by side. */
+	toolbar?: {
+		before: ToolbarState;
+		/** After "Hide toolbar" in the left view. */
+		hidden: ToolbarState;
+		/** Whether the command palette offered the command that shows or hides the toolbar. */
+		commandOffered: boolean;
+		/** After that command. */
+		shownAgain: ToolbarState;
+		/** After "Hide toolbar" in the left view while the settings file had a syntax error. */
+		refused: ToolbarState & { messages: string[]; fileUnchanged: boolean };
 	};
 	/** The names on the settings screen after a click on the gear. */
 	settingsScreen?: string[];

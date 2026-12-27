@@ -1,47 +1,118 @@
 /**
- * Tells whether the file on the disk has the whole text of a document. VS Code's own mark is not
- * enough: after a change during a running save it says "saved" although the change is not.
+ * Tells whether the file on the disk has the whole text of a document, and if not, why. VS Code's own
+ * mark is not enough: after a change during a running save it says "saved" although the change is not.
+ * Nor does VS Code tell why it refused a save. The texts stay in memory only.
  */
+import type { SaveStateSeen, UnsavedReason } from './messages';
+
 export interface SavedDocument {
-	/** Only then the state is asked for; otherwise it counts as not saved, and no file is read. */
+	/** Only then the state is asked for; otherwise it counts as not saved. */
 	isNeeded(): boolean;
 	/** VS Code's mark for unsaved changes. */
 	isDirty(): boolean;
-	/** Reads the file and compares it with the document. */
-	matchesFile(): Promise<boolean>;
+	/** The text, with `\n` as line ending. */
+	readText(): string;
+	/** The text of the file as it is on the disk now, with `\n` as line ending. */
+	readFile(): Promise<string>;
 }
 
 export class SaveState {
-	private known = false;
+	private known: SaveStateSeen = { saved: false, reason: undefined };
 	/** Counts the events, so that an answer from before the newest one is dropped. */
 	private events = 0;
+	/** The text that VS Code loaded or saved last. Not known if the document was unsaved from the start. */
+	private loaded: string | undefined;
+	/** The text after a change without the mark: typed if the mark follows, otherwise loaded. */
+	private typedOrLoaded: string | undefined;
+	private wasDirty: boolean;
+	/** Set after a save until the file was read: it can lack a change that was made during the save. */
+	private afterSave: symbol | undefined;
+	/** How many saves of ours are running. */
+	private saves = 0;
+	/** VS Code refused our last save. */
+	private refused = false;
 
 	constructor(
 		private readonly document: SavedDocument,
-		private readonly report: (saved: boolean) => void,
-	) {}
+		private readonly report: (state: SaveStateSeen) => void,
+	) {
+		this.wasDirty = document.isDirty();
+		if (!this.wasDirty) this.loaded = document.readText();
+	}
 
-	get saved(): boolean {
+	get current(): SaveStateSeen {
 		return this.known;
 	}
 
 	/** The text has changed. VS Code sets its mark a moment later, so until then nothing counts as saved. */
 	textChanged(): void {
-		this.set(false);
+		// No mark came after the change before this one.
+		if (this.typedOrLoaded !== undefined) this.loaded = this.typedOrLoaded;
+		this.typedOrLoaded = this.document.isDirty() ? undefined : this.document.readText();
+		this.set(false, this.known.reason);
 		void this.check();
 	}
 
-	/** To be called for every event that can change the state. */
-	async check(): Promise<void> {
-		const event = ++this.events;
-		if (!this.document.isNeeded() || this.document.isDirty()) return this.set(false);
-		const matches = await this.document.matchesFile().catch(() => false);
-		if (event === this.events) this.set(matches && !this.document.isDirty());
+	/** VS Code has set its mark for unsaved changes or taken it away. */
+	markChanged(): void {
+		const isDirty = this.document.isDirty();
+		// Loaded again, saved, or everything was undone. After a save `fileSaved` follows.
+		if (this.wasDirty && !isDirty) this.loaded = this.document.readText();
+		if (this.wasDirty || isDirty) this.typedOrLoaded = undefined;
+		this.wasDirty = isDirty;
+		void this.check();
 	}
 
-	private set(saved: boolean): void {
-		if (saved === this.known) return;
-		this.known = saved;
-		this.report(saved);
+	/** VS Code has saved the document, whoever asked for it. */
+	fileSaved(): void {
+		this.wasDirty = this.document.isDirty();
+		this.typedOrLoaded = undefined;
+		this.refused = false;
+		this.afterSave = Symbol();
+		void this.check();
+	}
+
+	/** Runs a save of ours. `save` returns whether VS Code did it. */
+	async duringSave(save: () => Promise<boolean>): Promise<void> {
+		this.saves++;
+		try {
+			this.refused = !(await save());
+		} finally {
+			this.saves--;
+			await this.check();
+		}
+	}
+
+	/** To be called for every event that can change the state. Reads the file only if the answer needs it. */
+	async check(): Promise<void> {
+		const event = ++this.events;
+		const { document, afterSave } = this;
+		const needed = document.isNeeded();
+		const isDirty = document.isDirty();
+		if (!needed || !isDirty) this.refused = false;
+		const canBeNewer = this.loaded !== undefined && this.saves === 0;
+		const holdsNewer = this.known.reason === 'newer text';
+		if (!afterSave && !holdsNewer && !(needed && (!isDirty || canBeNewer))) return this.set(false, this.reasonWithoutNewer());
+		const inFile = await document.readFile().catch(() => undefined);
+		if (afterSave && afterSave === this.afterSave) {
+			this.loaded = inFile ?? this.loaded;
+			this.afterSave = undefined;
+		}
+		if (event !== this.events) return;
+		const differs = inFile !== undefined && this.loaded !== undefined && inFile !== this.loaded && inFile !== document.readText();
+		// During a save of ours the file can have the text of the save, or a part of it.
+		const isNewer = differs && (holdsNewer || (needed && document.isDirty() && this.saves === 0));
+		const saved = needed && !document.isDirty() && inFile === document.readText();
+		this.set(saved, isNewer ? 'newer text' : this.reasonWithoutNewer());
+	}
+
+	private reasonWithoutNewer(): UnsavedReason | undefined {
+		return this.refused ? 'refused' : undefined;
+	}
+
+	private set(saved: boolean, reason: UnsavedReason | undefined): void {
+		if (saved === this.known.saved && reason === this.known.reason) return;
+		this.known = { saved, reason };
+		this.report(this.known);
 	}
 }

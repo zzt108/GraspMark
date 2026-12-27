@@ -101,6 +101,16 @@ Other keys:
 
 In front matter, HTML and code the formatting buttons do nothing, because the signs would be ordinary text there.
 
+### Hide the toolbar
+
+To give the text more room, click "Hide toolbar" at the right end of the toolbar. A small button "Show toolbar" then floats over the text in the lower right corner and brings the toolbar back. In a file with a "done" box, the button "Send" floats beside it.
+
+With the keyboard, run "Graspmark: Show or hide the toolbar" from the command palette while a formatted view is active. You can give this command a key in VS Code's Keyboard Shortcuts.
+
+VS Code keeps the choice in the setting `graspmark.view.toolbar`. It holds for all files, and a change counts at once. You can set it only in your user settings, not for one project. The gear goes away with the toolbar; "Graspmark: Open settings" stays in the command palette and in the "..." menu of the tab.
+
+In Zen Mode, VS Code centres the editor and leaves an empty band at each side, so to fill the width of the screen, set `"zenMode.centerLayout": false` in your VS Code settings.
+
 ## Lists and tasks
 
 - Enter at the end of an item starts the next one. In a numbered list the numbers below follow.
@@ -131,13 +141,13 @@ These images show as Markdown: with a reference (`![a][ref]`), HTML (`<img>`), i
 
 ## Question files and the Send button
 
-Claude, or another program, can ask you something in a Markdown file. [A skill](#the-skill-for-claude-code) teaches Claude Code how. When the file has a "done" box with a hidden sign, the formatted view shows a bar with a Send button below the text:
+Claude, or another program, can ask you something in a Markdown file. [A skill](#the-skill-for-claude-code) teaches Claude Code how. When the file has a "done" box with a hidden sign, the formatted view has a button "Send" at the right end of the toolbar, or floating in the lower right corner when the toolbar is hidden:
 
 ```markdown
 - [ ] Done, go ahead <!-- graspmark:send -->
 ```
 
-Answer in the file, then press "Send". The bar counts down 5 seconds. Then Graspmark ticks the box and saves the file, and the program that waits for the ticked box can go on.
+Answer in the file, then press "Send". A bar appears below the text and counts down 5 seconds. Then Graspmark ticks the box and saves the file, and the program that waits for the ticked box can go on.
 
 - **To take it back,** press "Undo" or Escape during the countdown. Typing stops it too.
 - **When you change something after sending,** the box becomes empty again. Press "Send" once more when you are ready. This holds for the formatted view only: after a change in the plain text the box stays ticked, so empty it yourself or the change counts as sent as soon as it is saved.
@@ -145,17 +155,23 @@ Answer in the file, then press "Send". The bar counts down 5 seconds. Then Grasp
 - Ctrl+Z does not change the "done" box. Click it instead.
 - Closing the view or switching to the plain text during the countdown sends nothing. You can open another file meanwhile: the tab stays, also when you had opened it with one click only.
 
-| The bar says | It means |
-| --- | --- |
-| Not sent yet | The box is empty. |
-| Sending in 5 | The countdown runs. Nothing has changed yet. |
-| Sent | The file on the disk has the ticked box and all your changes. It does not say that the other program has read it. |
-| Not saved yet | The box is ticked, but the file does not have everything yet. |
-| Changed after sending | You changed the text after sending, so it has to be sent again. |
-| The file has changed. Not sent. | New text arrived from outside. Read it, then press "Send" again. |
-| Could not be sent. | VS Code did not accept the change. Press "Send" again. |
+**The bar appears only when it has something to say:** during the countdown and the sending, for 3 seconds after "Sent", and while something needs your attention. "Ticked, but not saved" waits half a second before it appears.
 
-If it stays at "Not saved yet" after "Save", VS Code could not save the file, and shows a message with the reason. Often another program has written the file while you had unsaved changes; then VS Code lets you compare the two.
+| The bar says | It means | What you can do |
+| --- | --- | --- |
+| Sending in 5 (then 4 to 1) | The countdown runs. Nothing has changed yet. | Wait, or press "Undo". |
+| Sending | The countdown is over, and Graspmark ticks the box and saves. | Wait. |
+| Sent | The file on the disk has the ticked box and all your changes. It does not say that the other program has read it. | Nothing. If Claude does not react, write to it in the chat. |
+| Ticked, but not saved. Save to send your answers. | The box is ticked, but the file does not have everything yet. | Press "Save". |
+| VS Code could not save the file. Its message says why. | VS Code refused to save. | Read VS Code's message, remove the cause, then press "Save". |
+| Not sent: the file has newer text from another program. Copy your answers, then run "File: Revert File" to see it. A later version will merge the two. | Another program wrote the file while you had unsaved changes. | Copy your answers, run "File: Revert File" from the command palette, add your answers to the new text, then press "Send". |
+| Changed after sending | You changed the text after sending, so it has to be sent again. | Press "Send". |
+| The file has changed. Not sent. | New text arrived during the countdown. | Read it, then press "Send". |
+| Could not be sent. | VS Code did not accept the change. | Press "Send" again. |
+
+"File: Revert File" throws away your unsaved changes, so copy your answers first.
+
+**Do not click "Overwrite"** in VS Code's message "Failed to save", unless you want your text to replace the text of the other program in the file.
 
 The sign works in the line of a task, not inside a code block. With several, the last one counts.
 
@@ -175,13 +191,14 @@ In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plug
 
 **Where the questions are.** Each project has one question file, named after the project: `<Project>-dialogue.md`, in the folder `.doc` when the project has one, else in its main folder. Keep it open in a tab; each round of questions replaces the last one. Git does not see the file. When two sessions ask at the same time, the second one takes `<Project>-dialogue-2.md` and tells you in the chat.
 
-**Settings.** The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. They count from the next round of questions on. You can set them for yourself or for one project.
+**Settings.** The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first three below, count from the next round of questions on. You can set them for yourself or for one project. `graspmark.view.toolbar` counts at once, and only your user settings can set it.
 
 | Setting | Choices |
 | --- | --- |
 | Ask In File | `whenUseful`: several questions, or one that needs an explanation. `always`: every question. `onlyWhenAsked`: only when you ask for a file. |
 | Folder | Another folder for the question file, relative to the project. Its name may hold letters, digits, spaces and `.`, `_`, `-`, `/`; with any other sign the setting does not count. |
 | Diagrams | `plantuml`, `images` or `none`. |
+| Toolbar | Shows or hides the toolbar. See [Hide the toolbar](#hide-the-toolbar). |
 
 What you write in the chat or in a `CLAUDE.md` wins over the settings.
 
@@ -198,7 +215,7 @@ You can keep a file open while another program, such as Claude Code, changes it.
 
 - The change appears in the formatted view at once, and typing keeps it.
 - If you and the other side change the same line at the same moment, both versions stay: yours directly below the other one. Delete the one you do not want.
-- If you have unsaved changes and another program writes the file, VS Code keeps your text and warns you when you save, as in its plain-text editor.
+- If you have unsaved changes and another program writes the file, VS Code keeps your text and warns you when you save, as in its plain-text editor. The button "Overwrite" in that warning replaces the text of the other program in the file.
 
 ## Getting an older text back
 

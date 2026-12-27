@@ -7,7 +7,7 @@ Review Markdown together with Claude. Graspmark is a VS Code extension that show
 ## What it does
 
 - **You edit the Markdown itself and see it formatted.** Nothing is converted, so an edit changes only what you edit.
-- Signs such as `**` show only where the cursor is. A toolbar and keys for headings, lists, tasks, quotes, code, links, images and tables.
+- Signs such as `**` show only where the cursor is. A toolbar and keys for headings, lists, tasks, quotes, code, links, images and tables. You can hide the toolbar.
 - Tables show as tables, images as pictures.
 - **A file that another program changes, such as Claude Code, is up to date at once,** and your typing is kept.
 - **A Send button for question files:** Claude asks in a Markdown file, you answer in the formatted view, and one click ticks the "done" box and saves. For 5 seconds you can take it back.

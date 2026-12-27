@@ -207,7 +207,8 @@ body {
 	padding: 4px 8px;
 }
 
-.graspmark-toolbar button {
+/* The buttons of `button()` in `toolbar.js`. "Send" has a style of its own, see below. */
+.graspmark-button {
 	display: inline-flex;
 	align-items: center;
 	padding: 4px;
@@ -219,11 +220,16 @@ body {
 	cursor: pointer;
 }
 
-.graspmark-toolbar button:hover {
+.graspmark-button:hover {
 	background: var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.25));
 }
 
-.graspmark-toolbar svg {
+.graspmark-toolbar .graspmark-at-end {
+	margin-left: auto;
+}
+
+.graspmark-toolbar svg,
+.graspmark-corner svg {
 	width: 18px;
 	height: 18px;
 	fill: none;
@@ -254,7 +260,41 @@ body {
 	padding: 4px 12px;
 }
 
-/* The bar of a question file, see `sendBar.js`. */
+/* The floating buttons, see `corner.js`. The row takes no height, so that the text goes on below it. */
+.graspmark-corner {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	justify-content: flex-end;
+	align-items: flex-end;
+	gap: 8px;
+	height: 0;
+	padding-right: 12px;
+}
+
+.graspmark-corner button {
+	margin-bottom: 12px;
+}
+
+.graspmark-corner .graspmark-button {
+	border: 1px solid var(--vscode-contrastBorder, var(--vscode-editorWidget-border, rgba(127, 127, 127, 0.5)));
+	background-color: var(--vscode-editorWidget-background, var(--vscode-editor-background, Canvas));
+	color: var(--vscode-editorWidget-foreground, var(--vscode-editor-foreground, inherit));
+}
+
+/* The colour lets the text through, so it lies over the one of the button. */
+.graspmark-corner .graspmark-button:hover {
+	background-image: linear-gradient(
+		var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.25)) 0 100%
+	);
+}
+
+/* Room for the floating buttons below the last line. More specific than the library's own rule. */
+.cm-editor.graspmark-with-corner .cm-content {
+	padding-bottom: 48px;
+}
+
+/* The bar of a question file and its button "Send", see `sendBar.js`. */
 .cm-editor .cm-panels.cm-panels-bottom {
 	border-top: 1px solid var(--vscode-textSeparator-foreground, rgba(127, 127, 127, 0.5));
 }
@@ -269,20 +309,41 @@ body {
 	font: 13px var(--vscode-font-family, sans-serif);
 }
 
-.graspmark-send button {
+.graspmark-send button,
+.graspmark-send-button {
+	flex-shrink: 0;
 	padding: 4px 14px;
 	border: 1px solid var(--vscode-button-border, transparent);
 	border-radius: 4px;
 	background: var(--vscode-button-background, #0078d4);
 	color: var(--vscode-button-foreground, #fff);
-	font: inherit;
+	font: 13px var(--vscode-font-family, sans-serif);
 	cursor: pointer;
 }
 
-.graspmark-send button:hover {
+.graspmark-send button:hover,
+.graspmark-send-button:hover {
 	background: var(--vscode-button-hoverBackground, #026ec1);
 }
 
-.graspmark-send button[hidden] {
+.graspmark-send button[hidden],
+.graspmark-send-button[hidden] {
 	display: none;
+}
+
+/* While the bar has the button that is needed, this one keeps its room, so that the row does not change. */
+.graspmark-send-button:disabled {
+	visibility: hidden;
+}
+
+/* For screen readers only. Fixed, so that the page does not get longer. */
+.graspmark-status {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
