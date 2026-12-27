@@ -1,0 +1,110 @@
+# Tasks: PlantUML diagrams in the formatted view (Milestone 2a)
+
+Specification: `spec.md`. Approved by the user on 2026-12-27, with all findings of the spec review.
+
+The slow tests take 2 to 3 minutes for each run. They are planned in task 16. A further run is needed only if code changed after it.
+
+Each new or changed example is seen red before the code that makes it green. An example that describes what works today is named as such. The numbers of examples are those of `spec.md` §5.
+
+A decision about the product or its checks stands in front of the first task that it caused.
+
+**Decision (user, 2026-12-27):** Milestone 2 has three parts, and this one draws only PlantUML. Mermaid and SVG files for user documents follow. **Why:** not recorded.
+
+**Decision (user, 2026-12-27):** no live drawing beside the source. It goes to the backlog. **Why:** not recorded.
+
+**Decision (user, 2026-12-27):** comments on diagrams move to Milestone 5. **Why:** not recorded.
+
+**Decision (user, 2026-12-27):** the icon libraries of PlantUML, such as C4, are a step of their own right after this one. **Why:** they are not in the npm package, and their size and licences are not checked yet.
+
+- [ ] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
+  - **Verification:** the file is empty, and `<N>` is the number of the PR.
+
+## Preparation, without a new behaviour
+
+**Decision (Claude, 2026-12-27):** `src/outsideChange.ts` stays in `src/`. The spec and the backlog wanted to move it. **Why:** `src/fileJoin.ts` of the host uses it since Milestone 1d.
+
+- [ ] **2. Move two files of the page** (`Package.EditorUpToDate` in `test/features/Package.feature`): `src/imageAddress.ts` and `src/pageText.ts` to `src/editor/`. All imports, `tsconfig.json`, `tsconfig.page.json`, `scripts/editorBuild.ts`, `test/features/steps/Package.steps.ts` and four tests in `test/support/` (`imageAddress`, `pageText`, `outsideChangeOrder`, `sendOrder`) follow. The two rows of the example that name the old paths go away, because "a source file changed" covers every file in `src/editor/`.
+  - **No new test:** the build, the type checks and the existing tests fail if a path is wrong.
+  - **Verification:** `npm run webpack`, `npm test`, `npm run test-compile`, lint and the type check of the tests are green. No file names an old path, except for finished feature folders.
+
+- [ ] **3. What tables and diagrams share** (`src/editor/drawnBlocks.js`, new, out of `src/editor/tables.js`): when the source shows, and one handler of the arrow keys that takes the nearest drawing. Selecting the whole document leaves a table at its start or end drawn.
+  - **Fault that no other test would catch:** "Select all" turns a table at the start or end of the document into source. One new example in the table rules of `test/features/View.feature`.
+  - **Verification:** the new example is red before the change. All other table tests stay as they are and are green.
+
+**Decision (user, 2026-12-27):** the layout engine built into PlantUML is used, not Graphviz. The licence has to be settled before a release. **Why:** not recorded. The trial drew every kind of diagram without Graphviz.
+
+**Decision (user, 2026-12-27):** the emoji file goes into the package, although only codes such as `<:sunny:>` need it. **Why:** for now, what a diagram can express matters more than the size of the package.
+
+- [ ] **4. The engine in the build** (`Package.EditorUpToDate`, `Package.OnlyNeededFiles` in `test/features/Package.feature`): `@plantuml/core` 1.2026.10, pinned, as a development dependency. `scripts/editorBuild.ts` makes `dist/diagramEngine.js`, `dist/diagramEmoji.js` and `dist/diagramEngine.LICENSE.txt`. The licence of the package goes in whole. `.vscodeignore` lists the three files.
+  - **Fault that no other test would catch:** a wrong installed version of the engine is built in without a word; a missing diagram file is not built again; the package lacks the engine or its licence.
+  - **Verification:** the changed examples of `Package.EditorUpToDate` are red without the change and green with it. `Package.OnlyNeededFiles` is slow: it is seen in task 16. `viz-global.js` is not in `dist/`.
+
+## The parts without a view
+
+- [ ] **5. Reading the answers of the engine** (`src/editor/diagramResult.js`, new; unit tests in `test/support/diagramResult.test.ts`, new): drawing or error, message, line, included file, and the text for the clipboard. The tests use stored answers of the real engine.
+  - **Fault that no other test would catch:** an error in an included file, broken JSON or an unsupported kind counts as a drawing; a diagram that only holds `[From textarea (line 3) ]` counts as an error; three backticks in a message open a fence in the copied text.
+  - **Verification:** the unit tests are red without the code and green with it. There is one stored answer for each kind of error in `spec.md` §3.
+
+**Decision (user, 2026-12-27):** `!include` reads local files, from the folder of the document and from the workspace. **Why:** not recorded. These are the folders that images may come from.
+
+- [ ] **6. The guard of the disk** (`src/includeFiles.ts`, new; unit tests in `test/support/includeFiles.test.ts`, new). First the text of the path is checked, then the real path, then the file is read. The disk comes in from outside, so that the tests can count its calls.
+  - **Fault that no other test would catch:** a path that names a server is asked for on the network; `real-secret` counts as inside `real`; a workspace behind a link refuses every include; `style.puml:other` is read; `from` leads out of the folders; one file has two IDs; a file ID holds an absolute path.
+  - **Verification:** the unit tests are red without the code and green with it. For each path that the text check refuses, the disk was called 0 times. Real links are tried in a temporary folder.
+
+**Decision (Claude, 2026-12-28):** `src/openDocument.ts` answers `needEngine` and `readInclude`, and drops an answer whose page was closed in the meantime. **Why:** VS Code throws for a closed page, and both answers wait for the disk. This class already does the same for `sendEnded`, and its tests run without VS Code.
+
+- [ ] **7. Messages and host** (`src/messages.ts`, `src/openDocument.ts`, `src/markdownEditor.ts`, `src/vsCodeDisk.ts` if needed): `needEngine`, `engine`, `readInclude`, `include`, `copy`. `src/markdownEditor.ts` hands the two functions that read to `OpenDocument`, and does `copy` itself. If the engine cannot be read, one line without document text goes into the log.
+  - **Fault that no other test would catch:** an answer goes to a page that was closed while the file was read. One unit test for both messages in `test/support/openDocument.test.ts`, with its helper `openedDocument`.
+  - **No other new test here:** tasks 9, 13, 14 and 15 test the messages in the page, task 16 in real VS Code.
+  - **Verification:** the unit test is red without the check and green with it. `npm run check:page`, `npm run test-compile` and `npm run webpack` are green. `src/pageHtml.ts` is unchanged.
+
+- [ ] **8. The test page** (`test/browser/editorPage.ts`): it answers the new messages with the files of `dist/` and with files that a test names, and records `copy`. Its stand-ins stay out of the frame. It also reads what the browser itself logs, and gives a test access to the frame.
+  - **Fault that no other test would catch:** the privacy and security examples are green although the frame logs a name or could reach VS Code, because the stand-ins hide it.
+  - **Verification:** `npm test` is green. A line logged by a trial frame shows up in the list of the tests, and `acquireVsCodeApi` does not exist in that frame.
+
+## The view
+
+- [ ] **9. The closed frame and the first drawing** (`Diagram.Drawn`, the examples about kinds, languages and what stays source; `Diagram.feature` and `test/features/steps/Diagram.steps.ts`, both new): `src/editor/diagramFrame.js`, `src/editor/diagramWorker.js`, `src/editor/diagrams.js`, wiring in `src/editor/editor.js` and `src/markdownEditorInitScript.js`, styles. The frame has its stricter policy, its own `MessageChannel` and no console from the start. The page's script drops window messages of the frame. `createMarkdownEditor` takes the function that draws as an option.
+  - **Fault that no other test would catch:** a kind of diagram, a language or a missing `@startuml` is not drawn; a block in a list or without a closing fence is drawn; drawing changes the text.
+  - **Verification:** the examples are red without the code and green with it. A document without a diagram makes no frame. The time of `npm test` before and after is noted here. Before: 41 seconds on 2026-12-28, 2884 passed, with nothing else running. If it is over 1 minute, say so and propose a repair.
+
+- [ ] **10. Theme, size, order and cache** (`Diagram.Drawn`, the other examples without `@slow`; `test/features/Diagram.feature`).
+  - **Fault that no other test would catch:** a drawing keeps the colours of the old theme; a drawing is wider than the text; the limit of 8192 pixels refuses a long diagram; a change by another program leaves the old drawing.
+  - **Verification:** the examples are red without the code and green with it. A drawing above the window does not move the text in it: checked in the page once, and noted here how.
+
+**Decision (user, 2026-12-27):** the source takes the place of the drawing while the cursor is in it. **Why:** not recorded. Tables work in the same way.
+
+- [ ] **11. Editing the source** (`Diagram.SourceEdited`, all 9 examples; `test/features/Diagram.feature`): `src/editor/diagrams.js`, `src/editor/drawnBlocks.js`, `src/editor/tableMouse.js`.
+  - **Fault that no other test would catch:** a click puts the cursor in front of the fence or behind the block; an arrow key jumps over a diagram into the table behind it; "Select all" opens a diagram at the start or end; a letter typed directly above a drawing is lost.
+  - **Verification:** the examples are red without the code and green with it. The table tests stay green.
+
+**Decision (user, 2026-12-27):** a faulty source shows as source, with the error message below it, and no dimmed old drawing. **Why:** not recorded.
+
+- [ ] **12. Errors** (`Diagram.ErrorShown`, the examples without includes; `test/features/Diagram.feature`): the message below the source, errors without a line, an SVG that the browser cannot show, an engine that cannot be loaded.
+  - **Fault that no other test would catch:** the picture of an error shows as a drawing; the number of the line is wrong without `@startuml`; the message stays after the correction; a broken image shows.
+  - **Verification:** the examples are red without the code and green with it.
+
+**Decision (user, 2026-12-27):** the user can have the source checked while editing, and can copy the message together with the source for an AI chat. **Why:** not recorded.
+
+- [ ] **13. "Check" and "Copy error and source"** (`Diagram.SourceChecked`, 4 examples; `Diagram.ErrorCopied`, 5 examples without `@slow`; `test/features/Diagram.feature`).
+  - **Fault that no other test would catch:** a button takes the cursor or the focus; an old result stays after typing; the fence of the copied text is too short.
+  - **Verification:** the examples are red without the code and green with it.
+
+- [ ] **14. Includes** (`Diagram.IncludeRead`, 11 examples without `@slow`; the 2 examples with includes of `Diagram.ErrorShown`; `test/features/Diagram.feature`): from the engine through the frame, the page and the host to `src/includeFiles.ts`, and back.
+  - **Fault that no other test would catch:** an include inside an included file looks in the wrong folder; an included file that changed shows its old content after the document is opened again; a refused include shows no message.
+  - **Verification:** the examples are red without the code and green with it. A file that includes itself ends by itself.
+
+- [ ] **15. Safety, privacy and typing** (`Diagram.NothingRuns`, 5 examples; `Diagram.TypingGoesOn`, 2 examples without `@slow`, in `test/features/Diagram.feature`; `Privacy.NoDocumentTextInLogs` and `Privacy.NoNetworkRequests` in `test/features/Privacy.feature`). Also the limit of 10 seconds that removes the frame and makes a new one.
+  - **Fault that no other test would catch:** the frame passes for the host and replaces the text; the frame loads an image from the web; the browser logs the name of a library or theme; typing waits for the last of ten drawings.
+  - **Verification:** each example is green. Each protection is taken out once (policy of the frame, check of the sender, refusal of other library names, silent console), and at least one example turns red each time.
+
+- [ ] **16. Real VS Code, and every diagram of this repository.** The 4 `@slow` examples of `test/features/Diagram.feature`: a class diagram (`Diagram.Drawn`), the clipboard (`Diagram.ErrorCopied`), a file beside the document (`Diagram.IncludeRead`), a source that does not end (`Diagram.TypingGoesOn`). Files: `test/window/realVsCode.ts`, `test/window/observations.ts`. One fast test draws all diagrams in the Markdown files of this repository with the real engine (`test/support/`), and skips the faulty example inside a longer fence.
+  - **Fault that no other test would catch:** the frame or the clipboard works in Chromium but not in VS Code; a source that does not end freezes the view; a diagram of ours has an error.
+  - The clipboard test uses the clipboard for a moment and puts it back, as the paste test does.
+  - **Verification:** `npm run test:all` is green with no known failure, also `Package.OnlyNeededFiles`. The size of the `.vsix` is noted here; the spec expects about 1.9 MB.
+
+- [ ] **17. Texts:** `docs/user-guide.md`, `README.md`, `claude-plugin/skills/graspmark/SKILL.md` (PlantUML is drawn now), `npm --prefix test run rules:overview`, `.doc/plans-issues.md`, and the two moved files in `CLAUDE.md` (not in Git).
+  - **Verification:** `npm test`, `npm run test:skill`, lint and type check are green. No text for users says any more that PlantUML shows as source.
+
+- [ ] **18. Guided manual check (manual, with the user),** in the test copy of VS Code. Test data: a generated `.md` file with several diagrams, in a temporary folder. Steps: look at the diagrams in the light and the dark theme, edit one, make a mistake, press "Check", copy the error and paste it into a chat.
+  - **Verification:** the user sees each expected result in `manual-check.md`, and says whether the drawings are easy to read beside the chat and whether the text jumps. If code changed after task 16, a slow run follows: all green, no known failure.

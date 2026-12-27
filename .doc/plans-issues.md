@@ -90,9 +90,14 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 - Decided 2026-12-27 (user): the formatted view draws Mermaid diagrams too. The starting specification planned them for later. Mermaid needs a renderer of its own; its licence, its size and the page policy it needs are not checked yet.
 - Decided 2026-12-27 (user): Git graphs (`gitGraph`), Sankey diagrams, user journeys and Kanban boards are created in Mermaid. Everything else stays with PlantUML, especially Salt (sketches of screens), ArchiMate and timing diagrams. The rule also has to go into the `graspmark` skill and the texts of the setting `graspmark.questions.diagrams`, which name only PlantUML today.
 - Decided 2026-12-27 (user): documents for users, such as the user guide, get an SVG that is generated from PlantUML. Open for Phase 1: which documents count, who generates the SVG (a command of Graspmark, a script or the `graspmark` skill), and where the PlantUML source stays, so that the SVG can be made again, and whether the four kinds from Mermaid get an SVG too.
-- Open question: do any diagrams use `!include` with local files? Assumed: no.
-- (R) Licence: `@plantuml/core` is MIT, but its layout file `viz-global.js` contains Graphviz (EPL 1.0) and Expat. The EPL may conflict with GPLv3. Fine for personal use; settle it before giving the `.vsix` to anyone.
-- (R) No check covers comments on a diagram with the two-diagram preview.
+- Decided 2026-12-27 (user): three parts, each with its own feature folder and PR.
+  - [ ] 2a: PlantUML in the formatted view, with the parts that both languages need. In progress: [feature folder](<26-12-27 Diagrams/spec.md>).
+  - [ ] Icon libraries of PlantUML, such as C4 and the cloud services, without the network (user, 2026-12-27: right after 2a, before 2b). They are not in the npm package `@plantuml/core`. Open for Phase 1: where they come from, their size and their licences.
+  - [ ] 2b: Mermaid, and the rule which kind of diagram goes into which language. Results of a first trial: [facts](<26-12-27 Diagrams/facts.md>).
+  - [ ] 2c: SVG from PlantUML in documents for users.
+- Decided 2026-12-27 (user): `!include` of local files works, from the folder of the document and from the workspace.
+- Later, after 2a: the source beside the drawing while editing (option C in the [design options](<26-12-27 Diagrams/roast.md>)), and enlarging a wide drawing.
+- (R) Licence, **to be settled before anyone else gets the `.vsix`**: `@plantuml/core` is MIT, but the layout engine built into it (Smetana) is a translation of Graphviz under EPL 1.0, which does not fit the GPL. Leaving out `viz-global.js` (Graphviz itself), as decided on 2026-12-27, does not settle it.
 
 ### [ ] Milestone 3: [Comments and Claude in the plain-text editor](project-starting-spec.md#3-comments-and-claude-in-the-plain-text-editor)
 
@@ -110,6 +115,7 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 
 ### [ ] Milestone 5: [Comments in the formatted view](project-starting-spec.md#5-comments-in-the-formatted-view)
 
+- Moved here from Milestone 2 on 2026-12-27 (user): comments on a diagram, and both drawings side by side before the user accepts a change of its source. No check covers this yet.
 - Optional, see Milestone 4.
 - (R) The scope table puts private notes and comments in the formatted view into Version 1, but this milestone is optional. Decide whether Version 1 ends with Milestone 4 or 5.
 
@@ -250,7 +256,7 @@ Found in the re-review of Milestone 1c. All low.
 
 Found in the structure review of Milestone 1c. Low.
 
-- `src/imageAddress.ts`, `src/pageText.ts` and `src/outsideChange.ts` are used only by the page but lie in `src/`, so `scripts/editorBuild.ts`, `tsconfig.json` and the steps of `Package` list them by hand. Move them to `src/editor/` when Milestone 2 adds the next file of the page.
+- `src/imageAddress.ts`, `src/pageText.ts` and `src/outsideChange.ts` are used only by the page but lie in `src/`, so `scripts/editorBuild.ts`, `tsconfig.json` and the steps of `Package` list them by hand. Move them to `src/editor/` when Milestone 2 adds the next file of the page. Planned in Milestone 2a for the first two. `src/outsideChange.ts` stays, because the host uses it too since Milestone 1d.
 - `SendBar` (`src/editor/sendBar.js`) both decides what is shown and draws it. Found in the DRY and SOLID analysis of the feature about screen space (2026-12-27). Looked at again in Milestone 1d: it grew a little, and only on the side that decides. Split it if a second place draws the state of the sending, or if its texts are translated.
 - Done in Milestone 1d: the watching of image files has a file of its own, `src/documentImages.ts`.
 
