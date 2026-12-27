@@ -85,6 +85,16 @@ describe('FileJoin, the common text', () => {
 		expect(now.text).toBe('onexy\ntwo\nTHREE');
 	});
 
+	it('stays when VS Code drops the edit and the user types the same text', () => {
+		const { now, type, fileHolds } = openedDocument();
+		type('onex\ntwo\nthree');
+		fileHolds('one\ntwo\nTHREE', { drops: true });
+		type('onex\ntwo\nTHREE');
+		// The other program has taken its change back. The one of the user stays.
+		expect(fileHolds(BASE)).toBe('same');
+		expect(now.text).toBe('onex\ntwo\nTHREE');
+	});
+
 	it.each([
 		['loaded', (document: ReturnType<typeof openedDocument>) => document.load('new\ntwo\nthree')],
 		['loaded twice without a mark in between', (document: ReturnType<typeof openedDocument>) => {
@@ -122,6 +132,27 @@ describe('FileJoin, the common text', () => {
 		// Another program was faster than our reading.
 		fileHolds('onex\ntwo\nTHREE');
 		expect(now.text).toBe('onex\ntwoy\nTHREE');
+	});
+
+	it('stays without the letters typed during a save when the mark goes away before VS Code tells of the save', () => {
+		const { now, join, type, fileHolds } = openedDocument();
+		type('onex\ntwo\nthree');
+		join.saveStarts();
+		type('onex\ntwoy\nthree');
+		now.dirty = false;
+		join.markChanged();
+		expect(fileHolds('onex\ntwo\nTHREE')).toBe('join');
+		expect(now.text).toBe('onex\ntwoy\nTHREE');
+	});
+
+	it('takes the text of a formatter for our own, also when the user has typed on in the same line', () => {
+		const { now, join, type, fileHolds } = openedDocument();
+		type('onex\ntwo\nthree');
+		join.saveStarts();
+		type('Onex\ntwo\nthree');
+		type('Onexy\ntwo\nthree');
+		expect(fileHolds('Onex\ntwo\nthree')).toBe('same');
+		expect(now.text).toBe('Onexy\ntwo\nthree');
 	});
 
 	it('takes each text since the beginning of a save for our own, but only until the file was read', () => {
@@ -272,6 +303,15 @@ describe('the done box of the joined text', () => {
 });
 
 describe('text that VS Code has saved over', () => {
+	it('can be the text of the opening, when another program writes it back after a save', () => {
+		const { join, type, saved } = openedDocument();
+		expect(join.isFromOutside(BASE)).toBe(false);
+		type('onex\ntwo\nthree');
+		join.saveStarts();
+		saved();
+		expect(join.isFromOutside(BASE)).toBe(true);
+	});
+
 	it('comes back next to what was typed since, with an empty done box', () => {
 		const { now, join, type, saved } = openedDocument(BASE);
 		type(`onex\ntwo\nthree\n${box('x')}`);

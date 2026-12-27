@@ -95,6 +95,41 @@ describe('the text of another program', () => {
 		expect([vsCode.text, problems]).toEqual(['one\nonex\ntwo\nthree\nfour\n', ['other text', undefined]]);
 	});
 
+	it('is not offered any more when the user has typed the text of the file', async () => {
+		const { vsCode, problems } = opened('onex\ntwo\nthree\n');
+		await pass(0);
+		vsCode.writeOnDisk('one\ntwo\nthree\nfour\n');
+		await pass(1000);
+		vsCode.change('one\ntwo\nthree\nfour\n');
+		await pass(1000);
+		expect(problems).toEqual(['other text', undefined]);
+	});
+
+	it('is not saved over when the encoding cannot read it: VS Code can refuse', async () => {
+		const { vsCode } = opened();
+		await pass(0);
+		vsCode.change('onex\ntwo\nthree\n');
+		vsCode.isReadable = false;
+		vsCode.writeOnDisk('one\ntwo\n??\n');
+		expect(await save(vsCode)).toBe(false);
+		expect(vsCode.file.text).toBe('one\ntwo\n??\n');
+	});
+
+	it('does not stop a save when only its line endings are new', async () => {
+		const { vsCode } = opened(BASE, (disk) => ({
+			...disk,
+			read: async () => {
+				const file = await disk.read();
+				return { ...file, text: file.text.replaceAll('\r\n', '\n') };
+			},
+		}));
+		await pass(0);
+		vsCode.change('onex\ntwo\nthree\n');
+		vsCode.writeOnDisk(BASE.replaceAll('\n', '\r\n'));
+		expect(await save(vsCode)).toBe(true);
+		expect(vsCode.file.text).toBe('onex\ntwo\nthree\n');
+	});
+
 	it('is never put in when the encoding cannot read it', async () => {
 		const { vsCode, problems } = opened();
 		await pass(0);
@@ -115,7 +150,59 @@ describe('the text of another program', () => {
 	});
 });
 
+describe('the question before "Send" and "Save" whether there is new text', () => {
+	const NEW = 'one\ntwo\nTHREE!\n';
+
+	it.each([
+		['unsaved', 'onex\ntwo\nthree\n', 'onex\ntwo\nTHREE!\n'],
+		['saved, although VS Code does not load the file', BASE, NEW],
+	])('finds text that nobody has told of, and it comes into the document that is %s', async (_name, text, joined) => {
+		const { vsCode, sync } = opened();
+		await pass(0);
+		vsCode.change(text);
+		// Without the file watcher.
+		vsCode.file = { text: NEW, time: vsCode.file.time + 1 };
+		const answer = sync.hasNewText();
+		await pass(3000);
+		expect(await answer).toBe(true);
+		expect(vsCode.text).toBe(joined);
+	});
+
+	it('is answered with yes when the file does not stop changing', async () => {
+		let isChanging = false;
+		let readings = 0;
+		const { sync } = opened(BASE, (disk) => ({
+			...disk,
+			read: async () => (isChanging ? { text: `${readings++}\n`, isReadable: true } : disk.read()),
+		}));
+		await pass(0);
+		isChanging = true;
+		let answer: boolean | undefined;
+		void sync.hasNewText().then((hasNewText) => (answer = hasNewText));
+		await pass(11000);
+		expect(answer).toBe(true);
+	});
+});
+
 describe('the search for new text', () => {
+	it('does not read the file side by side when it is told of changes one after the other', async () => {
+		let readings = 0;
+		const { vsCode, sync } = opened(BASE, (disk) => ({ ...disk, read: () => (readings++, disk.read()) }));
+		await pass(0);
+		vsCode.change('onex\ntwo\nthree\n');
+		vsCode.file = { text: 'one\ntwo\nTHREE!\n', time: vsCode.file.time + 1 };
+		readings = 0;
+		// All of them while the first search still waits for the file to become quiet.
+		for (let i = 0; i < 10; i++) {
+			void sync.fileChanged();
+			await pass(10);
+		}
+		await pass(3000);
+		expect(vsCode.text).toBe('onex\ntwo\nTHREE!\n');
+		// Two for the new text, and one more look after it.
+		expect(readings).toBe(3);
+	});
+
 	it.each([
 		['once', 1],
 		['three times', 3],

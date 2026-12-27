@@ -1,8 +1,8 @@
-/** `OpenDocument` with the stand-in for VS Code: a save of ours while VS Code saves by itself. */
+/** `OpenDocument` with the stand-in for VS Code. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SEND_SIGN } from '../../src/doneBox.ts';
 import type { MessageToPage } from '../../src/messages.ts';
-import { OpenDocument } from '../../src/openDocument.ts';
+import { type HostDocument, OpenDocument } from '../../src/openDocument.ts';
 import { VsCodeFile } from './vsCodeFile.ts';
 
 const text = (answer: string, letter = ' ') => `${answer}\n\n- [${letter}] done ${SEND_SIGN}\n`;
@@ -11,34 +11,21 @@ const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
-/** An unsaved document. VS Code begins to save it by itself while our code looks at the file for the button. */
-async function pressedDuringSave(button: 'send' | 'save') {
-	const vsCode = new VsCodeFile(text('a'));
-	let savesItself = false;
-	let isSlow = false;
-	let savesAsked = 0;
+function openedDocument(
+	vsCode = new VsCodeFile(text('a')),
+	{ disk = vsCode.disk, save = () => vsCode.save() }: Partial<Pick<HostDocument, 'disk' | 'save'>> = {},
+) {
+	const onEnd = vi.fn();
 	const host = new OpenDocument(
 		{
 			readText: () => vsCode.text,
 			replaceText: (newText) => vsCode.edit(newText),
 			isDirty: () => vsCode.isMarked,
-			disk: {
-				...vsCode.disk,
-				read: async () => {
-					if (isSlow) await new Promise((resolve) => setTimeout(resolve, 300));
-					isSlow = savesItself;
-					if (savesItself) void vsCode.save();
-					savesItself = false;
-					return vsCode.disk.read();
-				},
-			},
-			save: () => {
-				savesAsked++;
-				return vsCode.save();
-			},
+			disk,
+			save,
 		},
 		() => undefined,
-		() => undefined,
+		onEnd,
 	);
 	vsCode.host = {
 		textChanged: () => host.textChanged(),
@@ -47,9 +34,38 @@ async function pressedDuringSave(button: 'send' | 'save') {
 		fileSaved: () => host.fileSaved(),
 		fileChanged: () => host.fileChanged(),
 	};
-	const sent: MessageToPage[] = [];
-	const page = host.addPage((message) => sent.push(message));
-	page.receive({ type: 'initialized' });
+	const addPage = () => {
+		const sent: MessageToPage[] = [];
+		const page = host.addPage((message) => sent.push(message));
+		page.receive({ type: 'initialized' });
+		return { ...page, sent };
+	};
+	return { vsCode, onEnd, addPage };
+}
+
+/** An unsaved document. VS Code begins to save it by itself while our code looks at the file for the button. */
+async function pressedDuringSave(button: 'send' | 'save') {
+	const vsCode = new VsCodeFile(text('a'));
+	let savesItself = false;
+	let isSlow = false;
+	let savesAsked = 0;
+	const { addPage } = openedDocument(vsCode, {
+		disk: {
+			...vsCode.disk,
+			read: async () => {
+				if (isSlow) await new Promise((resolve) => setTimeout(resolve, 300));
+				isSlow = savesItself;
+				if (savesItself) void vsCode.save();
+				savesItself = false;
+				return vsCode.disk.read();
+			},
+		},
+		save: () => {
+			savesAsked++;
+			return vsCode.save();
+		},
+	});
+	const page = addPage();
 	await pass(1000);
 	vsCode.change(text('ab'));
 	await pass(1000);
@@ -57,7 +73,7 @@ async function pressedDuringSave(button: 'send' | 'save') {
 	page.receive(button === 'send' ? { type: 'send', edit: 0, outside: 1 } : { type: 'save' });
 	await pass(100);
 	expect(savesAsked, 'our save waits').toBe(0);
-	return { vsCode, sent, savesAsked: () => savesAsked };
+	return { vsCode, sent: page.sent, savesAsked: () => savesAsked };
 }
 
 describe('a save of ours while the handler of another save runs', () => {
@@ -78,4 +94,44 @@ describe('a save of ours while the handler of another save runs', () => {
 		expect(sent).not.toContainEqual(expect.objectContaining({ reason: 'refused' }));
 		expect(vsCode.file.text).toBe(text('ab', button === 'send' ? 'x' : ' '));
 	});
+});
+
+describe('a page that is closed', () => {
+	it('is not told the end of its "Send"', async () => {
+		const { addPage } = openedDocument();
+		const [closed, open] = [addPage(), addPage()];
+		await pass(1000);
+		for (const page of [closed, open]) page.receive({ type: 'send', edit: 0, outside: 0 });
+		closed.close();
+		await pass(3000);
+		const ends = ({ sent }: typeof open) => sent.filter(({ type }) => type === 'sendEnded').length;
+		expect([ends(closed), ends(open)]).toEqual([0, 1]);
+	});
+
+	it('ends the document, but only when it is the last one', async () => {
+		const { addPage, onEnd } = openedDocument();
+		const [first, last] = [addPage(), addPage()];
+		await pass(1000);
+		first.close();
+		await pass(1000);
+		expect(onEnd).not.toHaveBeenCalled();
+		last.close();
+		await pass(1000);
+		expect(onEnd).toHaveBeenCalledOnce();
+	});
+});
+
+it('looks for new text at once after VS Code has refused a "Save", not only after 2 seconds', async () => {
+	const { vsCode, addPage } = openedDocument();
+	const page = addPage();
+	await pass(1000);
+	vsCode.change(text('ab'));
+	const refusesSave = vi.fn(() => true);
+	vsCode.refusesSave = refusesSave;
+	page.receive({ type: 'save' });
+	await pass(500);
+	expect(refusesSave).toHaveBeenCalledOnce();
+	vsCode.writeOnDisk(`new\n${text('a')}`);
+	await pass(1000);
+	expect(vsCode.text).toBe(`new\n${text('ab')}`);
 });
