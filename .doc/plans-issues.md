@@ -186,6 +186,8 @@ Found in the QA review of the Send button. All low; the user put them here.
 - Quick further clicks after a click in that half second do nothing either until the user pauses. The bar tells the truth.
 - `keepTabOpen` (`src/markdownEditor.ts`) has no test where it should do nothing.
 - The random orders (`sendOrder.test.ts`) type nothing into the line of the done box, and their VS Code takes the text for the file when the save begins; so they cannot find the last two.
+- From the QA review of the feature about screen space (2026-12-27): "Save" is pressed and has not reached the host, the host reports newer text, the user reverts the file, whose box is ticked, and types a letter within milliseconds. The waiting "Save" then saves the letter with a ticked box (`src/editor/sendBar.js`, `saveStateChanged`). With 40000 random orders instead of 5000, `sendOrder.test.ts` finds 3 wrong sendings (5400, 17240, 25672); the code before that feature had 1 (25672). The cause of the other two is not known.
+- From the same review: with a ticked box and unsaved text, a letter typed between VS Code writing the file (Ctrl+S, automatic save) and reporting the save lets the bar say "newer text" until the report. No text is lost. Smallest fix: read the file again after about 200 ms before saying it for the first time (`src/saveState.ts`).
 
 ### Rare cases of the `graspmark` skill (2026-12-26)
 
@@ -195,6 +197,11 @@ Found in the QA review of the skill. Low.
 - If a program writes the question file about 50 times a second, `question-file.sh take` does not end. No editor saves like that.
 - A setting inside a `/* */` comment of `settings.json` counts as set. The specification says that a commented setting gives the default; only `//` works.
 - The tests of the two scripts run on Windows only. Nothing tests `question-file.sh` on macOS or Linux, for example that it drops the `\r` of Windows line ends.
+
+### A sound when a question waits (2026-12-27)
+
+- Asked for by the user: Graspmark gives a sound when a question waits for the user. Today only the state line of the question file and the chat say so. One sound is not enough: the Bluetooth speaker of the user needs time to wake up, so there are two sounds, 10 to 15 seconds apart. They differ: a short one that wakes the speaker (`chimes.wav`), then the signal (`Ring01.wav`, chosen by the user). Until this is built, a rule in the user-level `CLAUDE.md` lets Claude play them.
+- Proposed place: the scripts of the `graspmark` skill (`written` or the start of `watch`), because they run for every round, also when the question file is not open in VS Code. To decide in Phase 1: the place, a setting to turn it off, which sound, macOS and Linux.
 
 ### The outline of a document in VS Code while the formatted view is open (2026-12-25)
 
