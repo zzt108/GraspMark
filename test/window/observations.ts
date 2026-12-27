@@ -165,6 +165,10 @@ export interface WindowObservations {
 	bold?: { openedText: string; key: string; bytesAfterSaving: string; sideBarVisible: boolean };
 	/** Another program added a line to the file of the open view, then a letter was typed and saved. */
 	writtenByProgram?: Typed & { addedLine: string; shownText: string; bytesAfterSaving: string };
+	/** The file got bytes that UTF-8 does not know, then "File: Revert File" was chosen. */
+	reverted?: { unsavedText: string; offered: boolean; before: CrossedState; after: CrossedState };
+	/** Another program held the file, so that a save was refused, and VS Code was closed at once. Times of the file. */
+	closedAfterRefusal?: { written: string; unsavedText: string; file: string; real: number; whileRefused: number; afterClosing: number };
 	/** Two views side by side: a letter in the first, then one in the second, saved. */
 	twoViews?: {
 		openedText: string;
@@ -207,9 +211,9 @@ export interface WindowObservations {
 		second: { changedBar: string; file: string };
 		/** Another file was opened during the countdown. */
 		inBackground: { wasPreview: boolean; before: string; after: string };
-		/** Another program wrote the file during the countdown, over an unsaved answer. */
-		crossed: { how: NewerText; written: string; after: CrossedState }[];
 	};
+	/** Another program wrote a question file during the countdown, over an unsaved answer. */
+	crossedFiles?: { answer: string; how: NewerText; written: string; after: CrossedState }[];
 	joinedFiles?: JoinedFile[];
 	/** The toolbar of two views of one file, side by side. */
 	toolbar?: {

@@ -559,6 +559,14 @@ Feature: File
         | one\ntwo\nnew three | another length | automatic saving          | onex\ntwo\nnew three |
         | one\ntwo\nTHREE     | same length    | "Save" at closing the tab | onex\ntwo\nTHREE     |
 
+    # Before a save Graspmark sets an old time, which nobody would take back after VS Code is closed.
+    @slow
+    Scenario: VS Code is closed right after a refused save
+      Given "one\ntwo\nthree" was opened with the installed package, and "x" was typed behind "one"
+      When another program wrote "one\ntwo\nnew three" and held the file, so that VS Code refused a save
+      And VS Code was closed at once
+      Then the file holds the text of the other program with its real time
+
     Scenario: The user types while VS Code waits for Graspmark
       Given the file "one\ntwo\nthree" is open in the formatted view
       When "x" is typed behind "one" in the view
@@ -684,6 +692,14 @@ Feature: File
         | document       |
         | one\ntwo       |
         | one\ntwo\nuser |
+
+    @slow
+    Scenario: The user follows the bar and reverts the file in real VS Code
+      Given "one\ntwo\nthree" was opened with the installed package, and "x" was typed behind "one"
+      When another program wrote a text that UTF-8 cannot read
+      Then the bar of the window said that the newer text cannot be read, without a button
+      When "File: Revert File" was chosen in the command palette
+      Then the view of the window shows the text of the file, without unsaved changes and without a bar
 
   Rule: File.NothingWrittenBeforeLoading
     Until the text of the document has arrived in the formatted view, the user cannot type there, and the view sends nothing to the document. So a view that is still empty never replaces the text of the document.

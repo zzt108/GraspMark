@@ -466,7 +466,13 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 
 		const showsCells = async (_ctx: unknown, cells: string) => {
-			await expect.poll(() => page!.tableCells()).toEqual(cells.split(', '));
+			const isShown = expect.poll(() => page!.tableCells()).toEqual(cells.split(', '));
+			// Once the table was gone after a click beside it, and nobody knows why.
+			await isShown.catch(async (error: Error) => {
+				const [focus, selected] = [await page!.textHasFocus(), await page!.selectedText()];
+				error.message += `\nFocus in the text: ${focus}, selected: ${JSON.stringify(selected)}`;
+				throw error;
+			});
 		};
 		Then('the view shows a table with the cells {string}', showsCells);
 		const showsNoTable = async () => {

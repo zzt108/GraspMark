@@ -3,9 +3,11 @@ import { MarkdownEditorProvider } from './markdownEditor';
 import { FORMATTED_VIEW, switchView } from './switchView';
 import { isToolbarShown, setToolbarShown } from './toolbarSetting';
 
+let formattedViews: MarkdownEditorProvider | undefined;
+
 export function activate(context: vscode.ExtensionContext) {
 	// Register our custom editor providers
-	context.subscriptions.push(MarkdownEditorProvider.register(context));
+	formattedViews = MarkdownEditorProvider.register(context);
 
 	// Helper method to register commands and push subscription
 	function registerCommand(command: string, callback: (...args: any[]) => any) {
@@ -31,4 +33,9 @@ export function activate(context: vscode.ExtensionContext) {
 	);
 
 	registerCommand('graspmark.toggleToolbar', () => setToolbarShown(!isToolbarShown()));
+}
+
+/** VS Code waits for this when it ends, but only a few seconds. */
+export function deactivate(): Promise<void> | undefined {
+	return formattedViews?.stop();
 }

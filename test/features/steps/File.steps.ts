@@ -14,7 +14,7 @@ import {
 } from '../../probe/observations';
 import type { JoinedFile } from '../../window/observations';
 import { SEND_SIGN } from '../../../src/doneBox';
-import { wait } from '../../../src/fileOnDisk';
+import { OLD_TIME, wait } from '../../../src/fileOnDisk';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
 import { MIXED_DOCUMENT } from '../../support/mixedDocument';
@@ -480,6 +480,31 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			savedBytes = Buffer.from(joined.after.file).toString('base64');
 			shownErrors = 'messages' in joined.after ? joined.after.messages : [];
 		};
+		When('another program wrote {string} and held the file, so that VS Code refused a save', (_ctx, text: string) => {
+			const closed = readWindowObservations().closedAfterRefusal!;
+			expect(closed).toMatchObject({ unsavedText, written: `${shownLines(text)}\n` });
+			expect(closed.whileRefused, 'an old time was set for the save').toBe(OLD_TIME);
+		});
+		And('VS Code was closed at once', () => undefined);
+		Then('the file holds the text of the other program with its real time', () => {
+			const { file, written: text, afterClosing, real } = readWindowObservations().closedAfterRefusal!;
+			// The disk can keep parts of a millisecond that Node does not set.
+			expect([file, Math.round(afterClosing)]).toEqual([text, Math.round(real)]);
+		});
+		When('another program wrote a text that UTF-8 cannot read', () => {
+			expect(readWindowObservations().reverted).toMatchObject({ unsavedText });
+		});
+		Then('the bar of the window said that the newer text cannot be read, without a button', () => {
+			expect(readWindowObservations().reverted!.before).toMatchObject({ shownText: unsavedText, unsaved: true, bar: UNREADABLE });
+		});
+		When('"File: Revert File" was chosen in the command palette', () => {
+			expect(readWindowObservations().reverted!.offered).toBe(true);
+		});
+		Then('the view of the window shows the text of the file, without unsaved changes and without a bar', () => {
+			const { after } = readWindowObservations().reverted!;
+			expect(after).toMatchObject({ shownText: after.file, unsaved: false });
+			expect(after).not.toHaveProperty('bar');
+		});
 		let written: [text: string, how: string];
 		Given('{string} was opened with the installed package, and {string} was typed behind {string}', (_ctx, text: string, keys: string, line: string) => {
 			openedText = `${shownLines(text)}\n`;

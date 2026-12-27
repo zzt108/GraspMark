@@ -18,6 +18,9 @@ const RESTORE_LIMIT_MS = 100;
 const REFUSED_AFTER_MS = 2000;
 /** VS Code drops an edit when the text changes at the same moment. */
 const TRIES = 20;
+/** Another program can still hold the file. */
+const READ_TRIES = 5;
+const READ_AGAIN_MS = 500;
 
 type Outcome = 'same' | 'loads' | 'unknown' | 'joined' | 'dropped' | 'unreadable';
 
@@ -108,12 +111,19 @@ export class FileSync {
 		void this.fileChanged();
 	}
 
+	/** Resolves when VS Code does not write the file, also not for a save that began in the meantime. */
+	private async whenWritten(): Promise<void> {
+		while (this.writing) await this.writing.ended;
+	}
+
 	private writingEnds(): void {
 		this.writing?.end();
 		this.writing = undefined;
 	}
 
 	private writingStarts(): void {
+		// The handler of an earlier save can end after VS Code has given up waiting for it.
+		this.writingEnds();
 		let end = (): void => undefined;
 		const ended = new Promise<void>((resolve) => (end = resolve));
 		this.writing = { ended, end };
@@ -136,21 +146,24 @@ export class FileSync {
 		this.followAgain = true;
 		if (this.isFollowing) return;
 		this.isFollowing = true;
-		try {
-			await this.opening;
-			for (let tries = 0; this.followAgain && !this.isClosed && tries < TRIES; tries++) {
-				this.followAgain = false;
-				await this.writing?.ended;
+		await this.opening;
+		let failures = 0;
+		for (let tries = 0; this.followAgain && !this.isClosed && tries < TRIES; tries++) {
+			this.followAgain = false;
+			try {
+				await this.whenWritten();
 				if (!(await this.bringLostBack())) this.followAgain = true;
 				const outcome = await this.bringIn(QUIET_MS, { loads: vsCodeLoads });
 				if (outcome === 'dropped') this.followAgain = true;
 				this.expectLoad(outcome === 'loads');
+			} catch {
+				// The file is gone, or it cannot be read. VS Code says so.
+				if (++failures >= READ_TRIES) break;
+				this.followAgain = true;
+				await wait(READ_AGAIN_MS);
 			}
-		} catch {
-			// The file is gone, or it cannot be read. VS Code says so.
-		} finally {
-			this.isFollowing = false;
 		}
+		this.isFollowing = false;
 	}
 
 	/** VS Code loads the file by itself, unless the user types before. */
@@ -195,8 +208,10 @@ export class FileSync {
 
 	/** VS Code waits for this before each save. It never fails and always ends in time. */
 	beforeSave(): Promise<void> {
-		this.handler = this.prepare().catch(() => undefined);
-		return this.handler;
+		const handler = this.prepare().catch(() => undefined);
+		// VS Code refuses a save until it has heard of the end.
+		this.handler = handler.then(() => wait(0));
+		return handler;
 	}
 
 	private async prepare(): Promise<void> {
@@ -227,7 +242,8 @@ export class FileSync {
 			if (outcome === 'dropped') continue;
 			const { isCommonKnown, hasJoined } = this.join;
 			if (isCommonKnown && (hasJoined || (await this.file.hasOtherTime()))) {
-				if (time.isOver) return false;
+				// Nobody would restore it.
+				if (time.isOver || this.isClosed) return false;
 				await this.file.setOldTime();
 			}
 			const { text } = await this.file.read();
@@ -252,7 +268,7 @@ export class FileSync {
 		const remember = ({ text, isReadable }: FileText) => {
 			if (isReadable) this.remember(text);
 		};
-		if (!isSave) await this.writing?.ended;
+		if (!isSave) await this.whenWritten();
 		const { changes } = this.join;
 		const { saves } = this;
 		const file = await this.file.readQuiet(quietMs, isKnown, remember);
@@ -340,12 +356,12 @@ export class FileSync {
 		this.report(problem);
 	}
 
-	/** The last view is closed. */
-	close(): void {
+	/** The last view is closed, or the extension stops. Resolves when the file has its real time again. */
+	close(): Promise<void> {
 		this.isClosed = true;
 		this.writingEnds();
 		if (this.loading) clearTimeout(this.loading);
 		if (this.refusing) clearTimeout(this.refusing);
-		void this.file.restoreTime();
+		return this.file.restoreTime();
 	}
 }

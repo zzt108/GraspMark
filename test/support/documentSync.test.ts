@@ -115,6 +115,37 @@ describe('DocumentSync', () => {
 		expect(view.sent()).toEqual([{ type: 'documentChanged', text: 'outside', edit: 0, outside: 1 }]);
 	});
 
+	it('changes the text for the host after the edits that wait, and tells all pages', async () => {
+		const { sync, openView, answer, asked, text } = openDocument();
+		const view = await openView();
+		view.pageEdited({ text: 'a', edit: 1, outside: 0 });
+		const seen: string[] = [];
+		const done = sync.changeText(() => {
+			seen.push(text());
+			return `${text()} joined`;
+		});
+		await settle();
+		expect([seen, asked()]).toEqual([[], 1]);
+		await answer();
+		await answer();
+		expect([await done, seen, text()]).toEqual([true, ['a'], 'a joined']);
+		await vi.advanceTimersByTimeAsync(COLLECT_MS);
+		expect(view.sent()).toEqual([
+			{ type: 'written', edit: 1 },
+			{ type: 'documentChanged', text: 'a joined', edit: 1, outside: 1 },
+		]);
+	});
+
+	it('tells the host whether something is left to do', async () => {
+		const { sync, answer, asked, text } = openDocument();
+		expect(await sync.changeText(() => undefined)).toBe(true);
+		expect(asked()).toBe(0);
+		const dropped = sync.changeText(() => 'joined');
+		await settle();
+		await answer('refused');
+		expect([await dropped, text()]).toEqual([false, 'old']);
+	});
+
 	it('reports an edit that VS Code refuses, and does not count it', async () => {
 		const { openView, answer, changeOutside, refusals } = openDocument();
 		const view = await openView();

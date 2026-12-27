@@ -28,7 +28,7 @@ export class OpenDocument {
 		onEnd: () => void,
 	) {
 		this.sync = new DocumentSync(document, onRefused, () => {
-			this.file.close();
+			void this.file.close();
 			onEnd();
 		});
 		this.saveState = new SaveState(
@@ -111,6 +111,11 @@ export class OpenDocument {
 		this.file.fileSaved();
 	}
 
+	/** To be called when the extension stops. */
+	stop(): Promise<void> {
+		return this.file.close();
+	}
+
 	/** Only what was sent may be saved with the ticked box. "Save" saves all there is, like Ctrl+S. */
 	private async save(onlyThisText: boolean): Promise<void> {
 		const text = this.document.readText();
@@ -122,5 +127,4 @@ export class OpenDocument {
 			return isSaved;
 		});
 	}
-
 }

@@ -44,13 +44,15 @@ export class FileJoin {
 	private saveBegan: number | undefined;
 	/** The text of the file when the document was opened. Only tells whether the file has changed since. */
 	private atOpening: string | undefined;
+	/** The text that VS Code loaded or saved last. An undo back to it takes the mark for unsaved changes away. */
+	private last: string | undefined;
 	/** The edit that brings the text of the file into the document. */
 	private expected: NewText | undefined;
 	private joined = false;
 
 	constructor(private readonly document: JoinedDocument) {
 		this.wasDirty = document.isDirty();
-		if (!this.wasDirty) this.common = document.readText();
+		if (!this.wasDirty) this.common = this.last = document.readText();
 	}
 
 	get isCommonKnown(): boolean {
@@ -101,13 +103,16 @@ export class FileJoin {
 	/** VS Code has set its mark for unsaved changes or taken it away. */
 	markChanged(): void {
 		const isDirty = this.document.isDirty();
-		// Loaded again, or everything was undone. After a save the text can have letters that are not in the file.
-		if (this.wasDirty && !isDirty && !this.isSaving) this.loaded(this.document.readText());
+		const text = this.document.readText();
+		// Loaded again, or everything was undone. After a save the text can have letters that are not in the file, and
+		// nobody tells whether VS Code has refused the save.
+		if (this.wasDirty && !isDirty && (!this.isSaving || text === this.last)) this.loaded(text);
 		if (this.wasDirty || isDirty) this.typedOrLoaded = undefined;
 		this.wasDirty = isDirty;
 	}
 
 	private loaded(text: string): void {
+		this.last = text;
 		this.setCommon(text);
 		this.joined = false;
 	}
@@ -124,7 +129,8 @@ export class FileJoin {
 
 	fileSaved(): void {
 		// Until the file is read. A formatter can have changed the text since.
-		this.setCommon(this.textOfSave ?? this.document.readText());
+		this.last = this.textOfSave ?? this.document.readText();
+		this.setCommon(this.last);
 		this.textOfSave = undefined;
 		this.saveBegan = undefined;
 		// An edit that VS Code still works on is from before the save, and the file has lost its text.

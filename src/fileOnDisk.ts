@@ -32,6 +32,8 @@ export class FileOnDisk {
 	/** The time before the old one was set. */
 	private real: number | undefined;
 	private restoring: ReturnType<typeof setTimeout> | undefined;
+	/** The changes of the time, one after the other: on a slow disk the old time could else come after the real one. */
+	private changing: Promise<unknown> = Promise.resolve();
 
 	constructor(private readonly disk: Disk) {}
 
@@ -74,27 +76,33 @@ export class FileOnDisk {
 		return (await this.disk.readTime()) !== this.known;
 	}
 
-	/** VS Code saves over a file only if its time is not later than the one that VS Code knows. */
-	async setOldTime(): Promise<void> {
-		const time = await this.disk.readTime();
-		if (time !== OLD_TIME) {
-			this.real = time;
-			await this.disk.setTime(OLD_TIME);
-		}
-		if (this.restoring) clearTimeout(this.restoring);
-		this.restoring = setTimeout(() => void this.restoreTime(), RESTORE_MS);
+	private inTurn(change: () => Promise<void>): Promise<void> {
+		const done = this.changing.then(change);
+		this.changing = done.catch(() => undefined);
+		return done;
 	}
 
-	/** Changes nothing if the file was written since. */
-	async restoreTime(): Promise<void> {
-		if (this.restoring) clearTimeout(this.restoring);
-		const { real } = this;
-		if (real === undefined) return;
-		this.real = undefined;
-		try {
+	/** VS Code saves over a file only if its time is not later than the one that VS Code knows. */
+	setOldTime(): Promise<void> {
+		return this.inTurn(async () => {
+			const time = await this.disk.readTime();
+			if (time !== OLD_TIME) {
+				this.real = time;
+				await this.disk.setTime(OLD_TIME);
+			}
+			if (this.restoring) clearTimeout(this.restoring);
+			this.restoring = setTimeout(() => void this.restoreTime(), RESTORE_MS);
+		});
+	}
+
+	/** Changes nothing if the file was written since. Never fails. */
+	restoreTime(): Promise<void> {
+		return this.inTurn(async () => {
+			if (this.restoring) clearTimeout(this.restoring);
+			const { real } = this;
+			if (real === undefined) return;
+			this.real = undefined;
 			if ((await this.disk.readTime()) === OLD_TIME) await this.disk.setTime(real);
-		} catch {
-			// The file is gone.
-		}
+		}).catch(() => undefined); // The file is gone.
 	}
 }

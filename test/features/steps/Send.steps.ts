@@ -5,6 +5,7 @@ import { type ButtonPlace, closeBrowser, type EditorPage, openEditorPage, type S
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
 import { QuestionFile } from '../../support/questionFile';
+import type { WindowObservations } from '../../window/observations';
 import { readObservations, readWindowObservations } from '../../support/observed';
 
 const feature = await loadFeature('features/Send.feature');
@@ -438,9 +439,9 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		Given('a question file in VS Code with {string} line endings', () => undefined);
 		When('"Send" is pressed and another file is opened', () => undefined);
 		When('an answer is typed and "Send" is pressed', () => undefined);
-		let crossed: ReturnType<typeof seenInWindow>['crossed'][number];
+		let crossed: NonNullable<WindowObservations['crossedFiles']>[number];
 		When('an answer is typed, "Send" is pressed and another program writes the file with {string}', (_ctx, how: string) => {
-			crossed = seenInWindow().crossed.find((one) => one.how === how)!;
+			crossed = readWindowObservations().crossedFiles!.find((one) => one.how === how)!;
 			expect(crossed).toBeDefined();
 		});
 		When('it was sent, another answer is typed and "Send" is pressed again', () => undefined);
@@ -464,9 +465,8 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(second.file).toBe(`${answer}${secondAnswer}${before.replace('[ ]', '[x]')}`);
 		});
 		Then('the formatted view shows the new question and the answer below it, not saved', () => {
-			const { answer } = seenInWindow();
 			const [question] = crossed.written.split('\r\n');
-			expect(crossed.after.shownText.split('\n').slice(0, 2)).toEqual([question, `${answer}question`]);
+			expect(crossed.after.shownText.split('\n').slice(0, 2)).toEqual([question, `${crossed.answer}question`]);
 			expect(crossed.after.unsaved, 'mark of unsaved changes').toBe(true);
 		});
 		And('the bar in VS Code says {string} with the button {string}', (_ctx, text: string, button: string) => {

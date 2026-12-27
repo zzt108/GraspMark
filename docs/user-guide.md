@@ -227,19 +227,22 @@ You can keep a file open while another program, such as Claude Code, changes it.
 
 | The bar says | What you can do |
 | --- | --- |
-| The file has other text than this view. "Merge" keeps the lines of both. | Press "Merge", then delete what you do not want. A line that one side has changed can stand there twice, and a deleted line can come back. If you save without a click, Graspmark merges by itself. |
+| The file has other text than this view. "Merge" keeps the lines of both. | Press "Merge", then delete what you do not want. A line that one side has changed can stand there twice, and a deleted line can come back. If you save without a click, Graspmark merges by itself, but only text that the other program wrote after you opened the view. For older text VS Code can refuse the save again until you press "Merge". |
 | The file has newer text that Graspmark cannot read. Copy your changes, then run "File: Revert File" to see it. | The new text has characters that the encoding of your document does not know. "File: Revert File" in the command palette throws away your unsaved changes, so copy them first. |
 
 **What is not protected:**
 
 - "File: Save without Formatting", and saving while the window closes. VS Code then either refuses to save or, in rare cases, overwrites the text of the other program without a warning.
-- Text that another program writes in the moment between Graspmark's last look and the save, if it is exactly as long as the old text.
+- Text that another program writes in the moment between Graspmark's last look and the save, if it is exactly as long as the old text or has an older date.
 - Text that another program wrote before you opened the formatted view, over changes that you had not saved. VS Code refuses most of these saves, and then you can press "Merge".
+- New text that Graspmark cannot read, if VS Code does not notice it either. Do not save while the bar tells you about such text.
+- Text that another program writes several times while a save takes more than 2 seconds.
+- Any new text, if another VS Code extension is so slow before a save that no time is left for Graspmark.
 - Files on network drives: not tried.
 
 **If VS Code says "Failed to save",** do not click "Overwrite", unless you want your text to replace the text of the other program in the file.
 
-For a moment before such a save the file gets an old date (1 January 1990), because VS Code would refuse the save otherwise. If the save fails, the real date comes back after 5 seconds.
+For a moment before such a save the file gets an old date (1 January 1990), because VS Code would refuse the save otherwise. If the save fails, the real date comes back after 5 seconds, or when you close VS Code.
 
 ## Getting an older text back
 

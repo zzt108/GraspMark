@@ -90,10 +90,11 @@ The handler must not wait for the queue if the queue waits for that save. "Send"
 - **Saves without the handler:** VS Code does not call it for "File: Save without Formatting", for a save while the window is closed (read by the spec review, not confirmed), and for its own chat edits. There everything stays as today: VS Code refuses, or overwrites text that it does not notice. After a restart with unsaved text the common text is not known.
 - **`files.saveConflictResolution` set to `overwriteFileOnDisk`:** VS Code never refuses a save. The join works, but nothing protects a text that could not be joined.
 - **Half-written file.** A program can empty the file first and write it later. After an event of the watcher Graspmark reads until the file has been quiet for 200 ms, before a save for 50 ms. If the first reading gives the common text or the text of the document, it does not wait. An empty file counts only if it is still empty after 1 second. In the handler, a file that is not quiet is not joined, and its time stays. A program that pauses longer can still move the user's line; no text is lost.
-- **Deleted or unreadable file:** no join, no message by Graspmark. VS Code shows its own.
+- **Deleted or unreadable file:** no join, no message by Graspmark. VS Code shows its own. After an error Graspmark reads again up to 4 times, 0.5 seconds apart, because the other program can still hold the file.
 - **Encoding.** If the newer text holds characters that cannot be read in the encoding of the document, it is not joined, and the bar says so without a button, because "Merge" would save damaged characters. If the document holds characters that the encoding cannot save, the file differs from the document after the save; Graspmark compares with the text as the encoding saves it, so it does not take its own save for another program.
 - **Our own saves and formatters.** From the beginning of a save until the next one, a file that has one of the texts that the document had since that beginning counts as our own save, also for the watcher. That text becomes the common text. If the file has another text, another program has written it, and it is joined. The common text for this join is the text that the document had when the save began, after the join of the handler, not the text at the end of the save: letters typed during the save are not in the file, and a join would take them for deleted. VS Code does not tell when a save fails, so the rule does not wait for an end. If the file cannot be read after a save, the text from the beginning of the save is used too.
 - **Undo.** In the formatted view Ctrl+Z takes back only the user's typing. If both have changed the same line, the user's line goes back to its old text and stays below the line of the other program. This differs from `File.ConflictShowsBoth`, where the page joins the texts itself. "Merge" cannot be taken back there. In the plain-text editor it can also take back the join, and a save then writes the text without the new lines, as after deleting them. If undo reaches the last saved text and the mark for unsaved changes goes away, the file is compared again and joined again.
+- **Two handlers can overlap,** because VS Code gives up waiting for the first one and can begin the next save. Then only the last save counts, and nobody waits for the end of the first.
 - **The time of the file** is restored if no save has ended 5 seconds after the old date was set, or at once if the last view closes or the extension stops. Graspmark restores it only if the file still has the old date. A second save in this time keeps the first real time. If VS Code crashes, the old date stays. Until then another program, such as a backup, can see the old date. Only files with the scheme `file`, which includes network drives, get this; for others VS Code refuses the save, but the join itself works.
 - **After a refused save** VS Code does not save automatically until the user saves (trial 9). Graspmark does not change this.
 - **Line endings.** The saved file has the line endings of the document, also if the other program used others.
@@ -101,7 +102,7 @@ The handler must not wait for the queue if the queue waits for that save. "Send"
 - **The watcher can miss a change,** for example in folders that the user excludes. The join at the save still finds it.
 - **Large files:** each event reads the file once or twice and compares it line by line. Events that come during a join are put together into one.
 - **Privacy:** texts stay in memory. No log gets them.
-- **Not tried yet:** the formatted view, "Save" in the question at closing a tab, network drives. The first two are examples in section 5. If the handler does not work there, stop and ask the user. Network drives stay untested, and the user guide says so.
+- **Not tried:** network drives. The user guide says so. The formatted view and "Save" in the question at closing a tab work, see the slow examples in section 5.
 
 ## 5. Verification Strategy — Rules & Examples
 
@@ -110,8 +111,8 @@ The base text is `one`, `two`, `three` in three lines, unless the example says o
 | Rule ID | New / Changed | Examples | Open questions | Feature file |
 | --- | --- | --- | --- | --- |
 | `File.UnsavedJoined` | New | 10 | none | `File.feature` |
-| `File.SaveKeepsNewerText` | New | 11 | none | `File.feature` |
-| `File.MergeOffered` | New | 8 | none | `File.feature` |
+| `File.SaveKeepsNewerText` | New | 12 | none | `File.feature` |
+| `File.MergeOffered` | New | 9 | none | `File.feature` |
 | `Send.UnreadNotSent` | Changed | 8 | none | `Send.feature` |
 | `Send.UnsavedExplained` | Changed | 2 | none | `Send.feature` |
 | `Send.BarShown` | Changed | 1 | none | `Send.feature` |

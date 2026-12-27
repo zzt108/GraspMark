@@ -40,7 +40,7 @@ A decision about the product or its checks stands in front of the first task tha
   - **Fault that no other test would catch:** a wrong common text deletes typed letters, or takes our own save for the text of another program.
   - **Verification:** the unit tests are red without the code and green with it. `saveState.test.ts` is green; each changed test is named here with the reason.
   - Done: 28 unit tests in `fileJoin.test.ts`. They found one more fault: if only the common text has no done box, both boxes stayed.
-  - Changed tests: `SaveState` no longer knows the common text, so its interface has `isInFile()` instead of `readText()` and `readFile()`. These tests moved out of `saveState.test.ts`: "newer text" and its end, the text that VS Code loaded later, a save that runs (now in `fileJoin.test.ts`), and the check before a save of ours (now in `fileSync.test.ts` and in the random orders). `sending.test.ts` got the look at the file before the tick and before the save.
+  - Changed tests: `SaveState` no longer knows the common text, so its interface has `isInFile()` instead of `readText()` and `readFile()`. These tests moved out of `saveState.test.ts`: "newer text" and its end, the text that VS Code loaded later, a save that runs (now in `fileJoin.test.ts`), and the check before a save of ours (now in `fileSync.test.ts` and in the random orders). Corrected on 2026-12-27: the test that "Send" does not save what was typed during the check was lost here. Task 16 brings it back. `sending.test.ts` got the look at the file before the tick and before the save.
 
 **Decision (user, 2026-12-27):** the new text appears by itself next to the unsaved text, as with saved text. **Why:** the user sees it at once, and the reason for the button is gone.
 
@@ -82,3 +82,58 @@ A decision about the product or its checks stands in front of the first task tha
 - [x] **10. Guided manual check (manual, with the user),** in the test copy of VS Code: the user types an answer, a script writes new questions; then Ctrl+S; then "Merge" in a file that was unsaved before the formatted view was opened. Test data: generated `.md` files in a temporary folder.
   - **Verification:** the user sees each expected result in `manual-check.md`, and says whether the new text is easy to notice and the cursor stays calm. If code changed after task 8, a slow run follows: all green, no known failure.
   - Done by the user on 2026-12-27, all steps as expected, see `manual-check.md`. No code changed after task 8, so no further slow run.
+
+## Follow-ups of the QA review
+
+**Decision (user, 2026-12-27):** the slow tests have to become fast before anything else. **Why:** development was unbearably slow with them.
+
+**Decision (user, 2026-12-27):** the tests may not show VS Code on the user's screen. **Why:** the user could not use the computer meanwhile.
+
+**Decision (Claude, 2026-12-27):** `npm test` no longer runs the tests of the skill scripts (about 30 seconds). `npm run test:skill` and `npm run test:all` run them. **Why:** they test `claude-plugin/`, which most changes do not touch.
+
+- [ ] **11. Fast tests** (`test/support/parts.ts`, `test/vitest.config.ts`, `test/support/runProbe.ts`, `test/support/ownDesktop.ps1`, `test/window/realVsCode.ts`): the scenarios run in 6 parts side by side, and 10 copies of VS Code run side by side on a hidden desktop of Windows.
+  - **Verification:** three slow runs in a row are green. No window of the test copy is on the user's desktop.
+  - Times: `npm test` 120 s before, 41 s after; `npm run test:all` 295 s before, about 137 s after.
+  - Repairs of the tests that became necessary, each with its cause. No expected value has changed:
+    - After opening a second file the page of the first was still in view: the test waits for the new one.
+    - "Cancel" was pressed at once, and VS Code did not give the focus back in 7 of 360 tries: the test waits 300 ms, as a person would. After that 0 of 360.
+    - The setting that shows the buttons in all tab groups was written while VS Code started, and it can miss that: the setting is there before the start.
+    - The clipboard was put back after a fixed second, before VS Code had read it: the test waits for the pasted text.
+    - The test looked for the text of a view that a switch had just taken away: it looks again.
+    - With many copies of VS Code side by side, reading a view took up to 2.9 seconds, and the test took it for empty after 1 second: where nothing changes any more, it now waits until the view can be read.
+    - The process id was asked for after VS Code had ended, and the run crashed: it is read at the start.
+  - Three slow runs in a row were green (134, 132 and 139 s). The wait for a view that can be read came after them; the VS Code part alone was green with it six times.
+  - Open: "A click beside a table does nothing" (`View.TableClicked`) failed once in a slow run: the two typed texts did not arrive. Not seen again in 960 targeted tries. The cause is not known. A failure now also tells where the focus was. No table code changed in this milestone.
+
+**Decision (user, 2026-12-27):** repair findings 1 to 6 of the QA review, each with a test that is red first, then a slow run and a short second review. **Why:** four of them can lose text of another program or leave the file with a wrong date.
+
+- [x] **12. Two handlers that overlap** (finding 1; `src/fileSync.ts`, `fileSync.test.ts`). A new save ends the waiting for the one before.
+  - **Fault that no other test would catch:** nothing new appears any more, and "Send" waits for ever.
+  - Done: red without the repair. The first form of the test stayed green without it, because it also asked for new text itself. The two random orders of the review (seeds 2111134 and 4095252) are green.
+
+- [x] **13. Undo after a refused save** (finding 2; `src/fileJoin.ts`, `fileSync.test.ts`). `FileJoin` remembers the text that VS Code loaded or saved last. If the mark goes away at this text, it counts as undone, also while a save may still run.
+  - **Fault that no other test would catch:** the text of the other program is gone after an undo and the next save.
+  - Done: red without the repair.
+
+- [x] **14. Errors while reading** (finding 4; `src/fileSync.ts`, `fileSync.test.ts`). After an error the search goes on, up to 5 readings in a row that fail.
+  - **Fault that no other test would catch:** new text does not appear, because the other program still held the file.
+  - Done: red without the repair. A file that is gone is not read for ever.
+
+- [x] **15. The old date** (findings 3 and 6; `src/extension.ts`, `src/markdownEditor.ts`, `src/openDocument.ts`, `src/fileOnDisk.ts`, `fileSync.test.ts`, `File.SaveKeepsNewerText` in `File.feature`). The extension restores the dates when it stops. The changes of the date run one after the other.
+  - **Fault that no other test would catch:** the file keeps the date 1 January 1990.
+  - Done: the unit tests with a slow disk were red. The new slow example closes the real VS Code after a refused save; without the repair the file kept the old date.
+
+- [x] **16. Tests for the guards** (finding 5; `openDocument.test.ts`, new, `fileSync.test.ts`, `documentSync.test.ts`).
+  - **Fault that no other test would catch:** the five of finding 5, and a change by the host that does not wait for its turn.
+  - Done: each guard was taken out once, and at least one test turned red. One more fault was found: "Send" and "Save" asked for their save in the same moment in which the handler ended, before VS Code had heard of it. The bar could say for a moment that VS Code refused. They now wait until VS Code was told.
+
+**Decision (user, 2026-12-27):** repair findings 8, 9 and 10 now. Findings 7 and 11 go into the backlog. **Why:** both are rare.
+
+- [x] **17. Limits of the random orders** (finding 8; `sendOrder.test.ts`, `vsCodeFile.ts`). At most 6 percent unread texts (measured: 4.4). A lost letter is excused only if the save that wrote over it was slow.
+  - Done: 5000 standard orders are green. Of 60000 with new seeds 1 was red ("sent what nobody sent"), the known fault in the backlog that `main` has too.
+
+- [x] **18. Texts** (finding 9; `docs/user-guide.md`, `README.md`, `spec.md`).
+
+- [x] **19. "File: Revert File" in real VS Code** (finding 10; `File.MergeOffered` in `File.feature`).
+  - **Fault that no other test would catch:** the bar sends the user to a command that does not help.
+  - Done: slow run, no known failure. The command shows the new text, and the bar goes away.

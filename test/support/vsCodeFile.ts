@@ -53,8 +53,8 @@ export class VsCodeFile {
 	isWriting = false;
 	/** How long the handlers of the last save took, in milliseconds. */
 	handlerTime = 0;
-	/** The longest time in milliseconds from the end of the handlers until VS Code told of a save. */
-	slowestSave = 0;
+	/** The time in milliseconds from the end of the handlers until VS Code told of the last save. */
+	saveTime = 0;
 	/** Changes the text after the handlers, like format on save. */
 	formatter: ((text: string) => string) | undefined;
 	/** The change that is told right now is an edit of an extension. */
@@ -199,7 +199,7 @@ export class VsCodeFile {
 		// The file has the text already, and VS Code tells it a moment later.
 		return this.delays.step(() => {
 			this.isWriting = false;
-			this.slowestSave = Math.max(this.slowestSave, Date.now() - began);
+			this.saveTime = Date.now() - began;
 			this.last = written;
 			// Also after a change in the meantime.
 			this.isMarked = false;

@@ -148,7 +148,7 @@ function watchFile({ uri }: vscode.TextDocument, changed: () => void): vscode.Di
 }
 
 export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
-	public static register(context: vscode.ExtensionContext): vscode.Disposable {
+	public static register(context: vscode.ExtensionContext): MarkdownEditorProvider {
 		const provider = new MarkdownEditorProvider(context);
 		const providerRegistration = vscode.window.registerCustomEditorProvider(
 			MarkdownEditorProvider.viewType,
@@ -157,7 +157,8 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				webviewOptions: { retainContextWhenHidden: true },
 			}
 		);
-		return providerRegistration;
+		context.subscriptions.push(providerRegistration);
+		return provider;
 	}
 
 	static readonly viewType = FORMATTED_VIEW;
@@ -173,6 +174,11 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		private readonly showError = (message: string): Thenable<unknown> =>
 			vscode.window.showErrorMessage(message)
 	) {}
+
+	/** To be called when the extension stops. No file may keep the old time that was set for a save. */
+	async stop(): Promise<void> {
+		await Promise.all([...this.openDocuments.values()].map((opened) => opened.stop()));
+	}
 
 	// Called when our custom editor is opened.
 	public async resolveCustomTextEditor(

@@ -4,14 +4,14 @@ import { SEND_SIGN } from '../../src/doneBox.ts';
 import { type Disk, OLD_TIME } from '../../src/fileOnDisk.ts';
 import { FileSync } from '../../src/fileSync.ts';
 import type { FileProblem } from '../../src/messages.ts';
-import { VsCodeFile } from './vsCodeFile.ts';
+import { type Delays, VsCodeFile } from './vsCodeFile.ts';
 
 const BASE = 'one\ntwo\nthree\n';
 const HANDLER_LIMIT_MS = 1000;
 
 /** A document in VS Code. With a `text` of its own it was unsaved before the view was opened. */
-function opened(text = BASE, change: (disk: Disk) => Disk = (disk) => disk) {
-	const vsCode = new VsCodeFile(BASE, text);
+function opened(text = BASE, change: (disk: Disk) => Disk = (disk) => disk, delays?: Delays) {
+	const vsCode = new VsCodeFile(BASE, text, delays);
 	const problems: (FileProblem | undefined)[] = [];
 	const handlers: { time: number; error?: unknown }[] = [];
 	const sync = new FileSync(
@@ -115,6 +115,112 @@ describe('the text of another program', () => {
 	});
 });
 
+describe('the search for new text', () => {
+	it.each([
+		['once', 1],
+		['three times', 3],
+	])('goes on after the file could not be read %s', async (_name, failures) => {
+		let left = 0;
+		const { vsCode } = opened(BASE, (disk) => ({
+			...disk,
+			read: () => (left-- > 0 ? Promise.reject(new Error('EBUSY')) : disk.read()),
+		}));
+		await pass(0);
+		vsCode.change('onex\ntwo\nthree\n');
+		left = failures;
+		vsCode.writeOnDisk('one\ntwo\nTHREE!\n');
+		await pass(5000);
+		expect(vsCode.text).toBe('onex\ntwo\nTHREE!\n');
+	});
+
+	it('ends when the file is gone, and goes on when it is back', async () => {
+		let isGone = false;
+		let readings = 0;
+		const { vsCode } = opened(BASE, (disk) => ({
+			...disk,
+			read: () => {
+				readings++;
+				return isGone ? Promise.reject(new Error('ENOENT')) : disk.read();
+			},
+		}));
+		await pass(0);
+		vsCode.change('onex\ntwo\nthree\n');
+		isGone = true;
+		vsCode.writeOnDisk('');
+		await pass(20000);
+		readings = 0;
+		await pass(60000);
+		expect(readings).toBe(0);
+		isGone = false;
+		vsCode.writeOnDisk('one\ntwo\nTHREE!\n');
+		await pass(1000);
+		expect(vsCode.text).toBe('onex\ntwo\nTHREE!\n');
+	});
+
+	// VS Code gives up after a time for the handlers of all extensions, and can begin the next save then.
+	it('goes on after two handlers that overlapped', async () => {
+		const { vsCode, sync } = opened();
+		await pass(0);
+		vsCode.change('onex\ntwo\nthree\n');
+		// Both need their whole time, because the file is empty.
+		vsCode.writeOnDisk('');
+		void sync.beforeSave();
+		await pass(600);
+		void sync.beforeSave();
+		await pass(1400);
+		vsCode.writeOnDisk('one\ntwo\nTHREE!\n');
+		await pass(10000);
+		expect(vsCode.text).toBe('onex\ntwo\nTHREE!\n');
+	});
+
+	// VS Code does not load it by itself then, because it took notice of the file long ago.
+	it.each([
+		['', false],
+		[' after a refused save', true],
+	])('finds the text again that the user has taken out with an undo%s', async (_name, isRefused) => {
+		const { vsCode } = opened();
+		await pass(0);
+		vsCode.change('onex\ntwo\nthree\n');
+		vsCode.writeOnDisk('one\ntwo\nTHREE!\n');
+		await pass(1000);
+		vsCode.refusesSave = () => true;
+		if (isRefused) expect(await save(vsCode)).toBe(false);
+		vsCode.change(BASE);
+		expect(vsCode.isMarked).toBe(false);
+		await pass(3000);
+		expect(vsCode.text).toBe('one\ntwo\nTHREE!\n');
+	});
+
+	it('waits until VS Code has written the file', async () => {
+		let write = (): void => undefined;
+		let readings = 0;
+		const vsCodeWrites = new Promise<void>((resolve) => (write = resolve));
+		const { vsCode, sync } = opened(
+			BASE,
+			(disk) => ({ ...disk, read: () => (readings++, disk.read()) }),
+			{
+				step: async (run, what) => {
+					if (what === 'write') await vsCodeWrites;
+					return run();
+				},
+				reading: async (run) => run(),
+			},
+		);
+		await pass(0);
+		vsCode.change('onex\ntwo\nthree\n');
+		const saving = vsCode.save();
+		await pass(1000);
+		expect(vsCode.isWriting).toBe(true);
+		readings = 0;
+		const answer = sync.hasNewText();
+		await pass(500);
+		expect(readings).toBe(0);
+		write();
+		await pass(500);
+		expect([await saving, await answer]).toEqual([true, false]);
+	});
+});
+
 describe('"Merge" after a save that did not end', () => {
 	const refusedSave = async (isWritable: boolean) => {
 		const document = opened('onex\ntwo\nthree\n');
@@ -154,8 +260,56 @@ describe('the time of the file', () => {
 		const { time } = vsCode.file;
 		vsCode.refusesSave = () => true;
 		await save(vsCode);
-		sync.close();
+		// VS Code waits for this promise when it ends.
+		const closed = sync.close();
 		await pass(0);
+		await closed;
+		expect(vsCode.file.time).toBe(time);
+	});
+
+	it('comes back before VS Code saves when the handler has failed, so that VS Code can refuse', async () => {
+		let isOld = false;
+		const { vsCode } = opened(BASE, (disk) => ({
+			...disk,
+			read: () => (isOld ? Promise.reject(new Error('EBUSY')) : disk.read()),
+			setTime: async (time) => {
+				await disk.setTime(time);
+				isOld = time === OLD_TIME;
+			},
+		}));
+		await pass(0);
+		vsCode.change('onex\ntwo\nthree\n');
+		vsCode.writeOnDisk('one\ntwo\nTHREE!\n');
+		const { time } = vsCode.file;
+		expect(await save(vsCode)).toBe(false);
+		expect(vsCode.file).toEqual({ text: 'one\ntwo\nTHREE!\n', time });
+	});
+
+	it.each([
+		['the handler has given up', false],
+		['the last view is closed', true],
+	])('comes back when a slow disk sets the old one after %s', async (_name, closes) => {
+		let isSlow = false;
+		const slowly = async (ms: number) => {
+			if (isSlow) await new Promise((resolve) => setTimeout(resolve, ms));
+		};
+		const { vsCode, sync } = opened(BASE, (disk) => ({
+			...disk,
+			read: () => slowly(300).then(() => disk.read()),
+			setTime: (time) => slowly(700).then(() => disk.setTime(time)),
+		}));
+		await pass(0);
+		vsCode.change('onex\ntwo\nthree\n');
+		vsCode.writeOnDisk('one\ntwo\nTHREE!\n');
+		await pass(1000);
+		const { time } = vsCode.file;
+		isSlow = true;
+		vsCode.refusesSave = () => true;
+		void vsCode.save();
+		await pass(500);
+		if (closes) void sync.close();
+		// Less than the 5 seconds after which it comes back anyway.
+		await pass(2500);
 		expect(vsCode.file.time).toBe(time);
 	});
 });

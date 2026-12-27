@@ -84,6 +84,9 @@ class World {
 	private isTooLate = false;
 	/** Writes that VS Code overwrote before anybody could read them. */
 	unread = 0;
+	/** The letters in the file that the save that runs has written over, and those of all slow saves. */
+	private overwritten: string[] = [];
+	private readonly overwrittenSlowly = new Set<string>();
 	/** Lost letters of other programs that wrote again and again during a save of more than 2 seconds. */
 	lostInSlowSave = 0;
 
@@ -126,7 +129,10 @@ class World {
 			textChanged: () => this.textChanged(),
 			markChanged: () => this.host.markChanged(),
 			saveStarts: () => this.host.saveStarts(),
-			fileSaved: () => this.host.fileSaved(),
+			fileSaved: () => {
+				if (this.vsCode.saveTime >= SLOW_SAVE_MS) this.overwritten.forEach((letter) => this.overwrittenSlowly.add(letter));
+				this.host.fileSaved();
+			},
 			fileChanged: () => this.host.fileChanged(),
 		};
 		for (let i = 0; i < 2; i++) this.pages.push(new Page(this));
@@ -152,6 +158,7 @@ class World {
 
 	/** VS Code writes the text of the document over that of the file. */
 	private written(text: string, over: string): void {
+		this.overwritten = lettersOf(over).filter((letter) => !text.includes(letter));
 		if (this.userSavesNow > 0) for (const letter of lettersOf(text)) this.released.add(letter);
 		if (over !== text && !this.read.has(over)) {
 			const lost = lettersOf(over).filter((letter) => !text.includes(letter) && !this.text.includes(letter));
@@ -216,7 +223,7 @@ class World {
 		for (const letter of this.expected) {
 			if (texts.some((text) => text.includes(letter))) continue;
 			// Our code does not wait longer, because VS Code does not tell when it refuses a save.
-			if (this.ofOthers.has(letter) && this.vsCode.slowestSave >= SLOW_SAVE_MS) this.lostInSlowSave++;
+			if (this.ofOthers.has(letter) && this.overwrittenSlowly.has(letter)) this.lostInSlowSave++;
 			else this.faults.add('a letter is lost');
 		}
 	}
@@ -494,7 +501,8 @@ it(
 		expect(ended.failed).toBeGreaterThan(RUNS / 100);
 		expect(refused).toBeGreaterThan(RUNS / 100);
 		// Written between the last reading and the save, or during a reading of about a second.
-		expect(unread).toBeLessThan(RUNS / 10);
+		// Measured: 4.4 percent.
+		expect(unread).toBeLessThan(RUNS * 0.06);
 		expect(lostInSlowSave).toBeLessThan(RUNS / 1000);
 	},
 	120000,
