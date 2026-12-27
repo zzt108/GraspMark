@@ -170,14 +170,11 @@ Answer in the file, then press "Send". A bar appears below the text and counts d
 | Sent | The file on the disk has the ticked box and all your changes. It does not say that the other program has read it. | Nothing. If Claude does not react, write to it in the chat. |
 | Ticked, but not saved. Save to send your answers. | The box is ticked, but the file does not have everything yet. | Press "Save". |
 | VS Code could not save the file. Its message says why. | VS Code refused to save. | Read VS Code's message, remove the cause, then press "Save". |
-| Not sent: the file has newer text from another program. Copy your answers, then run "File: Revert File" to see it. A later version will merge the two. | Another program wrote the file while you had unsaved changes. | Copy your answers, run "File: Revert File" from the command palette, add your answers to the new text, then press "Send". |
 | Changed after sending | You changed the text after sending, so it has to be sent again. | Press "Send". |
-| The file has changed. Not sent. | New text arrived during the countdown. | Read it, then press "Send". |
+| The file has changed. Not sent. | New text arrived before your answers were sent. It is in the view now, next to your answers, and the "done" box is empty. | Read it, then press "Send". |
 | Could not be sent. | VS Code did not accept the change. | Press "Send" again. |
 
-"File: Revert File" throws away your unsaved changes, so copy your answers first.
-
-**Do not click "Overwrite"** in VS Code's message "Failed to save", unless you want your text to replace the text of the other program in the file.
+Two more messages can appear in every Markdown file, see [Changes from outside](#changes-from-outside).
 
 The sign works in the line of a task, not inside a code block. With several, the last one counts.
 
@@ -221,8 +218,28 @@ You can keep a file open while another program, such as Claude Code, changes it.
 
 - The change appears in the formatted view at once, and typing keeps it.
 - If you and the other side change the same line at the same moment, both versions stay: yours directly below the other one. Delete the one you do not want.
-- If you have unsaved changes and another program writes the file, VS Code keeps your text and warns you when you save, as in its plain-text editor. The button "Overwrite" in that warning replaces the text of the other program in the file.
-- The buttons "Send" and "Save" of Graspmark do not overwrite newer text in the file. Ctrl+S and automatic saving can do so without a warning, if the newer text is exactly as long as the old one or the file has an older time.
+- This also works while you have unsaved changes: the new text appears next to them, and the file stays unsaved until you save it. If you and the other program changed the same line, its version stands first and yours below it.
+- Ctrl+Z takes back only what you typed, not the text from outside.
+
+**Saving keeps the text of both.** Before Ctrl+S, automatic saving, or "Save" in the question when you close a tab, Graspmark looks into the file. If it finds new text, it puts it into your document first. So the saved file can hold lines that you have not seen yet. "Send" is more careful: it sends nothing until you could read the new text.
+
+**"Merge".** If the file had unsaved changes before you opened the formatted view, Graspmark cannot tell who changed what. Then the bar below the text asks you:
+
+| The bar says | What you can do |
+| --- | --- |
+| The file has other text than this view. "Merge" keeps the lines of both. | Press "Merge", then delete what you do not want. A line that one side has changed can stand there twice, and a deleted line can come back. If you save without a click, Graspmark merges by itself. |
+| The file has newer text that Graspmark cannot read. Copy your changes, then run "File: Revert File" to see it. | The new text has characters that the encoding of your document does not know. "File: Revert File" in the command palette throws away your unsaved changes, so copy them first. |
+
+**What is not protected:**
+
+- "File: Save without Formatting", and saving while the window closes. VS Code then either refuses to save or, in rare cases, overwrites the text of the other program without a warning.
+- Text that another program writes in the moment between Graspmark's last look and the save, if it is exactly as long as the old text.
+- Text that another program wrote before you opened the formatted view, over changes that you had not saved. VS Code refuses most of these saves, and then you can press "Merge".
+- Files on network drives: not tried.
+
+**If VS Code says "Failed to save",** do not click "Overwrite", unless you want your text to replace the text of the other program in the file.
+
+For a moment before such a save the file gets an old date (1 January 1990), because VS Code would refuse the save otherwise. If the save fails, the real date comes back after 5 seconds.
 
 ## Getting an older text back
 

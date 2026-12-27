@@ -2,14 +2,15 @@
 import { DocumentSync, type SyncedDocument } from './documentSync';
 import { findDoneBox } from './doneBox';
 import type { MessageFromPage, MessageToPage } from './messages';
+import type { Disk } from './fileOnDisk';
+import { FileSync } from './fileSync';
 import { SaveState } from './saveState';
 import { saveDocument, sendDocument } from './sending';
 
 export interface HostDocument extends SyncedDocument {
 	/** VS Code's mark for unsaved changes. */
 	isDirty(): boolean;
-	/** The text of the file as it is on the disk now, with `\n` as line ending. */
-	readFile(): Promise<string>;
+	readonly disk: Disk;
 	/** Returns whether VS Code did it. */
 	save(): Promise<boolean>;
 }
@@ -17,6 +18,7 @@ export interface HostDocument extends SyncedDocument {
 export class OpenDocument {
 	private readonly sync: DocumentSync;
 	private readonly saveState: SaveState;
+	private readonly file: FileSync;
 	private readonly pages = new Set<(message: MessageToPage) => void>();
 
 	constructor(
@@ -25,15 +27,23 @@ export class OpenDocument {
 		/** The last page is closed and none of its texts waits any more. */
 		onEnd: () => void,
 	) {
-		this.sync = new DocumentSync(document, onRefused, onEnd);
+		this.sync = new DocumentSync(document, onRefused, () => {
+			this.file.close();
+			onEnd();
+		});
 		this.saveState = new SaveState(
 			{
 				isNeeded: () => findDoneBox(document.readText())?.ticked === true,
 				isDirty: () => document.isDirty(),
-				readText: () => document.readText(),
-				readFile: () => document.readFile(),
+				isInFile: () => this.file.hasWholeText(),
 			},
 			(state) => this.pages.forEach((send) => send({ type: 'saveState', ...state })),
+		);
+		this.file = new FileSync(
+			document,
+			document.disk,
+			(change) => this.sync.changeText(change),
+			(problem) => this.saveState.problemChanged(problem),
 		);
 	}
 
@@ -52,13 +62,16 @@ export class OpenDocument {
 						view.pageEdited(message);
 						return;
 					case 'send':
-						void sendDocument(view, message, () => this.save(true)).then((result) => {
+						void sendDocument(view, message, this.file, () => this.save(true)).then((result) => {
 							// VS Code throws for a page that was closed in the meantime.
 							if (this.pages.has(send)) send({ type: 'sendEnded', result });
 						});
 						return;
 					case 'save':
-						void saveDocument(view, () => this.save(false));
+						void saveDocument(view, this.file, () => this.save(false));
+						return;
+					case 'merge':
+						void this.file.merge();
 				}
 			},
 			close: () => {
@@ -72,26 +85,42 @@ export class OpenDocument {
 	textChanged(): void {
 		// First, so that no page takes its written edit for a saved one.
 		this.saveState.textChanged();
+		this.file.textChanged();
 		this.sync.documentChanged();
 	}
 
 	/** To be called whenever the mark for unsaved changes was set or removed. */
 	markChanged(): void {
-		this.saveState.markChanged();
+		void this.saveState.check();
+		this.file.markChanged();
 	}
 
-	/** To be called when a save begins, also one by the user or by VS Code itself. */
-	saveStarts(): void {
-		this.saveState.saveStarts();
+	/** To be called when a save begins, also one by the user or by VS Code itself, which has to wait for the end. */
+	saveStarts(): Promise<void> {
+		return this.file.beforeSave();
+	}
+
+	/** To be called when the file on the disk may have changed. */
+	fileChanged(): void {
+		void this.file.fileChanged();
 	}
 
 	/** To be called after every save, also one by the user or by VS Code itself. */
 	fileSaved(): void {
 		this.saveState.fileSaved();
+		this.file.fileSaved();
 	}
 
 	/** Only what was sent may be saved with the ticked box. "Save" saves all there is, like Ctrl+S. */
-	private save(onlyThisText: boolean): Promise<void> {
-		return this.saveState.duringSave(() => this.document.save(), onlyThisText);
+	private async save(onlyThisText: boolean): Promise<void> {
+		const text = this.document.readText();
+		await this.file.whenNoSaveWaits();
+		if (onlyThisText && text !== this.document.readText()) return;
+		await this.saveState.duringSave(async () => {
+			const isSaved = await this.document.save();
+			if (!isSaved) this.file.saveRefused();
+			return isSaved;
+		});
 	}
+
 }

@@ -10,8 +10,7 @@ import { readObservations, readWindowObservations } from '../../support/observed
 const feature = await loadFeature('features/Send.feature');
 
 const textOf = (written: string) => written.replaceAll('\\n', '\n').replaceAll('·', ' ').replaceAll('SIGN', SEND_SIGN);
-const NEWER_TEXT =
-	'Not sent: the file has newer text from another program. Copy your answers, then run "File: Revert File" to see it. A later version will merge the two.';
+const CHANGED = 'The file has changed. Not sent.';
 const REFUSED = 'VS Code could not save the file. Its message says why.';
 const QUESTION = textOf('question\\n\\n- [ ] done SIGN\\n');
 /** Until the page, the host and the stand-in for VS Code have told each other everything. */
@@ -106,19 +105,8 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await barSays('Sent', '');
 			postedBefore = (await page().postedMessages()).length;
 		});
-		Given('a question file with an unsaved answer is open, and another program has written the file', async () => {
-			await open(`yes${QUESTION}`, 1, undefined, QUESTION);
-			file.writeOnDisk(`new ${QUESTION}`);
-		});
-		Given('the bar says that the file has newer text', async () => {
-			await open(QUESTION);
-			await typeAtStart('yes');
-			await settle();
-			file.writeOnDisk(`new ${QUESTION}`);
-			await pressAndWait('Send', 5);
-			await barSays(NEWER_TEXT, '');
-			await settle();
-			await page().watchFromNow();
+		And('nothing tells Graspmark that the file has changed', () => {
+			file.watcherIsSilent = true;
 		});
 		And('{number} seconds pass', async (_ctx, seconds: number) => {
 			await page().passTime(seconds * 1000);
@@ -244,11 +232,6 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		When('VS Code accepts saves again', () => {
 			file.refusesSaves = false;
 		});
-		When('the user does this: {string}', async (_ctx, what: string) => {
-			if (what.includes('clicks the done box')) await page().clickFirstCheckbox();
-			if (what.includes('types a letter')) await typeAtStart('x');
-			await settle();
-		});
 		And('VS Code loads the file again', async () => {
 			await settle();
 			file.revert();
@@ -284,7 +267,6 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 				await sendIsIn([]);
 				await noBar();
 			});
-			Step('the bar says that the file has newer text, and shows no button', () => barSays(NEWER_TEXT, ''));
 			Step('the file holds {string}', (_ctx, text: string) =>
 				expect.poll(() => file.onDisk, REACT_LIMIT).toBe(textOf(text)),
 			);
@@ -384,12 +366,6 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(await page().sendBar(), 'the bar is in view').toBeDefined();
 			expect(await page().saidByBar()).toEqual([]);
 		});
-		Then('both views say that the file has newer text, without a button', async () => {
-			for (const at of [0, 1]) {
-				await barSays(NEWER_TEXT, '', at);
-				await sendIsIn([], at);
-			}
-		});
 		And('the bar did not say "Sent"', async () => {
 			expect(await page().saidByBar()).not.toContain('Sent');
 		});
@@ -429,13 +405,17 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(texts).toEqual([textOf('xquestion\\n\\n- [ ] done SIGN\\n')]);
 		});
 
-		And('another program writes {string} and VS Code does not notice it', async (_ctx, text: string) => {
-			// The letter typed before has to be in the document by then.
-			await expect.poll(() => file.dirty, REACT_LIMIT).toBe(true);
+		And('the done box is clicked and its tick is in the document', async () => {
+			// The letter typed before has to be there too.
+			await expect.poll(() => file.text !== file.onDisk, REACT_LIMIT).toBe(true);
+			await page().clickFirstCheckbox();
+			await expect.poll(() => file.text, REACT_LIMIT).toContain('[x]');
 			await settle();
-			file.writeUnnoticed(textOf(text));
 		});
-		When('another program writes {string} and VS Code does not notice it', (_ctx, text: string) => file.writeUnnoticed(textOf(text)));
+		And('another program writes {string} at the moment of Ctrl+S', async (_ctx, text: string) => {
+			file.writeOnDisk(textOf(text));
+			expect(await file.save()).toBe(true);
+		});
 		Given('a question file with a ticked box and unsaved changes is open', async () => {
 			await open(QUESTION);
 			await typeAtStart('a');
@@ -444,42 +424,25 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await barHasButton('Save');
 			file.refusesSaves = false;
 		});
-		And('the document still starts with {string}', async (_ctx, text: string) => {
+		And('the bar never said that the file has changed', async () => {
 			await settle();
-			expect(file.text.split('\n')[0]).toBe(text);
-		});
-		And('the bar says that the file has newer text, without a button', () => barSays(NEWER_TEXT, ''));
-		And('the bar never said that the file has newer text', async () => {
-			await settle();
-			expect(await page().saidByBar()).not.toContain(NEWER_TEXT);
+			expect(await page().saidByBar()).not.toContain(CHANGED);
 		});
 		And('VS Code trims the spaces at the ends of lines when it saves', () => {
 			file.trimsSpaces = true;
 		});
 
 		// What VS Code did, from the run before the tests.
-		let unnoticed: ReturnType<typeof seenInWindow>['unnoticed'][number];
-		Given('a question file with an unsaved answer in VS Code', () => undefined);
-		When('another program writes newer text with the {string} and "Send" is pressed', (_ctx, how: string) => {
-			unnoticed = seenInWindow().unnoticed.find((one) => one.how === how)!;
-			expect(unnoticed).toBeDefined();
-		});
-		Then('the file on the disk still has the newer text', () => {
-			expect(unnoticed.after.file).toBe(unnoticed.written);
-		});
-		And('the unsaved answer is still in the editor', () => {
-			expect(unnoticed.after.shownText.split('\n')[0]).toBe(`${seenInWindow().answer}question`);
-			expect(unnoticed.after.unsaved, 'mark of unsaved changes').toBe(true);
-		});
-		And('the bar in VS Code says that the file has newer text', () => {
-			expect(unnoticed.after.bar).toEqual({ text: NEWER_TEXT, button: '' });
-		});
 		Given('a question file in VS Code', () => undefined);
 		Given('a question file in VS Code, opened with one click', () => undefined);
 		Given('a question file in VS Code with {string} line endings', () => undefined);
 		When('"Send" is pressed and another file is opened', () => undefined);
 		When('an answer is typed and "Send" is pressed', () => undefined);
-		When('an answer is typed, "Send" is pressed and another program writes the file', () => undefined);
+		let crossed: ReturnType<typeof seenInWindow>['crossed'][number];
+		When('an answer is typed, "Send" is pressed and another program writes the file with {string}', (_ctx, how: string) => {
+			crossed = seenInWindow().crossed.find((one) => one.how === how)!;
+			expect(crossed).toBeDefined();
+		});
 		When('it was sent, another answer is typed and "Send" is pressed again', () => undefined);
 		When('a letter is typed while its ticked box is saved', () => undefined);
 		Then('the file on the disk has the ticked box', () => {
@@ -500,34 +463,18 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			expect(second.changedBar).toContain('Changed after sending');
 			expect(second.file).toBe(`${answer}${secondAnswer}${before.replace('[ ]', '[x]')}`);
 		});
-		Then('the file on the disk is the one of the other program', () => {
-			const { crossed } = seenInWindow();
-			expect(crossed.refused.file).toBe(crossed.written);
+		Then('the formatted view shows the new question and the answer below it, not saved', () => {
+			const { answer } = seenInWindow();
+			const [question] = crossed.written.split('\r\n');
+			expect(crossed.after.shownText.split('\n').slice(0, 2)).toEqual([question, `${answer}question`]);
+			expect(crossed.after.unsaved, 'mark of unsaved changes').toBe(true);
 		});
-		And('the answer is still in the editor, not saved', () => {
-			const { answer, crossed } = seenInWindow();
-			expect(crossed.refused.shownText.split('\n')[0]).toBe(`${answer}question`);
-			expect(crossed.refused.unsaved, 'mark of unsaved changes').toBe(true);
+		And('the bar in VS Code says {string} with the button {string}', (_ctx, text: string, button: string) => {
+			expect(crossed.after.bar).toEqual({ text, button });
 		});
-		And('the bar in VS Code has no button and says {string}', (_ctx, text: string) => {
-			expect(seenInWindow().crossed.refused.bar).toEqual({ text, button: '' });
-		});
-		And('the command "File: Revert File" is run after the countdown', () => {
-			expect(seenInWindow().crossed.revertChosen, 'the command palette has the command').toBe(true);
-		});
-		Then('the formatted view shows the text of the other program', () => {
-			const { written, reverted } = seenInWindow().crossed;
-			expect(reverted.shownText.split('\n')[0]).toBe(written.split('\r\n')[0]);
-			expect(reverted.file).toBe(written);
-		});
-		And('VS Code shows no unsaved changes', () => {
-			expect(seenInWindow().crossed.reverted.unsaved).toBe(false);
-		});
-		And('the formatted view has the button "Send"', () => {
-			expect(seenInWindow().crossed.reverted.sendButtons).toBe(1);
-		});
-		And('the formatted view has no bar', () => {
-			expect(seenInWindow().crossed.reverted.bar).toBeUndefined();
+		And('the file on the disk is the one of the other program, with an empty done box', () => {
+			expect(crossed.after.file).toBe(crossed.written);
+			expect(crossed.written).toContain('- [ ] done');
 		});
 		Then('VS Code shows no unsaved changes, but Graspmark says "not saved"', () => {
 			const { changedWhileSaving } = readObservations();

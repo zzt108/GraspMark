@@ -5,8 +5,9 @@ Feature: Send
   #   this sign makes it a done box. If a file has several, only the last one counts. "Empty" means not ticked.
   #   To "tick" a box means to put the check mark into it, and this mark is the "tick".
   # - Button "Send": it is at the right end of the toolbar, or floats over the text if the toolbar is hidden.
-  # - Bar: the strip below the text. It is there only when it has something to say about the sending. Its button is
-  #   "Send", "Undo" (stops the sending) or "Save", or there is none.
+  # - Bar: the strip below the text. It is there only when it has something to say about the sending, or about newer
+  #   text of the file. Its button is "Send", "Undo" (stops the sending), "Save" or "Merge", or there is none. "Merge"
+  #   is explained in `File.MergeOffered`.
   # - To send: Graspmark ticks the done box and saves the file. Claude notices it and reads the answers.
   # - Document: the text as it is open in VS Code. File: what is saved on the disk.
   # - "Another editor" changes the document, for example the plain-text view. "Another program", for example Claude,
@@ -71,7 +72,7 @@ Feature: Send
       Then the bar says "Sent" and shows no button
 
   Rule: Send.BarShown
-    The bar below the text appears only during the sending, or if the user has to do something so that the answers are sent, for example save them. It does not cover the line of the cursor. After a successful sending it says "Sent" for 3 seconds and then disappears, so that it does not take room from the text.
+    The bar below the text appears only during the sending, if the user has to do something so that the answers are sent, for example save them, or if the file has newer text that Graspmark cannot join by itself. It does not cover the line of the cursor. After a successful sending it says "Sent" for 3 seconds and then disappears, so that it does not take room from the text.
 
     Scenario: The bar comes with the countdown
       Given the question file is open
@@ -95,6 +96,13 @@ Feature: Send
     Scenario: A file that was sent before is opened
       Given a file with "question\n\n- [x] done SIGN\n" is open
       Then there was no bar at any moment
+
+    Scenario: Another program writes over unsaved changes in a file without a done box
+      Given a file with "one\ntwo\n" is open
+      When "x" is typed at the start
+      And another program writes "one\nnew two\n"
+      Then there was no bar at any moment after the change
+      And the document holds "xone\nnew two\n"
 
     Scenario: Another program changes a file that was sent, and the box stays ticked
       Given the question file was sent
@@ -357,7 +365,7 @@ Feature: Send
       Then the button "Send" is in view, and there is no bar
 
   Rule: Send.UnsavedExplained
-    If the done box is ticked but the answers are not saved, the bar says so and what the user can do. If another program has written newer text into the file, "Save" would fail, so the bar says how to see the new text, and has no button.
+    If the done box is ticked but the answers are not saved, the bar says so and what the user can do. If VS Code refuses the save, the bar points to the message of VS Code, which gives the reason.
 
     Scenario: The done box is ticked by hand
       Given the question file is open
@@ -388,14 +396,10 @@ Feature: Send
       And 0.6 seconds pass
       Then the bar says "Ticked, but not saved. Save to send your answers." with the button "Save"
 
-    Scenario: The document was unsaved before the view was opened, and VS Code refuses the save
-      Given a question file with an unsaved answer is open, and another program has written the file
-      When "Send" is pressed and 5 seconds pass
-      Then the bar says "VS Code could not save the file. Its message says why." with the button "Save"
-
     Scenario: The save was refused, and VS Code loads a file with a ticked done box
-      Given a question file with an unsaved answer is open, and another program has written the file
-      When "Send" is pressed and 5 seconds pass
+      Given the question file is open
+      When VS Code refuses every save
+      And "Send" is pressed and 5 seconds pass
       Then the bar says "VS Code could not save the file. Its message says why." with the button "Save"
       When another program writes "new\n\n- [x] done SIGN\n"
       And VS Code loads the file again
@@ -403,64 +407,8 @@ Feature: Send
       And there is no button "Send" and no bar
       And the bar did not say "Sent"
 
-    Scenario Outline: The bar stays while the file has newer text
-      Given the bar says that the file has newer text
-      When the user does this: "<what>"
-      And 1 seconds pass
-      Then the bar has not changed at any moment
-      And there is no button "Send"
-      And the document holds "<document>"
-
-      Examples:
-        | what                                | document                              |
-        | types a letter                      | xyesquestion\n\n- [x] done SIGN\n    |
-        | clicks the done box                 | yesquestion\n\n- [ ] done SIGN\n     |
-        | clicks the done box, types a letter | xyesquestion\n\n- [ ] done SIGN\n    |
-
-    Scenario: The first press on "Save" finds the newer text
-      Given the question file is open
-      When the done box is clicked
-      And 1 seconds pass
-      And another program writes "new\n\n- [ ] done SIGN\n"
-      And "Save" is pressed
-      Then the bar says that the file has newer text, and shows no button
-
-    Scenario: Two views of a file with newer text
-      Given the question file is open in two views
-      When "yes" is typed at the start
-      And another program writes "new\n\n- [ ] done SIGN\n"
-      And "Send" is pressed and 5 seconds pass
-      Then both views say that the file has newer text, without a button
-
-    Scenario: The newer text of the file is loaded
-      Given the bar says that the file has newer text
-      When "x" is typed at the start
-      And another program writes "new\n\n- [ ] done SIGN\n"
-      And VS Code loads the file again
-      Then the document holds "new\n\n- [ ] done SIGN\n"
-      And the button "Send" is in view, and there is no bar
-
-    Scenario: The newer text is loaded, and its done box is ticked
-      Given the bar says that the file has newer text
-      When "x" is typed at the start
-      And another program writes "new\n\n- [x] done SIGN\n"
-      And VS Code loads the file again
-      Then the document holds "new\n\n- [x] done SIGN\n"
-      And there is no button "Send" and no bar
-      And the bar did not say "Sent"
-
-    @slow
-    Scenario: "File: Revert File" shows the newer text of the file
-      Given a question file in VS Code
-      When an answer is typed, "Send" is pressed and another program writes the file
-      And the command "File: Revert File" is run after the countdown
-      Then the formatted view shows the text of the other program
-      And VS Code shows no unsaved changes
-      And the formatted view has the button "Send"
-      And the formatted view has no bar
-
   Rule: Send.UnreadNotSent
-    If new questions arrive from another program or another editor while the user is sending, nothing is sent, so that the user can read the new questions first. The countdown stops, and the bar says "The file has changed. Not sent.". One case is different: if the user has unsaved answers and another program writes the file, the countdown goes on because VS Code does not tell Graspmark about the new file. At its end nothing is sent: the new questions stay in the file, the answers stay in the editor, and the bar says that the file has newer text. The bar says so even if the newer text is as long as the old one, or if the time of the last change of the file is older. A click on "Undo" or "Save" at the moment of the change sends nothing either.
+    If new questions arrive from another program or another editor before the answers are sent, nothing is sent, so that the user can read the new questions first. A countdown stops, a ticked done box becomes empty, and the bar says "The file has changed. Not sent.". The answers stay, also if they were not saved yet. A click on "Undo" or "Save" at the moment of the change sends nothing either.
 
     Scenario: New questions during the countdown
       Given the question file is open
@@ -494,44 +442,81 @@ Feature: Send
       Then the bar says "The file has changed. Not sent." with the button "Send"
       And the done box is empty in the document
 
+    # The other program writes "new question" over "question", or "QUESTION" with "same length".
     @slow
-    Scenario: New questions during the countdown over unsaved answers
+    Scenario Outline: New questions during the countdown over unsaved answers in real VS Code
       Given a question file in VS Code
-      When an answer is typed, "Send" is pressed and another program writes the file
-      Then the file on the disk is the one of the other program
-      And the answer is still in the editor, not saved
-      And the bar in VS Code has no button and says 'Not sent: the file has newer text from another program. Copy your answers, then run "File: Revert File" to see it. A later version will merge the two.'
-
-    # VS Code would save here, and overwrite the file without a message.
-    @slow
-    Scenario Outline: Newer text that VS Code does not notice
-      Given a question file with an unsaved answer in VS Code
-      When another program writes newer text with the "<how>" and "Send" is pressed
-      Then the file on the disk still has the newer text
-      And the unsaved answer is still in the editor
-      And the bar in VS Code says that the file has newer text
+      When an answer is typed, "Send" is pressed and another program writes the file with "<how>"
+      Then the formatted view shows the new question and the answer below it, not saved
+      And the bar in VS Code says "The file has changed. Not sent." with the button "Send"
+      And the file on the disk is the one of the other program, with an empty done box
 
       Examples:
-        | how         |
-        | same length |
-        | older time  |
+        | how            |
+        | another length |
+        | same length    |
+        | older time     |
 
-    Scenario: "Send" over newer text that VS Code does not notice
+    Scenario: New questions during the countdown over an unsaved answer
       Given the question file is open
       When "a" is typed at the start
-      And another program writes "new\n\n- [ ] done SIGN\n" and VS Code does not notice it
+      And "Send" is pressed and 2 seconds pass
+      And another program writes "new question\n\n- [ ] done SIGN\n"
+      Then the bar says "The file has changed. Not sent." with the button "Send"
+      And the document holds "new question\naquestion\n\n- [ ] done SIGN\n"
+      When 6 seconds pass
+      Then the file holds "new question\n\n- [ ] done SIGN\n"
+      When "Send" is pressed and 6 seconds pass
+      Then the file holds "new question\naquestion\n\n- [x] done SIGN\n"
+
+    Scenario: New questions right before the end of the countdown
+      Given the question file is open
+      And nothing tells Graspmark that the file has changed
+      When "a" is typed at the start
+      And "Send" is pressed and 4 seconds pass
+      And another program writes "new question\n\n- [ ] done SIGN\n"
+      And 2 seconds pass
+      Then the bar says "The file has changed. Not sent." with the button "Send"
+      And the document holds "new question\naquestion\n\n- [ ] done SIGN\n"
+      And the file holds "new question\n\n- [ ] done SIGN\n"
+
+    Scenario: New questions after the done box was ticked by hand
+      Given the question file is open
+      When "a" is typed at the start
+      And the done box is clicked and its tick is in the document
+      And another program writes "new question\n\n- [ ] done SIGN\n"
+      Then the bar says "The file has changed. Not sent." with the button "Send"
+      And the document holds "new question\naquestion\n\n- [ ] done SIGN\n"
+      When 1 seconds pass
       And "Send" is pressed and 6 seconds pass
-      Then the file holds "new\n\n- [ ] done SIGN\n"
-      And the document still starts with "aquestion"
-      And the bar says that the file has newer text, without a button
+      Then the file holds "new question\naquestion\n\n- [x] done SIGN\n"
+
+    Scenario: New questions before the tick is in the document
+      Given the question file is open
+      And VS Code does not react yet
+      When the done box is clicked
+      And another program writes "new question\n\n- [ ] done SIGN\n"
+      And VS Code reacts again
+      Then the bar says "The file has changed. Not sent." with the button "Send"
+      And the document holds "new question\n\n- [ ] done SIGN\n"
+
+    Scenario: New questions and Ctrl+S at the same moment
+      Given the question file is open
+      When "a" is typed at the start
+      And the done box is clicked and its tick is in the document
+      And another program writes "new question\n\n- [ ] done SIGN\n" at the moment of Ctrl+S
+      Then the file holds "new question\naquestion\n\n- [ ] done SIGN\n"
+      And the bar says "The file has changed. Not sent." with the button "Send"
 
     # "Save" is there only while the box is ticked and the text is not saved.
-    Scenario: "Save" over newer text that VS Code does not notice
+    Scenario: "Save" over newer text that nobody has noticed
       Given a question file with a ticked box and unsaved changes is open
-      When another program writes "new\n\n- [ ] done SIGN\n" and VS Code does not notice it
+      And nothing tells Graspmark that the file has changed
+      When another program writes "QUESTION\n\n- [ ] done SIGN\n"
       And "Save" is pressed and 1 seconds pass
-      Then the file holds "new\n\n- [ ] done SIGN\n"
-      And the bar says that the file has newer text, without a button
+      Then the file holds "QUESTION\n\n- [ ] done SIGN\n"
+      And the document holds "QUESTION\naquestion\n\n- [ ] done SIGN\n"
+      And the bar says "The file has changed. Not sent." with the button "Send"
 
     Scenario: Sending twice when VS Code changes the text while it saves
       Given the question file is open
@@ -542,7 +527,7 @@ Feature: Send
       When "b" is typed at the start
       And "Send" is pressed and 7 seconds pass
       Then the file holds "ba\n\n- [x] done SIGN\n"
-      And the bar never said that the file has newer text
+      And the bar never said that the file has changed
 
   Rule: Send.ChangeAfterSending
     If the user changes the text in the formatted view after sending, Graspmark empties the done box, so that Claude does not read a half-changed answer. The box stays empty, also after Ctrl+Z, until the user sends again or ticks it.

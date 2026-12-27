@@ -13,6 +13,8 @@ export type MessageFromPage =
 	| { type: 'keepOpen' }
 	/** Save the document as it is. */
 	| { type: 'save' }
+	/** Join the text of the file with the document, although the text that both started from is not known. */
+	| { type: 'merge' }
 	/** The gear on the toolbar was clicked. */
 	| { type: 'openSettings' }
 	/** "Hide toolbar" or "Show toolbar" was clicked. The page waits for `toolbar`, which comes when the setting is written. */
@@ -40,15 +42,18 @@ export type TextMessage =
 export type SendEnd = 'done' | 'changed' | 'failed';
 
 /**
- * Why a document could not be saved. `newer text`: another program has written the file since VS Code
- * loaded or saved it. `refused`: VS Code refused our last save, and the reason is not known.
+ * Why the text of the file does not come into the document by itself. `other text`: the text that both
+ * started from is not known, so the user has to ask for it. `unreadable`: the encoding cannot read it.
  */
-export type UnsavedReason = 'newer text' | 'refused';
+export type FileProblem = 'other text' | 'unreadable';
+
+/** Why a document is not saved. `refused`: VS Code refused our last save, and the reason is not known. */
+export type UnsavedReason = FileProblem | 'refused';
 
 export interface SaveStateSeen {
 	/** Whether the file has the whole text. Only true for a document with a ticked done box. */
 	saved: boolean;
-	/** `newer text` holds also after the box was emptied, until the document is saved or loaded again. */
+	/** A `FileProblem` holds in every document, also in one without a done box. */
 	reason: UnsavedReason | undefined;
 }
 

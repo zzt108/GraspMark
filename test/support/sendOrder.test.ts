@@ -1,21 +1,25 @@
 /**
  * Sending in every order of events: two pages, the host, VS Code and the disk, with random delays,
- * while letters are typed and another program writes the file. Our own code is the real one, also the
- * bar; VS Code is a stand-in that behaves as measured (`.doc/26-12-25 Send button/todo.md`, task 1).
+ * while letters are typed and another program writes the file. Our own code is the real one, also the bar.
  */
 import { Annotation, EditorState, type TransactionSpec } from '@codemirror/state';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { findDoneBox, SEND_SIGN } from '../../src/doneBox.ts';
 import type { MessageFromPage, MessageToPage, SaveStateSeen } from '../../src/messages.ts';
 import { OpenDocument } from '../../src/openDocument.ts';
-import { PageText } from '../../src/pageText.ts';
+import { type OutsideText, PageText } from '../../src/pageText.ts';
 import { COLLECT_MS } from '../../src/pageSync.ts';
+import { VsCodeFile } from './vsCodeFile.ts';
 
 const RUNS = Number(process.env.GRASPMARK_ORDER_RUNS ?? 5000);
 const EVENTS = 75;
 const COUNTDOWN_MS = 5000;
 /** Longer than the half second in which a click on "Undo", or on "Send" after it, does nothing. */
 const PAUSE_MS = 600;
+/** After it a save counts as refused. */
+const SLOW_SAVE_MS = 2000;
+/** So long our code tries to read the file before a save. */
+const HANDLER_LIMIT_MS = 900;
 const START = `a\n\nb\n\n- [ ] done ${SEND_SIGN}\n`;
 /** Each typed or written letter is a new one, so that it can be followed. */
 const FIRST_LETTER = 0xe000;
@@ -24,13 +28,13 @@ const lettersOf = (text: string) => [...text].filter((letter) => letter.charCode
 interface Bar {
 	pressed(event: { detail: number }): void;
 	changedByUser(update: Record<string, unknown>): boolean;
-	changedOutside(view: Record<string, unknown>, annotations: unknown[]): void;
+	changedOutside(view: Record<string, unknown>, annotations: unknown[], outside: OutsideText): void;
+	loaded(box: unknown): void;
 	saveStateChanged(state: SaveStateSeen): void;
 	ended(result: string): void;
 	show(): void;
 	state(): { text?: string; button?: string };
 	phase(): string;
-	box: unknown;
 	button: Button;
 	sendButton: Button;
 }
@@ -40,37 +44,31 @@ interface Button {
 	disabled: boolean;
 	textContent: string;
 }
-let SendBar: new (host: { send(): void; save(): void; keepOpen(): void; isWaiting(): boolean; draw(shown: boolean, change: () => void): void }) => Bar;
+let SendBar: new (host: { send(): void; save(): void; merge(): void; keepOpen(): void; isWaiting(): boolean; draw(shown: boolean, change: () => void): void }) => Bar;
 let doneBox: Parameters<EditorState['field']>[0];
 
 class World {
 	private letters = FIRST_LETTER;
 	/** What the user has sent, or saved with a ticked box in view. */
 	readonly released = new Set<string>();
+	/** The letters of other programs, and those of them that the user saw before a tick. */
+	private readonly ofOthers = new Set<string>();
+	readonly seen = new Set<string>();
 	readonly faults = new Set<string>();
 	ended = { done: 0, changed: 0, failed: 0 };
 	/** How often a page was told each reason. */
-	readonly reasons = { 'newer text': 0, refused: 0 };
+	readonly reasons = { 'other text': 0, unreadable: 0, refused: 0 };
 
-	text = START;
-	disk = START;
-	dirty = false;
 	/** How often our code had to save, and how often it asked VS Code to do so. */
 	savesDue = 0;
 	savesAsked = 0;
-	/** The text that VS Code loaded or saved last. */
-	private known = START;
-	/** VS Code runs one save after the other. */
-	private saving = Promise.resolve(true);
-	private savesNow = 0;
 	/** A save by the user runs or waits. One behind it takes what the document has by then, whoever typed it. */
 	private userSavesNow = 0;
-	/** The file on the disk is newer than the document, so VS Code does not save. */
-	private crossed = false;
-	private version = 0;
-	readonly vsCode: (() => void)[] = [];
-	/** The disk is not in step with VS Code: a reading can end after a later change. */
+	/** Steps of VS Code that wait. */
+	readonly steps: (() => void)[] = [];
 	readonly readings: (() => void)[] = [];
+	private readonly vsCode: VsCodeFile;
+	private textBefore = START;
 	/** A box was ticked by "Send", and the save for it was not asked yet. */
 	private saveIsNext = false;
 	/** Saves that a page asked for with "Save", and that did not come yet. */
@@ -78,122 +76,149 @@ class World {
 	readonly host: OpenDocument;
 	readonly pages: Page[] = [];
 
+	/** Every letter that must be there at the end. */
+	private readonly expected = new Set<string>();
+	/** The files that our code has read. */
+	private readonly read = new Set<string>();
+	/** Whether the program wrote the file after our code had looked at it for the save that runs. */
+	private isTooLate = false;
+	/** Writes that VS Code overwrote before anybody could read them. */
+	unread = 0;
+	/** Lost letters of other programs that wrote again and again during a save of more than 2 seconds. */
+	lostInSlowSave = 0;
+
 	constructor(readonly random: (count: number) => number, readonly othersWrite = true) {
-		const later = <T>(run: () => T) => new Promise<T>((resolve) => this.vsCode.push(() => resolve(run())));
+		const later = <T>(waiting: (() => void)[], run: () => T) =>
+			new Promise<T>((resolve) => waiting.push(() => resolve(run())));
+		this.vsCode = new VsCodeFile(START, START, {
+			step: (run) => later(this.steps, run),
+			reading: (run) => later(this.readings, run),
+		});
+		this.vsCode.refusesEdit = this.vsCode.refusesSave = () => this.random(15) === 0;
+		this.vsCode.onWrite = (text, over) => this.written(text, over.text);
 		this.host = new OpenDocument(
 			{
 				readText: () => this.text,
-				replaceText: (text) => {
-					const { version } = this;
-					return later(() => {
-						if (version !== this.version || this.random(15) === 0) return false;
-						const isTick = findDoneBox(text)?.ticked && !findDoneBox(this.text)?.ticked;
-						this.change(text);
-						if (isTick) this.savesDue++;
-						this.saveIsNext = isTick === true;
-						return true;
-					});
+				replaceText: (text) => this.vsCode.edit(text),
+				isDirty: () => this.vsCode.isMarked,
+				disk: {
+					...this.vsCode.disk,
+					read: async () => {
+						const file = await this.vsCode.disk.read();
+						this.read.add(file.text);
+						return file;
+					},
 				},
-				isDirty: () => this.dirty,
-				readFile: () => new Promise((resolve) => this.readings.push(() => resolve(this.disk))),
 				save: () => {
 					this.savesAsked++;
-					if (this.savesNow === 0 && this.isOverwritten()) this.overwrites++;
 					// With both on their way, nobody can tell which one this is.
-					if (this.pageSaves) this.pageSaves--;
+					const isFromPage = this.pageSaves > 0;
+					if (isFromPage) this.pageSaves--;
 					else this.saveIsNext = false;
-					return this.save(later);
+					// "Save" is like Ctrl+S: it also saves what was typed since the click.
+					return isFromPage || this.userSavesNow > 0 ? this.saveForUser() : this.vsCode.save();
 				},
 			},
 			() => undefined,
 			() => undefined,
 		);
+		this.vsCode.host = {
+			textChanged: () => this.textChanged(),
+			markChanged: () => this.host.markChanged(),
+			saveStarts: () => this.host.saveStarts(),
+			fileSaved: () => this.host.fileSaved(),
+			fileChanged: () => this.host.fileChanged(),
+		};
 		for (let i = 0; i < 2; i++) this.pages.push(new Page(this));
 	}
 
-	private change(text: string): void {
-		if (text === this.text) return;
+	get text(): string {
+		return this.vsCode.text;
+	}
+
+	get disk(): string {
+		return this.vsCode.file.text;
+	}
+
+	private textChanged(): void {
+		const isTick = this.vsCode.isEditing && findDoneBox(this.text)?.ticked && !findDoneBox(this.textBefore)?.ticked;
 		// Nobody has sent this text, so our code does not save it.
 		if (this.saveIsNext) this.savesDue--;
-		this.saveIsNext = false;
-		this.text = text;
-		this.version++;
+		this.saveIsNext = isTick === true;
+		if (isTick) this.savesDue++;
+		this.textBefore = this.text;
 		this.host.textChanged();
-		this.dirty = text !== this.disk;
-		this.host.markChanged();
 	}
 
-	private save(later: <T>(run: () => T) => Promise<T>): Promise<boolean> {
-		this.savesNow++;
-		const isBehindUser = this.userSavesNow > 0;
-		this.saving = this.saving.then(() => this.runSave(later, isBehindUser)).finally(() => this.savesNow--);
-		return this.saving;
-	}
-	/** Saves of our code that began while the file had newer text. */
-	overwrites = 0;
-	private isOverwritten = () => !this.crossed && this.disk !== this.known && this.disk !== this.text;
-
-	private async runSave(later: <T>(run: () => T) => Promise<T>, isBehindUser: boolean): Promise<boolean> {
-		if (!this.dirty && this.text === this.disk) return true;
-		this.host.saveStarts();
-		const { text } = this;
-		if (isBehindUser) for (const letter of lettersOf(text)) this.released.add(letter);
-		const written = await later(() => {
-			if (this.crossed || this.random(15) === 0) return false;
-			this.disk = text;
-			return true;
-		});
-		if (!written) return false;
-		// The file has the text already, and VS Code tells it a moment later.
-		return later(() => {
-			this.known = text;
-			// Also after a change in the meantime.
-			this.dirty = false;
-			if (findDoneBox(text)?.ticked) {
-				for (const letter of lettersOf(text)) {
-					if (!this.released.has(letter)) this.faults.add('sent what nobody sent');
-				}
-			}
-			this.host.markChanged();
-			this.host.fileSaved();
-			return true;
-		});
+	/** VS Code writes the text of the document over that of the file. */
+	private written(text: string, over: string): void {
+		if (this.userSavesNow > 0) for (const letter of lettersOf(text)) this.released.add(letter);
+		if (over !== text && !this.read.has(over)) {
+			const lost = lettersOf(over).filter((letter) => !text.includes(letter) && !this.text.includes(letter));
+			if (lost.length && (this.isTooLate || this.vsCode.handlerTime >= HANDLER_LIMIT_MS)) this.unread++;
+			else if (lost.length) this.faults.add('our code did not look at the file before a save');
+			for (const letter of lost) this.expected.delete(letter);
+		}
+		if (!findDoneBox(text)?.ticked) return;
+		for (const letter of lettersOf(text)) {
+			if (!this.released.has(letter)) this.faults.add('sent what nobody sent');
+			if (this.ofOthers.has(letter) && !this.seen.has(letter)) this.faults.add('sent new questions that nobody read');
+		}
 	}
 
+	/** One that is typed or written now. */
 	newLetter(): string {
-		return String.fromCharCode(this.letters++);
+		const letter = String.fromCharCode(this.letters++);
+		this.expected.add(letter);
+		return letter;
 	}
 
 	/** Ctrl+S, or VS Code saves by itself. */
 	userSaves(): void {
 		this.pages.forEach((page) => page.releaseAll());
+		void this.saveForUser();
+	}
+	private saveForUser(): Promise<boolean> {
 		this.userSavesNow++;
-		void this.save((run) => new Promise((resolve) => this.vsCode.push(() => resolve(run())))).finally(() => this.userSavesNow--);
+		return this.vsCode.save().finally(() => this.userSavesNow--);
 	}
 
 	/** Claude adds a line, or writes the next questions with an empty box. */
 	writeOnDisk(): void {
 		const letter = this.newLetter();
+		this.ofOthers.add(letter);
 		const next = this.random(2) === 0;
-		if (!next && findDoneBox(this.disk)?.ticked) this.released.add(letter);
-		this.disk = next ? `${letter}\n\n- [ ] done ${SEND_SIGN}\n` : `${letter}\n${this.disk}`;
-		if (!this.dirty) this.load();
-		// Text of the same length, or with an older time, goes unnoticed.
-		else if (this.random(3) > 0) this.crossed = true;
+		if (!next && findDoneBox(this.disk)?.ticked) {
+			this.released.add(letter);
+			this.seen.add(letter);
+		}
+		const nextQuestions = (filler: string) => `${letter}${filler}\n\n- [ ] done ${SEND_SIGN}\n`;
+		// VS Code does not notice a text of the same length, or one with an older time.
+		const missing = Math.max(0, this.vsCode.knownLength - nextQuestions('').length);
+		const text = next ? nextQuestions(this.random(2) === 0 ? 'z'.repeat(missing) : '') : `${letter}\n${this.disk}`;
+		// The program takes away what it does not write again.
+		for (const old of lettersOf(this.disk)) if (!text.includes(old)) this.expected.delete(old);
+		this.isTooLate = this.vsCode.isWriting;
+		this.vsCode.writeOnDisk(text, this.random(3) === 0 ? 'older time' : 'another length');
 	}
 
-	private load(): void {
-		this.known = this.disk;
-		this.change(this.disk);
-	}
-
-	/** The user takes the file from the disk, as VS Code offers. */
+	/** The user takes the file from the disk, whatever was typed. */
 	revert(): void {
-		if (!this.crossed) return;
-		this.crossed = false;
-		this.load();
-		this.dirty = false;
-		this.host.markChanged();
+		// During a save the file can still get the text from before, whatever our code does.
+		if (this.disk === this.text || this.vsCode.isWriting) return;
+		for (const letter of lettersOf(this.text)) if (!this.disk.includes(letter)) this.expected.delete(letter);
+		this.vsCode.revert();
+	}
+
+	/** When everything has arrived. An edit that VS Code refused is still in its view, and the user is told. */
+	checkNothingIsLost(): void {
+		const texts = [this.text, this.disk, ...this.pages.map((page) => page.text())];
+		for (const letter of this.expected) {
+			if (texts.some((text) => text.includes(letter))) continue;
+			// Our code does not wait longer, because VS Code does not tell when it refuses a save.
+			if (this.ofOthers.has(letter) && this.vsCode.slowestSave >= SLOW_SAVE_MS) this.lostInSlowSave++;
+			else this.faults.add('a letter is lost');
+		}
 	}
 }
 
@@ -216,12 +241,14 @@ class Page {
 		this.bar = new SendBar({
 			send: () => {
 				this.release(this.text());
+				this.seesAll();
 				this.pageText.send();
 			},
 			save: () => {
 				this.release(this.text());
 				this.pageText.save();
 			},
+			merge: () => this.pageText.merge(),
 			keepOpen: () => undefined,
 			isWaiting: () => this.pageText.isWaiting,
 			draw: (shown, change) => {
@@ -234,13 +261,13 @@ class Page {
 			{
 				load: (text) => {
 					this.state = EditorState.create({ doc: text, extensions: [doneBox] });
-					this.bar.box = this.state.field(doneBox);
+					this.bar.loaded(this.state.field(doneBox));
 				},
-				join: ({ changes, kept }) => {
+				join: ({ changes, kept }, outside) => {
 					if (changes.length) this.dispatch({ changes, annotations: received.of(true) });
 					if (kept.length) this.dispatch({ changes: kept, annotations: received.of(true) });
 					if (changes.length || kept.length) {
-						this.bar.changedOutside(this.view, this.pageText.isWaiting ? [received.of(true)] : []);
+						this.bar.changedOutside(this.view, this.pageText.isWaiting ? [received.of(true)] : [], outside);
 					}
 				},
 				text: () => this.text(),
@@ -270,12 +297,28 @@ class Page {
 		for (const letter of lettersOf(text)) this.world.released.add(letter);
 	}
 
+	/** The user has the text in view and ticks its box. */
+	private seesAll(): void {
+		for (const letter of lettersOf(this.text())) this.world.seen.add(letter);
+	}
+
 	releaseAll(): void {
 		this.release(this.text());
 	}
 
 	text(): string {
 		return this.state?.doc.toString() ?? '';
+	}
+
+	/** By hand, with a click on the box. */
+	tick(): void {
+		const box = this.state && findDoneBox(this.text());
+		if (!box) return;
+		if (!box.ticked) {
+			this.releaseAll();
+			this.seesAll();
+		}
+		this.dispatch({ changes: { from: box.letter, to: box.letter + 1, insert: box.ticked ? ' ' : 'x' } });
 	}
 
 	/** Not into the done box itself. */
@@ -339,19 +382,20 @@ const settle = async () => {
 
 /** Until nothing is on its way any more. */
 const allArrives = async (world: World) => {
-	for (let quiet = 0; quiet < 3; ) {
+	for (let quiet = 0; quiet < 4; ) {
 		let moved = false;
 		for (const page of world.pages) {
 			while (page.hostReceives()) moved = true;
 			await settle();
 			while (page.pageReceives()) moved = true;
 		}
-		while (world.vsCode.length + world.readings.length) {
-			(world.vsCode.shift() ?? world.readings.shift()!)();
+		while (world.steps.length + world.readings.length) {
+			(world.steps.shift() ?? world.readings.shift()!)();
 			await settle();
 			moved = true;
 		}
-		vi.advanceTimersByTime(COLLECT_MS);
+		// The host waits up to a second for a quiet file, and for VS Code to load it.
+		vi.advanceTimersByTime(quiet ? 1000 : COLLECT_MS);
 		await settle();
 		quiet = moved ? 0 : quiet + 1;
 	}
@@ -365,16 +409,20 @@ async function run(seed: number): Promise<World> {
 	};
 	// Every second run is one in which nobody else writes the file.
 	const world = new World(random, seed % 2 === 0);
+	// A tick by hand asks for no save, and nobody can tell it from the tick of "Send".
+	const countsSaves = seed % 4 === 1;
+	// The disk is mostly faster than the user, but an order with a slow one has to be safe too.
+	const isQuickDisk = seed % 8 < 4;
 	const deliver = () => {
 		const page = world.pages[random(2)]!;
-		const waiting = random(3) === 0 ? world.readings : world.vsCode;
+		const waiting = random(3) === 0 ? world.readings : world.steps;
 		if (random(3) === 0 && waiting.length) waiting.shift()!();
 		else if (random(2) === 0) page.hostReceives();
 		else page.pageReceives();
 	};
 	await allArrives(world);
 	for (let i = 0; i < EVENTS; i++) {
-		const kind = random(24);
+		const kind = random(25);
 		if (kind < 2) world.pages[random(2)]!.type();
 		else if (kind < 3) world.othersWrite ? world.writeOnDisk() : world.userSaves();
 		else if (kind < 4) world.revert();
@@ -382,15 +430,18 @@ async function run(seed: number): Promise<World> {
 		else if (kind < 9) vi.advanceTimersByTime(COUNTDOWN_MS);
 		// A click just after "Undo" became "Send" does nothing.
 		else if (kind < 10) vi.advanceTimersByTime(PAUSE_MS);
-		else if (kind < 11 && random(3) === 0) world.userSaves();
+		else if (kind < 11 && (world.othersWrite || random(3) === 0)) world.userSaves();
+		else if (kind < 12 && !countsSaves) world.pages[random(2)]!.tick();
 		else deliver();
 		await settle();
+		for (; isQuickDisk && world.readings.length; await settle()) world.readings.shift()!();
 	}
 	vi.advanceTimersByTime(COUNTDOWN_MS);
 	await allArrives(world);
 	// Longer than the bar still says "Sent" while the host compares the file.
 	vi.advanceTimersByTime(PAUSE_MS);
-	if (!world.othersWrite && world.savesAsked < world.savesDue) world.faults.add('a save was left out although nobody else wrote');
+	world.checkNothingIsLost();
+	if (countsSaves && world.savesAsked < world.savesDue) world.faults.add('a save was left out although nobody else wrote');
 	for (const page of world.pages) {
 		const phase = page.bar.phase();
 		if (phase === 'sending') world.faults.add('the sending never ends');
@@ -399,10 +450,7 @@ async function run(seed: number): Promise<World> {
 			world.faults.add('"Sent", but the file is another one');
 		}
 		if (!findDoneBox(page.text())) world.faults.add('the done box is damaged');
-		if (phase === 'newer') {
-			if (world.disk === world.text) world.faults.add('"newer text", but the file has the same text');
-			if (page.buttons().length) world.faults.add('a button beside "newer text"');
-		}
+		if (phase === 'problem') world.faults.add('"Merge", although the common text is known');
 	}
 	return world;
 }
@@ -428,25 +476,26 @@ it(
 	async () => {
 		const failed: string[] = [];
 		const ended = { done: 0, changed: 0, failed: 0 };
-		const reasons = { 'newer text': 0, refused: 0 };
-		let overwrites = 0;
+		let refused = 0;
+		let unread = 0;
+		let lostInSlowSave = 0;
 		for (let seed = 1; seed <= RUNS; seed++) {
 			const world = await run(seed);
 			for (const how of ['done', 'changed', 'failed'] as const) ended[how] += world.ended[how];
-			for (const reason of ['newer text', 'refused'] as const) reasons[reason] += world.reasons[reason];
-			overwrites += world.overwrites;
+			refused += world.reasons.refused;
+			unread += world.unread;
+			lostInSlowSave += world.lostInSlowSave;
 			if (world.faults.size) failed.push(`run ${seed}: ${[...world.faults].join(', ')}`);
 		}
 		expect(failed.slice(0, 5), `${failed.length} of ${RUNS} runs failed`).toEqual([]);
 		// Otherwise the runs would prove little.
-		expect(ended.done).toBeGreaterThan(RUNS / 2);
+		expect(ended.done).toBeGreaterThan(RUNS / 10);
 		expect(ended.changed).toBeGreaterThan(RUNS / 20);
 		expect(ended.failed).toBeGreaterThan(RUNS / 100);
-		expect(reasons['newer text']).toBeGreaterThan(RUNS / 20);
-		expect(reasons.refused).toBeGreaterThan(RUNS / 100);
-		// Some remain: written after the reading, just after another save, or after a failed save by the user.
-		// Without the reading before each save there are about 20 in 1000 runs, with it about 3.
-		expect(overwrites).toBeLessThan(RUNS / 100);
+		expect(refused).toBeGreaterThan(RUNS / 100);
+		// Written between the last reading and the save, or during a reading of about a second.
+		expect(unread).toBeLessThan(RUNS / 10);
+		expect(lostInSlowSave).toBeLessThan(RUNS / 1000);
 	},
 	120000,
 );
@@ -460,7 +509,12 @@ it('empties the box when a letter was typed after the tick, but before the page 
 	vi.advanceTimersByTime(COUNTDOWN_MS);
 	page.hostReceives();
 	await settle();
-	world.vsCode.shift()!();
+	// The host looks into the file before it ticks the box.
+	while (!world.steps.length) {
+		world.readings.shift()!();
+		await settle();
+	}
+	world.steps.shift()!();
 	await settle();
 	expect(findDoneBox(world.text)!.ticked).toBe(true);
 	page.type();

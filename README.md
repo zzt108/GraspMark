@@ -9,7 +9,7 @@ Review Markdown together with Claude. Graspmark is a VS Code extension that show
 - **You edit the Markdown itself and see it formatted.** Nothing is converted, so an edit changes only what you edit.
 - Signs such as `**` show only where the cursor is. A toolbar and keys for headings, lists, tasks, quotes, code, links, images and tables. You can hide the toolbar.
 - Tables show as tables, images as pictures.
-- **A file that another program changes, such as Claude Code, is up to date at once,** and your typing is kept. If you have unsaved changes and the file has newer text, "Send" does not overwrite it.
+- **A file that another program changes, such as Claude Code, is up to date at once,** and your typing is kept, also when it is not saved yet: both texts stand in the view, and saving keeps both.
 - **A Send button for question files:** Claude asks in a Markdown file, you answer in the formatted view, and one click ticks the "done" box and saves. For 5 seconds you can take it back.
 - **A skill for Claude Code** that teaches Claude to ask this way in any project.
 - **Private:** opening a document sends nothing to the network. Images from the web load only after a click.
@@ -78,6 +78,7 @@ Changed since December 2026:
 - An edit that VS Code refuses is reported with an error message.
 - A reopened view never replaces newer text with older text.
 - Changes from outside appear in the formatted view without a save, and typing no longer takes them out.
+- Unsaved changes are joined with newer text of the file, and a save no longer overwrites that text.
 - CodeMirror instead of CKEditor. You edit the Markdown itself and see it formatted; nothing is converted, so nothing is lost. The document is no longer reformatted.
 - No network requests, except for images from the web after a click. The web font is gone.
 - Document text and paths are not written to logs.

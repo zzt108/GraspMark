@@ -26,8 +26,26 @@ export interface TypedInBursts {
 	errorMessages: string[];
 }
 
-/** The newer text has the same length as the old one, or the file has an older time of its last change. */
-export type UnnoticedText = 'same length' | 'older time';
+/** How newer text comes: with another length and a newer time, or in a way that VS Code does not notice. */
+export type NewerText = 'another length' | 'same length' | 'older time';
+
+/** How a file with unsaved changes was saved after another program had written it, see `JOIN_CASES`. */
+export type SavedBy = 'Ctrl+S later' | 'Ctrl+S at once' | 'automatic saving' | '"Save" at closing the tab' | '"Merge" and Ctrl+S';
+
+/** Another program wrote a file that has unsaved changes in the formatted view. */
+export interface JoinedFile {
+	savedBy: SavedBy;
+	openedText: string;
+	/** The text of the view with the unsaved changes. */
+	unsavedText: string;
+	/** What the other program wrote, and how. */
+	written: string;
+	how: NewerText;
+	/** Before the save, if there was time to look. */
+	before?: CrossedState;
+	/** After the save. The tab can be closed by then. */
+	after: CrossedState | { file: string };
+}
 
 /** One moment of the question file that another program wrote. */
 export interface CrossedState {
@@ -190,17 +208,9 @@ export interface WindowObservations {
 		/** Another file was opened during the countdown. */
 		inBackground: { wasPreview: boolean; before: string; after: string };
 		/** Another program wrote the file during the countdown, over an unsaved answer. */
-		crossed: {
-			written: string;
-			/** After the end of the countdown. */
-			refused: CrossedState;
-			/** Whether the command palette offered "File: Revert File" and it was chosen there. */
-			revertChosen: boolean;
-			reverted: CrossedState;
-		};
-		/** Another program wrote the file over an unsaved answer before "Send" was pressed, in a way that VS Code does not notice. */
-		unnoticed: { how: UnnoticedText; written: string; after: CrossedState }[];
+		crossed: { how: NewerText; written: string; after: CrossedState }[];
 	};
+	joinedFiles?: JoinedFile[];
 	/** The toolbar of two views of one file, side by side. */
 	toolbar?: {
 		before: ToolbarState;

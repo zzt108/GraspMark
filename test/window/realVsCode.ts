@@ -9,7 +9,7 @@ import { _electron, type ElectronApplication, type FrameLocator, type Locator, t
 import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
 import { picture } from '../support/picture.ts';
 import { PORTABLE_VARIABLE, type PortableVsCode, portableVsCode } from '../support/portableVsCode.ts';
-import type { CrossedState, GroupState, SwitchWith, ToolbarState, View, UnnoticedText, WindowObservations } from './observations.ts';
+import type { CrossedState, GroupState, JoinedFile, NewerText, SavedBy, SwitchWith, ToolbarState, View, WindowObservations } from './observations.ts';
 
 const RUN_LIMIT_MS = 300000;
 const STEP_LIMIT_MS = 20000;
@@ -136,8 +136,13 @@ async function explorerItem(page: Page, name: string): Promise<Locator> {
 	const item = page.getByRole('treeitem', { name, exact: true });
 	if (await item.count()) return item;
 	await page.locator('.explorer-folders-view .monaco-list').hover();
-	await page.mouse.wheel(0, -10000);
 	const end = Date.now() + STEP_LIMIT_MS;
+	// One turn of the wheel moves the list by about two rows, however large its number is.
+	const firstRow = page.locator('.explorer-folders-view .monaco-list-row[data-index="0"]');
+	while (!(await firstRow.count()) && Date.now() < end) {
+		await page.mouse.wheel(0, -10000);
+		await page.waitForTimeout(20);
+	}
 	while (!(await item.count()) && Date.now() < end) {
 		await page.waitForTimeout(100);
 		if (!(await item.count())) await page.mouse.wheel(0, 100);
@@ -453,8 +458,34 @@ async function chooseCommand(page: Page, name: string): Promise<boolean> {
 const QUESTION_FILES = ['question.md', BEHIND_FILE, 'question-crossed.md', 'question-length.md', 'question-time.md'] as const;
 const QUESTION_TEXT = 'question\r\n\r\n- [ ] done <!-- graspmark:send -->\r\n';
 
+/** What the active formatted view shows after some time in which nothing more should happen. */
+async function crossedState(page: Page, path: string): Promise<CrossedState> {
+	await page.waitForTimeout(1500);
+	const bar = formatted(page).locator('.graspmark-send');
+	return {
+		file: readFileSync(path, 'utf8'),
+		unsaved: (await page.locator('.editor-group-container.active .tab.active.dirty').count()) === 1,
+		shownText: await viewText(formatted(page).locator('.cm-content')),
+		sendButtons: await formatted(page).getByRole('button', { name: 'Send', exact: true }).count(),
+		bar: (await bar.isVisible())
+			? {
+					text: await bar.locator('span').first().innerText(),
+					button: (await bar.getByRole('button').allInnerTexts()).join(),
+				}
+			: undefined,
+		messages: await page.locator('.notifications-toasts .notification-list-item').allInnerTexts(),
+	};
+}
+
+/** Another program writes the file. */
+function writeNewerText(path: string, text: string, how: NewerText): void {
+	const { atime, mtimeMs } = statSync(path);
+	writeFileSync(path, text);
+	if (how === 'older time') utimesSync(path, atime, new Date(mtimeMs - 60000));
+}
+
 async function sendQuestions(page: Page, work: string, seen: WindowObservations): Promise<void> {
-	const [name, behind, crossed, sameLength, olderTime] = QUESTION_FILES;
+	const [name, behind, anotherLength, sameLength, olderTime] = QUESTION_FILES;
 	const fileText = (file: string) => readFileSync(join(work, file), 'utf8');
 	const bar = () => formatted(page).locator('.graspmark-send');
 	const sendButton = () => formatted(page).getByRole('button', { name: 'Send', exact: true });
@@ -494,54 +525,22 @@ async function sendQuestions(page: Page, work: string, seen: WindowObservations)
 	while (fileText(behind) === QUESTION_TEXT && Date.now() < end) await page.waitForTimeout(100);
 	const inBackground = { wasPreview, before: QUESTION_TEXT, after: fileText(behind) };
 
-	await openToAnswer(crossed);
-	await page.keyboard.type(answer);
-	await sendButton().click();
-	const newQuestion = 'new question';
-	const written = QUESTION_TEXT.replace('question', newQuestion);
-	writeFileSync(join(work, crossed), written);
-	const content = formatted(page).locator('.cm-content');
-	const crossedState = async (file: string): Promise<CrossedState> => {
-		// Nothing more should happen, so there is nothing to wait for.
-		await page.waitForTimeout(1500);
-		return {
-			file: fileText(file),
-			unsaved: (await page.locator('.tabs-container .tab.active.dirty').count()) === 1,
-			shownText: await viewText(content),
-			sendButtons: await sendButton().count(),
-			bar: (await bar().isVisible())
-				? {
-						text: await bar().locator('span').first().innerText(),
-						button: (await bar().getByRole('button').allInnerTexts()).join(),
-					}
-				: undefined,
-			messages: await page.locator('.notifications-toasts .notification-list-item').allInnerTexts(),
-		};
-	};
-	await bar().getByText(/^Sending/).waitFor({ state: 'hidden' });
-	const refused = await crossedState(crossed);
-	const revertChosen = await chooseCommand(page, 'File: Revert File');
-	// If the text does not come, the observation shows what is there instead.
-	await content.getByText(newQuestion).waitFor().catch(() => undefined);
-	const reverted = await crossedState(crossed);
-
-	const unnoticed: NonNullable<WindowObservations['sentFile']>['unnoticed'] = [];
-	const writeUnnoticed = async (file: string, how: UnnoticedText, text: string) => {
+	const crossed: NonNullable<WindowObservations['sentFile']>['crossed'] = [];
+	const writeWhileSending = async (file: string, how: NewerText, text: string) => {
 		const path = join(work, file);
-		const { atime, mtimeMs } = statSync(path);
 		await openToAnswer(file);
 		await page.keyboard.type(answer);
 		await page.locator('.tabs-container .tab.active.dirty').waitFor();
-		const writtenText = QUESTION_TEXT.replace('question', text);
-		writeFileSync(path, writtenText);
-		if (how === 'older time') utimesSync(path, atime, new Date(mtimeMs - 60000));
 		await sendButton().click();
-		await bar().getByText(/^Sending/).waitFor();
+		await bar().getByText(/^Sending in/).waitFor();
+		const written = QUESTION_TEXT.replace('question', text);
+		writeNewerText(path, written, how);
 		await bar().getByText(/^Sending/).waitFor({ state: 'hidden' });
-		unnoticed.push({ how, written: writtenText, after: await crossedState(file) });
+		crossed.push({ how, written, after: await crossedState(page, path) });
 	};
-	await writeUnnoticed(sameLength, 'same length', 'QUESTION');
-	await writeUnnoticed(olderTime, 'older time', newQuestion);
+	await writeWhileSending(anotherLength, 'another length', 'new question');
+	await writeWhileSending(sameLength, 'same length', 'QUESTION');
+	await writeWhileSending(olderTime, 'older time', 'new question');
 	seen.sentFile = {
 		before: QUESTION_TEXT,
 		answer,
@@ -549,9 +548,96 @@ async function sendQuestions(page: Page, work: string, seen: WindowObservations)
 		first,
 		second,
 		inBackground,
-		crossed: { written, refused, revertChosen, reverted },
-		unnoticed,
+		crossed,
 	};
+}
+
+const JOIN_TEXT = 'one\ntwo\nthree\n';
+const JOIN_CASES: { file: string; savedBy: SavedBy; how: NewerText; written: string }[] = [
+	{ file: 'join-later.md', savedBy: 'Ctrl+S later', how: 'another length', written: 'one\ntwo\nnew three\n' },
+	{ file: 'join-length.md', savedBy: 'Ctrl+S at once', how: 'same length', written: 'one\ntwo\nTHREE\n' },
+	{ file: 'join-time.md', savedBy: 'Ctrl+S at once', how: 'older time', written: 'one\ntwo\nnew three\n' },
+	{ file: 'join-automatic.md', savedBy: 'automatic saving', how: 'another length', written: 'one\ntwo\nnew three\n' },
+	{ file: 'join-closing.md', savedBy: '"Save" at closing the tab', how: 'same length', written: 'one\ntwo\nTHREE\n' },
+	{ file: 'join-merge.md', savedBy: '"Merge" and Ctrl+S', how: 'another length', written: 'zero\none\ntwo\nthree\n' },
+];
+/** For what may not happen; the observation then shows what is there instead. */
+const JOIN_LIMIT_MS = 4000;
+
+/** Another program writes files with unsaved changes. Needs no open tab and leaves none. */
+async function joinUnsaved(page: Page, work: string, settingsFile: string, seen: WindowObservations): Promise<void> {
+	seen.joinedFiles = [];
+	const settings = readFileSync(settingsFile, 'utf8');
+	await chooseCommand(page, 'Notifications: Clear All Notifications');
+	const maybe = (waiting: Promise<unknown>) => waiting.catch(() => undefined);
+	const isSaved = () => maybe(page.locator('.editor-group-container.active .tab.active:not(.dirty)').waitFor({ timeout: JOIN_LIMIT_MS }));
+	const isUnsaved = () => page.locator('.tabs-container .tab.active.dirty').waitFor();
+	const content = formatted(page).locator('.cm-content');
+
+	const typeInFormattedView = async (file: string) => {
+		await openFromExplorer(page, file);
+		await viewAfterWaiting(page, 'plain text');
+		await page.getByRole('button', { name: /^Open formatted view/ }).click();
+		await content.getByText('one').click();
+		await page.keyboard.press('End');
+		await page.keyboard.type('x');
+		await isUnsaved();
+	};
+	/** The formatted view opens beside a plain-text one that has the unsaved changes already. */
+	const typeInPlainText = async (file: string) => {
+		await openFromExplorer(page, file);
+		await viewAfterWaiting(page, 'plain text');
+		await page.locator('.editor-instance .monaco-editor .view-lines').first().getByText('three').click();
+		await page.keyboard.press('End');
+		await page.keyboard.type('\nuser');
+		await isUnsaved();
+		await page.getByRole('button', { name: /^Split Editor Right/ }).first().click();
+		await expectCount(page.locator('.editor-group-container'), 2);
+		await page.locator('.editor-group-container.active').getByRole('button', { name: /^Open formatted view/ }).click();
+		await content.getByText('user').waitFor();
+	};
+
+	for (const { file, savedBy, how, written } of JOIN_CASES) {
+		const path = join(work, file);
+		const seenFile: Omit<JoinedFile, 'after'> = { savedBy, how, written, openedText: JOIN_TEXT, unsavedText: '' };
+		const isMerge = savedBy === '"Merge" and Ctrl+S';
+		if (savedBy === 'automatic saving') {
+			const automatic = { ...JSON.parse(settings), 'files.autoSave': 'afterDelay', 'files.autoSaveDelay': 1000 };
+			writeFileSync(settingsFile, JSON.stringify(automatic));
+			// The time for VS Code to notice the change.
+			await page.waitForTimeout(2000);
+		}
+		await (isMerge ? typeInPlainText(file) : typeInFormattedView(file));
+		seenFile.unsavedText = await viewText(content);
+		if (savedBy === '"Save" at closing the tab') {
+			await page.locator('.tabs-container .tab.active').click({ button: 'middle' });
+			const save = page.locator('.monaco-dialog-box').getByRole('button', { name: 'Save', exact: true });
+			await save.waitFor();
+			writeNewerText(path, written, how);
+			await save.click();
+			await maybe(page.locator('.tabs-container .tab').waitFor({ state: 'detached', timeout: JOIN_LIMIT_MS }));
+			await page.waitForTimeout(500);
+			seen.joinedFiles.push({ ...seenFile, after: { file: readFileSync(path, 'utf8') } });
+		} else {
+			writeNewerText(path, written, how);
+			if (savedBy === 'Ctrl+S later') {
+				await maybe(content.getByText('new three').waitFor({ timeout: JOIN_LIMIT_MS }));
+				seenFile.before = await crossedState(page, path);
+			} else if (isMerge) {
+				const merge = formatted(page).getByRole('button', { name: 'Merge', exact: true });
+				await maybe(merge.waitFor({ timeout: JOIN_LIMIT_MS }));
+				seenFile.before = await crossedState(page, path);
+				await maybe(merge.click({ timeout: JOIN_LIMIT_MS }));
+				await maybe(content.getByText('zero').waitFor({ timeout: JOIN_LIMIT_MS }));
+			}
+			if (savedBy !== 'automatic saving') await page.keyboard.press('Control+S');
+			await isSaved();
+			seen.joinedFiles.push({ ...seenFile, after: await crossedState(page, path) });
+		}
+		if (savedBy === 'automatic saving') writeFileSync(settingsFile, settings);
+		await chooseCommand(page, 'Notifications: Clear All Notifications');
+		await dropTabs(page);
+	}
 }
 
 /** The pages of the two formatted views that are in view, the left one first. */
@@ -1096,6 +1182,7 @@ async function use(
 		await typeInTwoViews(page, work, seen);
 		await hideToolbar(page, settingsFile, seen);
 		await dropTabs(page);
+		await joinUnsaved(page, work, settingsFile, seen);
 		showButtonsEverywhere(settingsFile);
 		await switchInGroups(page, work, seen);
 	}
@@ -1135,6 +1222,7 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 		]) {
 			writeFileSync(join(work, name), `${OPENED_TEXT}\n`);
 		}
+		for (const { file } of JOIN_CASES) writeFileSync(join(work, file), JOIN_TEXT);
 		for (const name of QUESTION_FILES) writeFileSync(join(work, name), QUESTION_TEXT);
 		writeImagesDocument(work);
 		const cells = [{ cell_type: 'markdown', metadata: {}, source: [OPENED_TEXT] }];

@@ -111,6 +111,7 @@ function createMarkdownEditor(parent, post, folders) {
 	const sendBar = new SendBar({
 		send: () => pageText.send(),
 		save: () => pageText.save(),
+		merge: () => pageText.merge(),
 		keepOpen: () => post({ type: 'keepOpen' }),
 		isWaiting: () => pageText.isWaiting,
 		draw: (shown, change) =>
@@ -161,10 +162,10 @@ function createMarkdownEditor(parent, post, folders) {
 		load(loaded) {
 			const place = toolbarPlace.of(toolbarShown ? toolbar : corner);
 			view.setState(EditorState.create({ doc: loaded, extensions: [extensions, place, barPlace.of([])] }));
-			sendBar.box = view.state.field(doneBox);
+			sendBar.loaded(view.state.field(doneBox));
 			parseWholly(view);
 		},
-		join({ changes, kept, place }) {
+		join({ changes, kept, place }, outside) {
 			// CodeMirror would leave a cursor at the start of a line in front of new lines.
 			const { ranges, mainIndex } = view.state.selection;
 			const selection = EditorSelection.create(
@@ -192,7 +193,9 @@ function createMarkdownEditor(parent, post, folders) {
 				});
 			}
 			// With an edit on its way the joined text is posted anyway.
-			if (changes.length || kept.length) sendBar.changedOutside(view, pageText.isWaiting ? [received.of(true)] : []);
+			if (changes.length || kept.length) {
+				sendBar.changedOutside(view, pageText.isWaiting ? [received.of(true)] : [], outside);
+			}
 		},
 		text,
 	}, post);

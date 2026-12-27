@@ -276,7 +276,7 @@ Feature: File
     If a change from outside gets into the document while the user types in the formatted view, the document keeps both: what came from outside and what the user typed. The view joins the two texts line by line, and the user can go on typing. What happens if both changed the same line is in `File.ConflictShowsBoth`.
 
     # This is about the document, not about the file. While the document has unsaved edits, VS Code does not take a
-    # change of the file into it. Milestone 1d in `.doc/plans-issues.md` is about that case.
+    # change of the file into it. `File.UnsavedJoined` is about that case.
     # Accepted limit: if the user closes the view in the few milliseconds in which it joins the texts, the last letters
     # are lost.
 
@@ -466,6 +466,224 @@ Feature: File
       And "!" is typed in the formatted view
       And "Ctrl+Z" is pressed
       Then the view holds this text and posted it last: "cow\ncats"
+
+  Rule: File.UnsavedJoined
+    If another program writes the file while the user has unsaved changes, its text appears in the formatted view by itself, and the user's changes stay. If both have changed the same line, the line of the other program stands first and the user's line below it. The file stays unsaved until the user or automatic saving saves it.
+
+    @slow
+    Scenario: The new text appears in real VS Code
+      Given "one\ntwo\nthree" was opened with the installed package, and "x" was typed behind "one"
+      When another program changed the file to "one\ntwo\nnew three"
+      Then the view of the window shows "onex\ntwo\nnew three" with the mark for unsaved changes
+      And the file still has the text of the other program
+
+    # In these examples the last line of the file has a line end, which the texts leave out.
+    Scenario Outline: The new text appears next to the unsaved change
+      Given the file "one\ntwo\nthree" is open in the formatted view
+      When "x" is typed behind "<line>" in the view
+      And another program writes "<written>"
+      Then the view shows "<joined>", not saved
+      And the file still holds "<written>"
+
+      Examples:
+        | line | written             | joined                     |
+        | one  | one\ntwo\nnew three | onex\ntwo\nnew three       |
+        | two  | one\nTWO!\nthree    | one\nTWO!\ntwox\nthree     |
+
+    Scenario: The other program writes twice
+      Given the file "one\ntwo\nthree" is open in the formatted view
+      When "x" is typed behind "one" in the view
+      And another program writes "one\ntwo\nfirst"
+      And 1 second later another program writes "one\ntwo\nsecond time"
+      Then the view shows "onex\ntwo\nsecond time", not saved
+
+    Scenario: The user types while the text arrives
+      Given the file "one\ntwo\nthree" is open in the formatted view
+      When "abcdefghij" is typed slowly behind "one" while another program writes "zero\none\ntwo\nnew three"
+      Then the view shows "zero\noneabcdefghij\ntwo\nnew three", not saved
+      When "!" is typed without moving the cursor
+      Then the view shows "zero\noneabcdefghij!\ntwo\nnew three", not saved
+
+    Scenario: Two views of the file
+      Given the file "one\ntwo\nthree" is open in two formatted views
+      When "x" is typed behind "one" in the view
+      And another program writes "one\ntwo\nnew three"
+      Then both views show "onex\ntwo\nnew three"
+
+    # A join with the empty file would take all lines for deleted, and the line of the user would lose its place.
+    Scenario: The other program empties the file before it writes
+      Given the file "one\ntwo\nthree" is open in the formatted view
+      When "x" is typed behind "two" in the view
+      And another program empties the file and writes "one\ntwo\nnew three" 0.2 seconds later
+      Then the view shows "one\ntwox\nnew three", not saved
+
+    Scenario Outline: Ctrl+Z takes back only what the user has typed
+      Given the file "one\ntwo\nthree" is open in the formatted view
+      When "x" is typed behind "two" in the view
+      And another program writes "<written>"
+      Then the view shows "<joined>", not saved
+      When "Ctrl+Z" is pressed in the view
+      Then the view shows "<undone>"
+
+      Examples:
+        | written             | joined                 | undone                |
+        | one\ntwo\nnew three | one\ntwox\nnew three   | one\ntwo\nnew three   |
+        | one\nTWO!\nthree    | one\nTWO!\ntwox\nthree | one\nTWO!\ntwo\nthree |
+
+    # VS Code does not load the file any more once the document has unsaved changes.
+    Scenario: The user types before VS Code has loaded the new text
+      Given the file "one\ntwo\nthree" is open in the formatted view
+      And VS Code takes half a second to load a file
+      When another program writes "one\ntwo\nnew three"
+      And "x" is typed behind "one" in the view
+      Then the view shows "onex\ntwo\nnew three", not saved
+
+  Rule: File.SaveKeepsNewerText
+    If another program has written into a file that is open in the formatted view, Ctrl+S, automatic saving and "Save" in the question at closing a tab keep that text: Graspmark first puts it into the document, so the saved file holds the text of both. "File: Save without Formatting" and closing the window are not protected.
+
+    # Without Graspmark VS Code refuses the save if the newer text has another length and a newer time. Otherwise it
+    # overwrites the text without a message.
+    @slow
+    Scenario Outline: The text of both is saved in real VS Code
+      Given "one\ntwo\nthree" was opened with the installed package, and "x" was typed behind "one"
+      When another program changed the file to "<written>" with "<how>"
+      And the file was saved with '<save>'
+      Then the saved file holds "<saved>"
+      And no message was shown in the window
+
+      Examples:
+        | written             | how            | save                      | saved                |
+        | one\ntwo\nnew three | another length | Ctrl+S later              | onex\ntwo\nnew three |
+        | one\ntwo\nTHREE     | same length    | Ctrl+S at once            | onex\ntwo\nTHREE     |
+        | one\ntwo\nnew three | older time     | Ctrl+S at once            | onex\ntwo\nnew three |
+        | one\ntwo\nnew three | another length | automatic saving          | onex\ntwo\nnew three |
+        | one\ntwo\nTHREE     | same length    | "Save" at closing the tab | onex\ntwo\nTHREE     |
+
+    Scenario: The user types while VS Code waits for Graspmark
+      Given the file "one\ntwo\nthree" is open in the formatted view
+      When "x" is typed behind "one" in the view
+      And another program writes "one\ntwo\nTHREE" with the same length
+      And Ctrl+S is pressed, and "y" is typed behind "two" before VS Code saves
+      Then the file holds "onex\ntwoy\nTHREE"
+
+    # VS Code drops an edit of an extension if the text changes at the same moment, but it saves anyway.
+    Scenario: The user types while Graspmark writes the joined text
+      Given the file "one\ntwo\nthree" is open in the formatted view
+      When "x" is typed behind "one" in the view
+      And another program writes "one\ntwo\nTHREE" with the same length just before Ctrl+S
+      And the text changes to "onex\ntwoy\nthree" in the plain-text editor before Graspmark has written the joined text
+      Then the file holds "onex\ntwoy\nTHREE"
+
+    Scenario: The other program writes again before Graspmark has looked at the file a second time
+      Given the file "one\ntwo\nthree" is open in the formatted view
+      When "x" is typed behind "one" in the view
+      And another program writes "one\ntwo\nTHREE" with the same length just before Ctrl+S
+      And it writes "one\nTWO\nthree" with the same length before Graspmark has written the joined text
+      Then the file holds "onex\nTWO\nthree"
+
+    # VS Code notices this text by itself, because it is longer.
+    Scenario: A program writes after Graspmark has looked at the file a second time
+      Given the file "one\ntwo\nthree" is open in the formatted view
+      When "x" is typed behind "one" in the view
+      And another program writes "one\ntwo\nTHREE" with the same length just before Ctrl+S
+      And another program writes "one\ntwo\nTHREE\nfour" when VS Code begins to write
+      Then VS Code refuses the save
+      And the view shows "onex\ntwo\nTHREE\nfour", not saved
+      And the file still holds "one\ntwo\nTHREE\nfour"
+
+    # Before a save Graspmark sets an old time, so that VS Code accepts the newer text.
+    Scenario: VS Code refuses the save for another reason
+      Given the file "one\ntwo\nthree" is open in the formatted view
+      When "x" is typed behind "one" in the view
+      And another program writes "one\ntwo\nnew three"
+      And Ctrl+S is pressed, but VS Code cannot save
+      Then the file still holds "one\ntwo\nnew three"
+      And the file has its real time again 5 seconds later
+
+    Scenario: A formatter changes the text at the save, and nobody else writes
+      Given the file "one\ntwo\nthree" is open in the formatted view
+      And VS Code removes spaces at the ends of the lines when it saves
+      When "x··" is typed behind "one" in the view
+      And Ctrl+S is pressed
+      Then the file holds "onex\ntwo\nthree"
+      And the view shows "onex\ntwo\nthree", saved
+
+  Rule: File.MergeOffered
+    If the file had unsaved changes before the formatted view was opened, Graspmark does not know what the other program has changed. If the file then gets other text, or VS Code does not finish a save within 2 seconds, the bar offers the button "Merge" in every Markdown file. "Merge" keeps all lines of both texts, so a changed line can stand there twice and a deleted line can come back. If the file has got other text and is saved before the click, Graspmark merges by itself. If the text of the file cannot be read, there is no button, and the bar tells how to see it.
+
+    @slow
+    Scenario: "Merge" in real VS Code
+      Given the line "user" was added to "one\ntwo\nthree" before the formatted view was opened in the window
+      When another program changed the file to "zero\none\ntwo\nthree" with "another length"
+      Then the bar of the window said 'The file has other text than this view. "Merge" keeps the lines of both.' with "Merge"
+      When the file was saved with '"Merge" and Ctrl+S'
+      Then the saved file holds "zero\none\ntwo\nthree\nuser"
+      And the view of the window shows the saved text, without a bar
+      And no message was shown in the window
+
+    # The user has changed the document before the formatted view is opened.
+    Scenario: Both have added a line
+      Given the document "one\ntwo\nuser" of the file "one\ntwo" is open in the formatted view
+      When another program writes "zero\none\ntwo"
+      Then the bar offers "Merge"
+      When "Merge" is pressed in the bar
+      Then the view shows "zero\none\ntwo\nuser", not saved
+      And the view has no bar
+
+    # Where the two texts differ, the lines of the other program stand first.
+    Scenario: A changed line stands there twice after "Merge"
+      Given the document "- [x] A" of the file "- [ ] A" is open in the formatted view
+      When another program writes "- [ ] A\n- [ ] B"
+      Then the bar offers "Merge"
+      When "Merge" is pressed in the bar
+      Then the view shows "- [ ] A\n- [ ] B\n- [x] A", not saved
+
+    Scenario: The done box is there once after "Merge", and empty
+      Given the document "yes\n\n- [x] done SIGN" of the file "question\n\n- [ ] done SIGN" is open in the formatted view
+      When another program writes "question\nnew\n\n- [ ] done SIGN"
+      Then the bar offers "Merge"
+      When "Merge" is pressed in the bar
+      Then the view shows "question\nnew\nyes\n\n- [ ] done SIGN", not saved
+
+    # Nobody can tell this text from a change by the user, so the bar comes only after the refused save.
+    Scenario: The other program has written before the view was opened
+      Given the document "one\ntwo\nuser" of the file "one\ntwo" is open in the formatted view after another program wrote "zero\none\ntwo"
+      Then the view has no bar
+      When Ctrl+S is pressed
+      Then the bar offers "Merge"
+      And the file still holds "zero\none\ntwo"
+
+    Scenario Outline: The user saves without a click on "Merge"
+      Given the document "one\ntwo\nuser" of the file "one\ntwo" is open in the formatted view
+      When another program writes "<written>" just before Ctrl+S
+      Then the file holds "<saved>"
+      And the view has no bar
+
+      Examples:
+        | written        | saved                 |
+        | zero\none\ntwo | zero\none\ntwo\nuser |
+        | ONE\ntwo       | ONE\none\ntwo\nuser  |
+
+    Scenario: Nobody else writes
+      Given the document "one\ntwo\nuser" of the file "one\ntwo" is open in the formatted view
+      When "x" is typed behind "one" in the view
+      And 1 second passes
+      Then the view has no bar
+      When Ctrl+S is pressed
+      Then the file holds "onex\ntwo\nuser"
+      And the view has no bar
+
+    Scenario Outline: The newer text cannot be read in the encoding of the document
+      Given the document "<document>" of the file "one\ntwo" is open in the formatted view
+      When "x" is typed behind "one" in the view
+      And another program writes "one\n??" in an encoding that the document cannot read
+      Then the bar says that the newer text cannot be read, without a button
+      And the document has nothing of it
+
+      Examples:
+        | document       |
+        | one\ntwo       |
+        | one\ntwo\nuser |
 
   Rule: File.NothingWrittenBeforeLoading
     Until the text of the document has arrived in the formatted view, the user cannot type there, and the view sends nothing to the document. So a view that is still empty never replaces the text of the document.

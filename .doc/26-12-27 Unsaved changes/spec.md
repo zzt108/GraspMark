@@ -23,7 +23,8 @@ Not part of this feature: files that are open only in the plain-text editor, and
 | File | Change |
 | --- | --- |
 | `src/fileJoin.ts` (new) | Knows the last common text, and joins the document with the file. Knows no VS Code. |
-| `src/fileOnDisk.ts` (new) | Reads the file until it is quiet, sets an old date and restores the real time, watches the file. |
+| `src/fileOnDisk.ts` (new) | Reads the file until it is quiet, sets an old date and restores the real time. |
+| `src/fileSync.ts` (new) | Connects the two: joins when the file changes, before "Send" and "Save", and before each other save. |
 | `src/saveState.ts` | Hands the last common text over to `fileJoin.ts`. Keeps: saved or not, and why not. |
 | `src/openDocument.ts` | Wires the join to the watcher, the save and "Send". |
 | `src/documentSync.ts` | A change by the host that no page asked for, and "Merge". |
@@ -64,17 +65,17 @@ Not part of this feature: files that are open only in the plain-text editor, and
 2. If Graspmark has joined text since the last load or save, or the file is newer than at the last look, set the time of the file to a fixed old date. VS Code accepts every time that is not later than its own, and Graspmark cannot know that time for certain. If the common text is not known and the file has not changed since the opening of the view, the time stays, because VS Code may still know of an earlier write.
 3. Read the file again. If it has other text than in step 1, start again with step 1.
 
-If VS Code drops the edit of step 1, the handler reads and joins again. If 1 second is over, or a step fails for another reason, the handler restores the time. That alone is no safe way out: VS Code refuses a save only if the file is newer and its size differs from the last loaded or saved text. Otherwise it saves over the newer text. So Graspmark remembers the last text that it read and could not join. If the save goes through, it joins that text into the document after the save, and the document is unsaved again.
+If VS Code drops the edit of step 1, the handler reads and joins again. If 1 second is over, or a step fails for another reason, the handler restores the time. That alone is no safe way out: VS Code refuses a save only if the file is newer and its size differs from the last loaded or saved text. Otherwise it saves over the newer text. So Graspmark remembers each text that it read and could not join. If the save goes through, it joins that text into the document after the save, and the document is unsaved again.
 
 The 1.5 seconds are shared with the handlers of other extensions, and VS Code ignores a handler for good after four failures. So the handler never throws, and it always ends within 1 second, also if a file operation hangs: it then stops waiting and does nothing more.
 
 The handler must not wait for the queue if the queue waits for that save. "Send" and "Save" run their save outside of the queue already; a test guards this. If a handler is running, "Send" and "Save" wait for its end before they ask for a save, because VS Code answers "not saved" to a second save in this time.
 
-**The done box.** If the user has ticked the box and new text comes in before the save, the tick is taken back: the join uses the user's text with an empty box. If the file itself has a ticked box, it stays ticked. So a save never sends questions that the user could not read. The page does the same: if the user's tick is not in the document yet when new text arrives, the page empties the box before it posts the joined text. The done box is joined apart from the other lines: the line of the file counts, so there is always one box.
+**The done box.** If the user has ticked the box and new text comes in before the save, the tick is taken back: the join uses the user's text with an empty box. If the file itself has a ticked box, it stays ticked. So a save never sends questions that the user could not read. The page does the same: if the user's tick is not in the document yet when new text arrives, the page empties the box before it posts the joined text. The done box is joined apart from the other lines: the line of the file counts, so there is always one box. One exception, found by the random orders: if the last common text has a ticked box and the user has emptied it since, for example by typing after the sending, it stays empty. Otherwise the change would count as sent. Text that comes back after VS Code has saved over it always empties the box.
 
 **The bar.** After a join that emptied the box, or that stopped a countdown, it says "The file has changed. Not sent." with the button "Send". If the common text is not known, it says: `The file has other text than this view. "Merge" keeps the lines of both.` with the button "Merge". If the newer text cannot be read, it says: `The file has newer text that Graspmark cannot read. Copy your changes, then run "File: Revert File" to see it.` without a button. The bar goes away when the document is saved or loaded, or when the file has the text of the document. As long as it offers "Merge" or says that the newer text cannot be read, "Send" cannot be pressed. The two texts replace the text "Not sent: the file has newer text ... A later version will merge the two."
 
-**Responsibilities.** `FileJoin` decides, `fileOnDisk.ts` touches the disk, `SaveState` reports, `OpenDocument` connects them. `FileJoin` and `SaveState` get the file through an interface, so they are tested without VS Code.
+**Responsibilities.** `FileJoin` decides, `FileOnDisk` touches the disk, `FileSync` connects the two, `SaveState` reports, `OpenDocument` wires all of them. `FileJoin` and `SaveState` get the file through an interface, so they are tested without VS Code.
 
 ## 4. Edge Cases & Risks
 
@@ -85,6 +86,7 @@ The handler must not wait for the queue if the queue waits for that save. "Send"
   - A program writes after step 3 of the handler, and the text has the size of the last loaded or saved text, or an older time. Nobody has read it, so it is lost. The formatters of other extensions run in this time.
   - The newer text cannot be read in the encoding of the document, and VS Code does not notice it: Ctrl+S overwrites it.
   - Another extension uses up the 1.5 seconds: Graspmark is not called.
+  - A save takes more than 2 seconds, and another program writes several times during it. Graspmark then takes the save for refused, because VS Code does not tell. A text in between can get lost.
 - **Saves without the handler:** VS Code does not call it for "File: Save without Formatting", for a save while the window is closed (read by the spec review, not confirmed), and for its own chat edits. There everything stays as today: VS Code refuses, or overwrites text that it does not notice. After a restart with unsaved text the common text is not known.
 - **`files.saveConflictResolution` set to `overwriteFileOnDisk`:** VS Code never refuses a save. The join works, but nothing protects a text that could not be joined.
 - **Half-written file.** A program can empty the file first and write it later. After an event of the watcher Graspmark reads until the file has been quiet for 200 ms, before a save for 50 ms. If the first reading gives the common text or the text of the document, it does not wait. An empty file counts only if it is still empty after 1 second. In the handler, a file that is not quiet is not joined, and its time stays. A program that pauses longer can still move the user's line; no text is lost.
