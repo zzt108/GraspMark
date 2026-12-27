@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { DocumentSync } from '../../src/documentSync.ts';
 import type { MessageFromPage, TextMessage } from '../../src/messages.ts';
 import { applyChanges, type Joined } from '../../src/outsideChange.ts';
-import { PageText } from '../../src/pageText.ts';
+import { PageText } from '../../src/editor/pageText.ts';
 import { COLLECT_MS } from '../../src/pageSync.ts';
 
 const RUNS = Number(process.env.GRASPMARK_ORDER_RUNS ?? 10000);

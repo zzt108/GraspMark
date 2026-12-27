@@ -21,9 +21,9 @@ code --install-extension graspmark-<version>.vsix
 
 The version of the package is `0.1.<N>`: the first two numbers come from `package.json`, and `<N>` is the highest pull request number among the empty files `.version/pr-<N>`. Each pull request adds its own file.
 
-The editor of the formatted view is built from `src/editor/` into `dist/editor.js` and `dist/editor.css`, which are not in Git. `npm run webpack`, `npm run package` and `npm test` build it when needed. Do not run them at the same time: they write the same files.
+The editor of the formatted view is built from `src/editor/` into `dist/editor.js` and `dist/editor.css`. The build also makes `dist/diagramEngine.js`, `dist/diagramEmoji.js` and `dist/diagramEngine.LICENSE.txt` from `@plantuml/core`. None of them is in Git. `npm run webpack`, `npm run package` and `npm test` build it when needed. Do not run them at the same time: they write the same files.
 
-The editor packages (`@codemirror/*`, `@lezer/*`) are pinned to exact versions in `package.json`; the build stops when the installed ones differ.
+The editor packages (`@codemirror/*`, `@lezer/*`) and `@plantuml/core` are pinned to exact versions in `package.json`; the build stops when the installed ones differ.
 
 ## Architecture
 
@@ -33,7 +33,7 @@ The editor packages (`@codemirror/*`, `@lezer/*`) are pinned to exact versions i
 - `src/pageSync.ts` decides which text the page gets and when; `src/messages.ts` lists the messages between page and host.
 - `src/activeView.ts` knows which formatted view is active.
 - `src/markdownEditorInitScript.js` runs inside the webview, together with the editor.
-- `src/editor/` is the editor: `editor.js` puts it together, `preview.js` draws the formatting over the text, `tables.js` draws tables, `commands.js` changes the text, `shortcuts.js` and `toolbar.js` call the commands, `styles.css` is the look.
+- `src/editor/` is the editor: `editor.js` puts it together, `preview.js` draws the formatting over the text, `tables.js` draws tables, `drawnBlocks.js` holds what all drawings of whole lines share, `commands.js` changes the text, `shortcuts.js` and `toolbar.js` call the commands, `styles.css` is the look.
 - `claude-plugin/` is the `graspmark` skill for Claude Code, listed in `.claude-plugin/marketplace.json`. It is not part of the extension's package. Its two scripts do the same in bash and in PowerShell, and `src/doneBox.ts` has the same definition of a done box; `QuestionFile.feature` compares all three.
 - `src/textChange.ts` finds the smallest change between two texts, for the host and the page: only that range of the document is replaced.
 - `scripts/editorBuild.ts` bundles the editor with esbuild and decides whether it is up to date.

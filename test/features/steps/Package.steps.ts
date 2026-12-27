@@ -55,20 +55,22 @@ async function bundle(): Promise<void> {
 	builds++;
 	write('dist/editor.js', '');
 	write('dist/editor.css', '');
+	write('dist/diagramEngine.js', '');
+	write('dist/diagramEmoji.js', '');
+	write('dist/diagramEngine.LICENSE.txt', '');
 }
 
 /** A project with what the editor build reads, in a new temporary folder, and its first build. */
 async function createBuiltEditor(): Promise<void> {
 	folder = mkdtempSync(join(tmpdir(), 'graspmark-editor-'));
-	write('package.json', JSON.stringify({ devDependencies: { '@codemirror/view': '1.2.3' } }));
+	write('package.json', JSON.stringify({ devDependencies: { '@codemirror/view': '1.2.3', '@plantuml/core': '1.2.3' } }));
 	write('node_modules/@codemirror/view/package.json', JSON.stringify({ version: '1.2.3' }));
+	write('node_modules/@plantuml/core/package.json', JSON.stringify({ version: '1.2.3' }));
 	for (const file of [
 		'package-lock.json',
 		'node_modules/.package-lock.json',
 		'src/editor/editor.js',
-		'src/imageAddress.ts',
 		'src/outsideChange.ts',
-		'src/pageText.ts',
 		'src/textChange.ts',
 		'scripts/buildEditor.ts',
 		'scripts/editorBuild.ts',
@@ -85,12 +87,16 @@ async function change(what: string): Promise<void> {
 			rmSync(join(folder!, 'dist/editor.js'));
 			rmSync(join(folder!, 'dist/editor.css'));
 			break;
+		case 'no diagram engine file':
+			rmSync(join(folder!, 'dist/diagramEngine.js'));
+			break;
+		case 'no diagram emoji file':
+			rmSync(join(folder!, 'dist/diagramEmoji.js'));
+			break;
 		case 'a source file changed':
 			add('src/editor/editor.js');
 			break;
-		case 'src/imageAddress.ts changed':
 		case 'src/outsideChange.ts changed':
-		case 'src/pageText.ts changed':
 		case 'src/textChange.ts changed':
 		case 'package-lock.json changed':
 		case 'node_modules/.package-lock.json changed':
@@ -104,8 +110,12 @@ async function change(what: string): Promise<void> {
 			await expect(buildEditor({ root: folder!, bundle: interrupted })).rejects.toThrow('interrupted');
 			break;
 		}
-		case 'another version of an editor package is installed':
+		case 'another version of an editor library is installed':
 			write('node_modules/@codemirror/view/package.json', JSON.stringify({ version: '1.2.4' }));
+			add('node_modules/.package-lock.json');
+			break;
+		case 'another version of @plantuml/core is installed':
+			write('node_modules/@plantuml/core/package.json', JSON.stringify({ version: '1.2.4' }));
 			add('node_modules/.package-lock.json');
 			break;
 		case 'nothing changed':
@@ -120,8 +130,8 @@ const PAGE_SCRIPT = 'src/markdownEditorInitScript.js';
 /** What the check reads, in a new temporary folder; the script posts `message` when it is ready. */
 function copyPageScript(message: string): void {
 	folder = mkdtempSync(join(tmpdir(), 'graspmark-page-'));
-	mkdirSync(join(folder, 'src'));
-	for (const file of ['tsconfig.page.json', 'src/pageGlobals.d.ts', 'src/messages.ts', 'src/imageAddress.ts']) {
+	mkdirSync(join(folder, 'src/editor'), { recursive: true });
+	for (const file of ['tsconfig.page.json', 'src/pageGlobals.d.ts', 'src/messages.ts', 'src/editor/imageAddress.ts']) {
 		copyFileSync(join(ROOT, file), join(folder, file));
 	}
 	const parts = readFileSync(join(ROOT, PAGE_SCRIPT), 'utf8').split("type: 'initialized'");

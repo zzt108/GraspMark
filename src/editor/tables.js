@@ -3,12 +3,9 @@
  * document, so this is a part of its own.
  */
 import { syntaxTree } from '@codemirror/language';
-import { StateEffect, StateField } from '@codemirror/state';
-import { Decoration, EditorView, keymap, WidgetType } from '@codemirror/view';
-import { mouseHeld } from './mouse.js';
-
-/** Whether the editor has the focus: only then a table with the cursor in it shows its source. */
-export const editing = StateEffect.define();
+import { StateField } from '@codemirror/state';
+import { Decoration, EditorView, WidgetType } from '@codemirror/view';
+import { drawings, drawsAgain, editing, sourceShows } from './drawnBlocks.js';
 
 /** For each text of a drawn table: where it begins, counted from the start of the table, and its source. */
 const texts = new WeakMap();
@@ -210,7 +207,7 @@ function tableOf(state, node, from, to) {
 	return new Table(state.sliceDoc(from, to), rows, alignments);
 }
 
-function draw(state, focused) {
+function draw(state) {
 	const drawn = [];
 	syntaxTree(state).iterate({
 		enter: (node) => {
@@ -219,7 +216,7 @@ function draw(state, focused) {
 			if (node.name !== 'Table') return false;
 			const from = state.doc.lineAt(node.from).from;
 			const to = state.doc.lineAt(node.to).to;
-			if (focused && state.selection.ranges.some((range) => range.from <= to && range.to >= from)) return false;
+			if (sourceShows(state, from, to)) return false;
 			try {
 				const widget = tableOf(state, node.node, from, to);
 				drawn.push(Decoration.replace({ widget, block: true }).range(from, to));
@@ -234,67 +231,22 @@ function draw(state, focused) {
 }
 
 const tables = StateField.define({
-	create: (state) => ({ focused: false, decorations: draw(state, false) }),
-	update(value, transaction) {
-		let { focused } = value;
-		for (const effect of transaction.effects) if (effect.is(editing)) focused = effect.value;
-		if (transaction.state.field(mouseHeld)) {
-			return { focused, decorations: value.decorations.map(transaction.changes) };
-		}
-		const changed =
-			transaction.startState.field(mouseHeld) ||
-			focused !== value.focused ||
-			transaction.docChanged ||
-			transaction.selection ||
-			syntaxTree(transaction.startState) !== syntaxTree(transaction.state);
-		return changed ? { focused, decorations: draw(transaction.state, focused) } : value;
-	},
-	provide: (field) => EditorView.decorations.from(field, (value) => value.decorations),
+	create: draw,
+	update: (drawn, transaction) =>
+		drawsAgain(transaction) ? draw(transaction.state) : drawn.map(transaction.changes),
+	provide: (field) => EditorView.decorations.from(field),
 });
 
 /** Also of tables outside the window, which are not in the page. */
-export const hasDrawnTable = (state) => state.field(tables).decorations.size > 0;
+export const hasDrawnTable = (state) => state.field(tables).size > 0;
 
 /** Whether the lines from `from` to `to` are drawn as a table. */
 export function drawnTableAt(state, from) {
 	let found = false;
-	state.field(tables).decorations.between(from, from, () => {
+	state.field(tables).between(from, from, () => {
 		found = true;
 	});
 	return found;
 }
 
-/** The arrow keys go into a drawn table instead of over it. */
-function into(forward, move) {
-	return (view) => {
-		const range = view.state.selection.main;
-		if (!range.empty) return false;
-		const target = move(view, range, forward).head;
-		let at;
-		view.state.field(tables).decorations.between(0, view.state.doc.length, (from, to) => {
-			if (forward && from > range.head && from <= Math.max(target, range.head + 1)) at ??= from;
-			if (!forward && to < range.head && to >= Math.min(target, range.head - 1)) {
-				at = view.state.doc.lineAt(to).from;
-			}
-		});
-		if (at === undefined) return false;
-		view.dispatch({ selection: { anchor: at }, scrollIntoView: true, userEvent: 'select' });
-		return true;
-	};
-}
-
-const vertically = (view, range, forward) => view.moveVertically(range, forward);
-const byCharacter = (view, range, forward) => view.moveByChar(range, forward);
-
-export const drawnTables = [
-	tables,
-	EditorView.focusChangeEffect.of((_state, focusing) => editing.of(focusing)),
-	keymap.of(
-		[
-			['ArrowDown', true, vertically],
-			['ArrowUp', false, vertically],
-			['ArrowRight', true, byCharacter],
-			['ArrowLeft', false, byCharacter],
-		].map(([key, forward, move]) => ({ key, run: into(forward, move), stopPropagation: true }))
-	),
-];
+export const drawnTables = [tables, drawings.of(tables)];

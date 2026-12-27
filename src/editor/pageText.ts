@@ -1,7 +1,7 @@
 /** The page's side of keeping a view and its document in step. Knows no editor, so it can be tested alone. */
-import { findDoneBox, withDoneBoxEmptied } from './doneBox';
-import type { MessageFromPage, TextMessage } from './messages';
-import { joinOutsideChange, type Joined } from './outsideChange';
+import { findDoneBox, withDoneBoxEmptied } from '../doneBox';
+import type { MessageFromPage, TextMessage } from '../messages';
+import { joinOutsideChange, type Joined } from '../outsideChange';
 
 /** What a change from outside means for the sending. */
 export interface OutsideText {

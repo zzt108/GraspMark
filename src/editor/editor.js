@@ -3,9 +3,10 @@ import { history, isolateHistory, redo, standardKeymap, undo } from '@codemirror
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { Annotation, Compartment, EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
-import { PageText } from '../pageText.ts';
+import { PageText } from './pageText.ts';
 import { backspace, enter, shiftEnter, shiftTab, tab } from './commands.js';
 import { floatingCorner } from './corner.js';
+import { drawnBlocks } from './drawnBlocks.js';
 import { Images, images } from './images.js';
 import { mouse } from './mouse.js';
 import { parseWholly, preview } from './preview.js';
@@ -134,6 +135,7 @@ function createMarkdownEditor(parent, post, folders) {
 		secondKey,
 		paragraphKey,
 		mouse,
+		drawnBlocks,
 		drawnTables,
 		tableMouse,
 		keymap.of(keptFromVsCode([...writingKeymap, ...shortcutKeymap, ...undoKeymap, ...standardKeymap])),

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { findDoneBox, SEND_SIGN } from '../../src/doneBox.ts';
 import type { MessageFromPage, MessageToPage, SaveStateSeen } from '../../src/messages.ts';
 import { OpenDocument } from '../../src/openDocument.ts';
-import { type OutsideText, PageText } from '../../src/pageText.ts';
+import { type OutsideText, PageText } from '../../src/editor/pageText.ts';
 import { COLLECT_MS } from '../../src/pageSync.ts';
 import { VsCodeFile } from './vsCodeFile.ts';
 

@@ -14,5 +14,5 @@
 		"./node_modules/vscode/vscode.d.ts",
 		"./node_modules/vscode/lib/*"
 	],
-	"exclude": ["src/imageAddress.ts"]
+	"exclude": ["src/editor/imageAddress.ts"]
 }

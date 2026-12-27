@@ -561,6 +561,11 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			await page.receive(`${lines(text)}\n`);
 			expect(await page.editorText()).toBe(`${lines(text)}\n`);
 		});
+		Given('the formatted view holds the Markdown {string}, without a line break at the end', async (_ctx, text: string) => {
+			page = await openEditorPage(builtPageHtml());
+			await page.receive(lines(text));
+			expect(await page.editorText()).toBe(lines(text));
+		});
 		const receiveMarkdown = async (_ctx: unknown, text: string) => {
 			await page!.receive(`${lines(text)}\n`);
 		};

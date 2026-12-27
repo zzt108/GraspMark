@@ -14,7 +14,7 @@ let editor;
 try {
 	// The editor's script sets it.
 	const place = /** @type {HTMLElement} */ (document.querySelector('#editor'));
-	/** @type {import('./imageAddress').ImageFolders} */
+	/** @type {import('./editor/imageAddress').ImageFolders} */
 	const folders = { document: place.dataset.documentFolder, workspace: place.dataset.workspaceFolder };
 	editor = /** @type {any} */ (window).createMarkdownEditor(place, post, folders);
 } catch {

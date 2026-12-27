@@ -4,8 +4,9 @@
  */
 import { EditorSelection } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
+import { editing } from './drawnBlocks.js';
 import { mouseHeld } from './mouse.js';
-import { editing, hasDrawnTable, letterAt, placeOfCell, placeOfLetter } from './tables.js';
+import { hasDrawnTable, letterAt, placeOfCell, placeOfLetter } from './tables.js';
 
 const CELL = '.cm-table th, .cm-table td';
 const SELECTED = 'table-selection';

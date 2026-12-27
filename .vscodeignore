@@ -8,3 +8,6 @@
 !src/markdownEditorInitScript.js
 !dist/editor.js
 !dist/editor.css
+!dist/diagramEngine.js
+!dist/diagramEmoji.js
+!dist/diagramEngine.LICENSE.txt

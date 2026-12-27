@@ -16,18 +16,20 @@ A decision about the product or its checks stands in front of the first task tha
 
 **Decision (user, 2026-12-27):** the icon libraries of PlantUML, such as C4, are a step of their own right after this one. **Why:** they are not in the npm package, and their size and licences are not checked yet.
 
-- [ ] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
+- [x] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
   - **Verification:** the file is empty, and `<N>` is the number of the PR.
 
 ## Preparation, without a new behaviour
 
 **Decision (Claude, 2026-12-27):** `src/outsideChange.ts` stays in `src/`. The spec and the backlog wanted to move it. **Why:** `src/fileJoin.ts` of the host uses it since Milestone 1d.
 
-- [ ] **2. Move two files of the page** (`Package.EditorUpToDate` in `test/features/Package.feature`): `src/imageAddress.ts` and `src/pageText.ts` to `src/editor/`. All imports, `tsconfig.json`, `tsconfig.page.json`, `scripts/editorBuild.ts`, `test/features/steps/Package.steps.ts` and four tests in `test/support/` (`imageAddress`, `pageText`, `outsideChangeOrder`, `sendOrder`) follow. The two rows of the example that name the old paths go away, because "a source file changed" covers every file in `src/editor/`.
+- [x] **2. Move two files of the page** (`Package.EditorUpToDate` in `test/features/Package.feature`): `src/imageAddress.ts` and `src/pageText.ts` to `src/editor/`. All imports, `tsconfig.json`, `tsconfig.page.json`, `scripts/editorBuild.ts`, `test/features/steps/Package.steps.ts` and four tests in `test/support/` (`imageAddress`, `pageText`, `outsideChangeOrder`, `sendOrder`) follow. The two rows of the example that name the old paths go away, because "a source file changed" covers every file in `src/editor/`.
   - **No new test:** the build, the type checks and the existing tests fail if a path is wrong.
   - **Verification:** `npm run webpack`, `npm test`, `npm run test-compile`, lint and the type check of the tests are green. No file names an old path, except for finished feature folders.
 
-- [ ] **3. What tables and diagrams share** (`src/editor/drawnBlocks.js`, new, out of `src/editor/tables.js`): when the source shows, and one handler of the arrow keys that takes the nearest drawing. Selecting the whole document leaves a table at its start or end drawn.
+**Decision (Claude, 2026-12-28):** if the whole text is selected, every table stays drawn, not only one at its start or end. **Why:** "Select all" turned every table into source, and `spec.md` section 3 says that it leaves every drawing.
+
+- [x] **3. What tables and diagrams share** (`src/editor/drawnBlocks.js`, new, out of `src/editor/tables.js`): when the source shows, and one handler of the arrow keys that takes the nearest drawing. Selecting the whole document leaves a table at its start or end drawn.
   - **Fault that no other test would catch:** "Select all" turns a table at the start or end of the document into source. One new example in the table rules of `test/features/View.feature`.
   - **Verification:** the new example is red before the change. All other table tests stay as they are and are green.
 
@@ -35,7 +37,7 @@ A decision about the product or its checks stands in front of the first task tha
 
 **Decision (user, 2026-12-27):** the emoji file goes into the package, although only codes such as `<:sunny:>` need it. **Why:** for now, what a diagram can express matters more than the size of the package.
 
-- [ ] **4. The engine in the build** (`Package.EditorUpToDate`, `Package.OnlyNeededFiles` in `test/features/Package.feature`): `@plantuml/core` 1.2026.10, pinned, as a development dependency. `scripts/editorBuild.ts` makes `dist/diagramEngine.js`, `dist/diagramEmoji.js` and `dist/diagramEngine.LICENSE.txt`. The licence of the package goes in whole. `.vscodeignore` lists the three files.
+- [x] **4. The engine in the build** (`Package.EditorUpToDate`, `Package.OnlyNeededFiles` in `test/features/Package.feature`): `@plantuml/core` 1.2026.10, pinned, as a development dependency. `scripts/editorBuild.ts` makes `dist/diagramEngine.js`, `dist/diagramEmoji.js` and `dist/diagramEngine.LICENSE.txt`. The licence of the package goes in whole. `.vscodeignore` lists the three files.
   - **Fault that no other test would catch:** a wrong installed version of the engine is built in without a word; a missing diagram file is not built again; the package lacks the engine or its licence.
   - **Verification:** the changed examples of `Package.EditorUpToDate` are red without the change and green with it. `Package.OnlyNeededFiles` is slow: it is seen in task 16. `viz-global.js` is not in `dist/`.
 
@@ -75,6 +77,7 @@ A decision about the product or its checks stands in front of the first task tha
 **Decision (user, 2026-12-27):** the source takes the place of the drawing while the cursor is in it. **Why:** not recorded. Tables work in the same way.
 
 - [ ] **11. Editing the source** (`Diagram.SourceEdited`, all 9 examples; `test/features/Diagram.feature`): `src/editor/diagrams.js`, `src/editor/drawnBlocks.js`, `src/editor/tableMouse.js`.
+  - `sourceShows` in `drawnBlocks.js` has the rule of the tables: any overlap with the selection shows the source. For a diagram only the cursor or an end of the selection in the block does (`spec.md` section 3). So a selection that reaches over a whole diagram leaves it drawn. The tables keep their rule.
   - **Fault that no other test would catch:** a click puts the cursor in front of the fence or behind the block; an arrow key jumps over a diagram into the table behind it; "Select all" opens a diagram at the start or end; a letter typed directly above a drawing is lost.
   - **Verification:** the examples are red without the code and green with it. The table tests stay green.
 

@@ -4,7 +4,7 @@
  */
 import { Facet, StateEffect } from '@codemirror/state';
 import { WidgetType } from '@codemirror/view';
-import { imageAddress } from '../imageAddress.ts';
+import { imageAddress } from './imageAddress.ts';
 
 /** Asks for a new drawing although the text did not change. */
 export const redraw = StateEffect.define();
