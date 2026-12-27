@@ -112,26 +112,9 @@ Finished on 2026-12-25: [feature folder](<26-12-25 Backups and leftovers/spec.md
 
 **Next (decided by the user on 2026-12-26), in this order:**
 
-1. The feature about screen space: the first four entries below. They use the settings screen that came with the `graspmark` skill.
-2. A bug package where the formatted view meets VS Code: "The second key of a VS Code shortcut is also typed into the text", "Undo does not take the unsaved mark away" and "The switch of the view can close the tab of another file". It comes before Milestone 1d, because 1d is about documents with the unsaved mark.
-3. "A link cannot be opened from the formatted view".
-4. Milestone 1d, then Milestone 2.
-
-### The Send bar takes too much of the screen (bug, 2026-12-26)
-
-- The bar of the Send button is in view all the time and takes room from the text. **Actual:** in a question file the bar (about 36 px, over the whole width) stays at the bottom of the view, wherever the user has scrolled. **Expected:** the button is at the end of the file, below the last line, and comes into view only there (the user's suggestion). Cause: by design, not by accident: `src/editor/sendBar.js` adds the bar with `showPanel`, and a CodeMirror panel stays in view; the specification of the Send button says so too ("a CodeMirror panel at the bottom"). To decide in its Phase 1: what the user sees after scrolling away while the countdown runs ("Undo"), or when the bar has something to say ("Not saved yet", "The file has changed. Not sent."). Neighbours: the `Send` rules in `test/features/Send.feature`, `docs/user-guide.md`. (Reported 26-12-26 during Phase 1 of the `graspmark` skill.)
-
-### "Not saved yet" does not say why, nor what to do (bug, 2026-12-26)
-
-- The user has unsaved answers and presses "Send", and Claude writes new questions into the file during the countdown. **Actual:** VS Code refuses to save, and the bar says "Not saved yet" with the button "Save". The user (2026-12-26): "totally meaningless. why? what to do?" **Expected:** the bar says that the file has new questions, that nothing was sent, and what the user can do. Cause: VS Code does not tell the view about the newer file, and `src/editor/sendBar.js` shows the same text for each ticked box that is not saved. The user guide explains it, but the bar does not. Decided (user, 2026-12-26): the text is repaired here, joining the two texts is Milestone 1d.
-
-### A toolbar that can be hidden (2026-12-26)
-
-The user's wish, "screen estate economy": the toolbar of the formatted view can be hidden. It has to be possible to bring it back without the toolbar. Fits together with the two entries about the Send bar.
-
-### The kind of the Send button as a setting (2026-12-26)
-
-The user's wish: "the type of the Send button should be configurable". Probably where and how it appears: always in view as a bar, as today, or only at the end of the file; to be confirmed in its Phase 1, also whether "type" means more than that (a smaller button, no countdown). Belongs together with "The Send bar takes too much of the screen" above: one feature could do both, with the end of the file as the default. Graspmark has no setting of its own for the formatted view's look yet.
+1. A bug package where the formatted view meets VS Code: "The second key of a VS Code shortcut is also typed into the text", "Undo does not take the unsaved mark away" and "The switch of the view can close the tab of another file". It comes before Milestone 1d, because 1d is about documents with the unsaved mark.
+2. "A link cannot be opened from the formatted view".
+3. Milestone 1d, then Milestone 2.
 
 ### The second key of a VS Code shortcut is also typed into the text (bug, 2026-12-26)
 
@@ -152,15 +135,6 @@ Found in the review of PR 11 by reading the code, not tried; older than that PR.
 
 - **Actual:** a click on a link in the formatted view only puts the cursor there. Example: `[feladatlista](<26-12-26 Three small bugs/todo.md>)` in the question file. **Expected:** there is a way to open it with the mouse. Cause: never built; it was left out on purpose in Milestone 1a (`.doc/26-12-23 Editor replacement/spec.md`, section 1) and stood in this backlog as half a sentence. The user asks for it a second time: the `graspmark` skill puts links to other files into its questions, and the user cannot follow them there.
 - To decide in Phase 1: which click opens (Ctrl+click as in the plain-text editor, or a plain click); what opens a `.md` file (the formatted view or the user's default); headings (`#name`), web addresses, and files that do not exist. Neighbour: links in tables. (Reported 26-12-26 during Phase 2 of the three small bugs.)
-
-### [Fixed in the feature about screen space] Two sentences in the documentation (2026-12-26)
-
-- `NOTES.md` gives old times for the tests: "seconds" for the fast ones and "about 1.5 minutes" for all. Today it is about 1 minute and about 2.5 minutes.
-- `docs/user-guide.md` should say how the formatted view fills the screen in Zen Mode: with `"zenMode.centerLayout": false`. The report behind it follows.
-
-Zen Mode, reported as a bug, but no bug of Graspmark:
-
-- **Actual:** in Zen Mode an empty band stays at the left and at the right of the whole editor, its tabs included (screenshot of the user: each band is about a fifth of the window). **Expected:** the editor fills the width of the screen. The bands are outside the tab row, which VS Code draws, so they are not part of the page of Graspmark. Cause: VS Code's own setting `zenMode.centerLayout` is on by default and centres the editor; the user's settings do not change it, and `src/editor/styles.css` does not limit the width of the text. Confirmed by the user on 2026-12-26: with `"zenMode.centerLayout": false` the bands are gone. The setting holds for all editors, also plain text. So this is no bug of Graspmark; what is left is a sentence in `docs/user-guide.md`. Neighbour: the feature about screen space. (Reported 26-12-26 during Phase 1 of the three small bugs.)
 
 ### Test runs on macOS and Linux
 
@@ -188,6 +162,8 @@ Found in the QA review of the Send button. All low; the user put them here.
 - The random orders (`sendOrder.test.ts`) type nothing into the line of the done box, and their VS Code takes the text for the file when the save begins; so they cannot find the last two.
 - From the QA review of the feature about screen space (2026-12-27): "Save" is pressed and has not reached the host, the host reports newer text, the user reverts the file, whose box is ticked, and types a letter within milliseconds. The waiting "Save" then saves the letter with a ticked box (`src/editor/sendBar.js`, `saveStateChanged`). With 40000 random orders instead of 5000, `sendOrder.test.ts` finds 3 wrong sendings (5400, 17240, 25672); the code before that feature had 1 (25672). The cause of the other two is not known.
 - From the same review: with a ticked box and unsaved text, a letter typed between VS Code writing the file (Ctrl+S, automatic save) and reporting the save lets the bar say "newer text" until the report. No text is lost. Smallest fix: read the file again after about 200 ms before saying it for the first time (`src/saveState.ts`).
+- From the same review: a file that was sent before is opened, and reading it takes longer than half a second. The bar can say "Ticked, but not saved" and then "Sent" for 3 seconds, although nothing was sent now. Read, not tried: a view that opens during a slow save can also say "Sent". Nothing is lost. A fix needs a message "still comparing" from the host.
+- Accepted by the user on 2026-12-27: if another editor ticks the box and the user saves with Ctrl+S, the bar goes without "Sent".
 
 ### Rare cases of the `graspmark` skill (2026-12-26)
 
@@ -271,6 +247,7 @@ Found in the re-review of Milestone 1c. All low.
 Found in the structure review of Milestone 1c. Low.
 
 - `src/imageAddress.ts`, `src/pageText.ts` and `src/outsideChange.ts` are used only by the page but lie in `src/`, so `scripts/editorBuild.ts`, `tsconfig.json` and the steps of `Package` list them by hand. Move them to `src/editor/` when Milestone 2 adds the next file of the page.
+- `SendBar` (`src/editor/sendBar.js`) both decides what is shown and draws it. Found in the DRY and SOLID analysis of the feature about screen space (2026-12-27). Look at it again in Milestone 1d, and split it only if it grows.
 - The watching of image files in `src/markdownEditor.ts` can move to a file of its own when the folders that are not watched are taken up.
 
 ### Slow tests that type can fail while the computer is in use (2026-12-25)
@@ -415,6 +392,35 @@ The user's wish: it is very important that the feature files and the rules are e
   | `QuestionFile.SameDoneBox` | yes | no | "as Graspmark in every example" |
   | `Package.VersionFromPr` | yes | yes | Nothing, because the user knows this problem well |
   | `Privacy.WebImagesAfterClick` | not marked | not marked | "until the view is closed" (what does it have to do with loading?), "all of the document" should be "all of the document's images" |
+
+### [Fixed in PR 12] The Send bar takes too much of the screen (bug, 2026-12-26)
+
+Specification and tasks: [Screen space](<26-12-26 Screen space/spec.md>). The button is now on the toolbar or floats in the corner, not at the end of the file; the bar appears only when it has something to say.
+
+- The bar of the Send button is in view all the time and takes room from the text. **Actual:** in a question file the bar (about 36 px, over the whole width) stays at the bottom of the view, wherever the user has scrolled. **Expected:** the button is at the end of the file, below the last line, and comes into view only there (the user's suggestion). Cause: by design, not by accident: `src/editor/sendBar.js` adds the bar with `showPanel`, and a CodeMirror panel stays in view; the specification of the Send button says so too ("a CodeMirror panel at the bottom"). To decide in its Phase 1: what the user sees after scrolling away while the countdown runs ("Undo"), or when the bar has something to say ("Not saved yet", "The file has changed. Not sent."). Neighbours: the `Send` rules in `test/features/Send.feature`, `docs/user-guide.md`. (Reported 26-12-26 during Phase 1 of the `graspmark` skill.)
+
+### [Fixed in PR 12] "Not saved yet" does not say why, nor what to do (bug, 2026-12-26)
+
+- The user has unsaved answers and presses "Send", and Claude writes new questions into the file during the countdown. **Actual:** VS Code refuses to save, and the bar says "Not saved yet" with the button "Save". The user (2026-12-26): "totally meaningless. why? what to do?" **Expected:** the bar says that the file has new questions, that nothing was sent, and what the user can do. Cause: VS Code does not tell the view about the newer file, and `src/editor/sendBar.js` shows the same text for each ticked box that is not saved. The user guide explains it, but the bar does not. Decided (user, 2026-12-26): the text is repaired here, joining the two texts is Milestone 1d.
+
+### [Done in PR 12] A toolbar that can be hidden (2026-12-26)
+
+The user's wish, "screen estate economy": the toolbar of the formatted view can be hidden. It has to be possible to bring it back without the toolbar. Fits together with the two entries about the Send bar.
+
+### [Dropped in PR 12] The kind of the Send button as a setting (2026-12-26)
+
+Decided in Phase 1 (user, 2026-12-26): no setting for the Send button.
+
+The user's wish: "the type of the Send button should be configurable". Probably where and how it appears: always in view as a bar, as today, or only at the end of the file; to be confirmed in its Phase 1, also whether "type" means more than that (a smaller button, no countdown). Belongs together with "The Send bar takes too much of the screen" above: one feature could do both, with the end of the file as the default. Graspmark has no setting of its own for the formatted view's look yet.
+
+### [Fixed in PR 12] Two sentences in the documentation (2026-12-26)
+
+- `NOTES.md` gives old times for the tests: "seconds" for the fast ones and "about 1.5 minutes" for all. Today it is about 1 minute and about 2.5 minutes.
+- `docs/user-guide.md` should say how the formatted view fills the screen in Zen Mode: with `"zenMode.centerLayout": false`. The report behind it follows.
+
+Zen Mode, reported as a bug, but no bug of Graspmark:
+
+- **Actual:** in Zen Mode an empty band stays at the left and at the right of the whole editor, its tabs included (screenshot of the user: each band is about a fifth of the window). **Expected:** the editor fills the width of the screen. The bands are outside the tab row, which VS Code draws, so they are not part of the page of Graspmark. Cause: VS Code's own setting `zenMode.centerLayout` is on by default and centres the editor; the user's settings do not change it, and `src/editor/styles.css` does not limit the width of the text. Confirmed by the user on 2026-12-26: with `"zenMode.centerLayout": false` the bands are gone. The setting holds for all editors, also plain text. So this is no bug of Graspmark; what is left is a sentence in `docs/user-guide.md`. Neighbour: the feature about screen space. (Reported 26-12-26 during Phase 1 of the three small bugs.)
 
 ### [Fixed in PR 11] The link and image buttons write signs into inline code (bug, 2026-12-26)
 
