@@ -1413,6 +1413,8 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 				],
 			});
 			processId = app.process().pid;
+			// Windows can give the number to another program then.
+			app.process().once('exit', () => (processId = undefined));
 			const page = await app.firstWindow();
 			page.setDefaultTimeout(STEP_LIMIT_MS);
 			// While VS Code is still starting, Playwright can lose the answer to a question to its main process.

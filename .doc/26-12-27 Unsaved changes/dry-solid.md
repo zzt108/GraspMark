@@ -24,6 +24,8 @@ The weak place is `FileSync`. It holds the order of the steps and also two other
 
 ### 1. [Medium] Three answers to "does a save run?", and two constants with one name
 
+**State (second re-review, 2026-12-27):** fixed. The constants have different names, and the comments name the other places. As proposed, the three states stay.
+
 **Principle:** DRY, for knowledge and not for lines.
 
 **Where and evidence:** VS Code does not tell when it refuses a save. The code keeps its guess in three places:
@@ -48,6 +50,8 @@ The weak place is `FileSync`. It holds the order of the steps and also two other
 **Cost:** a few lines without a change of behaviour. **Benefit:** the next reader does not take 900 for 10000, and sees that the difference is meant.
 
 ### 2. [Medium] `FileSync` also keeps the lost texts
+
+**State (second re-review, 2026-12-27):** fixed. `src/lostTexts.ts` holds the rule, without a change of behaviour. Three of its calls have no test, see finding 19 of `review.md`.
 
 **Principle:** SRP.
 
@@ -94,6 +98,8 @@ package "Proposal" {
 
 ### 3. [Low] The fallback for very different texts exists twice
 
+**State (second re-review, 2026-12-27):** fixed. One `betweenEqualEnds` in `src/textChange.ts`, without a change of behaviour.
+
 **Principle:** DRY.
 
 **Where and evidence:** if two texts differ in more than 2000 lines, `differingRuns` gives up. Both callers that join lines then search for the equal lines at both ends: `betweenEqualEnds` (`src/outsideChange.ts:51-58`) and the end of `commonLines` (`src/fileJoin.ts:251-257`). The two loops are the same, except that the first ignores spaces at the end of a line.
@@ -104,6 +110,8 @@ package "Proposal" {
 
 ### 4. [Low] `FileJoin.compare` also changes the state
 
+**State (second re-review, 2026-12-27):** fixed. The comment says that the method also changes the common text.
+
 **Principle:** SRP, here for a method: a question should not change anything.
 
 **Where and evidence:** `compare` (`src/fileJoin.ts:167-193`) sounds like a question. It also sets the common text (`:175`, `:187`), forgets our own texts (`:171`), sets `joined` (`:174`, `:188`) and remembers the expected edit (`:191`). `isKnown` and `isFromOutside` (`:144-161`) next to it are real questions. A second call with the same text can give another answer.
@@ -113,6 +121,8 @@ package "Proposal" {
 **Cost:** one comment, or one name with its tests. **Benefit:** nobody calls it "only to look".
 
 ### 5. [Low] `markdownEditor.ts` also holds the access to the file
+
+**State (second re-review, 2026-12-27):** fixed. `src/vsCodeDisk.ts` and `src/documentImages.ts` hold the moved lines unchanged.
 
 **Principle:** SRP.
 

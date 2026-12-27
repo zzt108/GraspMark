@@ -250,8 +250,12 @@ Found in the re-review of Milestone 1c. All low.
 Found in the structure review of Milestone 1c. Low.
 
 - `src/imageAddress.ts`, `src/pageText.ts` and `src/outsideChange.ts` are used only by the page but lie in `src/`, so `scripts/editorBuild.ts`, `tsconfig.json` and the steps of `Package` list them by hand. Move them to `src/editor/` when Milestone 2 adds the next file of the page.
-- `SendBar` (`src/editor/sendBar.js`) both decides what is shown and draws it. Found in the DRY and SOLID analysis of the feature about screen space (2026-12-27). Look at it again in Milestone 1d, and split it only if it grows.
-- The watching of image files in `src/markdownEditor.ts` can move to a file of its own when the folders that are not watched are taken up.
+- `SendBar` (`src/editor/sendBar.js`) both decides what is shown and draws it. Found in the DRY and SOLID analysis of the feature about screen space (2026-12-27). Looked at again in Milestone 1d: it grew a little, and only on the side that decides. Split it if a second place draws the state of the sending, or if its texts are translated.
+- Done in Milestone 1d: the watching of image files has a file of its own, `src/documentImages.ts`.
+
+### A click beside a table: the table was gone twice (2026-12-27)
+
+The example "A click beside a table does nothing" (`View.TableClicked`) failed twice in Milestone 1d: once in a slow run, and once in the fast tests on a reviewer's copy. After the click the view showed no table, so probably its source, as if the cursor stood in it. Not seen again in more than 5000 targeted tries, also on a busy computer. The cause is not known: a clumsy test, or a rare real fault. No text is changed. A failure now also tells where the focus was: keep the output if it happens again.
 
 ### Slow tests that type can fail while the computer is in use (2026-12-25)
 

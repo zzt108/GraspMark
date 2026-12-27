@@ -10,8 +10,9 @@ npm --prefix test ci
 
 npm run webpack                     # development build
 npm run package                     # production build and .vsix
-npm test                            # fast tests, without VS Code (about 2 minutes)
-npm run test:all                    # all tests, starts VS Code twice (about 4 minutes)
+npm test                            # fast tests, without VS Code (under 1 minute)
+npm run test:skill                  # the scripts of the skill (about 30 seconds)
+npm run test:all                    # all tests, with VS Code on a hidden desktop (2 to 3 minutes, Windows)
 npm run lint
 npm --prefix test run typecheck
 
@@ -27,7 +28,8 @@ The editor packages (`@codemirror/*`, `@lezer/*`) are pinned to exact versions i
 ## Architecture
 
 - `src/extension.ts` registers the custom editor and the four commands.
-- `src/markdownEditor.ts` (`MarkdownEditorProvider`) is the host side: it shows the webview and writes its text into the document.
+- `src/markdownEditor.ts` (`MarkdownEditorProvider`) is the host side: it shows the webview and writes its text into the document. `src/vsCodeDisk.ts` reads and watches the file of the document, `src/documentImages.ts` watches the images.
+- `src/fileSync.ts` joins unsaved text with newer text of the file: `src/fileJoin.ts` decides what the text is, `src/lostTexts.ts` which text has to come back after a save, and `src/fileOnDisk.ts` touches the file.
 - `src/pageSync.ts` decides which text the page gets and when; `src/messages.ts` lists the messages between page and host.
 - `src/activeView.ts` knows which formatted view is active.
 - `src/markdownEditorInitScript.js` runs inside the webview, together with the editor.

@@ -5,7 +5,7 @@
  */
 import { doneBoxLine, findDoneBox, withDoneBoxEmptied, withDoneBoxLine, withoutDoneBoxLine } from './doneBox';
 import { joinOutsideChange } from './outsideChange';
-import { differingRuns } from './textChange';
+import { betweenEqualEnds, differingRuns } from './textChange';
 
 export interface JoinedDocument {
 	/** VS Code's mark for unsaved changes. */
@@ -26,8 +26,11 @@ interface NewText {
 	inFile: string;
 }
 
-/** VS Code does not tell when it refuses a save. A save that takes longer than this counts as refused. */
-const SAVE_LIMIT_MS = 10000;
+/**
+ * VS Code does not tell when it refuses a save. For so long a text of the file can be our own save, and the mark that
+ * goes away can belong to it. `FileSync` stops waiting much earlier, see `REFUSED_AFTER_MS` in `fileSync.ts`.
+ */
+const OWN_SAVE_MS = 10000;
 
 export class FileJoin {
 	/** Not known if the document was unsaved from the start. */
@@ -75,7 +78,7 @@ export class FileJoin {
 	}
 
 	private get isSaving(): boolean {
-		return this.saveBegan !== undefined && Date.now() - this.saveBegan < SAVE_LIMIT_MS;
+		return this.saveBegan !== undefined && Date.now() - this.saveBegan < OWN_SAVE_MS;
 	}
 
 	opened(inFile: string): void {
@@ -105,8 +108,9 @@ export class FileJoin {
 		const isDirty = this.document.isDirty();
 		const text = this.document.readText();
 		// Loaded again, or everything was undone. After a save the text can have letters that are not in the file, and
-		// nobody tells whether VS Code has refused the save.
-		if (this.wasDirty && !isDirty && (!this.isSaving || text === this.last)) this.loaded(text);
+		// nobody tells whether VS Code has refused the save. The text of the file, as far as it is known, was loaded.
+		const isLoaded = !this.isSaving || text === this.last || text === this.common;
+		if (this.wasDirty && !isDirty && isLoaded) this.loaded(text);
 		if (this.wasDirty || isDirty) this.typedOrLoaded = undefined;
 		this.wasDirty = isDirty;
 	}
@@ -161,6 +165,7 @@ export class FileJoin {
 	}
 
 	/**
+	 * Takes the text of the file over: this is no mere question, because it also changes the common text.
 	 * With `merges` it also joins when the common text is not known. With `loads` VS Code still gets the
 	 * chance to load the file by itself. `isOffered`: the user was already asked about this text.
 	 */
@@ -173,6 +178,8 @@ export class FileJoin {
 			// VS Code did not load it, so it still takes the file for newer.
 			if (inFile !== this.common && this.document.isDirty()) this.joined = true;
 			this.setCommon(inFile);
+			// Loaded, also at a time when the mark could belong to a save, such as "File: Revert File" after a refused one.
+			if (inFile === text && !this.document.isDirty()) this.last = text;
 			return { kind: 'same' };
 		}
 		if (this.common === undefined) {
@@ -243,16 +250,7 @@ export function joinWithFile(common: string | undefined, user: string, inFile: s
 /** The lines that both texts have, in their order. */
 function commonLines(a: string, b: string): string {
 	const [before, after] = [a.split('\n'), b.split('\n')];
-	const runs = differingRuns(before, after);
-	if (runs) {
-		const removed = new Set(runs.flatMap((run) => Array.from({ length: run.removed }, (_, i) => run.before + i)));
-		return before.filter((_, i) => !removed.has(i)).join('\n');
-	}
-	// They differ too much to be compared: the equal lines at both ends.
-	const shorter = Math.min(before.length, after.length);
-	let start = 0;
-	while (start < shorter && before[start] === after[start]) start++;
-	let end = 0;
-	while (end < shorter - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
-	return [...before.slice(0, start), ...before.slice(before.length - end)].join('\n');
+	const runs = differingRuns(before, after) ?? [betweenEqualEnds(before, after)];
+	const removed = new Set(runs.flatMap((run) => Array.from({ length: run.removed }, (_, i) => run.before + i)));
+	return before.filter((_, i) => !removed.has(i)).join('\n');
 }

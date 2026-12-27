@@ -1,9 +1,11 @@
 /**
  * Brings newer text of the file into the document: when the file changes, before "Send" and "Save", and
- * before each other save. `FileJoin` decides what the text is, `FileOnDisk` touches the file.
+ * before each other save. `FileJoin` decides what the text is, `LostTexts` which text has to come back, and
+ * `FileOnDisk` touches the file.
  */
-import { type Comparison, FileJoin, type JoinedDocument, type LostText } from './fileJoin';
+import { type Comparison, FileJoin, type JoinedDocument } from './fileJoin';
 import { type Disk, FileOnDisk, type FileText, wait } from './fileOnDisk';
+import { LostTexts } from './lostTexts';
 import type { FileProblem } from './messages';
 
 /** The file has to stay the same for so long before its text counts. */
@@ -12,9 +14,12 @@ const QUIET_BEFORE_SAVE_MS = 50;
 /** VS Code tells of the file at about the same time as our watcher does. */
 const LOAD_LIMIT_MS = 1000;
 /** VS Code waits for 1.5 seconds, but for all extensions together. */
-const SAVE_LIMIT_MS = 900;
+const HANDLER_LIMIT_MS = 900;
 const RESTORE_LIMIT_MS = 100;
-/** VS Code does not tell when it refuses a save. */
+/**
+ * VS Code does not tell when it refuses a save. After this time nobody waits for the save any more, but a slow
+ * one can still come: see `OWN_SAVE_MS` in `fileJoin.ts` and `canWrite` in `lostTexts.ts`.
+ */
 const REFUSED_AFTER_MS = 2000;
 /** VS Code drops an edit when the text changes at the same moment. */
 const TRIES = 20;
@@ -27,6 +32,7 @@ type Outcome = 'same' | 'loads' | 'unknown' | 'joined' | 'dropped' | 'unreadable
 export class FileSync {
 	private readonly join: FileJoin;
 	private readonly file: FileOnDisk;
+	private readonly lost: LostTexts;
 	/** Until the file was read for the first time. */
 	private readonly opening: Promise<void>;
 	/** The document can lack the text of the file. */
@@ -38,21 +44,14 @@ export class FileSync {
 	private followAgain = false;
 	private loading: ReturnType<typeof setTimeout> | undefined;
 	private refusing: ReturnType<typeof setTimeout> | undefined;
-	/** Read, but not in the document yet: VS Code can save over it. */
-	private lost: LostText[] = [];
-	/** VS Code has saved after that. */
-	private savedOver: LostText[] = [];
 	/**
 	 * VS Code writes the file at some time from now on, unless it refuses to. In this time nobody can tell what
 	 * another program has changed: it may have started from the file before or after the save.
 	 */
 	private writing: { ended: Promise<void>; end: () => void } | undefined;
-	/** The same without a time limit, because a slow save can still come. */
-	private canWrite = false;
 	/** Counts the saves, so that a text of the file from before the last one is dropped. */
 	private saves = 0;
 	private joins = 0;
-	private readings = 0;
 	private handler: Promise<void> = Promise.resolve();
 	private isClosed = false;
 
@@ -65,6 +64,7 @@ export class FileSync {
 	) {
 		this.join = new FileJoin(document);
 		this.file = new FileOnDisk(disk);
+		this.lost = new LostTexts(this.join);
 		this.opening = this.open();
 	}
 
@@ -84,7 +84,7 @@ export class FileSync {
 
 	textChanged(): void {
 		this.join.textChanged();
-		if (this.isBehind || this.problem || this.savedOver.length) void this.fileChanged();
+		if (this.isBehind || this.problem || this.lost.hasSavedOver) void this.fileChanged();
 	}
 
 	markChanged(): void {
@@ -95,9 +95,7 @@ export class FileSync {
 
 	fileSaved(): void {
 		this.join.fileSaved();
-		this.savedOver.push(...this.lost);
-		this.lost = [];
-		this.canWrite = false;
+		this.lost.fileSaved();
 		this.writingEnds();
 		if (this.refusing) clearTimeout(this.refusing);
 		this.isOffered = false;
@@ -127,7 +125,7 @@ export class FileSync {
 		let end = (): void => undefined;
 		const ended = new Promise<void>((resolve) => (end = resolve));
 		this.writing = { ended, end };
-		this.canWrite = true;
+		this.lost.saveCanWrite();
 		this.saves++;
 		if (this.refusing) clearTimeout(this.refusing);
 		this.refusing = setTimeout(() => {
@@ -201,7 +199,7 @@ export class FileSync {
 	/** Whether the file has the text of the document, as far as the encoding can write it. */
 	async hasWholeText(): Promise<boolean> {
 		const file = await this.file.read();
-		if (file.isReadable) this.remember(file.text);
+		if (file.isReadable) this.lost.read(file.text);
 		const text = this.document.readText();
 		return file.text === text || file.text === (await this.disk.asSaved(text));
 	}
@@ -215,13 +213,13 @@ export class FileSync {
 	}
 
 	private async prepare(): Promise<void> {
-		this.canWrite = false;
+		this.lost.saveBegins();
 		this.writingEnds();
 		this.join.saveStarts();
 		const time = { isOver: false };
 		const isReady = await Promise.race([
 			this.joinForSave(time).catch(() => false),
-			wait(SAVE_LIMIT_MS).then(() => false),
+			wait(HANDLER_LIMIT_MS).then(() => false),
 		]);
 		time.isOver = true;
 		if (!isReady) {
@@ -248,7 +246,7 @@ export class FileSync {
 			}
 			const { text } = await this.file.read();
 			if (text === read) return true;
-			this.remember(text);
+			this.lost.read(text);
 			if (time.isOver) return false;
 		}
 	}
@@ -266,14 +264,14 @@ export class FileSync {
 	): Promise<Outcome | undefined> {
 		const isKnown = (text: string) => this.join.isKnown(text);
 		const remember = ({ text, isReadable }: FileText) => {
-			if (isReadable) this.remember(text);
+			if (isReadable) this.lost.read(text);
 		};
 		if (!isSave) await this.whenWritten();
 		const { changes } = this.join;
 		const { saves } = this;
 		const file = await this.file.readQuiet(quietMs, isKnown, remember);
 		if (!file || this.isClosed || time.isOver) return undefined;
-		const reading = this.readings;
+		const { reading } = this.lost;
 		seen(file.text);
 		if (!isKnown(file.text) && (await this.isOwnSave(file.text))) this.join.savedAs(file.text);
 		if (!file.isReadable && !isKnown(file.text)) {
@@ -298,24 +296,10 @@ export class FileSync {
 		if (!comparison || !done) return 'dropped';
 		const { kind } = comparison;
 		// Without a save of ours, the file can already have the text of the save that overwrote it.
-		if (isSave || kind === 'join' || (kind === 'same' && this.lastLost === file.text)) {
-			this.lost = this.lost.filter((lost) => lost.reading > reading);
-		}
+		if (isSave || kind === 'join' || (kind === 'same' && this.lost.isLast(file.text))) this.lost.areInDocument(reading);
 		if (kind === 'same' && !this.document.isDirty() && file.text === this.document.readText()) await this.file.noteTime();
 		this.setProblem(kind === 'unknown' ? 'other text' : undefined);
 		return kind === 'join' ? 'joined' : kind;
-	}
-
-	private get lastLost(): string | undefined {
-		return this.lost[this.lost.length - 1]?.inFile;
-	}
-
-	private remember(inFile: string): void {
-		const reading = ++this.readings;
-		if (!this.join.isFromOutside(inFile)) return;
-		// Another program has replaced the text before it itself, but not if VS Code did it in between.
-		if (!this.canWrite) this.lost = [];
-		if (this.lastLost !== inFile) this.lost.push(this.join.remember(inFile, reading));
 	}
 
 	/** An encoding can lack a character of the document, so the file has another text after our own save. */
@@ -326,20 +310,19 @@ export class FileSync {
 
 	/** VS Code can have saved over text that we had read. Returns whether nothing is left to do. */
 	private async bringLostBack(): Promise<boolean> {
-		const lost = this.savedOver.shift();
-		if (!lost) return true;
-		// A program that empties the file first was only interrupted.
-		if (lost.inFile === '') return this.bringLostBack();
-		const done = await this.edit(() => {
-			const text = this.join.withLost(lost);
-			return text === this.document.readText() ? undefined : text;
-		});
-		if (!done) {
-			this.savedOver.unshift(lost);
-			return false;
+		for (let lost = this.lost.takeSavedOver(); lost; lost = this.lost.takeSavedOver()) {
+			const text = lost;
+			const done = await this.edit(() => {
+				const joined = this.join.withLost(text);
+				return joined === this.document.readText() ? undefined : joined;
+			});
+			if (!done) {
+				this.lost.putBack(lost);
+				return false;
+			}
+			this.joins++;
 		}
-		this.joins++;
-		return this.bringLostBack();
+		return true;
 	}
 
 	private async offerAfterRefusal(): Promise<void> {

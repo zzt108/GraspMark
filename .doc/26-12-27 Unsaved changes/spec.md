@@ -25,6 +25,9 @@ Not part of this feature: files that are open only in the plain-text editor, and
 | `src/fileJoin.ts` (new) | Knows the last common text, and joins the document with the file. Knows no VS Code. |
 | `src/fileOnDisk.ts` (new) | Reads the file until it is quiet, sets an old date and restores the real time. |
 | `src/fileSync.ts` (new) | Connects the two: joins when the file changes, before "Send" and "Save", and before each other save. |
+| `src/lostTexts.ts` (new) | Keeps the texts of other programs that VS Code can save over. |
+| `src/vsCodeDisk.ts`, `src/documentImages.ts` (new) | The file and the images of a document through VS Code, moved out of `src/markdownEditor.ts`. |
+| `src/textChange.ts` | The comparison for very different texts, moved out of `src/outsideChange.ts`. |
 | `src/saveState.ts` | Hands the last common text over to `fileJoin.ts`. Keeps: saved or not, and why not. |
 | `src/openDocument.ts` | Wires the join to the watcher, the save and "Send". |
 | `src/documentSync.ts` | A change by the host that no page asked for, and "Merge". |
@@ -37,7 +40,7 @@ Not part of this feature: files that are open only in the plain-text editor, and
 | `test/support/fileJoin.test.ts` (new), `saveState.test.ts`, `documentSync.test.ts`, `sendOrder.test.ts` | Unit tests and random orders. |
 | `docs/user-guide.md`, `README.md`, `.doc/rules-overview.md`, `.doc/plans-issues.md` | Documentation. |
 
-`src/outsideChange.ts` joins the lines already and does not change.
+`src/outsideChange.ts` joins the lines already, and its behaviour does not change.
 
 ## 3. Architecture & Data Flow
 
@@ -75,7 +78,7 @@ The handler must not wait for the queue if the queue waits for that save. "Send"
 
 **The bar.** After a join that emptied the box, or that stopped a countdown, it says "The file has changed. Not sent." with the button "Send". If the common text is not known, it says: `The file has other text than this view. "Merge" keeps the lines of both.` with the button "Merge". If the newer text cannot be read, it says: `The file has newer text that Graspmark cannot read. Copy your changes, then run "File: Revert File" to see it.` without a button. The bar goes away when the document is saved or loaded, or when the file has the text of the document. As long as it offers "Merge" or says that the newer text cannot be read, "Send" cannot be pressed. The two texts replace the text "Not sent: the file has newer text ... A later version will merge the two."
 
-**Responsibilities.** `FileJoin` decides, `FileOnDisk` touches the disk, `FileSync` connects the two, `SaveState` reports, `OpenDocument` wires all of them. `FileJoin` and `SaveState` get the file through an interface, so they are tested without VS Code.
+**Responsibilities.** `FileJoin` decides, `LostTexts` keeps the texts that a save can overwrite, `FileOnDisk` touches the disk, `FileSync` connects the two, `SaveState` reports, `OpenDocument` wires all of them. `FileJoin` and `SaveState` get the file through an interface, so they are tested without VS Code.
 
 ## 4. Edge Cases & Risks
 
@@ -147,6 +150,7 @@ The base text is `one`, `two`, `three` in three lines, unless the example says o
 | a third program writes after the second reading, with another length | the text of the third program; the save is refused, and its text is joined after that |
 | the save is refused for another reason | the text of the other program, and its real time again after 5 seconds |
 | a formatter changes the text at the save, nobody else writes | the text of the formatter, joined with nothing |
+| a save is refused, then VS Code is closed at once (`@slow`) | the text of the other program, and its real time |
 
 **Rule: File.MergeOffered.** If the file had unsaved changes before the formatted view was opened, Graspmark does not know what the other program has changed. If the file then gets other text, or VS Code does not finish a save within 2 seconds, the bar offers the button "Merge" in every Markdown file. "Merge" keeps all lines of both texts, so a changed line can stand there twice and a deleted line can come back. If the file has got other text and is saved before the click, Graspmark merges by itself. If the text of the file cannot be read, there is no button, and the bar tells how to see it.
 
@@ -162,6 +166,7 @@ In these examples the document was unsaved before the view was opened, except wh
 | the other program writes, with the same or another length, Ctrl+S without a click | the file has the lines of both |
 | nobody else writes | no bar |
 | the newer text cannot be read in the encoding of the document (also if the document was saved before) | the bar: "The file has newer text that Graspmark cannot read. ..." without a button |
+| the same, then the user runs "File: Revert File" (`@slow`) | the text of the file as VS Code shows it, no bar |
 
 **Rule: Send.UnreadNotSent.** If new questions arrive from another program or another editor before the answers are sent, nothing is sent, so that the user can read the new questions first. A countdown stops, a ticked done box becomes empty, and the bar says "The file has changed. Not sent.". The answers stay, also if they were not saved yet. A click on "Undo" or "Save" at the moment of the change sends nothing either.
 

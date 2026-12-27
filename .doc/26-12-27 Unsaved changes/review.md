@@ -375,3 +375,112 @@ These faults stayed green in the unit tests of the sync, the save state and the 
 - The cause of the one failure of `View.TableClicked`. It is still open in task 11.
 - The claims in task 11 about earlier runs: 360 and 960 tries, three runs in a row.
 - Network drives, a crash of VS Code, Mac and Linux.
+
+## Second re-review (2026-12-27)
+
+Reviewed: the uncommitted changes since `c4f69da` (tasks 20 to 27 in `todo.md`), the new files included, and the code that calls them. The reviewer did not write the code. Faults and trials ran on a copy outside the repository, with the stand-in for VS Code.
+
+### Verdict
+
+**Approve.** I found no critical, high or medium problem. The moves of code change no behaviour. There are five new low findings, 18 to 22. Finding 18 is a rest of finding 12: if the user types very soon after the revert, a text of the other program can still be lost without a message.
+
+### The findings 12 to 17
+
+"Red" means: I put the fault in on the copy, and the named test failed.
+
+| Finding | State | Evidence |
+| --- | --- | --- |
+| 12, "Revert File" after a refused save | fixed for the described order | `src/fileJoin.ts:181`. Red: "finds the text again after a refused save, "File: Revert File" and an undo". Not fixed if the user types before Graspmark has read the file again: finding 18 |
+| 13, parts without a test | two of four fixed | Red: the look at `isClosed`, and `close` that waits. The tests for the text saved last and loaded last stay green with their faults: finding 19 |
+| 14, scenarios left out | fixed for the described fault | With the same part in each worker, `npm test -- features/steps/File` ends with an error and 79 messages. Some other faults stay silent: finding 20 |
+| 15, process id | fixed | `test/window/realVsCode.ts:1417`. Only read |
+| 16, texts | fixed | `NOTES.md` is right. The tables of `spec.md` §5 have 12 and 9 rows. Task 27 names the limit of task 17. Other texts are out of date now: finding 21 |
+| 17, stopped slow run | fixed | `CLAUDE.md` says that it can go on, and to wait. Only read |
+
+### The findings 1 to 5 of `dry-solid.md`
+
+| Finding | State | Evidence |
+| --- | --- | --- |
+| 1, names and comments | fixed | `OWN_SAVE_MS` and `HANDLER_LIMIT_MS`. The comments name the other places. The values are the same as before |
+| 2, `LostTexts` | fixed, no change of behaviour | Compared line by line: the order of the calls, the resets of `canWrite`, the counting, the dropping of texts, the edit that fails, and the edit that throws. 20000 random orders gave the same result with the old and the new `src/fileSync.ts` |
+| 3, `betweenEqualEnds` | fixed, no change of behaviour | `commonLines` compares exactly, and `src/outsideChange.ts:37` still ignores spaces at the end of a line |
+| 4, `compare` | fixed | The comment says that it also changes the common text |
+| 5, access to the file and the images | fixed, no change of behaviour | Apart from `export`, the moved lines are the same as before, in the same order |
+
+### Can the repair of finding 12 set `last` wrongly?
+
+I found no order in which this matters. It sets `last` only if the document has no mark and the file has the same text.
+
+- Tried and right: an undo during a slow save, and a formatter that changes the text at the save. A document that is clean but differs from the file does not reach the line.
+- Only read: VS Code tells of typed text a moment before it sets the mark. If the other program has written exactly the typed text, and Graspmark compares in this moment, `last` is wrong. This is too rare for a finding.
+
+### New findings
+
+#### 18. [Low] Typing soon after "File: Revert File" can still lose the text of the other program
+
+**Where:** `src/fileJoin.ts:112` and `:181`. The repair works only when `FileSync` reads the file after the revert. After a refused save it waits up to 2 seconds before it reads (`src/fileSync.ts:269`, `REFUSED_AFTER_MS`). If the user types before that, the document has its mark again, and `last` keeps the old text.
+
+**Order of events, tried with the stand-in:** the order of finding 12, but the user reverts 0.5 seconds after the refusal and types 0.5 seconds later. After the undo `new two` does not come back. The next save succeeds, `new two` is not in the file, and there is no message.
+
+I tried 20 pairs of times. The text is lost in 11 of them: each time the user typed within about 2 seconds after the save.
+
+**Possible repair:** in `markChanged`, let the mark count as loaded also if `text === this.common`. Tried on the copy: all 20 pairs are right, and `fileSync.test.ts`, `fileJoin.test.ts`, `openDocument.test.ts` and the 5000 standard orders are green.
+
+#### 19. [Low] Some guards still have no test that turns red
+
+- **The two tests at `test/support/fileSync.test.ts:197`:** with the fault in `fileSaved` (`src/fileJoin.ts:135`) or in `loaded` (`:118`) all tests stay green. The new line `:181` sets `last` a moment later and hides the fault. Without that line the two tests turn red. So "exactly its own test turned red" (`todo.md:155`) is not true for the final code.
+- **Three calls from `FileSync` to `LostTexts`:** `saveBegins` (`src/fileSync.ts:216`), `areInDocument` and `isLast` (both `:299`). Each one taken out: the unit tests and the 5000 random orders stay green. `lostTexts.test.ts` tests the class, not the calls.
+- **Effect, tried for `areInDocument`:** a line of the other program that the user has deleted comes back after the save.
+
+**Repair:** a test for the last case is the most useful one. For the first two, check `last` in `fileJoin.test.ts`, where nothing reads the file in between.
+
+#### 20. [Low] The check for left-out scenarios is silent if a part or a file runs nowhere
+
+**Where:** `test/support/leftOut.ts:49`, and `ranFiles` in `test/support/knownFailureReporter.ts`. The check sees only files that ran, and it says nothing if the number of parts is not `PARTS`.
+
+**Tried on the copy:**
+
+| Fault in `test/vitest.config.ts` | Result |
+| --- | --- |
+| only 5 of the 6 parts are set up | `npm test -- features/steps/File` is green, 291 instead of 361 passed tests, no message |
+| `File.steps.ts` is in no project | `npm test` gives no message about it |
+
+Today nothing is missing. **Repair:** in a run without a filter, compare with the list of all feature files, and expect all parts.
+
+**No false alarm found.** Tried: `-t Privacy`, `-t File.LineEndingsKept`, a file path, `npm run test:skill`, one project only, a file that does not load in one part, and `--bail 1`. The `@slow` examples of a fast run are registered as skipped, so they count as there.
+
+#### 21. [Low] Texts that are not up to date
+
+- `spec.md` §2 does not name `src/lostTexts.ts`, `src/vsCodeDisk.ts`, `src/documentImages.ts` and `src/textChange.ts`.
+- `spec.md:40` says that `src/outsideChange.ts` "does not change". Now it does: `betweenEqualEnds` moved out.
+- `todo.md:155`: see finding 19.
+
+#### 22. [Low] A click beside a table: failed once more, now in the fast tests
+
+**Seen once:** during a run of `npm test` on the copy, a step expected the table cells "a, quick" and found no table. Only the scenario "A click beside a table does nothing" has this step (`test/features/View.feature:436`, rule `View.TableClicked`). The output was overwritten by the next trial, so I have only the text of the error.
+
+The copy had a changed `test/vitest.config.ts` (the second fault of finding 20) and my own trial tests, but the product code was unchanged. Five more runs of `npm test` in the repository were green.
+
+**What it adds to the backlog entry:** `.doc/plans-issues.md` says that the slow example failed once, that it was not seen again, and that typed letters were missing. Now the fast tests, without VS Code, have failed too, and the table was not drawn. The cause is not known. This milestone changes no table code. **Repair:** correct the entry, and keep the output when it fails again.
+
+### Test results
+
+| Run | Result |
+| --- | --- |
+| `npm test`, six runs | each: 45 files, 2870 passed, 500 slow ones skipped, no known failure, about 41 seconds |
+| `npm run test:skill` | 7 files, 196 passed, 31 seconds |
+| `npm run test:all`, one run | 55 files, 3572 passed, no known failure, 136 seconds |
+| `npm run lint`, type check of the tests, `npm run check:page` | green |
+| 60000 random orders with new seeds, from 20000001 | green |
+
+### Not checked
+
+- The cause of finding 22.
+- Finding 18 in real VS Code.
+- An `edit` that throws: only read. The old and the new code both forget the text that was to come back. `DocumentSync.changeText` catches a refused edit, so I know no way to reach it.
+- That a run stopped with Ctrl+C gives no false alarm.
+- The process id of finding 15, and network drives, Mac and Linux.
+
+### After this review
+
+Note of the main session: findings 18 to 21 are repaired in tasks 28 to 31 of `todo.md`, except two calls without a test of their own (task 29). Finding 22 stays open: the backlog entry is corrected, the cause is not known.

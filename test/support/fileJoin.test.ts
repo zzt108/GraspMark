@@ -59,6 +59,23 @@ describe('FileJoin, the common text', () => {
 		expect(now.text).toBe('onex\ntwo\nthree');
 	});
 
+	// `FileSync` reads the file in between, which hides a fault here.
+	it.each(['saved', 'loaded'])('is the text %s last after an undo back to it that follows a refused save', (how) => {
+		const { now, join, type, load, saved, fileHolds } = openedDocument();
+		const last = 'onex\ntwo\nthree';
+		if (how === 'saved') {
+			type(last);
+			join.saveStarts();
+			saved();
+		} else load(last);
+		type('onexy\ntwo\nthree');
+		expect(fileHolds('onex\ntwo\nTHREE')).toBe('join');
+		join.saveStarts();
+		load(last);
+		expect(fileHolds('onex\ntwo\nTHREE')).toBe('join');
+		expect(now.text).toBe('onex\ntwo\nTHREE');
+	});
+
 	it('stays when VS Code drops the edit', () => {
 		const { now, type, fileHolds } = openedDocument();
 		type('onex\ntwo\nthree');
@@ -274,4 +291,10 @@ describe('text that VS Code has saved over', () => {
 		// Nobody knows whether this program has started from "three" or from "THREE".
 		expect(join.remember('one\nTWO\nTHREE', 1).common).toBe('two');
 	});
+});
+
+it('joins two texts that differ too much to be compared: the equal lines at both ends stay once', () => {
+	const lines = (letter: string) => Array.from({ length: 1500 }, (_, i) => `${letter}${i}`).join('\n');
+	const joined = joinWithFile(undefined, `first\n${lines('user')}\nlast\n`, `first\n${lines('file')}\nlast\n`);
+	expect(joined).toBe(`first\n${lines('file')}\n${lines('user')}\nlast\n`);
 });

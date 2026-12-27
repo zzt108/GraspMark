@@ -91,7 +91,9 @@ A decision about the product or its checks stands in front of the first task tha
 
 **Decision (Claude, 2026-12-27):** `npm test` no longer runs the tests of the skill scripts (about 30 seconds). `npm run test:skill` and `npm run test:all` run them. **Why:** they test `claude-plugin/`, which most changes do not touch.
 
-- [ ] **11. Fast tests** (`test/support/parts.ts`, `test/vitest.config.ts`, `test/support/runProbe.ts`, `test/support/ownDesktop.ps1`, `test/window/realVsCode.ts`): the scenarios run in 6 parts side by side, and 10 copies of VS Code run side by side on a hidden desktop of Windows.
+**Decision (user, 2026-12-27):** accept that the cause of one failure of `View.TableClicked` is not known. It goes into the backlog. **Why:** it was not seen again in 960 tries, and no table code has changed.
+
+- [x] **11. Fast tests** (`test/support/parts.ts`, `test/vitest.config.ts`, `test/support/runProbe.ts`, `test/support/ownDesktop.ps1`, `test/window/realVsCode.ts`): the scenarios run in 6 parts side by side, and 10 copies of VS Code run side by side on a hidden desktop of Windows.
   - **Verification:** three slow runs in a row are green. No window of the test copy is on the user's desktop.
   - Times: `npm test` 120 s before, 41 s after; `npm run test:all` 295 s before, about 137 s after.
   - Repairs of the tests that became necessary, each with its cause. No expected value has changed:
@@ -103,7 +105,7 @@ A decision about the product or its checks stands in front of the first task tha
     - With many copies of VS Code side by side, reading a view took up to 2.9 seconds, and the test took it for empty after 1 second: where nothing changes any more, it now waits until the view can be read.
     - The process id was asked for after VS Code had ended, and the run crashed: it is read at the start.
   - Three slow runs in a row were green (134, 132 and 139 s). The wait for a view that can be read came after them; the VS Code part alone was green with it six times.
-  - Open: "A click beside a table does nothing" (`View.TableClicked`) failed once in a slow run: the two typed texts did not arrive. Not seen again in 960 targeted tries. The cause is not known. A failure now also tells where the focus was. No table code changed in this milestone.
+  - Open: "A click beside a table does nothing" (`View.TableClicked`) failed once in a slow run: after the click the view showed no table. Not seen again in 960 targeted tries. The cause is not known. A failure now also tells where the focus was. No table code changed in this milestone.
 
 **Decision (user, 2026-12-27):** repair findings 1 to 6 of the QA review, each with a test that is red first, then a slow run and a short second review. **Why:** four of them can lose text of another program or leave the file with a wrong date.
 
@@ -115,7 +117,7 @@ A decision about the product or its checks stands in front of the first task tha
   - **Fault that no other test would catch:** the text of the other program is gone after an undo and the next save.
   - Done: red without the repair.
 
-- [x] **14. Errors while reading** (finding 4; `src/fileSync.ts`, `fileSync.test.ts`). After an error the search goes on, up to 5 readings in a row that fail.
+- [x] **14. Errors while reading** (finding 4; `src/fileSync.ts`, `fileSync.test.ts`). After an error the search goes on, up to 5 readings that fail in one search.
   - **Fault that no other test would catch:** new text does not appear, because the other program still held the file.
   - Done: red without the repair. A file that is gone is not read for ever.
 
@@ -137,3 +139,59 @@ A decision about the product or its checks stands in front of the first task tha
 - [x] **19. "File: Revert File" in real VS Code** (finding 10; `File.MergeOffered` in `File.feature`).
   - **Fault that no other test would catch:** the bar sends the user to a command that does not help.
   - Done: slow run, no known failure. The command shows the new text, and the bar goes away.
+
+## Follow-ups of the re-review and of the DRY and SOLID analysis
+
+**Decision (user, 2026-12-27):** repair the findings 12 to 17 of the re-review, and the small findings 1, 3 and 4 of `dry-solid.md`, with a slow run and a short review. **Why:** finding 12 can lose text.
+
+**Decision (user, 2026-12-27):** no second manual check. **Why:** the slow tests try the changed parts in real VS Code.
+
+- [x] **20. Undo after "File: Revert File"** (finding 12; `src/fileJoin.ts`, `fileSync.test.ts`). If the file has the text of a document without unsaved changes, `FileJoin` remembers it as the text that VS Code loaded last.
+  - **Fault that no other test would catch:** the text of the other program is lost after a refused save, a revert and an undo within 10 seconds.
+  - Done: red without the repair.
+
+- [x] **21. Guards of the repairs** (finding 13; `fileSync.test.ts`): the text saved last, the text loaded last, no old date after closing, and closing waits for the date.
+  - **Fault that no other test would catch:** the four of finding 13.
+  - Done: with each fault put in, exactly its own test turned red. The repair of task 20 then hid two of the faults, see task 29.
+
+- [x] **22. Scenarios that no part runs** (finding 14; `leftOut.ts`, new, `leftOut.test.ts`, `knownFailureReporter.ts`). After each run the scenarios that ran are compared with the feature files.
+  - **Fault that no other test would catch:** scenarios are left out, and the run stays green.
+  - Done: with the same part in each worker, `npm test` now fails and names the scenarios.
+
+- [x] **23. The test ends only its own VS Code** (finding 15; `realVsCode.ts`). It forgets the process id when the process ends.
+  - No test: Windows would have to give the same id to another program.
+
+- [x] **24. Texts and names** (findings 16 and 17; findings 1, 3 and 4 of `dry-solid.md`): `NOTES.md`, `spec.md` §5, `CLAUDE.md` (a stopped slow run can go on), the names of two constants, the comment of `compare`, and one `betweenEqualEnds` in `src/textChange.ts`.
+
+**Decision (user, 2026-12-27):** do the two larger changes of `dry-solid.md` now, not later. **Why:** not recorded.
+
+- [x] **25. `LostTexts`** (finding 2 of `dry-solid.md`; `src/lostTexts.ts`, new, `lostTexts.test.ts`): the rule for texts that VS Code can save over moves out of `FileSync`. No change of behaviour.
+
+- [x] **26. Access to the file and to the images** (finding 5 of `dry-solid.md`; `src/vsCodeDisk.ts` and `src/documentImages.ts`, new): moved out of `src/markdownEditor.ts`. No change of behaviour.
+
+- [x] **27. All tests** on the final code: fast tests, tests of the skill, slow tests, lint, type checks, new random orders.
+  - Done: one slow run in 134 seconds, 3572 passed, 0 known failures. 60000 new random orders without an error.
+  - A limit of the random orders that task 17 does not name: `sendOrder.test.ts` still excuses every text that was not read if the handler ran out of time.
+  - The slow tests wait up to 20 seconds for a view after a switch in tab groups, so they do not notice a slow switch. No rule names a time.
+
+## Follow-ups of the second re-review
+
+**Decision (Claude, 2026-12-27):** repair the findings 18 to 21 without asking again. **Why:** they are the rest of the findings 12 to 16, which the user has accepted.
+
+- [x] **28. Typing at once after "File: Revert File"** (finding 18; `src/fileJoin.ts`, `fileSync.test.ts`). If the mark for unsaved changes goes away and the document has the common text, VS Code has loaded that text.
+  - **Fault that no other test would catch:** the text of the other program is lost if the user types before Graspmark has read the file again.
+  - Done: red without the repair.
+
+- [x] **29. Tests for the guards that had none** (finding 19; `fileJoin.test.ts`, `fileSync.test.ts`): the text saved last, the text loaded last, and a joined line that the user deletes before the save.
+  - **Fault that no other test would catch:** those of finding 19. The last one brings the deleted line back.
+  - Done: with each fault put in, its test turned red. Without a test: the calls of `saveBegins` and `isLast` in `FileSync`. The reviewer found no order of events in which they make a difference, and `lostTexts.test.ts` tests what they do.
+
+- [x] **30. Files and parts that no project has** (finding 20; `projects.test.ts`, new). Compares `vitest.config.ts` with the feature files.
+  - **Fault that no other test would catch:** a steps file or a part runs nowhere, and the run stays green.
+  - Done: red with only 5 of the 6 parts.
+
+- [x] **31. Texts** (findings 21 and 22): `spec.md` §2, this file, and the backlog entry about the click beside a table, which described the failure wrongly.
+  - 4378 more tries on a busy computer, 15 pages side by side, did not show the failure of finding 22 again.
+
+- [x] **32. All tests** on the final code, as in task 27.
+  - Done: one slow run in 140 seconds, 3584 passed, 0 known failures. Of 60000 new random orders 2 were red ("sent what nobody sent"), the known fault in the backlog. The same two are red without task 28, and with the code of `c4f69da`.

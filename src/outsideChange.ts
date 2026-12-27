@@ -2,7 +2,7 @@
  * Joins what the user typed with a change from outside, line by line, as git does. Knows only texts:
  * neither editor, view nor messages.
  */
-import { differingRuns, type Run, smallestChanges, type TextChange } from './textChange';
+import { betweenEqualEnds, differingRuns, type Run, smallestChanges, type TextChange } from './textChange';
 
 export interface Joined {
 	/** The text that holds both. */
@@ -34,7 +34,7 @@ const sameLines = (a: string[], b: string[]) => a.length === b.length && a.every
 /** What one side changed, in pieces as small as possible: line by line where the lines have partners. */
 function changedRuns(base: string[], changed: string[]): Run[] {
 	const trimmed = (lines: string[]) => lines.map((line) => line.trimEnd());
-	const runs = differingRuns(trimmed(base), trimmed(changed)) ?? [betweenEqualEnds(base, changed)];
+	const runs = differingRuns(trimmed(base), trimmed(changed)) ?? [betweenEqualEnds(base, changed, sameLine)];
 	return runs.flatMap((run) => {
 		if (run.added !== 0 && run.added !== run.removed) return [run];
 		const added = run.added === 0 ? 0 : 1;
@@ -45,16 +45,6 @@ function changedRuns(base: string[], changed: string[]): Run[] {
 			added,
 		}));
 	});
-}
-
-/** For texts that differ too much to be compared: one run from the first to the last difference. */
-function betweenEqualEnds(base: string[], changed: string[]): Run {
-	const shorter = Math.min(base.length, changed.length);
-	let start = 0;
-	while (start < shorter && sameLine(base[start]!, changed[start]!)) start++;
-	let end = 0;
-	while (end < shorter - start && sameLine(base[base.length - 1 - end]!, changed[changed.length - 1 - end]!)) end++;
-	return { before: start, removed: base.length - start - end, after: start, added: changed.length - start - end };
 }
 
 /** What has to be replaced in the user's lines. */

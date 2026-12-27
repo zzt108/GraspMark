@@ -191,6 +191,85 @@ describe('the search for new text', () => {
 		expect(vsCode.text).toBe('one\ntwo\nTHREE!\n');
 	});
 
+	it.each([
+		['saved', 'onex\ntwo\nthree\n'],
+		['loaded', 'zero\ntwo\nthree\n'],
+	])('finds the text again after an undo back to the text that VS Code has %s last', async (how, last) => {
+		const { vsCode } = opened();
+		await pass(0);
+		if (how === 'saved') {
+			vsCode.change(last);
+			expect(await save(vsCode)).toBe(true);
+		} else {
+			vsCode.writeOnDisk(last);
+			await pass(3000);
+		}
+		expect([vsCode.text, vsCode.isMarked]).toEqual([last, false]);
+		vsCode.change(last.replace('two', 'two typed'));
+		vsCode.writeOnDisk(last.replace('three', 'THREE!'));
+		await pass(1000);
+		vsCode.refusesSave = () => true;
+		expect(await save(vsCode)).toBe(false);
+		vsCode.change(last);
+		expect(vsCode.isMarked).toBe(false);
+		await pass(3000);
+		expect(vsCode.text).toBe(last.replace('three', 'THREE!'));
+	});
+
+	it('finds the text again after a refused save, "File: Revert File" and an undo', async () => {
+		const { vsCode } = opened();
+		await pass(0);
+		vsCode.change('onex\ntwo\nthree\n');
+		vsCode.writeOnDisk('one\ntwo\nTHREE!\n');
+		await pass(1000);
+		vsCode.refusesSave = () => true;
+		expect(await save(vsCode)).toBe(false);
+		vsCode.revert();
+		await pass(1000);
+		expect([vsCode.text, vsCode.isMarked]).toEqual(['one\ntwo\nTHREE!\n', false]);
+		vsCode.change('oney\ntwo\nTHREE!\n');
+		vsCode.writeOnDisk('one\nnew two\nTHREE!\n');
+		await pass(1000);
+		expect(vsCode.text).toBe('oney\nnew two\nTHREE!\n');
+		vsCode.change('one\ntwo\nTHREE!\n');
+		expect(vsCode.isMarked).toBe(false);
+		await pass(3000);
+		expect(vsCode.text).toBe('one\nnew two\nTHREE!\n');
+	});
+
+	it('finds the text again when the user types at once after "File: Revert File", before the file is read', async () => {
+		const { vsCode } = opened();
+		await pass(0);
+		vsCode.change('onex\ntwo\nthree\n');
+		vsCode.writeOnDisk('one\ntwo\nTHREE!\n');
+		await pass(1000);
+		vsCode.refusesSave = () => true;
+		void vsCode.save();
+		await pass(1000);
+		vsCode.revert();
+		await pass(500);
+		vsCode.change('oney\ntwo\nTHREE!\n');
+		vsCode.writeOnDisk('one\nnew two\nTHREE!\n');
+		await pass(5000);
+		expect(vsCode.text).toBe('oney\nnew two\nTHREE!\n');
+		vsCode.change('one\ntwo\nTHREE!\n');
+		expect(vsCode.isMarked).toBe(false);
+		await pass(3000);
+		expect(vsCode.text).toBe('one\nnew two\nTHREE!\n');
+	});
+
+	it('does not bring back a joined line that the user has deleted before the save', async () => {
+		const { vsCode } = opened();
+		await pass(0);
+		vsCode.change('onex\ntwo\nthree\n');
+		vsCode.writeOnDisk('one\ntwo\nthree\nfour\n');
+		await pass(1000);
+		expect(vsCode.text).toBe('onex\ntwo\nthree\nfour\n');
+		vsCode.change('onex\ntwo\nthree\n');
+		expect(await save(vsCode)).toBe(true);
+		expect([vsCode.text, vsCode.file.text]).toEqual(['onex\ntwo\nthree\n', 'onex\ntwo\nthree\n']);
+	});
+
 	it('waits until VS Code has written the file', async () => {
 		let write = (): void => undefined;
 		let readings = 0;
@@ -310,6 +389,54 @@ describe('the time of the file', () => {
 		if (closes) void sync.close();
 		// Less than the 5 seconds after which it comes back anyway.
 		await pass(2500);
+		expect(vsCode.file.time).toBe(time);
+	});
+});
+
+describe('when the extension stops', () => {
+	it('the promise ends only when a slow disk has the real time again', async () => {
+		let isSlow = false;
+		const { vsCode, sync } = opened(BASE, (disk) => ({
+			...disk,
+			setTime: async (time) => {
+				if (isSlow) await new Promise((resolve) => setTimeout(resolve, 700));
+				await disk.setTime(time);
+			},
+		}));
+		await pass(0);
+		vsCode.change('onex\ntwo\nthree\n');
+		vsCode.writeOnDisk('one\ntwo\nTHREE!\n');
+		const { time } = vsCode.file;
+		vsCode.refusesSave = () => true;
+		await save(vsCode);
+		expect(vsCode.file.time).toBe(OLD_TIME);
+		isSlow = true;
+		let timeAtEnd: number | undefined;
+		void sync.close().then(() => (timeAtEnd = vsCode.file.time));
+		await pass(1000);
+		expect(timeAtEnd).toBe(time);
+	});
+
+	it('a handler that still runs does not set the old time any more', async () => {
+		let isSlow = false;
+		const { vsCode, sync } = opened(BASE, (disk) => ({
+			...disk,
+			readTime: async () => {
+				if (isSlow) await new Promise((resolve) => setTimeout(resolve, 300));
+				return disk.readTime();
+			},
+		}));
+		await pass(0);
+		vsCode.change('onex\ntwo\nthree\n');
+		// The same text again, but newer. So the handler asks only for the time.
+		vsCode.writeOnDisk(BASE);
+		await pass(1000);
+		const { time } = vsCode.file;
+		isSlow = true;
+		void sync.beforeSave();
+		await pass(100);
+		void sync.close();
+		await pass(2000);
 		expect(vsCode.file.time).toBe(time);
 	});
 });
