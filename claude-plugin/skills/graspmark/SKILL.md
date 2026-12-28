@@ -117,4 +117,10 @@ The watching ends with your session. After that, or where neither script can run
 - Tables only with short cells. Long text belongs below the table.
 - No HTML and no formulas: Graspmark shows their source.
 - Diagrams as the setting `diagrams` says. PlantUML goes into a code block with the language `plantuml`, not inside a list or a quote; Graspmark draws it. PlantUML draws more than UML, for example JSON, mind maps, schedules and sketches of screens: use the kind that fits. For an image, prefer SVG; PNG is for screenshots and photos. Do not draw diagrams with text characters.
+- Links let the user open a file from the question file with Ctrl+click. Use them for every file that a question names:
+  - a file: `[the plan](notes/plan.md)`
+  - a heading in it, named as on GitHub: `[the risks](notes/plan.md#open-risks)`, or in the same file: `[below](#open-risks)`
+  - a line: `[the check](../src/check.ts#L20)`
+  - Write paths with `/`, relative to the question file. If a path has a space, put it in `<` and `>`: `[notes](<my notes.md>)`.
+  - Links to a network server (`//server/...`) and to a command (`command:...`) do not open.
 - An image from the computer has a path relative to the file. Put images made for a question file into `<Project>-dialogue-images/` beside it.

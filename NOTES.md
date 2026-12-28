@@ -28,7 +28,7 @@ The editor packages (`@codemirror/*`, `@lezer/*`) and `@plantuml/core` are pinne
 ## Architecture
 
 - `src/extension.ts` registers the custom editor and the four commands.
-- `src/markdownEditor.ts` (`MarkdownEditorProvider`) is the host side: it shows the webview and writes its text into the document. `src/vsCodeDisk.ts` reads and watches the file of the document, `src/documentImages.ts` watches the images. `src/includeFiles.ts` decides which files a diagram may include, and reads them. `src/clipboard.ts` copies a text and checks that it is there.
+- `src/markdownEditor.ts` (`MarkdownEditorProvider`) is the host side: it shows the webview and writes its text into the document. `src/vsCodeDisk.ts` reads and watches the file of the document, `src/documentImages.ts` watches the images. `src/includeFiles.ts` decides which files a diagram may include, and reads them. `src/clipboard.ts` copies a text and checks that it is there. For links, `src/linkTarget.ts` decides what an address means, `src/openLink.ts` the steps that open it, `src/vsCodeLinks.ts` carries them out, and `src/formattedViews.ts` sends a view to a heading.
 - `src/fileSync.ts` joins unsaved text with newer text of the file: `src/fileJoin.ts` decides what the text is, `src/lostTexts.ts` which text has to come back after a save, and `src/fileOnDisk.ts` touches the file.
 - `src/pageSync.ts` decides which text the page gets and when; `src/messages.ts` lists the messages between page and host.
 - `src/activeView.ts` knows which formatted view is active.

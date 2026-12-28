@@ -2,14 +2,14 @@
  * Installs the package into the empty extension folder of the test copy of VS Code and lets
  * Playwright use it as a person would: open a file, switch the views, type and save.
  */
-import { exec, spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { exec, spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { _electron, type ElectronApplication, type FrameLocator, type Locator, type Page } from 'playwright';
 import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
 import { picture } from '../support/picture.ts';
 import { PORTABLE_VARIABLE, type PortableVsCode, portableVsCode } from '../support/portableVsCode.ts';
-import type { CrossedState, GroupState, JoinedFile, NewerText, SavedBy, SwitchWith, ToolbarState, View, WindowObservations } from './observations.ts';
+import type { CrossedState, GroupState, JoinedFile, LinkState, NewerText, OpenedLink, SavedBy, SwitchWith, ToolbarState, View, WindowObservations } from './observations.ts';
 
 const RUN_LIMIT_MS = 300000;
 const START_LIMIT_MS = 60000;
@@ -1454,6 +1454,226 @@ async function switchAndType(page: Page, work: string, seen: WindowObservations)
 	};
 }
 
+const LINKS_FILE = 'links.md';
+const LINKED_FILE = 'b.md';
+const PROGRAM_FILE = 'run.cmd';
+const WRITTEN_FILE = 'started.txt';
+const HIDDEN_FOLDER = 'hidden';
+const SEARCH_KEYS = ['Control', 'Shift', 'F'];
+
+interface LinkCase {
+	address: string;
+	/** `LINKED_FILE` is open in this view, in a tab of the same group, of the other one, or of both. */
+	open?: { as: View; group: 'same' | 'other' | 'both' };
+	/** The Search view covers the Explorer. */
+	isExplorerCovered?: boolean;
+}
+
+const LINK_CASES: LinkCase[] = [
+	{ address: 'b.md' },
+	{ address: 'b.md', open: { as: 'formatted view', group: 'same' } },
+	{ address: 'b.md', open: { as: 'plain text', group: 'same' } },
+	{ address: 'b.md', open: { as: 'formatted view', group: 'other' } },
+	{ address: 'b.md', open: { as: 'plain text', group: 'other' } },
+	{ address: 'b.md', open: { as: 'formatted view', group: 'both' } },
+	{ address: 'B.md', open: { as: 'plain text', group: 'same' } },
+	{ address: 'notes.txt' },
+	{ address: 'sub', isExplorerCovered: true },
+	{ address: HIDDEN_FOLDER, isExplorerCovered: true },
+	{ address: 'gone.md' },
+	{ address: 'https://a.example/x?q=a%26b' },
+	{ address: 'notes.txt#L20-L30' },
+	{ address: 'b.md#two' },
+	{ address: 'b.md#two', open: { as: 'formatted view', group: 'same' } },
+	{ address: 'b.md#two', open: { as: 'plain text', group: 'same' } },
+	{ address: 'b.md#gone' },
+	{ address: '#gone' },
+	{ address: 'command:workbench.action.closeAllEditors' },
+	{ address: 'x[y](command:z).md' },
+	{ address: PROGRAM_FILE },
+];
+const LINK_SETTINGS = { 'files.exclude': { [`**/${HIDDEN_FOLDER}`]: true } };
+
+function writeLinkFiles(work: string): void {
+	const lines = (named: Record<number, string>) =>
+		Array.from({ length: 300 }, (_line, index) => `${named[index + 1] ?? `text ${index + 1}`}\n`).join('');
+	const addresses = [...new Set(LINK_CASES.map(({ address }) => address))];
+	// An empty line between them, so that a click beside a link hits no other one.
+	writeFileSync(join(work, LINKS_FILE), addresses.map((address, index) => `[link ${index}.](<${address}>)\n\n`).join(''));
+	writeFileSync(join(work, LINKED_FILE), lines({ 1: '# One', 99: '', 100: '## Two', 101: '' }));
+	writeFileSync(join(work, 'notes.txt'), lines({}));
+	writeFileSync(join(work, PROGRAM_FILE), `@rem A program\r\n@echo started> "%~dp0${WRITTEN_FILE}"\r\n`);
+	for (const folder of ['sub', HIDDEN_FOLDER]) {
+		mkdirSync(join(work, folder));
+		writeFileSync(join(work, folder, 'in.txt'), 'in\n');
+	}
+}
+
+/** The first of these lines that is wholly below the top of the text. */
+const topLineOf = (lines: Locator, isPlain: boolean) =>
+	lines.evaluateAll((elements, plain) => {
+		// Headings that VS Code keeps at the top of a plain text cover its lines.
+		const cover = plain && elements[0]?.closest('.monaco-editor')?.querySelector('.sticky-widget');
+		const area = elements[0]?.closest(plain ? '.monaco-editor' : '.cm-scroller')?.getBoundingClientRect();
+		const top = Math.max(area?.top ?? 0, cover ? cover.getBoundingClientRect().bottom : 0) - 1;
+		return elements
+			.map((element) => ({ place: element.getBoundingClientRect(), text: element.textContent ?? '' }))
+			.filter(({ place, text }) => place.top >= top && place.height > 0 && text.trim() !== '')
+			.sort((a, b) => a.place.top - b.place.top)[0]
+			?.text.replace(/\u00a0/g, ' ') ?? '';
+	}, isPlain);
+
+/** Nothing if the line with the cursor is not in the window. */
+const cursorPlaceOf = (group: Locator) =>
+	group.evaluate((element) => {
+		const window = element.querySelector('.monaco-editor .overflow-guard')?.getBoundingClientRect();
+		const cursor = element.querySelector('.monaco-editor .cursors-layer .cursor')?.getBoundingClientRect();
+		return window && cursor && cursor.height > 0 ? (cursor.top - window.top) / window.height : undefined;
+	});
+
+async function linkState(page: Page, work: string): Promise<LinkState> {
+	const states = await groupStates(page);
+	const elements = await page.locator('.editor-group-container').all();
+	const views = page.locator('iframe.webview:visible');
+	const groups = await Promise.all(
+		elements.map(async (group) => {
+			const { x, width } = (await group.boundingBox())!;
+			const tabs = await group.locator('.tabs-container .tab').evaluateAll((all) =>
+				all.map((tab) => ({
+					name: tab.querySelector('.label-name')?.textContent ?? '',
+					inFront: tab.classList.contains('active'),
+					// VS Code writes the name of a tab that the next file replaces in italics.
+					lasting: !tab.querySelector('.italic'),
+				})),
+			);
+			const frames = await views.evaluateAll((all) => all.map((frame) => frame.getBoundingClientRect().x));
+			const frame = frames.findIndex((left) => left >= x - 1 && left < x + width);
+			const plain = group.locator('.monaco-editor .view-lines .view-line');
+			const lines = frame < 0 ? plain : views.nth(frame).contentFrame().frameLocator('iframe#active-frame').locator('.cm-line');
+			return { x, tabs, cursorPlace: frame < 0 ? await cursorPlaceOf(group) : undefined, topLine: (await textIfThere(page, topLineOf(lines, frame < 0))) ?? '' };
+		}),
+	);
+	groups.sort((a, b) => a.x - b.x);
+	const explorer = page.locator('.explorer-folders-view');
+	const cursor = page.locator('[id="status.editor.selection"]');
+	return {
+		groups: groups.map(({ tabs, topLine, cursorPlace }, index) => ({
+			active: states[index]?.active ?? false,
+			tabs,
+			view: states[index]?.view ?? 'neither',
+			topLine,
+			cursorPlace,
+		})),
+		cursor: (await cursor.count()) ? (await cursor.innerText()).trim() : '',
+		messages: await page.locator('.notifications-toasts .notification-list-item-message').evaluateAll((messages) =>
+			messages.map((message) => ({ text: message.textContent ?? '', links: message.querySelectorAll('a').length })),
+		),
+		...((await explorer.isVisible()) && {
+			explorer: await explorer.locator('.monaco-list-row.selected .label-name').allInnerTexts(),
+		}),
+		files: readdirSync(work),
+	};
+}
+
+/** What is there when nothing has changed for a second. */
+async function settledLinkState(page: Page, work: string): Promise<LinkState> {
+	const end = Date.now() + STEP_LIMIT_MS;
+	let last = '';
+	let since = Date.now();
+	for (;;) {
+		const state = await linkState(page, work);
+		const now = JSON.stringify(state);
+		if (now !== last) [last, since] = [now, Date.now()];
+		if (Date.now() - since > 1000 || Date.now() > end) return state;
+		await page.waitForTimeout(100);
+	}
+}
+
+/** The formatted view that holds the links: there can be another one beside it. */
+async function linkInView(page: Page, text: string): Promise<Locator> {
+	const views = page.locator('iframe.webview:visible');
+	const end = Date.now() + STEP_LIMIT_MS;
+	for (;;) {
+		for (const view of await views.all()) {
+			const link = view.contentFrame().frameLocator('iframe#active-frame').getByText(text, { exact: true });
+			if (await link.count().catch(() => 0)) return link;
+		}
+		if (Date.now() > end) throw new Error(`"${text}" is not in view.`);
+		await page.waitForTimeout(50);
+	}
+}
+
+/** Opens links with Ctrl+click. Each case begins with an empty window. */
+async function openLinks({ app, page, work, seen }: Window, cases: LinkCase[]): Promise<void> {
+	seen.openedLinks = [];
+	const addresses = [...new Set(LINK_CASES.map(({ address }) => address))];
+	// A second lock: also a wrong answer to the question about a website would reach no browser.
+	await app.evaluate(({ shell }) => {
+		shell.openExternal = async () => undefined;
+	});
+	const openIn = async (file: string, view: View) => {
+		await (await explorerItem(page, file)).dblclick();
+		await page.locator('.editor-group-container.active .tab.active').filter({ hasText: file }).waitFor();
+		await viewAfterWaiting(page, 'plain text');
+		if (view === 'formatted view') await openFormattedView(page);
+	};
+	for (const { address, open, isExplorerCovered } of cases) {
+		if (open && open.group !== 'other') await openIn(LINKED_FILE, open.as);
+		if (open?.group === 'both') {
+			await page.getByRole('button', { name: /^Split Editor Right/ }).first().click();
+			await expectCount(page.locator('.editor-group-container'), 2);
+			await expectCount(page.locator('iframe.webview:visible'), 2);
+		}
+		// `openFormattedView` waits for a new page, and the other group may show an old one.
+		if (open?.group === 'both') {
+			await (await explorerItem(page, LINKS_FILE)).dblclick();
+			await page.locator('.editor-group-container.active').getByRole('button', { name: /^Open formatted view/ }).click();
+		} else {
+			await openIn(LINKS_FILE, 'formatted view');
+		}
+		if (open?.group === 'other') {
+			await openIn(LINKED_FILE, open.as);
+			await pressKeys(page, ['Control', 'Alt', 'ArrowRight']);
+			await expectCount(page.locator('.editor-group-container'), 2);
+			// Else the right group would have the focus already, and a host that names no group would seem to work.
+			await pressKeys(page, ['Control', '1']);
+			await page.locator('.editor-group-container.active .tab.active').filter({ hasText: LINKS_FILE }).waitFor();
+		}
+		if (isExplorerCovered) {
+			await pressKeys(page, SEARCH_KEYS);
+			await page.locator('.explorer-folders-view').waitFor({ state: 'hidden' });
+		}
+		const before = await settledLinkState(page, work);
+		const link = await linkInView(page, `link ${addresses.indexOf(address)}.`);
+		await link.click({ modifiers: ['Control'] });
+		const opened: Omit<OpenedLink, 'after'> = { address, ...(open && { openedAs: open.as }), before };
+		if (address.startsWith('https:')) {
+			const dialog = page.locator('.monaco-dialog-box');
+			await dialog.waitFor();
+			opened.question = await dialog.innerText();
+			await page.waitForTimeout(ANSWER_DELAY_MS);
+			await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+			await dialog.waitFor({ state: 'detached' });
+		}
+		// Every link does something. If this one does not, the observation shows it.
+		const focus = ({ groups, messages, explorer }: LinkState) => JSON.stringify([groups, messages, explorer]);
+		const end = Date.now() + JOIN_LIMIT_MS;
+		while (!opened.question && focus(await linkState(page, work)) === focus(before) && Date.now() < end) await page.waitForTimeout(50);
+		const after = await settledLinkState(page, work);
+		if (address === PROGRAM_FILE) {
+			spawnSync('cmd', ['/c', join(work, PROGRAM_FILE)], { windowsHide: true });
+			opened.writtenByProgram = readdirSync(work).filter((name) => !after.files.includes(name));
+		}
+		seen.openedLinks.push({ ...opened, after });
+		await chooseCommand(page, 'Notifications: Clear All Notifications');
+		if (isExplorerCovered) {
+			await pressKeys(page, EXPLORER_KEYS);
+			await page.locator('.explorer-folders-view').waitFor();
+		}
+		await dropTabs(page);
+	}
+}
+
 interface Window {
 	app: ElectronApplication;
 	page: Page;
@@ -1466,6 +1686,8 @@ type Step = (window: Window) => Promise<void> | void;
 interface WindowPlan {
 	steps: Step[];
 	settings?: Record<string, unknown>;
+	/** Files that only this window has. */
+	prepare?(work: string): void;
 }
 /** Shows the buttons of a tab also in a group that is not active. */
 const BUTTONS_EVERYWHERE = { 'workbench.editor.alwaysShowEditorActions': true };
@@ -1473,6 +1695,7 @@ const inHalves = <T>(cases: T[]): T[][] => {
 	const half = Math.ceil(cases.length / 2);
 	return [cases.slice(0, half), cases.slice(half)];
 };
+const inQuarters = <T>(cases: T[]): T[][] => inHalves(cases).flatMap(inHalves);
 
 /**
  * Each list has a VS Code of its own, with its own folders, and they run side by side. Within a list the steps
@@ -1519,6 +1742,11 @@ const WINDOWS: WindowPlan[] = [
 	...inHalves(GROUP_CASES).map((cases) => ({
 		steps: [(window: Window) => switchInGroups(window, cases)],
 		settings: BUTTONS_EVERYWHERE,
+	})),
+	...inQuarters(LINK_CASES).map((cases) => ({
+		steps: [(window: Window) => openLinks(window, cases)],
+		settings: LINK_SETTINGS,
+		prepare: writeLinkFiles,
 	})),
 ];
 
@@ -1569,6 +1797,7 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 		const outside = join(temporary, 'outside');
 		mkdirSync(outside);
 		writeFileSync(join(outside, OTHER_LANGUAGE_FILE), `${OPENED_TEXT}\n`);
+		plan.prepare?.(work);
 		await install(executable, portable);
 		const limit = new Promise<never>((_resolve, reject) => {
 			timer = setTimeout(
@@ -1624,6 +1853,7 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 		switches: all.flatMap(({ switches }) => switches),
 		joinedFiles: all.flatMap(({ joinedFiles }) => joinedFiles ?? []),
 		inGroups: all.flatMap(({ inGroups }) => inGroups ?? []),
+		openedLinks: all.flatMap(({ openedLinks }) => openedLinks ?? []),
 		...(errors.length ? { harnessError: errors.join('\n') } : {}),
 	});
 	writeFileSync(WINDOW_OBSERVATIONS_PATH, JSON.stringify(seen, null, '\t'));

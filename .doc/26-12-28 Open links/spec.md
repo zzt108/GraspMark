@@ -25,10 +25,12 @@ Not part of this: opening a link with the keyboard, links in HTML, `[[wiki links
 - `src/editor/preview.js`, `src/editor/tables.js`: give the drawn link its hint, and mark bare addresses as links. `definedLabels` also gives the addresses; if a label is defined twice, the first one counts.
 - `src/editor/editor.js`: adds the links, and goes to a place when the host asks.
 - `src/linkTarget.ts` (new): what an address means. Pure, knows no VS Code.
-- `src/openLink.ts` (new): opens the target through VS Code.
+- `src/openLink.ts` (new): the steps that open a target: which tab, which group, which message. Knows no VS Code.
+- `src/vsCodeLinks.ts` (new): carries these steps out in VS Code.
+- `src/formattedViews.ts` (new): the open formatted views, and which of them `goTo` is for. Knows no VS Code.
 - `src/messages.ts`, `src/markdownEditor.ts`: the messages `openLink`, `goTo` and `noHeading` (from the page: the document has no such heading).
-- Tests: `test/features/Link.feature` with `test/features/steps/Link.steps.ts`, `test/support/linkTarget.test.ts`, `test/support/headings.test.ts`, `test/support/shownAddress.test.ts`, `test/browser/editorPage.ts`, `test/window/realVsCode.ts`, `test/window/observations.ts`.
-- `claude-plugin/skills/graspmark/SKILL.md`, `docs/user-guide.md`, `README.md`, `.doc/rules-overview.md` (generated), `.doc/plans-issues.md`.
+- Tests: `test/features/Link.feature` with `test/features/steps/Link.steps.ts`, `test/support/linkTarget.test.ts`, `test/support/headings.test.ts`, `test/support/shownAddress.test.ts`, `test/support/openLink.test.ts`, `test/support/formattedViews.test.ts`, `test/browser/editorPage.ts`, `test/window/realVsCode.ts`, `test/window/observations.ts`.
+- `claude-plugin/skills/graspmark/SKILL.md`, `docs/user-guide.md`, `README.md`, `NOTES.md`, `.doc/rules-overview.md` (generated), `.doc/plans-issues.md`.
 
 ## 3. Architecture & Data Flow
 
@@ -61,10 +63,10 @@ The steps, in this order:
 
 - A `.md` file: if a formatted view shows it, that tab comes to the front, else a tab with its plain text, else it opens in the formatted view. The tab stays in its group. With another group, or without one, `vscode.openWith` would open a second formatted view of the file there, so the host names the group of the tab (tried, see `facts.md`). A new tab opens in the group of the view with the link. If tabs of the file are in several groups, that group comes first too, for formatted views and for plain text. Only the view that comes to the front gets `goTo`. On Windows, large and small letters in a path make no difference. A comparison and VS Code's own preview do not count as open.
 - Any other file: opens in VS Code as VS Code shows it, never as a program. For this the host always names a column: without one, `vscode.open` could pass the file to Windows.
-- A folder: is shown in the Explorer if it is in the workspace, else a message. If the setting `files.exclude` hides the folder, a message says so and the Explorer does not open. The host sees it by looking for one file in the folder, with and without the setting. So an empty hidden folder is not noticed: then the Explorer opens without selecting anything.
+- A folder: is shown in the Explorer if it is in the workspace, else a message. If the setting `files.exclude` hides the folder, a message says so and the Explorer does not open. The host sees it by looking for one file in the folder, with and without the setting. So an empty hidden folder is not noticed: then the Explorer opens without selecting anything. The same happens if the link writes an accented letter in the name of a hidden folder in another case. A visible folder in which the setting hides every file counts as hidden.
 - The new tab is a lasting one, so it does not replace another tab, and the next file does not replace it.
 
-**The place in the file.** The host brings the tab to the front, then sends `goTo` with the fragment to the formatted view. For a view that was just opened, it waits for `initialized`. The page keeps `goTo` until its first text is there. If the heading does not exist, the page answers `noHeading`, and the host shows the message. The page sends `noHeading` also for a link to a heading of its own. The page puts the cursor at the start of the heading and scrolls it to the top. In plain text the host can select a line, and it looks for the heading in the text with the same function.
+**The place in the file.** The host brings the tab to the front, then sends `goTo` with the fragment to the formatted view. For a view that was just opened, it waits for `initialized`. The page keeps `goTo` until its first text is there. If the heading does not exist, the page answers `noHeading`, and the host shows the message. The page sends `noHeading` also for a link to a heading of its own. The page puts the cursor at the start of the heading and scrolls it to the top. In plain text the host can select a line, and it looks for the heading in the text with the same function. There the cursor is in the line of the heading or in the line that `#L20` names, and that line shows near the top of the window, not exactly at the top: VS Code leaves room for the headings that it pins there (sticky scroll), and does not say how many lines these are. In a file that is not Markdown, VS Code decides how far it scrolls.
 
 The name of a heading is made as on GitHub: the text that a reader sees, in small letters. Letters, digits, `_` and `-` stay, each space becomes `-`, and all other signs go. Images, HTML tags and addresses give no text. A second heading with the same name gets `-1`, the next one `-2`; if two names are still the same, the first heading counts. Headings in quotes and lists count, front matter does not. The fragment is compared without regard to large and small letters, to the two Unicode forms of an accent, and to the invisible signs in emoji (U+FE0F, U+200D).
 
@@ -75,6 +77,7 @@ The name of a heading is made as on GitHub: the text that a reader sees, in smal
 - "There is no file at <address>."
 - "The file has no heading #<name>." The file is open then.
 - "The Explorer hides this folder: <address>."
+- "This folder is not in the workspace: <address>."
 - "Graspmark does not open this kind of link: <address>."
 
 VS Code turns `[text](command:...)` in a message into a link that runs the command. So the messages and the hint show an address or the name of a heading only through one function, `shownAddress`: `[`, `]`, control signs and signs that change the direction of the text appear as `%5B` and so on, and after 200 letters comes `…`.
@@ -168,7 +171,8 @@ Example Mapping: yes (user, 2026-12-28). All rules are new, in `test/features/Li
 | `#L20` | line 20 is at the top of the window |
 | `notes.txt#L20-L30` (VS Code) | the cursor is in line 20 |
 | `#` | the start of the document |
-| `b.md#two`: not open, open behind another tab, open as plain text (VS Code) | "Two" is at the top of the window |
+| `b.md#two`: not open, open behind another tab (VS Code) | "Two" is at the top of the window |
+| `b.md#two`, open as plain text (VS Code) | the cursor is in the line of "Two", and that line shows near the top of the window |
 | `#gone` | the message, nothing scrolls |
 
 **Rule: Link.UnsafeRefused.** Graspmark opens only websites, mail addresses and files. A link to a network server or to a command of VS Code opens nothing, and a message says so. So a document from somebody else cannot start anything.

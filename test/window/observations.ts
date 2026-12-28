@@ -97,6 +97,44 @@ export interface ToolbarState {
 	setting: unknown;
 }
 
+/** One moment of VS Code around a click on a link. */
+export interface LinkState {
+	/** The left one first. */
+	groups: {
+		/** Its front tab has the focus. */
+		active: boolean;
+		/** `lasting`: the next file does not replace it. */
+		tabs: { name: string; inFront: boolean; lasting: boolean }[];
+		view: View;
+		/** The first line that is wholly in view. */
+		topLine: string;
+		/** Only for plain text: where the line with the cursor begins, 0 at the top of the window and 1 at its end. */
+		cursorPlace?: number;
+	}[];
+	/** The status bar tells it only for plain text, for example "Ln 20, Col 1". */
+	cursor: string;
+	/** `links`: how many places in the message can be clicked like a link. */
+	messages: { text: string; links: number }[];
+	/** The selected files and folders, or nothing while another view covers the Explorer. */
+	explorer?: string[];
+	/** The names in the folder of the workspace. */
+	files: string[];
+}
+
+/** A Ctrl+click on a link of "links.md", see `LINK_CASES`. */
+export interface OpenedLink {
+	/** Its address, as Markdown means it. */
+	address: string;
+	/** The view in which the file of the link was open before. */
+	openedAs?: View;
+	before: LinkState;
+	after: LinkState;
+	/** What VS Code asked about a website. The answer was "Cancel". */
+	question?: string;
+	/** The names of the files that the program of the link writes when it is started, to show that the test would see it. */
+	writtenByProgram?: string[];
+}
+
 export interface WindowObservations {
 	/** The view that opened when the file was clicked in the Explorer. */
 	openedFromExplorer?: { file: string; view: View };
@@ -248,6 +286,7 @@ export interface WindowObservations {
 	/** Another program wrote a question file during the countdown, over an unsaved answer. */
 	crossedFiles?: { answer: string; how: NewerText; written: string; after: CrossedState }[];
 	joinedFiles?: JoinedFile[];
+	openedLinks?: OpenedLink[];
 	/** The toolbar of two views of one file, side by side. */
 	toolbar?: {
 		before: ToolbarState;

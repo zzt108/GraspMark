@@ -261,6 +261,7 @@ Found in the QA review of Milestone 2a. A small feature of its own: how it shoul
 
 - The keyboard cannot reach "Check" and "Copy error and source", and no shortcut calls them (`src/editor/diagrams.js`).
 - Every drawing has the name "Diagram" for a screen reader, and the result of "Check" is not announced.
+- The keyboard cannot open a link either: that needs Ctrl+click, and the hint with the address shows only under the mouse (`src/editor/linkMouse.js`, decided on 2026-12-28).
 - Nothing shows that "Check" is working. A second "Check" with the same result changes nothing that can be seen.
 - Four places make a button that leaves the focus in the text, each in its own way (`toolbar.js`, `sendBar.js`, `images.js` and `diagrams.js` in `src/editor/`). Use one shared function, so that one place decides whether the keyboard reaches a button.
 

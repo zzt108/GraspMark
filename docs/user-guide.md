@@ -135,6 +135,28 @@ A table shows as a table. Click into it, and it shows as Markdown source that yo
 - Drag to select, also over several cells or from the text into the table. The table turns into its source when you release the button. What you copy is the Markdown source.
 - A selection over several cells contains the `|` signs between them. Typing over it breaks the table; Ctrl+Z brings it back.
 
+## Links
+
+Hold Ctrl and click a link to open it; on a Mac, hold Cmd. A click without the key puts the cursor into the link, so that you can edit it. When the mouse rests on a link, a hint shows the address and the key.
+
+| Link | Opens |
+| --- | --- |
+| `[a](notes/plan.md)` | the file, relative to the folder of the document |
+| `[a](/notes/plan.md)` | the file, from the workspace folder |
+| `[a](plan.md#open-risks)` | the file, at the heading "Open risks" |
+| `[a](#open-risks)` | the heading in the same document |
+| `[a](main.ts#L20)` | the file, at line 20 |
+| `[a](https://example.com)` | the website, after a question from VS Code |
+
+- A Markdown file opens in the formatted view, in a tab of its own. If a tab shows the file already, that tab comes to the front, also as plain text.
+- Other files open as VS Code shows them. A program is not started.
+- A folder of the workspace is selected in the Explorer.
+- The name of a heading is written as on GitHub: small letters, `-` for each space, and no other signs such as `.` or `:`.
+- In plain text the line of the heading shows near the top of the window, not exactly at the top.
+- If there is no such file or heading, a message says so.
+- Links to a network server or to a command of VS Code do not open, because somebody else may have written the document.
+- Links in HTML, wiki links (`[[a]]`), footnotes, and links with a label (`[a][label]`) in a table do not open, and there is no key for opening a link.
+
 ## Images
 
 - An image from your computer, or one embedded in the text, shows as a picture. Click it, or move the cursor into it, to see and edit its Markdown.
@@ -281,7 +303,7 @@ Local History does not hold:
 
 ## Privacy
 
-- Opening a document sends nothing to the network. The only requests are for web images, after your click.
+- Opening a document sends nothing to the network. The only requests are for web images, after your click. A link to a website opens in your browser, after Ctrl+click.
 - The text and the paths of your documents are not written to logs.
 
 ## Limits

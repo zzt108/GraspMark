@@ -4,6 +4,13 @@ Feature: Link
   # - "Asks for": the formatted view asks VS Code to open this address. Here a test stands in for VS Code.
   # - Definition: a line such as `[x]: b.md`, which gives the address for the label "x".
   #
+  # - Tab group: VS Code can show several groups of tabs side by side. One tab of each group is in front.
+  # - Workspace: the folder that is open in VS Code. The Explorer of VS Code shows its files and folders.
+  #
+  # The examples with `@slow` run in VS Code with the installed package. In their lists of tabs, "[b.md]" is a tab that
+  # is in front, and "¦" stands between two tab groups. "Shows" means the first line in the window. The formatted view
+  # hides the `#` of a heading.
+  #
   # In the texts "\n" stands for a line end, "·" for a space, "¦" for the sign "|", and "^" for the
   # place of the mouse or the cursor.
 
@@ -235,6 +242,101 @@ Feature: Link
         | [a]()             |
         | [a](b.md)         |
 
+  Rule: Link.FileOpened
+    A link to a file opens the file in VS Code, in a tab of its own in the same tab group. A Markdown file opens in the formatted view. If a tab shows the file already, that tab comes to the front. If there is no such file, a message says so, and no file is created.
+
+    # Which file an address means is tested in `test/support/linkTarget.test.ts`. More about the choice of the tab and
+    # about folders is in `test/support/openLink.test.ts`.
+
+    @slow
+    Scenario Outline: A file that no tab shows opens beside the link
+      Given VS Code has the tabs "[links.md]"
+      When the user opens the link to "<link>"
+      Then VS Code has the tabs "links.md, [<link>]"
+      And the tab in front shows "<text>" in the <view>
+      And the next file does not replace the tab in front
+
+      Examples:
+        | link      | view           | text    |
+        | b.md      | formatted view | One     |
+        | notes.txt | plain text     | text 1  |
+
+    @slow
+    Scenario Outline: A file that a tab shows already comes to the front there
+      Given VS Code has the tabs "<tabs>", with "b.md" in the <view>
+      When the user opens the link to "<link>"
+      Then VS Code has the tabs "<tabs after>"
+      And the tab in front of group <group> has the focus, in the <view>
+
+      Examples:
+        | tabs                            | view           | link | tabs after                      | group |
+        | b.md, [links.md]                | formatted view | b.md | [b.md], links.md                | 1     |
+        | b.md, [links.md]                | plain text     | b.md | [b.md], links.md                | 1     |
+        | [links.md] ¦ [b.md]             | formatted view | b.md | [links.md] ¦ [b.md]             | 2     |
+        | [links.md] ¦ [b.md]             | plain text     | b.md | [links.md] ¦ [b.md]             | 2     |
+        # The link is in the second group.
+        | [b.md] ¦ b.md, [links.md]       | formatted view | b.md | [b.md] ¦ [b.md], links.md       | 2     |
+        # Windows does not tell large and small letters apart.
+        | b.md, [links.md]                | plain text     | B.md | [b.md], links.md                | 1     |
+
+    @slow
+    Scenario: A folder of the workspace is selected in the Explorer
+      Given VS Code has the tabs "[links.md]", and the search covers the Explorer
+      When the user opens the link to "sub"
+      Then the Explorer shows and "sub" is selected in it
+      And VS Code still has the tabs "[links.md]"
+
+    @slow
+    Scenario: A folder that the setting `files.exclude` hides
+      Given VS Code has the tabs "[links.md]", and the search covers the Explorer
+      When the user opens the link to "hidden"
+      Then a message says "The Explorer hides this folder: hidden."
+      And the search still covers the Explorer
+      And VS Code still has the tabs "[links.md]"
+
+    @slow
+    Scenario: A file that does not exist
+      Given VS Code has the tabs "[links.md]"
+      When the user opens the link to "gone.md"
+      Then a message says "There is no file at gone.md."
+      And VS Code still has the tabs "[links.md]"
+      And the folder has no new file
+
+    # The user answers with "Cancel".
+    @slow
+    Scenario: VS Code asks before it opens a website, and names exactly the address of the link
+      Given VS Code has the tabs "[links.md]"
+      When the user opens the link to "https://a.example/x?q=a%26b"
+      Then VS Code asks about "https://a.example/x?q=a%26b"
+
+  Rule: Link.UnsafeRefused
+    Graspmark opens only websites, mail addresses and files. A link to a network server or to a command of VS Code opens nothing, and a message says so. So a document from somebody else cannot start anything.
+
+    # Which addresses are refused, for example those of a server, is tested in `test/support/linkTarget.test.ts`.
+
+    # VS Code makes a link of "[y](command:z)" in a message, which would run the command.
+    @slow
+    Scenario Outline: A refused link opens nothing
+      Given VS Code has the tabs "[links.md]"
+      When the user opens the link to "<link>"
+      Then a message says "Graspmark does not open this kind of link: <shown>."
+      And nothing in the message can be clicked
+      And VS Code still has the tabs "[links.md]"
+
+      Examples:
+        | link                                      | shown                                     |
+        | command:workbench.action.closeAllEditors  | command:workbench.action.closeAllEditors  |
+        | x[y](command:z).md                        | x%5By%5D(command:z).md                    |
+
+    @slow
+    Scenario: A program is shown as text and does not start
+      Given VS Code has the tabs "[links.md]"
+      When the user opens the link to "run.cmd"
+      Then VS Code has the tabs "links.md, [run.cmd]"
+      And the tab in front shows "@rem A program" in the plain text
+      And the folder has no new file
+      And when the program is started, it writes "started.txt"
+
   Rule: Link.HeadingReached
     A link with a `#` and the name of a heading leads to that heading, in the same document or in another file. `#L20` leads to line 20. If there is no such heading, a message says so, and the file is still opened.
 
@@ -313,6 +415,49 @@ Feature: Link
       And a document of 300 lines with "## Two" in line 100 arrives
       Then "Two" is at the top of the window
       And the cursor is at the start of line 100
+
+    @slow
+    Scenario: A link leads to a heading in another file that a tab shows formatted
+      Given VS Code has the tabs "b.md, [links.md]", with "b.md" in the formatted view
+      When the user opens the link to "b.md#two"
+      Then VS Code has the tabs "[b.md], links.md"
+      And the tab in front shows "Two" in the formatted view
+
+    # VS Code leaves room at the top for the headings that it pins there, and does not say how many lines these are.
+    @slow
+    Scenario: A link leads to a heading in another file that a tab shows as plain text
+      Given VS Code has the tabs "b.md, [links.md]", with "b.md" in the plain text
+      # "## Two" is in line 100.
+      When the user opens the link to "b.md#two"
+      Then VS Code has the tabs "[b.md], links.md"
+      And the cursor of VS Code is in line 100
+      And the line with the cursor is in the upper quarter of the window
+
+    @slow
+    Scenario: A link leads to a heading in another file that is not open
+      Given VS Code has the tabs "[links.md]"
+      When the user opens the link to "b.md#two"
+      Then VS Code has the tabs "links.md, [b.md]"
+      And the tab in front shows "Two" in the formatted view
+
+    @slow
+    Scenario: A link leads to a line in a file that is not Markdown
+      Given VS Code has the tabs "[links.md]"
+      When the user opens the link to "notes.txt#L20-L30"
+      Then VS Code has the tabs "links.md, [notes.txt]"
+      And the cursor of VS Code is in line 20
+
+    @slow
+    Scenario Outline: A message says that a heading does not exist, and the file is opened
+      Given VS Code has the tabs "[links.md]"
+      When the user opens the link to "<link>"
+      Then a message says "The file has no heading #gone."
+      And VS Code has the tabs "<tabs after>" now
+
+      Examples:
+        | link      | tabs after       |
+        | b.md#gone | links.md, [b.md] |
+        | #gone     | [links.md]       |
 
     Scenario: VS Code sends the page to a heading that does not exist
       Given a document of 300 lines with "[go](b.md)" in line 1 and "## Two" in line 100

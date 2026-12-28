@@ -83,7 +83,15 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 **Decision (user, 2026-12-28):** a link to a folder that `files.exclude` hides shows a message. **Why:** not recorded. VS Code does not tell whether it found the folder, so the host finds it out with `workspace.findFiles`, with and without the setting. This way is not tried yet: try it first in this task.
 
-- [ ] **9. Opening the target** (`Link.FileOpened`, `Link.HeadingReached`, `Link.UnsafeRefused`; `src/openLink.ts`, new; `src/markdownEditor.ts`, `src/openDocument.ts`). The host checks that the address is a text and decides again by itself. It finds the tab, opens the file, sends `goTo` after `initialized`, and shows the messages.
+**Decision (user, 2026-12-28):** in a file open as plain text, a link to a heading puts the cursor into its line, near the top of the window, not exactly at the top. **Why:** VS Code leaves room for the headings that it pins at the top (sticky scroll), and does not say how many lines these are.
+
+**Decision (Claude, 2026-12-28):** a folder outside of the workspace shows the message "This folder is not in the workspace: <address>." **Why:** the Explorer cannot show it, and VS Code does nothing without a word.
+
+**Decision (Claude, 2026-12-28):** a file that is not Markdown and is open already also comes to the front in its own group. **Why:** the user should not get a second tab of it.
+
+**Decision (Claude, 2026-12-28):** an error while opening is not passed on; the log gets one fixed line without the address. **Why:** VS Code would log the error with the address in it.
+
+- [x] **9. Opening the target** (`Link.FileOpened`, `Link.HeadingReached`, `Link.UnsafeRefused`; `src/openLink.ts`, new; `src/markdownEditor.ts`, `src/openDocument.ts`). The host checks that the address is a text and decides again by itself. It finds the tab, opens the file, sends `goTo` after `initialized`, and shows the messages.
   - **Fault that no other test would catch:** a second tab of an open file appears in another group; of two views of one file the wrong one comes to the front; `B.md` opens a second tab beside `b.md`; `run.cmd` starts; a hidden folder opens an empty Explorer without a word; a message names the address without `shownAddress`; an address gets into a log.
   - **Verification:** the examples with (VS Code) are written with `@slow` in this task and are seen in task 11. Unit tests with a stand-in for VS Code cover the choice of the tab, the order of `goTo` and a view that closes before it. `npm test`, lint and both type checks are green.
 
@@ -91,11 +99,14 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 **Decision (user, 2026-12-28):** the `graspmark` skill tells Claude which links work. **Why:** so that Claude uses them in its question files.
 
-- [ ] **10. The texts:** section 6 of `claude-plugin/skills/graspmark/SKILL.md` (link to a file, a heading and a line; paths with `/`, relative to the file; no server and no command), `docs/user-guide.md`, `README.md`, `.doc/rules-overview.md` (generated), and in `.doc/plans-issues.md` the keyboard at "Diagrams without a mouse or with a screen reader".
+- [x] **10. The texts:** section 6 of `claude-plugin/skills/graspmark/SKILL.md` (link to a file, a heading and a line; paths with `/`, relative to the file; no server and no command), `docs/user-guide.md`, `README.md`, `.doc/rules-overview.md` (generated), and in `.doc/plans-issues.md` the keyboard at "Diagrams without a mouse or with a screen reader".
   - **No new test:** `plugin.test.ts` already refuses paths of one computer in the skill, and the overview has its own check.
   - **Verification:** `npm test` and `npm run test:skill` are green.
-- [ ] **11. All tests:** `npm run test:all` (2 to 3 minutes), lint, both type checks.
+**Decision (user, 2026-12-28):** the unit test is enough proof for the wait for `initialized`; the wait stays. **Why:** VS Code keeps early messages by itself, so no example in VS Code turns red without it.
+
+- [x] **11. All tests:** `npm run test:all` (2 to 3 minutes), lint, both type checks.
   - **Verification:** green, no new known failure. The examples of task 9 are seen red once each: without the column for the open tab, without `shownAddress`, and without the wait for `initialized`.
+  - **Not met:** without the wait for `initialized` the examples in VS Code stay green, because VS Code keeps early messages by itself (`facts.md`). Only `test/support/formattedViews.test.ts` turns red.
 - [ ] **12. Guided manual check** with the user, about 5 minutes (`manual-check.md`): read the hint, open a link from a question file, go to a heading in another file, open a website whose address has a `%26` and compare it in the browser, click a link without Ctrl.
   - **Verification:** `manual-check.md` has the result of each step, from the user.
 

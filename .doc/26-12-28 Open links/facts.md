@@ -55,3 +55,19 @@ The command ended without an error in all of these cases, and no message came. S
 - As a text: VS Code asks "Do you want Code to open the external website?" and shows `https://a.example/x?q=a%26b`, unchanged.
 - As a `Uri`: the question shows `https://a.example/x?q=a&b`, another address.
 - Both were cancelled. The result was `false`, and nothing was passed to the system. What a browser gets was not tried.
+
+**A folder that `files.exclude` hides: `workspace.findFiles` for one file in it** (with the setting: exclude `undefined`, without it: `null`)
+
+- The pattern has to begin at the folder of the workspace (`RelativePattern` with that folder and `hidden/**`). Then a hidden folder gave no file with the setting and one file without it. This held for `**/hidden`, `docs/tucked` and `**/h-*` in the setting. Visible folders gave a file both times, also those that `.gitignore` names, `node_modules`, a folder with a dot in front and a junction. Each search took 35 to 150 ms.
+- With the hidden folder itself as the start of the pattern, the setting has no effect: the file is found both times.
+- Signs in the name: `[a]`, `!`, `,`, spaces, accents and emoji work if `[`, `]`, `*` and `?` stand in brackets of their own (`[[]`). A lone `{` in brackets finds nothing, so `?` stands for `{` and `}`. `!` in brackets finds nothing either, so it stays as it is.
+- Large and small letters count in the pattern, on Windows too: `HIDDEN/**` finds nothing in `hidden`. `[hH]` for each letter from a to z helps. The same with an accent (`[áÁ]`) finds nothing.
+- An empty folder gives no file both times, hidden or not.
+- **A limit:** a visible folder in which everything is hidden looks like a hidden one: no file with the setting, one without it.
+- `revealInExplorer` also selects a folder whose name is written with other large and small letters. For the folder of the workspace itself the Explorer opens and selects nothing.
+
+**Seen while the examples of task 9 ran in VS Code**
+
+- `goTo` sent directly after `vscode.openWith`, without the wait for `initialized`, still arrived: "Two" was at the top. VS Code's page around a webview has a list for messages that come before the page has loaded. So the wait is a second lock, and only the unit tests turn red without it.
+- `run.cmd` with `vscode.open` and no column showed its text too. So the named column was not what kept it from starting in this version.
+- In plain text, `revealRange` with `AtTop` left 4 lines in view above the heading; with `editor.stickyScroll.enabled: false` there were none.

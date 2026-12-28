@@ -3,6 +3,8 @@ import { afterAll, expect } from 'vitest';
 import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
+import { readWindowObservations } from '../../support/observed';
+import type { LinkState, OpenedLink, View } from '../../window/observations';
 
 const feature = await loadFeature('features/Link.feature');
 
@@ -24,6 +26,13 @@ let page: EditorPage;
 /** How far the text was scrolled before the click. */
 let scrolledBefore: number;
 let releaseEngine: () => void;
+/** The tabs of VS Code before a link was opened, and what else tells the observations of one address apart. */
+let given: { tabs: string; view?: string };
+let opened: OpenedLink;
+
+/** All tabs as the examples write them. */
+const tabsOf = ({ groups }: LinkState) =>
+	groups.map(({ tabs }) => tabs.map(({ name, inFront }) => (inFront ? `[${name}]` : name)).join(', ')).join(' ¦ ');
 
 async function open(text: string, platform?: string): Promise<void> {
 	page = await openEditorPage(builtPageHtml(), undefined, [], undefined, undefined, platform);
@@ -33,7 +42,10 @@ async function open(text: string, platform?: string): Promise<void> {
 afterAll(closeBrowser);
 
 describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
-	AfterEachScenario(() => page.close());
+	AfterEachScenario(async () => {
+		await page?.close();
+		page = undefined!;
+	});
 
 	defineSteps(({ Given, When, Then, And }) => {
 		Given('the formatted view holds the Markdown {string}', (_ctx, text: string) => open(lines(text)));
@@ -190,6 +202,75 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		});
 		And('the view has not scrolled', async () => {
 			expect(await page.scrollTo()).toBe(scrolledBefore);
+		});
+
+		Given('VS Code has the tabs {string}', (_ctx, tabs: string) => {
+			given = { tabs };
+		});
+		Given('VS Code has the tabs {string}, with "b.md" in the {any}', (_ctx, tabs: string, view: string) => {
+			given = { tabs, view };
+		});
+		Given('VS Code has the tabs {string}, and the search covers the Explorer', (_ctx, tabs: string) => {
+			given = { tabs };
+		});
+		When('the user opens the link to {string}', (_ctx, address: string) => {
+			const found = readWindowObservations().openedLinks!.filter(
+				(one) => one.address === address && one.openedAs === given.view && tabsOf(one.before) === given.tabs,
+			);
+			expect(found, 'the one observation of this link').toHaveLength(1);
+			opened = found[0]!;
+			expect(opened.before.messages, 'no old message').toEqual([]);
+			const focused = opened.before.groups.find(({ active }) => active)!;
+			expect(focused.tabs.find(({ inFront }) => inFront)?.name, 'the link has the focus').toBe('links.md');
+		});
+		const hasTabs = (_ctx: unknown, tabs: string) => {
+			expect(tabsOf(opened.after)).toBe(tabs);
+		};
+		Then('VS Code has the tabs {string}', hasTabs);
+		And('VS Code has the tabs {string} now', hasTabs);
+		And('VS Code still has the tabs {string}', hasTabs);
+		const activeGroup = () => opened.after.groups.find(({ active }) => active)!;
+		And('the tab in front shows {string} in the {any}', (_ctx, line: string, view: View) => {
+			// The formatted view hides the signs of a heading, unless the cursor is in it.
+			expect(activeGroup()).toMatchObject({ view, topLine: line });
+		});
+		And('the tab in front of group {any} has the focus, in the {any}', (_ctx, group: unknown, view: View) => {
+			expect(opened.after.groups.map(({ active }) => active).indexOf(true) + 1).toBe(Number(group));
+			expect(activeGroup().view).toBe(view);
+		});
+		And('the next file does not replace the tab in front', () => {
+			expect(activeGroup().tabs.find(({ inFront }) => inFront)).toMatchObject({ lasting: true });
+		});
+		Then('the Explorer shows and {string} is selected in it', (_ctx, name: string) => {
+			expect(opened.before.explorer, 'the Explorer is covered before').toBeUndefined();
+			expect(opened.after.explorer).toEqual([name]);
+		});
+		And('the search still covers the Explorer', () => {
+			expect(opened.before.explorer).toBeUndefined();
+			expect(opened.after.explorer).toBeUndefined();
+		});
+		Then('a message says {string}', (_ctx, text: string) => {
+			expect(opened.after.messages.map((message) => message.text)).toEqual([text]);
+		});
+		And('nothing in the message can be clicked', () => {
+			expect(opened.after.messages.map(({ links }) => links)).toEqual([0]);
+		});
+		And('the folder has no new file', () => {
+			expect(opened.after.files).toEqual(opened.before.files);
+		});
+		And('when the program is started, it writes {string}', (_ctx, name: string) => {
+			expect(opened.writtenByProgram).toEqual([name]);
+		});
+		Then('VS Code asks about {string}', (_ctx, address: string) => {
+			expect(opened.question!.split('\n').map((line) => line.trim())).toContain(address);
+		});
+		And('the cursor of VS Code is in line {number}', (_ctx, line: number) => {
+			expect(opened.after.cursor).toBe(`Ln ${line}, Col 1`);
+		});
+		And('the line with the cursor is in the upper quarter of the window', () => {
+			const { cursorPlace } = activeGroup();
+			expect(cursorPlace).toBeGreaterThanOrEqual(0);
+			expect(cursorPlace).toBeLessThan(0.25);
 		});
 
 		const asked = async () =>
