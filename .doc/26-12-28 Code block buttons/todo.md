@@ -113,9 +113,10 @@ Each new example is seen red before the code that makes it green. The slow tests
 - [x] **11. All tests:** `npm run test:all` (2 to 3 minutes), lint, both type checks.
   - **Verification:** green, no new known failure. The time of the run stands here, next to the time before this feature.
   - **Done:** 5284 tests green, no known failure, lint and both type checks clean, on 2026-12-28. The run took 2 minutes 56 seconds. Earlier runs on this branch took up to 3 minutes 30 seconds. The time before this feature was 2 to 3 minutes (`CLAUDE.md`).
-- [ ] **12. Guided manual check** (manual, with the user, about 5 minutes; `manual-check.md`), in the test copy of VS Code: copy a block and paste it, run a script of several lines, run one that asks for an answer, click "Run" once and wait.
+- [x] **12. Guided manual check** (manual, with the user, about 5 minutes; `manual-check.md`), in the test copy of VS Code: copy a block and paste it, run a script of several lines, run one that asks for an answer, click "Run" once and wait.
   - **It answers:** are the buttons quiet but easy to find, and is the question "Run now?" noticed?
   - **Verification:** `manual-check.md` has the result of each step, from the user.
+  - **Done:** all seven steps as expected (user, 2026-12-28).
 
 **Not tried, and not planned:** the search for `pwsh` from the Microsoft Store itself (only with a stand-in), macOS, Linux, a remote window.
 
