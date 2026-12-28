@@ -59,13 +59,17 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 **Decision (Claude, 2026-12-28):** the sign of the mouse does not change while Ctrl is held. **Why:** the hint says it already, and the spec does not ask for it.
 
-- [ ] **6. Address and hint on the drawn link** (`Link.HintShown`; `test/features/Link.feature` and `test/features/steps/Link.steps.ts`, new; `src/editor/links.js`, new; `preview.js`, `tables.js`, `editor.js`). Bare addresses look like links. One table of link forms serves the text and the cells of tables (bug class of `spec.md` section 5).
+**Decision (Claude, 2026-12-28):** in a table, `[a]()` looks like a link, `[^1](b.md)` shows as source, and of `[https://a.example]` only the address is a link. **Why:** the text shows them like this already, and one table of link forms serves both.
+
+- [x] **6. Address and hint on the drawn link** (`Link.HintShown`; `test/features/Link.feature` and `test/features/steps/Link.steps.ts`, new; `src/editor/links.js`, new; `preview.js`, `tables.js`, `editor.js`). Bare addresses look like links. One table of link forms serves the text and the cells of tables (bug class of `spec.md` section 5).
   - **Fault that no other test would catch:** `[https://good.example](https://other.example)` gives the address of its text; the second definition of a label wins; a link form works in the text and not in a table; `[a]()` gets a hint.
   - **Verification:** the examples are red before the code. The other tests of the view and the round trip stay green.
-- [ ] **7. Ctrl+click** (`Link.CtrlClickOpens`; `links.js`, `images.js`, the message `openLink` in `src/messages.ts`). The press is kept from the editor, the release on the same link sends the address.
+- [x] **7. Ctrl+click** (`Link.CtrlClickOpens`; `links.js`, `images.js`, the message `openLink` in `src/messages.ts`). The press is kept from the editor, the release on the same link sends the address.
   - **Fault that no other test would catch:** the click opens a link and also moves the cursor into it; a click beside a link opens it; a double click opens it twice; AltGr opens it; the box of a web image loads the image; after the click the editor believes that the button is still down.
   - **Verification:** the examples are red before the code. One example types and moves the mouse after a Ctrl+click, and nothing gets selected. The key on a Mac is tested with a changed platform of the page.
-- [ ] **8. Going to a place** (`Link.HeadingReached`; `editor.js`, `links.js`, the messages `goTo` and `noHeading`). For a link into the same document, and for a `goTo` from the host, also one that arrives before the first text.
+**Decision (Claude, 2026-12-28):** going to a place does not move the focus. **Why:** VS Code decides which tab has the focus, and `goTo` can reach a view that is not in front.
+
+- [x] **8. Going to a place** (`Link.HeadingReached`; `editor.js`, `links.js`, the messages `goTo` and `noHeading`). For a link into the same document, and for a `goTo` from the host, also one that arrives before the first text.
   - **Fault that no other test would catch:** `goTo` before the first text is lost; the heading is found but is not in the window; a missing heading scrolls the text.
   - **Verification:** the examples without VS Code are red before the code. One example has a diagram and a table above the heading: if they move the heading after the jump, it is still in the window.
 

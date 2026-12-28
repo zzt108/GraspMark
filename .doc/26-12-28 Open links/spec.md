@@ -16,7 +16,9 @@ Not part of this: opening a link with the keyboard, links in HTML, `[[wiki links
 
 ## 2. Affected Files
 
-- `src/editor/links.js` (new): the address of a link node and its hint; handles Ctrl+click.
+- `src/editor/links.js` (new): the address of a link node and its hint.
+- `src/editor/linkMouse.js` (new): Ctrl+click.
+- `src/editor/platform.js` (new): whether the page runs on a Mac, out of `shortcuts.js`.
 - `src/headings.ts` (new): the line that a fragment names in a text. Pure, for the page and the host. Parses the whole text itself.
 - `src/shownAddress.ts` (new): an address or the name of a heading in a form that is safe to show. Pure, for the page and the host.
 - `scripts/editorBuild.ts`: the two files of the host that the editor uses are inputs of the build.

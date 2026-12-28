@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 64 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 67 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## Diagram
 
@@ -35,6 +35,14 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | File.NothingWrittenBeforeLoading | Until the text of the document has arrived in the formatted view, the user cannot type there, and the view sends nothing to the document. So a view that is still empty never replaces the text of the document. | ✅ | 1 | 1 |  | File.feature |
 | File.LineBreakKept | Inside a paragraph, a line of the file can end in two ways, and an edit in the formatted view keeps each of them as it is. A line break means that the finished text begins a new line there too. Shift+Enter writes one, as two spaces before the line end. A line wrap only keeps the lines of the file short, and the finished text goes on in the same line. | ✅ | 3 | 5 |  | File.feature |
 | File.LineEndingsKept | If all lines of a file end in the same way, with LF or with CRLF, they still do so after an edit in the formatted view and a save, and new lines get the same ending. So Git does not show the whole file as changed after an edit of one line. | ✅ | 1 | 2 |  | File.feature |
+
+## Link
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| Link.CtrlClickOpens | Ctrl+click on a link opens it and does not put the cursor into the link. The cursor stays where it was, unless the link leads to a place in the same document. A click without Ctrl opens nothing and puts the cursor into the link, so that the user can edit it. | ✅ | 15 | 38 |  | Link.feature |
+| Link.HintShown | While the mouse rests on a link, a hint shows the address to which the link leads, also if the text of the link names another one. | ✅ | 8 | 25 |  | Link.feature |
+| Link.HeadingReached | A link with a `#` and the name of a heading leads to that heading, in the same document or in another file. `#L20` leads to line 20. If there is no such heading, a message says so, and the file is still opened. | ✅ | 8 | 16 |  | Link.feature |
 
 ## Meta
 

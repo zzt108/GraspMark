@@ -1,0 +1,321 @@
+Feature: Link
+  # - Address: where a link leads. The formatted view hides it, unless the cursor is in the link.
+  # - Hint: the small text that the browser shows while the mouse rests on something.
+  # - "Asks for": the formatted view asks VS Code to open this address. Here a test stands in for VS Code.
+  # - Definition: a line such as `[x]: b.md`, which gives the address for the label "x".
+  #
+  # In the texts "\n" stands for a line end, "·" for a space, "¦" for the sign "|", and "^" for the
+  # place of the mouse or the cursor.
+
+  Rule: Link.CtrlClickOpens
+    Ctrl+click on a link opens it and does not put the cursor into the link. The cursor stays where it was, unless the link leads to a place in the same document. A click without Ctrl opens nothing and puts the cursor into the link, so that the user can edit it.
+
+    Scenario: Ctrl+click opens the link and leaves the cursor in its place
+      Given the formatted view holds the Markdown "one\n\n[a](b.md)"
+      When the cursor is placed at "on^e"
+      And the user clicks at "^a" with "Control"
+      Then the view asks for "b.md"
+      And the cursor is still at "on^e"
+      And the view shows "one\n\na"
+
+    Scenario: A click without Ctrl shows the Markdown of the link and opens nothing
+      Given the formatted view holds the Markdown "one\n\n[ab](c.md)"
+      When the user clicks at "a^b"
+      Then the view asks for nothing
+      And the view shows "one\n\n[ab](c.md)"
+      When "X" is typed
+      Then the editor holds the Markdown "one\n\n[aXb](c.md)"
+
+    Scenario Outline: Ctrl+click asks for the address that the Markdown means, in the text and in a table
+      Given a document with "<link>" in its text and in a table
+      When the user clicks with Ctrl at "<at>", first in the text and then in the table
+      Then the view asks for "<address>" twice
+      And the table is still drawn
+
+      Examples:
+        | link                                           | at                     | address               |
+        | [a](b.md)                                      | ^a                     | b.md                  |
+        | [a](<b·c.md>)                                  | ^a                     | b c.md                |
+        | <https://a.example>                            | https://a^.example     | https://a.example     |
+        | https://a.example                              | https://a^.example     | https://a.example     |
+        | www.a.example                                  | www.a^.example         | http://www.a.example  |
+        | [https://a.example](b.md)                      | https://a^.example     | b.md                  |
+        | [https://a.example]                            | https://a^.example     | https://a.example     |
+        | [is·**bold**](b.md)                            | bo^ld                  | b.md                  |
+        # The hint shows it as `x%5By%5D`, but this is the address.
+        | [a](<x[y].md>)                                 | ^a                     | x[y].md               |
+
+    Scenario Outline: Ctrl+click asks for the address of a link with a label
+      Given the formatted view holds the Markdown "[see][x]\n\n<definitions>"
+      When the user clicks at "^see" with "Control"
+      Then the view asks for "<address>"
+
+      Examples:
+        | definitions               | address |
+        | [x]: b.md                 | b.md    |
+        | [x]: one.md\n[x]: two.md | one.md  |
+
+    Scenario: Ctrl+click on a link whose Markdown shows
+      Given the formatted view holds the Markdown "[ab](c.md)"
+      When the cursor is placed at "[a^b](c.md)"
+      And the user clicks at "c^.md" with "Control"
+      Then the view asks for "c.md"
+      And the cursor is still at "[a^b](c.md)"
+
+    # What has no hint opens nothing. A link without an address has none, see Link.HintShown.
+    Scenario Outline: Ctrl+click on something else opens nothing
+      Given the formatted view holds the Markdown "<markdown>"
+      When the user clicks at "<at>" with "Control"
+      Then the view asks for nothing
+
+      Examples:
+        | markdown                                                   | at                  |
+        | some·text·and·[a](b.md)                                    | so^me               |
+        | [x]·is·no·link                                             | [^x]                |
+        | ~~~\nhttps://a.example\n~~~                              | https://a^.example  |
+        | ---\nsee:·https://a.example\n---\n\ntext               | https://a^.example  |
+        | [x]:·https://a.example                                     | https://a^.example  |
+        | [see]()                                                    | s^ee                |
+        | [see](<>)                                                  | s^ee                |
+        | -·¦·https://a.example·¦\n··¦·-·¦                          | https://a^.example  |
+        | one\n\n¦·[see][x]·¦\n¦·-·¦\n\n[x]:·b.md               | s^ee                |
+
+    Scenario: Ctrl+click to the right of a link at the end of its line opens nothing
+      Given the formatted view holds the Markdown "[a](b.md)\n\nmore"
+      When the user clicks with Ctrl 40 pixels to the right of "a^"
+      Then the view asks for nothing
+
+    Scenario Outline: The button has to go up on the same link
+      Given the formatted view holds the Markdown "[one](b.md) and [two](b.md)"
+      When the button is pressed at "o^ne" with Ctrl and released at "<at>"
+      Then the view asks for nothing
+      And nothing is selected
+
+      Examples:
+        | at    |
+        | a^nd  |
+        | tw^o  |
+
+    Scenario: Ctrl+click on the box of a web image in a link does not load the image
+      Given the formatted view holds the Markdown "[![p](https://a.example/p.png)](b.md)"
+      When the user clicks at "a^.example" with "Control"
+      Then the view asks for "b.md"
+      And the image is not loaded
+
+    Scenario Outline: Other keys and buttons open nothing
+      Given the formatted view holds the Markdown "[ab](c.md)"
+      When the user clicks the <button> button at "a^b" with "<keys>"
+      Then the view asks for nothing
+
+      Examples:
+        | button | keys          |
+        | left   | Control+Alt   |
+        | left   | Control+Shift |
+        | left   | Meta          |
+        | right  | Control       |
+        | middle | Control       |
+
+    Scenario: A right click with Ctrl puts the cursor into the link, as it does elsewhere
+      Given the formatted view holds the Markdown "one\n\n[ab](c.md)"
+      When the cursor is placed at "on^e"
+      And the user clicks the right button at "a^b" with "Control"
+      Then the view shows "one\n\n[ab](c.md)"
+
+    Scenario: A double click with Ctrl opens the link once
+      Given the formatted view holds the Markdown "one\n\n[ab](c.md)"
+      When the cursor is placed at "on^e"
+      And the user double-clicks with Ctrl at "a^b"
+      Then the view asks for "c.md"
+      And the cursor is still at "on^e"
+
+    # While the button is down no drawing changes, and only a key or the release ends that.
+    Scenario: After Ctrl+click the editor does not believe that the button is still down
+      Given the formatted view holds the Markdown "one\n\n[ab](c.md)\n\nlast line"
+      When the cursor is placed at "on^e"
+      And the user clicks at "a^b" with "Control"
+      And the mouse rests at "la^st line"
+      Then nothing is selected
+      And the cursor is still at "on^e"
+      When the cursor is moved to "[a^b](c.md)" without a key
+      Then the view shows "one\n\n[ab](c.md)\n\nlast line"
+
+    Scenario: On a Mac Cmd+click opens the link
+      Given the formatted view on a Mac holds the Markdown "[ab](c.md)"
+      When the user clicks at "a^b" with "Meta"
+      Then the view asks for "c.md"
+
+    # Ctrl+click is a right click there.
+    Scenario Outline: On a Mac a click with Ctrl opens nothing
+      Given the formatted view on a Mac holds the Markdown "[ab](c.md)"
+      When the user clicks at "a^b" with "<keys>"
+      Then the view asks for nothing
+
+      Examples:
+        | keys         |
+        | Control      |
+        | Control+Meta |
+
+  Rule: Link.HintShown
+    While the mouse rests on a link, a hint shows the address to which the link leads, also if the text of the link names another one.
+
+    Scenario Outline: The hint names the real address and the key, in the text and in a table
+      Given a document with "<link>" in its text and in a table
+      Then the hint at "<at>" is "<hint>" and "Ctrl+click to open", in the text and in the table
+
+      Examples:
+        | link                                          | at                     | hint                     |
+        | [a](b.md)                                     | ^a                     | b.md                     |
+        | [https://good.example](https://other.example) | https://go^od.example  | https://other.example    |
+        | [https://good.example/x](b.md)                | https://go^od.example  | b.md                     |
+        | [x](<a&#10;b.md>)                             | ^x                     | a%0Ab.md                 |
+        | [a](b\_c&amp;d.md·"title")                    | ^a                     | b_c&d.md                 |
+        | [is·**bold**](b.md)                           | bo^ld                  | b.md                     |
+        | <https://a.example>                           | https://a^.example     | https://a.example        |
+        | https://a.example/x                           | https://a^.example/x   | https://a.example/x      |
+        | www.a.example                                 | www.a^.example         | http://www.a.example     |
+        | me@a.example                                  | me@a^.example          | mailto:me@a.example      |
+        | <me@a.example>                                | me@a^.example          | mailto:me@a.example      |
+        | [https://a.example]                           | https://a^.example     | https://a.example        |
+
+    Scenario Outline: What leads nowhere has no hint, in the text and in a table
+      Given a document with "<link>" in its text and in a table
+      Then there is no hint at "<at>", in the text and in the table
+
+      Examples:
+        | link                      | at                  |
+        | [a]()                     | ^a                  |
+        | [a](<>)                   | ^a                  |
+        | [gone]                    | go^ne               |
+        | `https://a.example`       | https://a^.example  |
+
+    Scenario Outline: The first definition of a label gives the address
+      Given the formatted view holds the Markdown "<link>\n\n[x]: one.md\n[x]: two.md"
+      When the mouse rests at "^see"
+      Then the hint is "one.md" and "Ctrl+click to open"
+
+      Examples:
+        | link     |
+        | [see][x] |
+        | [see][X] |
+
+    # In a table such a link shows as its Markdown, so it leads nowhere there.
+    Scenario: The address in the text of a link with a label belongs to that link
+      Given the formatted view holds the Markdown "[https://good.example][x]\n\n¦ [https://good.example][x] ¦\n¦ - ¦\n\n[x]: b.md"
+      When the mouse rests at "https://go^od.example" in the text
+      Then the hint is "b.md" and "Ctrl+click to open"
+      When the mouse rests at "https://go^od.example" in the table
+      Then there is no hint
+
+    Scenario: A new definition changes what a drawn table shows
+      Given the formatted view holds the Markdown "¦ [https://good.example][x] ¦\n¦ - ¦\n\nend"
+      When the mouse rests at "https://go^od.example" in the table
+      Then the hint is "https://good.example" and "Ctrl+click to open"
+      When the cursor is placed at the end and "\n\n[x]: b.md" is inserted
+      And the mouse rests at "https://go^od.example" in the table
+      Then there is no hint
+
+    Scenario: While the Markdown of a link shows, all of it has the hint
+      Given the formatted view holds the Markdown "[ab](c.md)"
+      When the cursor is placed at "[a^b](c.md)"
+      And the mouse rests at "c^.md"
+      Then the hint is "c.md" and "Ctrl+click to open"
+
+    Scenario: On a Mac the hint names the key of the Mac
+      Given the formatted view on a Mac holds the Markdown "[a](b.md)"
+      When the mouse rests at "^a"
+      Then the hint is "b.md" and "Cmd+click to open"
+
+    Scenario Outline: A bare address and a link without an address look like links, in the text and in a table
+      Given a document with "<link>" in its text and in a table
+      Then the view shows 2 links
+
+      Examples:
+        | link              |
+        | https://a.example |
+        | [a]()             |
+        | [a](b.md)         |
+
+  Rule: Link.HeadingReached
+    A link with a `#` and the name of a heading leads to that heading, in the same document or in another file. `#L20` leads to line 20. If there is no such heading, a message says so, and the file is still opened.
+
+    # For a link from another file, VS Code opens the file and sends the page of its formatted view to the heading.
+    # Which name a heading has is tested in `test/support/headings.test.ts`.
+    # In a document "of 300 lines", each line that is not named holds the word "text" and its number.
+
+    Scenario Outline: A link leads to a place in its own document
+      Given a document of 300 lines with "<link>" in line <from> and "## Two" in line 100
+      When the user clicks at "g^o" with "Control"
+      Then "<target>" is at the top of the window
+      And the cursor is at the start of line <line>
+      And the view asks for nothing
+
+      Examples:
+        | link               | from | target   | line |
+        | [go](#two)         | 1    | Two      | 100  |
+        | [go](#two)         | 290  | Two      | 100  |
+        | [go](#Two)         | 1    | Two      | 100  |
+        | [go](#L20)         | 1    | text 20  | 20   |
+        | [go](#L20-L30)     | 290  | text 20  | 20   |
+        | [go](#)            | 290  | text 1   | 1    |
+
+    Scenario: A heading at the end cannot get to the top, but it is in the window
+      Given a document of 300 lines with "[go](#two)" in line 1 and "## Two" in line 300
+      When the user clicks at "g^o" with "Control"
+      Then "Two" is in the window
+      And the cursor is at the start of line 300
+
+    # Tables, pictures and diagrams get their height only when they are drawn. Then the lines below them move.
+    Scenario Outline: What is drawn later does not move the heading away
+      Given a document with tables, pictures and diagrams before "## Two" and a link to it at the <place>
+      When the user clicks at "g^o" with "Control"
+      And the diagram and the picture before the heading are drawn
+      Then "Two" is at the top of the window
+
+      Examples:
+        | place |
+        | start |
+        | end   |
+
+    Scenario: A link to a heading that does not exist
+      Given a document of 300 lines with "[go](#g%C3%B6ne)" in line 100 and "## Two" in line 200
+      When the cursor is placed at "text 9^9"
+      And the user clicks at "g^o" with "Control"
+      Then the view reports that there is no heading "g%C3%B6ne"
+      And the view has not scrolled
+      And the cursor is still at "text 9^9"
+
+    # After the first click other text is under the mouse.
+    Scenario Outline: The second click of a double click does nothing at the new place
+      Given a document of 300 lines with "[go](#two)" in line 1 and "<target>" in line 100
+      When the user double-clicks with Ctrl at "g^o"
+      Then the cursor is at the start of line 100
+      And nothing is selected
+
+      Examples:
+        | target          |
+        | ## Two          |
+        | ## Two\n\nlong text to the right of the mouse and below it |
+
+    Scenario Outline: VS Code sends the page to a place
+      Given a document of 300 lines with "[go](b.md)" in line 1 and "## Two" in line 100
+      When VS Code sends the page to "<fragment>"
+      Then "<target>" is at the top of the window
+      And the cursor is at the start of line <line>
+
+      Examples:
+        | fragment | target  | line |
+        | two      | Two     | 100  |
+        | L20      | text 20 | 20   |
+
+    Scenario: VS Code sends the page to a place before its first text is there
+      Given an opened view that has no text yet
+      When VS Code sends the page to "two"
+      And a document of 300 lines with "## Two" in line 100 arrives
+      Then "Two" is at the top of the window
+      And the cursor is at the start of line 100
+
+    Scenario: VS Code sends the page to a heading that does not exist
+      Given a document of 300 lines with "[go](b.md)" in line 1 and "## Two" in line 100
+      When VS Code sends the page to "gone"
+      Then the view reports that there is no heading "gone"
+      And the view has not scrolled

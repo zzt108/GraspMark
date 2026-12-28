@@ -20,6 +20,10 @@ export interface PostedMessage {
 	outside?: number;
 	/** The wanted value of the setting for the toolbar. */
 	shown?: boolean;
+	/** Where a link leads. */
+	address?: string;
+	/** The name of a heading that the document does not have. */
+	fragment?: string;
 }
 
 export interface EditorPage {
@@ -76,8 +80,21 @@ export interface EditorPage {
 	setCursor(at: number, from?: number): Promise<void>;
 	headerAlignments(): Promise<string[]>;
 	clickCell(text: string): Promise<void>;
-	/** Moves the mouse to a place of the shown text, written as in "qu^ick"; the text stands in one piece there. */
-	mouseTo(marked: string): Promise<void>;
+	/**
+	 * Moves the mouse to a place of the shown text, written as in "qu^ick"; the text stands in one piece there.
+	 * With `inside` only the first element with this selector counts.
+	 */
+	mouseTo(marked: string, inside?: string): Promise<void>;
+	/** The hint that the browser shows while the mouse rests where it is; empty without one. */
+	hint(): Promise<string>;
+	/** Scrolls until the line with only this text is in the window, and the text stands still. */
+	showText(text: string): Promise<void>;
+	/** The place of the cursor, in characters from the start. */
+	cursor(): Promise<number>;
+	/** The host sends the page to a place in its document. */
+	receiveGoTo(fragment: string): Promise<void>;
+	/** How far this shown text is below the upper edge of the part that shows text, and the height of that part, in pixels. */
+	placeInWindow(text: string): Promise<{ fromTop: number; height: number }>;
 	/** Moves the mouse to the right of the table, at the height of this text. */
 	mouseBesideTable(text: string): Promise<void>;
 	/** Moves the mouse into a cell of the first drawn table; both numbers start at 1. */
@@ -96,9 +113,9 @@ export interface EditorPage {
 	receiveToolbar(shown: boolean): Promise<void>;
 	/** Turns the wheel down until this text is shown. */
 	wheelTo(text: string): Promise<void>;
-	mouseDown(button?: 'left' | 'right', clicks?: number): Promise<void>;
+	mouseDown(button?: 'left' | 'right' | 'middle', clicks?: number): Promise<void>;
 	/** Returns only after the page has scrolled. */
-	mouseUp(button?: 'left' | 'right', clicks?: number): Promise<void>;
+	mouseUp(button?: 'left' | 'right' | 'middle', clicks?: number): Promise<void>;
 	holdKey(key: string): Promise<void>;
 	releaseKey(key: string): Promise<void>;
 	/** A tap of a finger. */
@@ -249,6 +266,8 @@ export interface EditorPage {
 	askedPaths(): string[];
 	/** From now on this file of PlantUML holds other code; without `code` it cannot be read. */
 	replaceEngineFile(part: EnginePart, code?: string): void;
+	/** From now on PlantUML does not reach the page, until the function that this gives is called. */
+	holdEngine(): () => void;
 	/** Takes `replaceEngineFile` back. */
 	restoreEngineFile(part: EnginePart): void;
 	/** Every text that the page gave to the host for the clipboard, in order. */
@@ -400,8 +419,13 @@ export async function openEditorPage(
 	storage: Kept['storage'] = [],
 	connectHost?: ConnectHost,
 	toolbar?: boolean,
+	/** What the browser says about the computer, for example "MacIntel"; without it the real one. */
+	platform?: string,
 ): Promise<EditorPage> {
 	const page = await (await (browser ??= chromium.launch())).newPage();
+	if (platform) {
+		await page.addInitScript((name) => Object.defineProperty(navigator, 'platform', { get: () => name }), platform);
+	}
 	const openedPages: string[] = [];
 	page.context().on('page', (other) => openedPages.push(other.url()));
 	const errors: string[] = [];
@@ -494,6 +518,7 @@ export async function openEditorPage(
 	let undelivered: string | undefined;
 	let takesCopies = true;
 	const askedPaths: string[] = [];
+	let engineMayCome = Promise.resolve();
 	const replacedEngine = new Map<EnginePart, string | undefined>();
 	const placedFiles: IncludeDisk = {
 		async realPath(path) {
@@ -511,6 +536,7 @@ export async function openEditorPage(
 			const code = replacedEngine.has(part)
 				? replacedEngine.get(part)
 				: await readFile(join(ROOT, 'dist', ENGINE_FILES[part]), 'utf8');
+			await engineMayCome;
 			toPage({ type: 'engine', part, code });
 		} else if (message.type === 'copy') {
 			toPage({ type: 'copied', id: message.id, isCopied: takesCopies });
@@ -544,7 +570,7 @@ export async function openEditorPage(
 	};
 	/** The number of changes from outside that the page was told of; `undefined` before the first text. */
 	let outsideChanges: number | undefined;
-	const send = async (message: { type: string; text?: string; edit?: number; outside?: number }) => {
+	const send = async (message: { type: string; text?: string; edit?: number; outside?: number; fragment?: string }) => {
 		await page.evaluate(async (sent) => {
 			// An answer of the stand-in for the setting can come before it.
 			const handled = new Promise<void>((resolve) => {
@@ -566,11 +592,11 @@ export async function openEditorPage(
 	/** Where the mouse was moved to last. */
 	let mouse = { x: 0, y: 0 };
 	/** The point just beside the `^` in the first shown piece of text that holds the rest, on its letter. */
-	const placeOf = (marked: string) =>
-		editable.evaluate((element, wanted) => {
+	const placeOf = (marked: string, inside?: string) =>
+		editable.evaluate((element, { wanted, selector }) => {
 			const at = wanted.indexOf('^');
 			const text = wanted.replace('^', '');
-			const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+			const walker = document.createTreeWalker(selector ? element.querySelector(selector)! : element, NodeFilter.SHOW_TEXT);
 			for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
 				const start = node.data.indexOf(text);
 				if (start < 0) continue;
@@ -582,7 +608,7 @@ export async function openEditorPage(
 				return { x: last ? box.right - 1 : box.left + 1, y: box.top + box.height / 2 };
 			}
 			throw new Error('The view does not show the text.');
-		}, marked);
+		}, { wanted: marked, selector: inside });
 	const opened: EditorPage = {
 		async receive(text, edit) {
 			const posted = await page.evaluate(() => (window as unknown as PageWindow).posted.length);
@@ -764,10 +790,41 @@ export async function openEditorPage(
 			await opened.mouseDown();
 			await opened.mouseUp();
 		},
-		async mouseTo(marked) {
-			mouse = await placeOf(marked);
+		async mouseTo(marked, inside) {
+			mouse = await placeOf(marked, inside);
 			await page.mouse.move(mouse.x, mouse.y, { steps: 4 });
 			await failOnPageError();
+		},
+		hint: () =>
+			page.evaluate(
+				({ x, y }) => document.elementFromPoint(x, y)?.closest('[title]')?.getAttribute('title') ?? '',
+				mouse,
+			),
+		async showText(text) {
+			const wanted = editable.getByText(text, { exact: true });
+			// The editor draws only what is near the window, so the text can be missing at first.
+			for (let step = 0; step <= 20 && !(await wanted.count()); step++) await opened.scrollTo(1 - step / 20);
+			await wanted.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+			await opened.scrollTo();
+		},
+		holdEngine() {
+			let release!: () => void;
+			engineMayCome = new Promise((resolve) => (release = resolve));
+			return release;
+		},
+		cursor: () =>
+			editable.evaluate((element) => {
+				const { view } = (element as unknown as { cmTile: { root: { view: { state: { selection: { main: { head: number } } } } } } }).cmTile.root;
+				return view.state.selection.main.head;
+			}),
+		receiveGoTo: (fragment) => send({ type: 'goTo', fragment }),
+		async placeInWindow(text) {
+			await failOnPageError();
+			const { y } = await placeOf(`^${text}`);
+			return page.locator('.cm-scroller').evaluate((element, middle) => {
+				const { top, height } = element.getBoundingClientRect();
+				return { fromTop: middle - top, height };
+			}, y);
 		},
 		async mouseBesideTable(text) {
 			const { y } = await placeOf(`^${text}`);

@@ -26,6 +26,16 @@ export type MessageFromPage =
 	| { type: 'needEngine'; part: EnginePart }
 	/** `from` is the `file` of the `include` that holds this path; without it the document holds it. */
 	| { type: 'readInclude'; id: number; path: string; from?: string }
+	/**
+	 * Ctrl+click on a link that leads out of this document. The address is as the Markdown means it, so somebody else
+	 * may have written it: show it only through `shownAddress`.
+	 */
+	| { type: 'openLink'; address: string }
+	/**
+	 * The document has no heading with the name that a link in it, or the last `goTo`, asked for. `fragment` is what
+	 * stands behind the `#`, as it is written: show it only through `shownAddress`.
+	 */
+	| { type: 'noHeading'; fragment: string }
 	/** For the clipboard. */
 	| { type: 'copy'; id: number; text: string }
 	/** Sent by our part of the editor build. */
@@ -84,4 +94,9 @@ export type MessageToPage =
 	/** An image file that the page may read was changed, created or deleted. Does not say which one. */
 	| { type: 'imagesChanged' }
 	/** Another tab covers the view now, or no longer does. Without it the view is in sight. */
-	| { type: 'shown'; shown: boolean };
+	| { type: 'shown'; shown: boolean }
+	/**
+	 * Go to the place that a link from another file names. `fragment` is what stands behind the `#`, as it is written.
+	 * It can come before the first text: the page keeps the last one until then.
+	 */
+	| { type: 'goTo'; fragment: string };

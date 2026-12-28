@@ -3,6 +3,7 @@ import { history, isolateHistory, redo, standardKeymap, undo } from '@codemirror
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { Annotation, Compartment, EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
+import { placeOf } from '../headings.ts';
 import { PageText } from './pageText.ts';
 import { backspace, enter, shiftEnter, shiftTab, tab } from './commands.js';
 import { floatingCorner } from './corner.js';
@@ -11,6 +12,7 @@ import { diagramMouse } from './diagramMouse.js';
 import { Diagrams, diagrams, drawnBlocksOfDiagrams } from './diagrams.js';
 import { drawnBlocks } from './drawnBlocks.js';
 import { Images, images } from './images.js';
+import { linkMouse } from './linkMouse.js';
 import { mouse } from './mouse.js';
 import { parseWholly, preview } from './preview.js';
 import { paragraphKey, secondKey, shortcutKeymap } from './shortcuts.js';
@@ -162,6 +164,8 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		drawnTables,
 		diagrams.of(plantUml),
 		drawnBlocksOfDiagrams,
+		// Before the other two: they must not get the second press of a double click on a link.
+		linkMouse((address) => (address.startsWith('#') ? goTo(address.slice(1)) : post({ type: 'openLink', address }))),
 		tableMouse,
 		diagramMouse,
 		keymap.of(keptFromVsCode([...writingKeymap, ...shortcutKeymap, ...undoKeymap, ...standardKeymap])),
@@ -184,6 +188,25 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 	parent.append(sendBar.status);
 	returnFocus(view);
 	const text = () => view.state.doc.toString();
+
+	/** The place that the host asked for before the first text was there. */
+	let wantedPlace;
+	/** Goes to a heading or a line of this document, named as after the `#` of a link. */
+	function goTo(fragment) {
+		// Only before the first text.
+		if (view.state.readOnly) {
+			wantedPlace = fragment;
+			return;
+		}
+		const place = placeOf(text(), fragment);
+		if (place.kind === 'notFound') return post({ type: 'noHeading', fragment });
+		const { from } = view.state.doc.line(place.kind === 'line' ? place.line : 1);
+		view.dispatch({
+			selection: { anchor: from },
+			effects: EditorView.scrollIntoView(from, { y: 'start' }),
+			userEvent: 'select',
+		});
+	}
 
 	const pageText = new PageText({
 		/** A new state, so that undo cannot go back to the empty view. */
@@ -252,6 +275,12 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		} else if (TEXT_MESSAGES.includes(message.type)) {
 			pageText.receive(message);
 			sendBar.show();
+			if (wantedPlace === undefined || view.state.readOnly) return;
+			const place = wantedPlace;
+			wantedPlace = undefined;
+			goTo(place);
+		} else if (message.type === 'goTo') {
+			goTo(message.fragment);
 		}
 	};
 	return { receive, text };
