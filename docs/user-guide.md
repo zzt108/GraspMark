@@ -147,10 +147,12 @@ Hold Ctrl and click a link to open it; on a Mac, hold Cmd. A click without the k
 | `[a](#open-risks)` | the heading in the same document |
 | `[a](main.ts#L20)` | the file, at line 20 |
 | `[a](https://example.com)` | the website, after a question from VS Code |
+| `<me@example.com>` | a new mail in your mail program, without a question |
 
 - A Markdown file opens in the formatted view, in a tab of its own. If a tab shows the file already, that tab comes to the front, also as plain text.
 - Other files open as VS Code shows them. A program is not started.
 - A folder of the workspace is selected in the Explorer.
+- A file outside the workspace opens too. An address that begins with `/` needs a workspace.
 - The name of a heading is written as on GitHub: small letters, `-` for each space, and no other signs such as `.` or `:`.
 - In the formatted view, the line to which a link leads is coloured for two seconds.
 - In plain text the line of the heading shows near the top of the window, not exactly at the top.
@@ -304,7 +306,7 @@ Local History does not hold:
 
 ## Privacy
 
-- Opening a document sends nothing to the network. The only requests are for web images, after your click. A link to a website opens in your browser, after Ctrl+click.
+- Opening a document sends nothing to the network. The only requests are for web images, after your click. A link to a website opens in your browser, and a mail address in your mail program, after Ctrl+click.
 - The text and the paths of your documents are not written to logs.
 
 ## Limits

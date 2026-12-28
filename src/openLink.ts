@@ -5,7 +5,7 @@
  */
 import { posix, win32 } from 'path';
 import { countedLine, placeOf } from './headings';
-import { type LinkFolders, linkTarget } from './linkTarget';
+import { isSameFile, type LinkFolders, linkTarget } from './linkTarget';
 import { shownAddress } from './shownAddress';
 
 /** A tab that shows a file. A comparison and VS Code's preview of Markdown are none. */
@@ -67,7 +67,7 @@ class LinkOpening {
 		private readonly address: string,
 		/** The group of the view with the link. */
 		private readonly column: number,
-		platform: string
+		private readonly platform: string
 	) {
 		this.windows = platform === 'win32';
 	}
@@ -87,10 +87,9 @@ class LinkOpening {
 
 	/** The tab of this file. The group of the link comes first: the eyes of the user are there. */
 	private tabOf(path: string, view?: FileTab['view']): FileTab | undefined {
-		const spelled = (one: string) => (this.windows ? one.toLowerCase() : one);
 		const tabs = this.window
 			.tabs()
-			.filter((tab) => (!view || tab.view === view) && spelled(tab.path) === spelled(path));
+			.filter((tab) => (!view || tab.view === view) && isSameFile(tab.path, path, this.platform));
 		return tabs.find(({ column }) => column === this.column) ?? tabs[0];
 	}
 

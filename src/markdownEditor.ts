@@ -12,7 +12,7 @@ import { FORMATTED_VIEW } from './switchView';
 import { smallestChange, withLineEndings } from './textChange';
 import { isToolbarShown, onToolbarSettingChanged, setToolbarShown } from './toolbarSetting';
 import { diskOf, readIncludeOf, watchFile } from './vsCodeDisk';
-import { linkFoldersOf, linkWindow } from './vsCodeLinks';
+import { fileOf, linkFoldersOf, linkWindow } from './vsCodeLinks';
 
 // Never log document text or paths. The tests wait for this one line.
 const PAGE_READY_LINE = 'Graspmark: the page is ready';
@@ -62,7 +62,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 	/** One per document, not per view: two views can show the same document. */
 	private readonly openDocuments = new Map<vscode.TextDocument, OpenDocument>();
 
-	private readonly formattedViews = new FormattedViews();
+	private readonly formattedViews = new FormattedViews(process.platform);
 	private readonly linkWindow = linkWindow(this.formattedViews);
 
 	// The tests replace the two functions, to refuse an edit and to see the message.
@@ -115,7 +115,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		webviewPanel.onDidChangeViewState(sendShown);
 		const page = this.openDocument(document).addPage(send);
 		const view = this.formattedViews.add({
-			file: document.uri.toString(),
+			file: fileOf(document.uri),
 			column: () => webviewPanel.viewColumn,
 			goTo: (fragment) => send({ type: 'goTo', fragment }),
 		});

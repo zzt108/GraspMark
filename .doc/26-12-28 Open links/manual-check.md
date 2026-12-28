@@ -19,3 +19,5 @@ Setup (2026-12-28): the test copy of VS Code 1.151.1 in portable mode, the packa
 Done by the user on 2026-12-28: all seven steps did what was expected, also the website in the real browser with `%26` unchanged. The log of the test copy holds no text and no address of the links.
 
 **Step 4, a finding:** the link led to the right heading, but the user did not see at first where they had got to. Repaired in task 13: the line is coloured for two seconds.
+
+**Step 4, repeated with the repaired package:** OK, now easy to follow (user, 2026-12-28).

@@ -34,6 +34,12 @@ async function openedAsText(path: string): Promise<vscode.TextDocument | undefin
 
 const startOf = (line: number) => new vscode.Range(line - 1, 0, line - 1, 0);
 
+/**
+ * The name of a file for `FormattedViews`. `toString()` would keep `É` and `é` apart in codes, and `toString(true)`
+ * gives `a#.md` and `a%23.md` the same text.
+ */
+export const fileOf = ({ scheme, authority, path }: vscode.Uri) => `${scheme}://${authority}${path}`;
+
 export function linkWindow(formattedViews: FormattedViews): LinkWindow {
 	return {
 		// As a text, although the type asks for a `Uri`: that would change `%26` and `%23` in the address.
@@ -57,7 +63,7 @@ export function linkWindow(formattedViews: FormattedViews): LinkWindow {
 				viewColumn,
 				preview: false,
 			}),
-		goTo: (path, column, fragment) => formattedViews.goTo(vscode.Uri.file(path).toString(), column, fragment),
+		goTo: (path, column, fragment) => formattedViews.goTo(fileOf(vscode.Uri.file(path)), column, fragment),
 		async showPlain(path, viewColumn, line) {
 			const editor = await vscode.window.showTextDocument(vscode.Uri.file(path), { viewColumn, preview: false });
 			if (line === undefined) return;

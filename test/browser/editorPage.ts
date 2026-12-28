@@ -26,6 +26,14 @@ export interface PostedMessage {
 	fragment?: string;
 }
 
+/** The colour of the line to which VS Code has sent the page. */
+export interface Jump {
+	/** How far it covers what is behind it, at first: 0 to 1. */
+	strength?: number;
+	/** From the jump to its end; missing until then. */
+	colouredMs?: number;
+}
+
 export interface EditorPage {
 	/**
 	 * Sends the text of the document as the host does: first with `load`, later as a change from outside.
@@ -97,6 +105,8 @@ export interface EditorPage {
 	colouredLines(): Promise<string[]>;
 	/** Those that have it now. */
 	linesWithColour(): Promise<string[]>;
+	/** What the colour was after each jump. */
+	jumps(): Promise<Jump[]>;
 	/** How far this shown text is below the upper edge of the part that shows text, and the height of that part, in pixels. */
 	placeInWindow(text: string): Promise<{ fromTop: number; height: number }>;
 	/** Moves the mouse to the right of the table, at the height of this text. */
@@ -359,6 +369,7 @@ interface PageWindow extends Window {
 	blockedImages: string[];
 	notStopped: string[];
 	colouredLines: string[];
+	jumps: Jump[];
 	/** The class names of all elements that were in the page. */
 	everInPage: Set<string>;
 	saidByBar: string[];
@@ -523,6 +534,23 @@ export async function openEditorPage(
 			const line = target as HTMLElement;
 			const isColoured = !/^(transparent|rgba\(.*, 0\))$/.test(getComputedStyle(line).backgroundColor);
 			if (line.matches('.cm-line') && isColoured) coloured.push((line.textContent ?? '').replace(/^#+ /, ''));
+		});
+		const jumps: Jump[] = [];
+		(window as unknown as PageWindow).jumps = jumps;
+		window.addEventListener('message', ({ data }) => {
+			if (data.type !== 'goTo') return;
+			const jump: Jump = {};
+			jumps.push(jump);
+			const start = performance.now();
+			const look = () => {
+				if (jumps[jumps.length - 1] !== jump) return;
+				const line = document.querySelector('.cm-arrived');
+				const strength = line ? Number(/, ([\d.]+)\)$/.exec(getComputedStyle(line).backgroundColor)?.[1]) : 0;
+				if (line) jump.strength ??= strength;
+				if (!strength && jump.strength !== undefined) jump.colouredMs = performance.now() - start;
+				else requestAnimationFrame(look);
+			};
+			requestAnimationFrame(look);
 		});
 	});
 	// A closed page gets nothing any more.
@@ -835,6 +863,7 @@ export async function openEditorPage(
 			}),
 		receiveGoTo: (fragment) => send({ type: 'goTo', fragment }),
 		colouredLines: () => page.evaluate(() => (window as unknown as PageWindow).colouredLines),
+		jumps: () => page.evaluate(() => (window as unknown as PageWindow).jumps),
 		linesWithColour: async () => (await editable.locator('.cm-arrived').allTextContents()).map((text) => text.replace(/^#+ /, '')),
 		async placeInWindow(text) {
 			await failOnPageError();

@@ -83,6 +83,7 @@ Feature: Link
         | ---\nsee:·https://a.example\n---\n\ntext               | https://a^.example  |
         | [x]:·https://a.example                                     | https://a^.example  |
         | [see]()                                                    | s^ee                |
+        | note[^1]\n\n[^1]:·b.md                                   | ^1                  |
         | [see](<>)                                                  | s^ee                |
         | -·¦·https://a.example·¦\n··¦·-·¦                          | https://a^.example  |
         | one\n\n¦·[see][x]·¦\n¦·-·¦\n\n[x]:·b.md               | s^ee                |
@@ -400,6 +401,17 @@ Feature: Link
       And VS Code sends the page to "two" directly after it
       Then only the line "Two" is coloured
 
+    Scenario Outline: The colour of a second jump is as strong and stays as long as that of the first
+      Given a document of 300 lines with "[go](b.md)" in line 1 and "## Two" in line 100
+      When VS Code sends the page to "<first>"
+      And VS Code sends the page to "two" 1.5 seconds after it
+      Then the second colour is as strong as the first, and stays for two seconds
+
+      Examples:
+        | first |
+        | L95   |
+        | two   |
+
     # After the first click other text is under the mouse.
     Scenario Outline: The second click of a double click does nothing at the new place
       Given a document of 300 lines with "[go](#two)" in line 1 and "<target>" in line 100
@@ -454,6 +466,13 @@ Feature: Link
       When the user opens the link to "b.md#two"
       Then VS Code has the tabs "links.md, [b.md]"
       And the tab in front shows "Two" in the formatted view
+
+    # Windows does not tell large and small letters apart, and VS Code goes on with the name that it saw first.
+    @slow
+    Scenario: A link writes the name of the file in another way than VS Code saw it before
+      Given VS Code has the tabs "[links.md]"
+      When the user opens the link to "B.md#two"
+      Then the tab in front shows "Two" in the formatted view
 
     @slow
     Scenario: A link leads to a line in a file that is not Markdown

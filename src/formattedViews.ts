@@ -1,7 +1,11 @@
 /** Sends a formatted view to the place that a link names. Knows no VS Code. */
+import { isSameFile } from './linkTarget';
+
+/** VS Code tells of a view that it opens at once. Later, only the user can have opened one. */
+const LONGEST_WAIT_MS = 5000;
 
 export interface FormattedView {
-	/** The address of its document, as VS Code writes it. */
+	/** Its document, as `fileOf` in `vsCodeLinks.ts` names it. */
 	file: string;
 	/** The number of its group. */
 	column(): number | undefined;
@@ -19,7 +23,9 @@ interface OpenView {
 export class FormattedViews {
 	private readonly open = new Set<OpenView>();
 	/** For a view that VS Code opens, but has not told of yet. */
-	private wanted: { file: string; column: number; fragment: string } | undefined;
+	private wanted: { file: string; column: number; fragment: string; since: number } | undefined;
+
+	constructor(private readonly platform: string) {}
 
 	add(view: FormattedView): { initialized(): void; closed(): void } {
 		const opened: OpenView = { view, isReady: false };
@@ -37,15 +43,18 @@ export class FormattedViews {
 
 	/** To be called when VS Code has brought the view of this file in this group to the front. */
 	goTo(file: string, column: number, fragment: string): void {
-		this.wanted = { file, column, fragment };
+		this.wanted = { file, column, fragment, since: Date.now() };
 		this.handOver();
 	}
 
 	/** From here on the place belongs to the view, and goes away with it. */
 	private handOver(): void {
 		const { wanted } = this;
-		if (!wanted) return;
-		const opened = [...this.open].find(({ view }) => view.file === wanted.file && view.column() === wanted.column);
+		if (!wanted || Date.now() - wanted.since > LONGEST_WAIT_MS) return;
+		// VS Code goes on with the name that it saw first, also when the link writes it with other large letters.
+		const opened = [...this.open].find(
+			({ view }) => isSameFile(view.file, wanted.file, this.platform) && view.column() === wanted.column
+		);
 		if (!opened) return;
 		this.wanted = undefined;
 		opened.place = wanted.fragment;

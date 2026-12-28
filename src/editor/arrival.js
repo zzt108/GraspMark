@@ -28,6 +28,10 @@ const ending = ViewPlugin.define((view) => {
 		update({ transactions }) {
 			const isNew = transactions.some(({ effects }) => effects.some((one) => one.is(arrivedAt) && one.value !== null));
 			if (!isNew) return;
+			// A line that still has the colour would only go on with the old animation.
+			for (const line of view.contentDOM.querySelectorAll('.cm-arrived')) {
+				for (const animation of line.getAnimations()) animation.currentTime = 0;
+			}
 			clearTimeout(timer);
 			timer = setTimeout(() => view.dispatch({ effects: arrivedAt.of(null) }), COLOURED_MS);
 		},

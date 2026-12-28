@@ -33,9 +33,10 @@ The editor packages (`@codemirror/*`, `@lezer/*`) and `@plantuml/core` are pinne
 - `src/pageSync.ts` decides which text the page gets and when; `src/messages.ts` lists the messages between page and host.
 - `src/activeView.ts` knows which formatted view is active.
 - `src/markdownEditorInitScript.js` runs inside the webview, together with the editor.
-- `src/editor/` is the editor: `editor.js` puts it together, `preview.js` draws the formatting over the text, `tables.js` draws tables, `drawnBlocks.js` holds what all drawings of whole lines share, `diagrams.js` decides what a PlantUML block shows, `commands.js` changes the text, `shortcuts.js` and `toolbar.js` call the commands, `styles.css` is the look.
+- `src/editor/` is the editor: `editor.js` puts it together, `preview.js` draws the formatting over the text, `tables.js` draws tables, `drawnBlocks.js` holds what all drawings of whole lines share, `diagrams.js` decides what a PlantUML block shows, `links.js` finds the address of a link, `linkMouse.js` opens it with Ctrl+click, `arrival.js` colours the line to which a link has led, `commands.js` changes the text, `shortcuts.js` and `toolbar.js` call the commands, `styles.css` is the look.
 - PlantUML runs in a closed frame, because somebody else may have written the source. `src/editor/diagramFrame.js` makes the frame and asks it for drawings, `diagramWorker.js` is the script inside it, `diagramResult.js` tells a drawing from an error, and `diagramMouse.js` handles clicks on a drawing.
 - `claude-plugin/` is the `graspmark` skill for Claude Code, listed in `.claude-plugin/marketplace.json`. It is not part of the extension's package. Its two scripts do the same in bash and in PowerShell, and `src/doneBox.ts` has the same definition of a done box; `QuestionFile.feature` compares all three.
 - `src/textChange.ts` finds the smallest change between two texts, for the host and the page: only that range of the document is replaced.
+- `src/headings.ts` finds the line of a heading by its name, and `src/shownAddress.ts` makes an address safe to show, both for the host and the page.
 - `scripts/editorBuild.ts` bundles the editor with esbuild and decides whether it is up to date.
 - Host and webview talk with [`postMessage`](https://code.visualstudio.com/api/extension-guides/custom-editors#custom-text-editor).

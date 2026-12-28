@@ -81,7 +81,7 @@ The name of a heading is made as on GitHub: the text that a reader sees, in smal
 - "This folder is not in the workspace: <address>."
 - "Graspmark does not open this kind of link: <address>."
 
-VS Code turns `[text](command:...)` in a message into a link that runs the command. So the messages and the hint show an address or the name of a heading only through one function, `shownAddress`: `[`, `]`, control signs and signs that change the direction of the text appear as `%5B` and so on, and after 200 letters comes `…`.
+VS Code turns `[text](command:...)` in a message into a link that runs the command. So the messages and the hint show an address or the name of a heading only through one function, `shownAddress`: `[`, `]`, control signs and signs that change the direction of the text appear as `%5B` and so on, and of a text with more than 200 letters only the first and the last 100 show, with `…` between them. The end shows because of addresses such as `https://good.example%2F…@other.example/`, which lead to `other.example`.
 
 ## 4. Edge Cases & Risks
 

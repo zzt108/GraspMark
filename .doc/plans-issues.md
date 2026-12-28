@@ -130,9 +130,8 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 
 **Next (order of the user, 2026-12-28), in this order:**
 
-1. "A link cannot be opened from the formatted view".
-2. "A copy button on fenced code blocks" together with "Run a script from a fenced code block".
-3. The rest of Milestone 2. Its icon libraries have a low priority.
+1. "A copy button on fenced code blocks" together with "Run a script from a fenced code block".
+2. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -151,10 +150,14 @@ Left out of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send
 - **Actual:** after typing a letter in the formatted view, Ctrl+Z takes it out again, but the document stays marked as unsaved, although its text is the same as in the file. **Expected:** the mark goes away when undo brings back the saved text, as in the plain-text editor. Probable cause (read, not tried): the formatted view has an undo history of its own (`src/editor/editor.js`). The undo reaches the document as one more edit (`applyEdit` in `src/markdownEditor.ts`), not as an undo of VS Code. Until it is fixed, saving takes the mark away. Neighbours: redo, and Milestone 1d, because a document with the mark counts as having unsaved changes when another program writes the file. (Reported 26-12-26 during Phase 1 of the three small bugs.)
 - **Left out by the user on 2026-12-27.** Tried: "Revert File" takes the mark away and keeps the text and the redo history. But the command takes no file and works on the active tab, so a change of the tab at that very moment can throw away the unsaved changes of another file. During a running save it takes the mark away without loading the file. VS Code's own undo took back only one of three typed letters. Wait for a way of VS Code to do this for one file. Details: `spec-review.md` (H2, M1, M2) and `facts.md` of the [bug package](<26-12-27 Shortcuts, switch and send/spec.md>).
 
-### A link cannot be opened from the formatted view (2026-12-26)
+### Limits of the links in the formatted view (2026-12-28)
 
-- **Actual:** a click on a link in the formatted view only puts the cursor there. Example: `[feladatlista](<26-12-26 Three small bugs/todo.md>)` in the question file. **Expected:** there is a way to open it with the mouse. Cause: never built; it was left out on purpose in Milestone 1a (`.doc/26-12-23 Editor replacement/spec.md`, section 1) and stood in this backlog as half a sentence. The user asks for it a second time: the `graspmark` skill puts links to other files into its questions, and the user cannot follow them there.
-- To decide in Phase 1: which click opens (Ctrl+click as in the plain-text editor, or a plain click); what opens a `.md` file (the formatted view or the user's default); headings (`#name`), web addresses, and files that do not exist. Neighbour: links in tables. (Reported 26-12-26 during Phase 2 of the three small bugs.)
+Links open since 2026-12-28, see the [feature folder](<26-12-28 Open links/spec.md>). Left out, all low:
+
+- There is no key that opens a link. The hint shows only with the mouse.
+- A link with a label (`[a][label]`) in a table shows as source and does not open.
+- An empty folder that the Explorer hides gets no message.
+- Not tried: a Mac, a file outside the workspace in a running VS Code, links in an untitled document.
 
 ### Test runs on macOS and Linux
 
@@ -162,7 +165,7 @@ Parked on 2026-12-22: Windows only for now. Take it up when the project has a re
 
 ### What the new editor of the formatted view leaves out (2026-12-23)
 
-From the design of Milestone 1a: editing a table in its cells, tables drawn inside lists and quotes (5 of 380 real tables; for quotes see "A table in a quote shows broken Markdown with `>` signs"), pasting formatted text from Word or a web page. Opening a link from the view has an entry of its own: "A link cannot be opened from the formatted view".
+From the design of Milestone 1a: editing a table in its cells, tables drawn inside lists and quotes (5 of 380 real tables; for quotes see "A table in a quote shows broken Markdown with `>` signs"), pasting formatted text from Word or a web page. Opening a link from the view has an entry of its own: "Limits of the links in the formatted view".
 
 ### Zoom of the formatted view (2026-12-24)
 
@@ -275,6 +278,10 @@ Found in Milestone 2a and its QA review. All low.
 - Two repairs of the tests have no check: windows that block each other while one closes, and the share of the threads that Vitest uses. `test/support/projects.test.ts` finds a browser that is closed after each rule only by one spelling.
 - The example for the text that must not move stays green without `view.lineBlockAtHeight(0)` (`src/editor/diagrams.js`), so it does not show that this line is needed.
 - The mouse on diagrams takes two helpers from the mouse on tables (`lineToMouse` and `stop` in `src/editor/tableMouse.js`). They belong into `src/editor/mouse.js`.
+
+### Typing is slower with thousands of links in tables (2026-12-28)
+
+- **Actual:** in a document with 100 tables and 6000 links in them, one letter takes about 35 ms, before the links feature 15 ms. **Expected:** as before. Cause: `src/editor/tables.js` draws all tables again after each letter, and now each link in them also gets its address and hint. Other documents show no difference worth a repair. Low. (Found in the QA review of the links; the user put it here.)
 
 ### Light boxes of a diagram are unreadable in a dark theme (2026-12-28)
 

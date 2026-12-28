@@ -213,9 +213,18 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		});
 		And('the text of the document is unchanged', async () => {
 			expect(await page.editorText()).toBe(`${numbered(300, { 1: '[go](#two)', 100: '## Two' })}\n`);
-			expect((await page.postedMessages()).filter(({ type }) => type === 'edited')).toEqual([]);
+			expect((await page.postedMessages()).filter(({ type }) => type === 'webviewChanged')).toEqual([]);
 		});
 		And('VS Code sends the page to {string} directly after it', (_ctx, fragment: string) => page.receiveGoTo(fragment));
+		And('VS Code sends the page to {string} 1.5 seconds after it', async (_ctx, fragment: string) => {
+			await new Promise((resolve) => setTimeout(resolve, 1500));
+			await page.receiveGoTo(fragment);
+		});
+		Then('the second colour is as strong as the first, and stays for two seconds', async () => {
+			await expect.poll(async () => (await page.jumps())[1]?.colouredMs, { timeout: 4000 }).toBeGreaterThan(1900);
+			const [first, second] = await page.jumps();
+			expect(second!.strength).toBeCloseTo(first!.strength!, 2);
+		});
 		Then('only the line {string} is coloured', async (_ctx, text: string) => {
 			await expect.poll(() => page.colouredLines()).toContain(text);
 			expect((await page.linesWithColour()).filter((line) => line !== text)).toEqual([]);
@@ -250,10 +259,12 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		And('VS Code has the tabs {string} now', hasTabs);
 		And('VS Code still has the tabs {string}', hasTabs);
 		const activeGroup = () => opened.after.groups.find(({ active }) => active)!;
-		And('the tab in front shows {string} in the {any}', (_ctx, line: string, view: View) => {
+		const shows = (_ctx: unknown, line: string, view: View) => {
 			// The formatted view hides the signs of a heading, unless the cursor is in it.
 			expect(activeGroup()).toMatchObject({ view, topLine: line });
-		});
+		};
+		Then('the tab in front shows {string} in the {any}', shows);
+		And('the tab in front shows {string} in the {any}', shows);
 		And('the tab in front of group {any} has the focus, in the {any}', (_ctx, group: unknown, view: View) => {
 			expect(opened.after.groups.map(({ active }) => active).indexOf(true) + 1).toBe(Number(group));
 			expect(activeGroup().view).toBe(view);

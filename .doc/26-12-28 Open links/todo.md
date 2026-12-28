@@ -114,7 +114,29 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 - [x] **13. The line of arrival gets a colour** (`Link.HeadingReached`; `src/editor/arrival.js`, new; `src/editor/editor.js`, `src/editor/styles.css`). The colour is the one that the theme has for found text. It changes nothing in the document.
   - **Verification:** new examples in `Link.HeadingReached`. Faults seen red: the colour never ends, the style is missing, the line of an earlier jump stays coloured.
-- [ ] **14. Repeat step 4 of the manual check** with the user (half a minute).
+- [x] **14. Repeat step 4 of the manual check** with the user (half a minute).
   - **Verification:** `manual-check.md` has the result, from the user.
+
+Follow-ups of the QA review, all accepted by the user on 2026-12-28 except finding 6, which is in the backlog.
+
+- [x] **15. A jump reaches the view also when the link writes the name in another way** (finding 1; `Link.HeadingReached`; `src/formattedViews.ts`, `src/linkTarget.ts`, `src/openLink.ts`, `src/markdownEditor.ts`, `src/vsCodeLinks.ts`). Windows does not tell large and small letters apart.
+  - **Verification:** a unit test for Windows and Linux, and a slow example with `B.md#two` after `b.md` was open. Both seen red on the old code, the slow one in VS Code 1.151.1.
+- [x] **16. A jump whose view never came is forgotten after five seconds** (finding 2; `src/formattedViews.ts`).
+  - **Verification:** a unit test with 4 and 6 seconds, seen red on the old code.
+
+**Decision (user, 2026-12-28):** a website address with the name of a user in front of an `@` still opens; the hint and the messages cut a long address in the middle, not at its end. **Why:** the end shows the real website, and honest addresses of this kind go on working. The price: with a very long end the real website can still be missing.
+
+- [x] **17. A long address is cut in the middle** (finding 3; `src/shownAddress.ts`).
+  - **Verification:** unit tests, one with the address of the finding, seen red on the old code.
+- [x] **18. A second jump to the same line has the full colour again** (finding 4; `Link.HeadingReached`; `src/editor/arrival.js`).
+  - **Verification:** a new example, seen red on the old code. It also turns red without `clearTimeout`.
+- [x] **19. The faults that no test noticed** (finding 5): the type of the message in "the text of the document is unchanged", the missing `clearTimeout` (task 18), and a footnote that counts as a link (`Link.CtrlClickOpens`).
+  - **Verification:** the last two faults seen red.
+- [x] **20. The gaps in the texts** (finding 7): `docs/user-guide.md`, `NOTES.md`.
+- [x] **21. All tests** (`npm run test:all`).
+  - **Verification:** 73 files, 4791 passed, 0 known failures.
+- [x] **22. The re-review** of tasks 15 to 20: good, all repaired, three new small findings.
+- [x] **23. The findings of the re-review.** The host compares files by scheme and path (`fileOf` in `src/vsCodeLinks.ts`), because `toString(true)` gives `a#.md` and `a%23.md` the same text. The example of the second jump measures the colour that shows. `shownAddress` does not read the middle of a very long address.
+  - **Verification:** `npm run test:all`. A colour of one second turns the example red. No test covers the two file names: `fileOf` needs VS Code, and the case is rare. A colour that shows for too long is not noticed: an upper limit would turn red by chance on a slow computer.
 
 **Bug class:** this is not a fix. The table of link forms in task 6 keeps links in the text and in the cells of tables the same.

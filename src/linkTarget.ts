@@ -51,6 +51,11 @@ function isUnsafe(path: string, windows: boolean): boolean {
 	return /^[\\/]{2}/.test(path) || behindDrive.includes(':') || CONTROL_SIGN.test(path);
 }
 
+/** Windows does not tell large and small letters apart. */
+export function isSameFile(one: string, other: string, platform: string): boolean {
+	return one === other || (platform === 'win32' && one.toLowerCase() === other.toLowerCase());
+}
+
 export function linkTarget(address: string, folders: LinkFolders, platform: string): LinkTarget {
 	// Browsers leave out line breaks and tabs, so `java\nscript:` could mean something else there than here.
 	if (CONTROL_SIGN.test(address)) return REFUSED;

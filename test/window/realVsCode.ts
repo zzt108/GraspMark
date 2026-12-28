@@ -1465,6 +1465,8 @@ interface LinkCase {
 	address: string;
 	/** `LINKED_FILE` is open in this view, in a tab of the same group, of the other one, or of both. */
 	open?: { as: View; group: 'same' | 'other' | 'both' };
+	/** `LINKED_FILE` was open before, so VS Code knows its name. */
+	wasOpen?: boolean;
 	/** The Search view covers the Explorer. */
 	isExplorerCovered?: boolean;
 }
@@ -1486,6 +1488,7 @@ const LINK_CASES: LinkCase[] = [
 	{ address: 'b.md#two' },
 	{ address: 'b.md#two', open: { as: 'formatted view', group: 'same' } },
 	{ address: 'b.md#two', open: { as: 'plain text', group: 'same' } },
+	{ address: 'B.md#two', wasOpen: true },
 	{ address: 'b.md#gone' },
 	{ address: '#gone' },
 	{ address: 'command:workbench.action.closeAllEditors' },
@@ -1617,7 +1620,11 @@ async function openLinks({ app, page, work, seen }: Window, cases: LinkCase[]): 
 		await viewAfterWaiting(page, 'plain text');
 		if (view === 'formatted view') await openFormattedView(page);
 	};
-	for (const { address, open, isExplorerCovered } of cases) {
+	for (const { address, open, wasOpen, isExplorerCovered } of cases) {
+		if (wasOpen) {
+			await openIn(LINKED_FILE, 'plain text');
+			await dropTabs(page);
+		}
 		if (open && open.group !== 'other') await openIn(LINKED_FILE, open.as);
 		if (open?.group === 'both') {
 			await page.getByRole('button', { name: /^Split Editor Right/ }).first().click();

@@ -37,15 +37,22 @@ test.each([
 	expect(shownAddress(address)).toBe(shown);
 });
 
-describe('a long address is cut', () => {
+describe('a long address is cut in the middle', () => {
 	const long = 'a'.repeat(200);
 
 	test.each([
 		['200 letters', long, long],
-		['201 letters', `${long}b`, `${long}…`],
+		['201 letters', `${long}b`, `${'a'.repeat(100)}…${'a'.repeat(99)}b`],
 		['200 emoji', '😀'.repeat(200), '😀'.repeat(200)],
-		['an emoji at the cut', `${long.slice(1)}😀b`, `${long.slice(1)}😀…`],
-		['codes, which count as they are shown', '['.repeat(100), `${'%5B'.repeat(66)}…`],
+		['a very long one', `a${'😀'.repeat(5000)}b`, `a${'😀'.repeat(99)}…${'😀'.repeat(99)}b`],
+		['emoji at the cut', '😀'.repeat(201), `${'😀'.repeat(100)}…${'😀'.repeat(100)}`],
+		['codes, which count as they are shown', '['.repeat(100), `${'%5B'.repeat(33)}…${'%5B'.repeat(33)}`],
+		// All before the `@` is the name of a user.
+		[
+			'the real website behind a false one',
+			`https://good.example%2F${long}@other.example/`,
+			`https://good.example%2F${'a'.repeat(77)}…${'a'.repeat(85)}@other.example/`,
+		],
 	])('%s', (_what, address, shown) => {
 		expect(shownAddress(address)).toBe(shown);
 	});
