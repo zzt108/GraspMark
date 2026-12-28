@@ -237,6 +237,9 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		And('the button {string} is clicked', click);
 		When('the button {string} is clicked again', click);
 		And('the button {string} is clicked again', click);
+		And('the page gets a click on the button {string} that is {number} seconds old', (_ctx, name: string, seconds: number) =>
+			page!.clickCodeButtonLate(name, seconds * 1000),
+		);
 		When('the button {string} of the second block is clicked', async (_ctx, name: string) => {
 			// The first block has another word on its button, or the same one.
 			const names = (await page!.codeButtons()).map((one) => one.buttons.includes(name));

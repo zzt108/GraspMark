@@ -32,7 +32,7 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 **Decision (user, 2026-12-28):** the line for PowerShell and Bash names the folder again, and every kind of apostrophe in a path is doubled for PowerShell. **Why:** the profile of the user can have changed the folder, and the name of a folder could run a command (both tried).
 
-**Decision (Claude, 2026-12-28):** if the folder of a run has a pair of brackets in its path, the line for PowerShell ends with `-Command 'Set-Location ...; & <file>'` in place of `-File '<file>'`. **Why:** Windows PowerShell 5 does not start in such a folder but in its own one below `C:\Windows`, so the script ran there (tried). All other folders get the line of the specification.
+**Decision (Claude, 2026-12-28):** if the folder of a run has a pair of brackets in its path, the line for PowerShell ends with `-Command 'Set-Location ...; & <file>'` in place of `-File '<file>'`. **Why:** Windows PowerShell 5 does not start in such a folder but in its own one below `C:\Windows`, so the script ran there (tried). All other folders get the line of the specification. **Replaced** by the decision in front of task 13: a single `[` is enough.
 
 **Decision (Claude, 2026-12-28):** a control sign in a path keeps the script from starting, with the message "Graspmark could not start the script." **Why:** in a line that goes into a terminal it is a key such as Enter. Windows allows no such name, other systems do.
 
@@ -117,6 +117,30 @@ Each new example is seen red before the code that makes it green. The slow tests
   - **It answers:** are the buttons quiet but easy to find, and is the question "Run now?" noticed?
   - **Verification:** `manual-check.md` has the result of each step, from the user.
   - **Done:** all seven steps as expected (user, 2026-12-28).
+
+## Follow-ups of the QA review
+
+**Decision (user, 2026-12-28):** a click on the question of "Run" does not count in the first half second; the question stays. **Why:** a double click during which the mouse moves by 3 pixels or more ran the script, because Windows gives both clicks the count 1 (F1).
+
+- [x] **13. The fast second click** (`CodeBlock.RunAsksBack`; F1). `src/editor/codeButtons.js`. In the examples with a click on the question, a second passes before it now; their expected values are the same. `test/window/realVsCode.ts` waits 0.6 seconds between its two clicks.
+  - **Fault that no existing test would catch:** two fast clicks with the count 1 run the script.
+  - **Verification:** the new example was red before the change and is green now.
+
+**Decision (user, 2026-12-28):** the line for PowerShell ends with `-Command` as soon as the folder has a `[`. **Why:** with a single `[`, Windows PowerShell 5 ran the script without a current folder, and a relative path led to `C:\` (F2, tried).
+
+- [x] **14. A folder with a single `[`** (F2). `src/scriptStart.ts`.
+  - **Fault that no existing test would catch:** the script runs in the wrong folder.
+  - **Verification:** `scriptStart.test.ts` starts Windows PowerShell 5 for a project `my [draft project`; red before the change, green now.
+
+**Decision (user, 2026-12-28):** F4, F5 and F6 are repaired now, F3 goes into the backlog. **Why:** F3 is rare, and its repair costs more than the case is worth.
+
+- [x] **15. The small ones:** the test for an error of the clean-up can turn red (F4, seen red with `void system.remove(own)`); the user guide names joined emoji and digits in a box (F5); `spec.md` section 2 no longer names `View.steps.ts` (F5); `CLAUDE.md`, not in Git, names `src/script.ts` as shared (F5); `spec.md` section 4 has the `cmd` script that runs for more than a week (F6).
+**Decision (Claude, 2026-12-28):** the half second is measured between the moments of the clicks (`event.timeStamp`), not between the moments in which the page handles them. **Why:** when the page was busy, a fast second click still ran the script (F8, found in the re-review).
+
+- [x] **16. A busy page** (`CodeBlock.RunAsksBack`; F8). `src/editor/codeButtons.js`, `test/browser/editorPage.ts`. Also F9, the diagram of the specification, and F7 as a known limit in its section 4.
+  - **Fault that no existing test would catch:** the page gets the second of two fast clicks late and runs the script.
+  - **Verification:** the new example was red before the change and is green now.
+- [ ] **17. Check of the follow-ups:** `npm run test:all`, a short review by a fresh subagent, and steps 2 and 3 of the manual check once more, with the user.
 
 **Not tried, and not planned:** the search for `pwsh` from the Microsoft Store itself (only with a stand-in), macOS, Linux, a remote window.
 

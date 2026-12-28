@@ -173,7 +173,7 @@ Feature: CodeBlock
       Then the hint is "Runs with Git Bash in C:\Git\Other"
 
   Rule: CodeBlock.RunAsksBack
-    The first click on "Run" runs nothing. The button then asks "Run now?", or "Run 48 lines?" if the script has more than one line. Only a second click within three seconds after the first one runs the script. So a click by mistake runs nothing.
+    The first click on "Run" runs nothing. The button then asks "Run now?", or "Run 48 lines?" if the script has more than one line. Only a second click runs the script, and only from half a second to three seconds after the first one. So a click or a double click by mistake runs nothing.
 
     Scenario: A second click after one second runs the script
       Given a computer with "PowerShell, Git Bash, cmd"
@@ -220,10 +220,37 @@ Feature: CodeBlock
         | 2     |
         | 3     |
 
+    Scenario Outline: A second click less than half a second after the first one does not count
+      Given a computer with "PowerShell, Git Bash, cmd"
+      And the formatted view holds the Markdown "~~~bash\necho a\n~~~"
+      When the button "Run" is clicked
+      And <time> seconds pass
+      And the button "Run now?" is clicked
+      Then the view shows the buttons "Copy, Run now?"
+      And nothing has run
+      When 0.4 seconds pass
+      And the button "Run now?" is clicked again
+      Then the "bash" script "echo a" has run once
+
+      Examples:
+        | time |
+        | 0.2  |
+        | 0.4  |
+
+    Scenario: What counts is when the clicks happen, not when a busy page gets them
+      Given a computer with "PowerShell, Git Bash, cmd"
+      And the formatted view holds the Markdown "~~~bash\necho a\n~~~"
+      When the button "Run" is clicked
+      And 0.9 seconds pass
+      And the page gets a click on the button "Run now?" that is 0.7 seconds old
+      Then the view shows the buttons "Copy, Run now?"
+      And nothing has run
+
     Scenario: A double click on the question runs the script once
       Given a computer with "PowerShell, Git Bash, cmd"
       And the formatted view holds the Markdown "~~~bash\necho a\n~~~"
       When the button "Run" is clicked
+      And 1 seconds pass
       And the button "Run now?" is clicked 2 times as fast as in a double click
       Then the "bash" script "echo a" has run once
       And the view shows the buttons "Copy, Run"
@@ -256,7 +283,8 @@ Feature: CodeBlock
       When the button "Run" is clicked
       And the document becomes "<changed>"
       Then the view shows the buttons "<buttons>"
-      When the button "Run now?" is clicked
+      When 1 seconds pass
+      And the button "Run now?" is clicked
       Then the "bash" script "echo a" has run once
 
       Examples:
@@ -273,7 +301,8 @@ Feature: CodeBlock
       When the button "Run" of the second block is clicked
       Then the view shows the buttons "Copy, Run / Copy, Run now?"
       And nothing has run
-      When the button "Run now?" is clicked
+      When 1 seconds pass
+      And the button "Run now?" is clicked
       Then the "cmd" script "echo b" has run once
 
     Scenario: The question goes away if the script would run in another folder
@@ -289,6 +318,7 @@ Feature: CodeBlock
       And the formatted view holds the Markdown "a\n\n~~~bash\necho a\n~~~"
       And the cursor is placed at "a^"
       When the button "Run" is clicked
+      And 1 seconds pass
       And the button "Run now?" is clicked
       And "x" is typed
       Then the document holds the Markdown "ax\n\n~~~bash\necho a\n~~~"

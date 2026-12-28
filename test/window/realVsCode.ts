@@ -1778,6 +1778,8 @@ async function promptIsBack(page: Page, language: string): Promise<boolean> {
 async function runShownScript(page: Page, work: string, file: string): Promise<ScriptRun> {
 	const buttons = formatted(page).locator('.cm-code-buttons');
 	await buttons.getByRole('button', { name: 'Run', exact: true }).click();
+	// A second click within half a second does not count.
+	await page.waitForTimeout(600);
 	await buttons.getByRole('button', { name: /^Run .+\?$/ }).click();
 	return { file, text: await writtenText(page, join(work, file)), terminals: await terminalNames(page) };
 }

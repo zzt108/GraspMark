@@ -255,15 +255,18 @@ describe('the clean-up', () => {
 	test('an error is caught, and nothing of it goes into a log', async () => {
 		const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((name) => vi.spyOn(console, name));
 		const { system } = standInSystem(top, ALL_PROGRAMS);
-		const remove = vi.fn(async (path: string) => {
+		let removals = 0;
+		// Not a `vi.fn`: with it, Vitest does not report an error that nobody catches.
+		const remove = async (path: string) => {
+			removals++;
 			throw new Error(`EBUSY: ${path}`);
-		});
+		};
 		const { window, terminals, messages } = standInWindow();
 		await runScript(window, { ...system, remove }, { language: 'cmd', text: MARK }, undefined);
 		terminals[0].close();
 		// An error that nobody catches turns the whole run of Vitest red.
 		await new Promise((resolve) => setImmediate(resolve));
-		expect(remove).toHaveBeenCalledOnce();
+		expect(removals).toBe(1);
 		for (const log of logs) expect(log).not.toHaveBeenCalled();
 		expect(messages).toEqual([]);
 	});

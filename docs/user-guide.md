@@ -208,11 +208,11 @@ A code block, between two lines of three or more backticks, has buttons at the r
 
 **"Copy"** puts the code on the clipboard, without the backticks. In a quote or a list, it also leaves out the `>` or the indent. For two seconds the button says "Copied", or "Not copied" if the clipboard did not take the text.
 
-**"Run" needs two clicks.** After the first click the button asks "Run now?", or for a script of several lines "Run 5 lines?" with its number of lines. A second click within three seconds runs the script. A double click counts as one click. If the text or the language of the block changes meanwhile, the button says "Run" again.
+**"Run" needs two clicks.** After the first click the button asks "Run now?", or for a script of several lines "Run 5 lines?" with its number of lines. A second click within three seconds runs the script, but not in the first half second. So a double click runs nothing. If the text or the language of the block changes meanwhile, the button says "Run" again.
 
 **Before the second click, read the whole script.** A script from somebody else can do anything that you can do. This also holds for a file from another folder that you open in the window of a project that you trust.
 
-If a script has a sign that you cannot see, such as a zero-width space, or one that only looks like a space, there is no "Run". A message such as "Cannot run: invisible sign in line 3" names the line, counted from the first line of the code. Letters that look like other letters are not found.
+If a script has a sign that you cannot see, such as a zero-width space, or one that only looks like a space, there is no "Run". A message such as "Cannot run: invisible sign in line 3" names the line, counted from the first line of the code. An emoji joined out of several ones, such as a family, and a digit in a box (`1️⃣`) hold such signs too. Letters that look like other letters are not found.
 
 **Where and how a script runs:**
 

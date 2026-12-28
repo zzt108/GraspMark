@@ -27,7 +27,7 @@ Not part of this: colours for code (the next feature), the output in the documen
 - `src/vsCodeTerminal.ts` (new): the same steps through VS Code, and the search for Git Bash.
 - `src/messages.ts`, `src/markdownEditor.ts`, `src/extension.ts`: the messages `run` and `runPlace`, and the clean-up at the start.
 - `scripts/editorBuild.ts`: `src/script.ts` is an input of the editor.
-- Tests: `test/features/CodeBlock.feature` with `test/features/steps/CodeBlock.steps.ts`, `test/support/script.test.ts`, `test/support/scriptStart.test.ts`, `test/support/runScript.test.ts`, `test/features/steps/View.steps.ts` (the words of the buttons are now part of the page's text), `test/browser/editorPage.ts`, `test/window/realVsCode.ts`, `test/window/observations.ts`.
+- Tests: `test/features/CodeBlock.feature` with `test/features/steps/CodeBlock.steps.ts`, `test/support/script.test.ts`, `test/support/scriptStart.test.ts`, `test/support/runScript.test.ts`, `test/browser/editorPage.ts`, `test/window/realVsCode.ts`, `test/window/observations.ts`.
 - `docs/user-guide.md`, `README.md`, `NOTES.md`, `claude-plugin/skills/graspmark/SKILL.md` (Claude learns that a block can be run, and in which folder), `.doc/rules-overview.md` (generated), `.doc/plans-issues.md`.
 
 ## 3. Architecture & Data Flow
@@ -45,7 +45,7 @@ Not part of this: colours for code (the next feature), the output in the documen
 - half of a sign (a lone surrogate)
 - a space or line sign of Unicode other than the normal space, and U+2800, which looks like one
 
-**The two clicks.** After the first click the button says "Run now?", or with more than one line "Run 48 lines?". A second click within three seconds runs the script. After three seconds, or when the text or the language of the block changes, the button says "Run" again. Only a click with the count 1 (`detail`) counts, so a double or a triple click is one click. Only one button waits at a time. The hint of the button says "Runs with PowerShell in C:\Git\GraspMark".
+**The two clicks.** After the first click the button says "Run now?", or with more than one line "Run 48 lines?". A second click within three seconds runs the script. After three seconds, or when the text or the language of the block changes, the button says "Run" again. Only a click with the count 1 (`detail`) counts, so a double or a triple click is one click. If the mouse moves by 3 pixels or more between the clicks, Windows gives both the count 1. So a click on the question also does not count in the first half second; the question stays. What counts is when the clicks happen, not when a busy page gets them. Only one button waits at a time. The hint of the button says "Runs with PowerShell in C:\Git\GraspMark".
 
 **The host** (`runScript`) gets the language and the text. It does not trust the page: it checks the language and the text again with the same functions, and it asks VS Code whether the workspace is trusted. Then:
 
@@ -57,7 +57,7 @@ Not part of this: colours for code (the next feature), the output in the documen
 2. It writes the text into a new file in a new folder `graspmark-run-...` in the folder for temporary files (`mkdtemp`). PowerShell gets a BOM and `\r\n`. `cmd` gets `\r\n`, and in front the line `@"%SystemRoot%\System32\chcp.com" 65001 >nul`, so that accents are right. With the full path, because `cmd` looks for a bare name in the project folder first (tried). Bash gets `\n`.
 3. It opens a new terminal with this program, the name "Graspmark: powershell" (`bash`, `cmd`), the folder, and `isTransient`. Without `isTransient`, VS Code opens the terminal again after a restart and runs a `cmd` script once more, without a click (tried). The terminal shows at once. It takes the focus when the script is started, because a script can ask something.
 4. It starts the file as a program of its own. So an `exit` ends only the script, and the terminal stays open:
-   - PowerShell: `Set-Location -LiteralPath '<folder>' -ErrorAction Stop; & '<program>' -NoProfile -ExecutionPolicy Bypass -File '<file>'`. If the folder has a pair of brackets in its path, the end is `-Command 'Set-Location -LiteralPath ''<folder>'' -ErrorAction Stop; & ''<file>'''` instead: Windows PowerShell 5 does not start in such a folder, and the script ran in its own one below `C:\Windows` (tried).
+   - PowerShell: `Set-Location -LiteralPath '<folder>' -ErrorAction Stop; & '<program>' -NoProfile -ExecutionPolicy Bypass -File '<file>'`. If the folder has a `[` in its path, the end is `-Command 'Set-Location -LiteralPath ''<folder>'' -ErrorAction Stop; & ''<file>'''` instead: Windows PowerShell 5 does not start in such a folder. With a pair of brackets the script ran in its own folder below `C:\Windows`, with a single `[` a relative path led to `C:\` (both tried).
    - Bash: `cd '<folder>' && '<program>' '<file>'`
    - `cmd` gets nothing typed. The terminal starts with this one string as its arguments: `/d /s /k ""<program>" /d /s /c ^""<file>"^""`. It also works with `&` in the path (tried). With a pair of `%` in the path it does not: then nothing starts, and a message says so.
 
@@ -92,6 +92,8 @@ The folder of the run is the workspace folder that holds the document, also when
 - **The script does not see** functions and short names from the user's PowerShell profile. It sees the environment.
 - **A profile that asks something** when a shell starts, without shell integration: the line can go into that question.
 - **A script that still runs** when the terminal is closed ends, as always in VS Code.
+- **A backtick directly in front of a `[`** in the folder: PowerShell itself starts no program there, so the script gives no output (tried). No script runs in a wrong folder.
+- **A `cmd` script that runs for more than a week:** if another window of VS Code starts then, it can delete the script file. `cmd` reads its file line by line, so the script would end with an error (not tried).
 - **Logs:** Graspmark writes neither the text nor a path into a log (`Privacy.NoDocumentTextInLogs`). VS Code itself writes the path of the temporary script file into its log `ptyhost.log` for each `cmd` run. It holds neither the text of the script nor the path of the document. Accepted by the user on 2026-12-28.
 - **macOS, Linux, a remote folder:** meant to work, not tested, as the rest of Graspmark.
 
@@ -140,7 +142,7 @@ Words for the head of the feature file:
 | a tab, accented letters, `⚠️` | "Run" |
 | the mouse rests on "Run" | the hint names the shell and the folder |
 
-**Rule: CodeBlock.RunAsksBack.** The first click on "Run" runs nothing. The button then asks "Run now?", or "Run 48 lines?" if the script has more than one line. Only a second click within three seconds after the first one runs the script. So a click by mistake runs nothing.
+**Rule: CodeBlock.RunAsksBack.** The first click on "Run" runs nothing. The button then asks "Run now?", or "Run 48 lines?" if the script has more than one line. Only a second click runs the script, and only from half a second to three seconds after the first one. So a click or a double click by mistake runs nothing.
 
 | Input | Expected |
 | --- | --- |
@@ -148,6 +150,7 @@ Words for the head of the feature file:
 | a second click after one second | runs once, the button says "Run" |
 | a second click after more than three seconds | "Run now?", nothing runs |
 | a double click, a triple click | "Run now?", nothing runs |
+| a second click after less than half a second, also if Windows counts it as a click of its own | "Run now?", nothing runs |
 | a double click on "Run now?" | runs once |
 | a script with 48 lines | "Run 48 lines?" |
 | the text or the language of the block changes between the clicks | "Run", nothing runs |
@@ -190,7 +193,7 @@ participant "Terminal\nof VS Code" as Terminal
 Host -> Page : runPlace (shells, folder)
 User -> Page : click on "Run"
 Page -> User : "Run now?"
-alt second click within 3 seconds
+alt second click, 0.5 to 3 seconds after the first
   User -> Page : click
   Page -> Host : run (language, text)
   Host -> Host : checks the language, the text\nand the trust of the workspace

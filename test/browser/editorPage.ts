@@ -207,6 +207,8 @@ export interface EditorPage {
 	codeButtons(): Promise<CodeButtons[]>;
 	/** Clicks this button of a code block; `block` counts those that have it, from 1. `clicks` are as fast as in a double click. */
 	clickCodeButton(name: string, block?: number, clicks?: number): Promise<void>;
+	/** The page gets a click on this button now, that happened so many milliseconds ago. */
+	clickCodeButtonLate(name: string, ms: number): Promise<void>;
 	/** Moves the mouse to the middle of this button of a code block. */
 	mouseToCodeButton(name: string): Promise<void>;
 	/** The host tells the page which shells this system can have, each with its name for the user, and where scripts run. */
@@ -1148,6 +1150,14 @@ export async function openEditorPage(
 		},
 		async clickCodeButton(name, block = 1, clicks = 1) {
 			await editable.locator('.cm-code-buttons').getByRole('button', { name, exact: true }).nth(block - 1).click({ clickCount: clicks });
+			await failOnPageError();
+		},
+		async clickCodeButtonLate(name, ms) {
+			await editable.locator('.cm-code-buttons').getByRole('button', { name, exact: true }).evaluate((button, age) => {
+				const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+				Object.defineProperty(click, 'timeStamp', { value: performance.now() - age });
+				button.dispatchEvent(click);
+			}, ms);
 			await failOnPageError();
 		},
 		async mouseToCodeButton(name) {

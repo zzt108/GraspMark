@@ -143,6 +143,7 @@ Left out of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send
 - **Actual:** the user types in the formatted view with `files.autoSave` set to `afterDelay`, and another program writes the file before the automatic save. In 4 of 108 tries in VS Code 1.151.1 the text of both was in the view, but the document stayed unsaved, without a message. In the 2 of them that were watched longer, nothing was saved in the next 25 seconds either. **Expected:** the text of both is saved (`File.SaveKeepsNewerText`).
 - No text is lost: the view shows it, and the tab is marked as unsaved. Not tried: whether the next typed letter or Ctrl+S saves it.
 - The cause is not known. The code for saving is older than Milestone 2a, which did not change it.
+- Measured again on 2026-12-28 with the steps of the test: 2 of 75 tries with version 0.2.17 and 3 of 75 with 0.2.18, so the buttons on code blocks did not cause it. The full test run was red because of it twice in a row, then green. A simpler script that only opens, types and writes did not show it in 376 tries.
 - The example "automatic saving" in `test/features/File.feature` turns red then, about once in 27 runs. Its expected value is right.
 - **Decision (user, 2026-12-28):** stays in the backlog without a date.
 
@@ -261,6 +262,12 @@ Open questions from its review:
 - Testing Graspmark with Graspmark can open the page in the wrong window.
 
 ## Issues
+
+### "Copy" and "Run" can lose spaces of a code block with mixed indents (2026-12-28)
+
+Found in the QA review of the buttons "Copy" and "Run". If the fence and the code are indented in different ways, the text that is copied or run can have fewer spaces than the shown one (`textOf` in `src/editor/codeButtons.js`). Tried with a quote in which the fence has `> ` and the code only `>`, and with a list whose code is indented with tabs and the fence with spaces.
+
+Low: such a mix is rare, and it matters only where spaces count, such as Python or YAML in a heredoc. A repair would measure the extra columns once, for the fence. (User, 2026-12-28: backlog.)
 
 ### A diagram that never ends can take others with it (2026-12-28)
 

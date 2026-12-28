@@ -29,14 +29,15 @@ describe('the start', () => {
 		expect(startOf('powershell', { ...paths, folder: "'‘’‚‛" })?.line).toContain("-LiteralPath '''‘‘’’‚‚‛‛' ");
 	});
 
-	test('PowerShell: in a folder with a pair of brackets, the second one goes there itself', () => {
+	test('PowerShell: in a folder with a "[", the second one goes there itself', () => {
 		expect(startOf('powershell', { program: 'C:\\a.exe', folder: 'C:\\[x] y’', file: 'C:\\s.ps1' })).toEqual({
 			line:
 				"Set-Location -LiteralPath 'C:\\[x] y’’' -ErrorAction Stop; " +
 				"& 'C:\\a.exe' -NoProfile -ExecutionPolicy Bypass -Command " +
 				"'Set-Location -LiteralPath ''C:\\[x] y’’’’'' -ErrorAction Stop; & ''C:\\s.ps1'''",
 		});
-		expect(startOf('powershell', { ...paths, folder: 'C:\\a]b[' })?.line).toContain(' -File ');
+		for (const folder of ['C:\\a[b', 'C:\\a]b[']) expect(startOf('powershell', { ...paths, folder })?.line, folder).toContain(' -Command ');
+		expect(startOf('powershell', { ...paths, folder: 'C:\\a]b' })?.line).toContain(' -File ');
 	});
 
 	test('Bash: only the plain apostrophe ends a text', () => {
@@ -100,6 +101,7 @@ exit 3`,
 /** Signs that mean something to one of the shells. For PowerShell the middle is a command if `’` stays as it is. */
 const ODD = "it's x’; ni INJECTED; ‘ a & b (c) 5% ^e $HOME `f` !g ‚h‛";
 const BRACKETS = `${ODD} [d]`;
+const OPEN_BRACKET = 'my [draft project';
 
 describe.concurrent('the shells run the whole script in the folder, and stay open', () => {
 	let top: string;
@@ -132,6 +134,7 @@ describe.concurrent('the shells run the whole script in the folder, and stay ope
 		['pwsh', 'powershell', BRACKETS],
 		['Windows PowerShell', 'powershell', ODD],
 		['Windows PowerShell', 'powershell', BRACKETS],
+		['Windows PowerShell', 'powershell', OPEN_BRACKET],
 		['Git Bash', 'bash', BRACKETS],
 		['cmd', 'cmd', BRACKETS],
 	])('%s, %s in "%s"', async (name, shell, folderName) => {

@@ -50,8 +50,8 @@ export function startOf(shell: Shell, { program, folder, file }: ScriptPaths): S
 	// The folder again: the profile of the user can have changed it.
 	if (shell === 'bash') return { line: `cd ${inBash(folder)} && ${inBash(program)} ${inBash(file)}` };
 	const toFolder = `Set-Location -LiteralPath ${inPowerShell(folder)} -ErrorAction Stop; `;
-	// Windows PowerShell does not start in a folder with a pair of brackets, but in its own one. So it goes there itself.
-	const what = /\[.*\]/.test(folder)
+	// Windows PowerShell starts in another folder if the name of this one has a `[`. So it goes there itself.
+	const what = folder.includes('[')
 		? `-Command ${inPowerShell(`${toFolder}& ${inPowerShell(file)}`)}`
 		: `-File ${inPowerShell(file)}`;
 	return { line: `${toFolder}& ${inPowerShell(program)} -NoProfile -ExecutionPolicy Bypass ${what}` };

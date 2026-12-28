@@ -13,6 +13,8 @@ import { frontMatterEnd } from './preview.js';
 const COPIED_MS = 2000;
 /** How long the button asks before it says "Run" again. */
 const ASKS_MS = 3000;
+/** A click on the question counts only after this time. Windows takes 500 ms as the limit of a double click. */
+const DOUBLE_CLICK_MS = 500;
 
 /** Without the error object: it can hold document text. */
 const reportFailure = () => console.error('Graspmark: the buttons of the code blocks failed');
@@ -233,12 +235,13 @@ export function codeButtons({ copy, run }) {
 			setTimeout(() => view.dispatch({ effects: sayName.of(id) }), COPIED_MS);
 		},
 		run(view, pos, event) {
-			// The second click of a double click has the count 2.
+			// The second click of a double click has the count 2, but only if the mouse hardly moves between the clicks.
 			if (event.detail !== 1) return;
 			const block = blockAt(view.state, pos);
 			if (!block) return;
 			const asked = view.state.field(sayings).find((one) => one.button === 'run' && isSame(one, block));
 			if (asked) {
+				if (event.timeStamp - asked.since < DOUBLE_CLICK_MS) return;
 				view.dispatch({ effects: sayName.of(asked.id) });
 				run(block.language, block.text);
 				return;
@@ -246,7 +249,7 @@ export function codeButtons({ copy, run }) {
 			const id = ++count;
 			const lines = block.text.split('\n').length;
 			const words = lines > 1 ? `Run ${lines} lines?` : 'Run now?';
-			view.dispatch({ effects: say.of({ id, button: 'run', words, ...block }) });
+			view.dispatch({ effects: say.of({ id, button: 'run', words, since: event.timeStamp, ...block }) });
 			setTimeout(() => view.dispatch({ effects: sayName.of(id) }), ASKS_MS);
 		},
 	};

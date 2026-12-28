@@ -183,3 +183,51 @@ end note
 stop
 @enduml
 ```
+
+## 9. Re-review of the follow-ups
+
+2026-12-28. Scope: `git diff` against efded7c (not committed), and the code that calls it.
+
+**Verdict: the follow-ups are good.** F1, F2, F4, F5 and F6 are fixed, and the entry for F3 is right. No repair broke something else. Two new findings and one note on a document are low. Task 16 of `todo.md` still has steps 2 and 3 of the manual check, with the user.
+
+| Finding | State | Evidence |
+| --- | --- | --- |
+| F1 | fixed (see F8 for a rare case) | In the test copy of VS Code 1.151.1 on the hidden desktop, two clicks with the count 1: 170 ms and 3 px, 170 ms and 5 px, 370 ms and 5 px, 450 ms and 4 px apart. Nothing ran, "Run now?" stayed. Control: 700 ms apart ran once. A double click with 5 px on the question ran once; then the button asked again, and nothing more ran. The clicks were those of Playwright, not mouse messages of Windows. |
+| F2 | fixed | The line of `startOf` in Windows PowerShell 5 and PowerShell 7: the script ran in the right folder for `a[b`, `a]b[`, `[`, names with `[` and apostrophes of all kinds, `$HOME`, `$(...)`, two spaces, `& ( ) ^ %`. No text of a name ran as a command. One exception, older than the repair: F7. |
+| F3 | in the backlog | The entry in `.doc/plans-issues.md` agrees with the finding and with `textOf`, stands without this file, and records the decision of the user. |
+| F4 | fixed | With `void system.remove(own)` in `src/runScript.ts:214` the run now ends with an unhandled error `EBUSY`. |
+| F5 | fixed | `docs/user-guide.md` names both cases; `INVISIBLE_SIGN` in `src/script.ts` refuses both. `spec.md` section 2 and `CLAUDE.md` are right. |
+| F6 | fixed | `spec.md` section 4 agrees with `removeOldRuns`, which `src/extension.ts:13` calls at each start. |
+
+**The other questions.**
+
+- The clock: `performance.now()` moves with the clock of the tests, also when it is stopped. The question still goes away three seconds after the first click. An ignored click does not start the time again. A change of the block takes away the question and its time, a change elsewhere keeps both.
+- Expected values of agreed examples did not change. `test/features/CodeBlock.feature` has one new outline, new words of the rule, and "1 seconds pass" in four older scenarios.
+- The changed sentences of `spec.md` and `docs/user-guide.md` are true for the code, with the limits of F8 and F9, and in plain English.
+
+**Do the changed tests turn red?** One fault at a time, taken back at once:
+
+| Fault | Red |
+| --- | --- |
+| no half-second check | 6 steps of the new outline |
+| no check of the count | 1: "A double click on the question runs the script once" |
+| an ignored click starts the time again | 2 |
+| `-Command` only for a pair of brackets | 2: the unit test and the real start in `my [draft project` |
+| `void system.remove(own)` | 1 unhandled error |
+
+The examples "Fast clicks count as one" stay green without the check of the count, because the half second now covers them. The check is still tested by the double click on the question.
+
+### New findings
+
+**F7 (low, older than the repair): a backtick directly in front of `[` in the folder.** `src/scriptStart.ts:58`. Input: a folder `` a`[b `` (also `` a`[b] ``, ``` a``[b ```). `Set-Location` goes there, but the script gives no output in PowerShell 5 and 7, and Graspmark shows no message. PowerShell itself cannot start programs there (`cmd /c cd` prints nothing). The line with `-File`, as before the repair, does the same. No script runs in a wrong folder. Such a name is very rare; no repair proposed.
+
+**F8 (low): the half second counts from when the page handles the clicks, not from when they happen.** `src/editor/codeButtons.js:244` and `:252`. Input: the page is busy for more than half a second right after the first click, and the second click of a double click with a moved mouse comes in meanwhile. Tried with a busy loop of 900 ms in the test copy, twice: the second click, sent while the loop ran, ran the script. It needs two rare things at once. If it is to be closed, compare `event.timeStamp` of both clicks (the clock of the tests may need a change for it; not tried).
+
+**F9 (low, document): `spec.md`, the sequence diagram** still says "second click within 3 seconds" and does not show the half second.
+
+### Tests and what was not checked
+
+- `npm test`: 4448 passed, 660 skipped, 68 seconds. `test:all`, lint and type check were not repeated (the main session ran `test:all`: 5311 green).
+- Not checked: real mouse messages of Windows this time; a double-click time of Windows set longer than 500 ms (then two clicks with a moved mouse, more than half a second apart, run the script, by the design that the user agreed; not tried); macOS, Linux, a remote window; steps 2 and 3 of the manual check.
+
+**Note of the main session, after the re-review:** F8 is repaired as proposed, with an example that was red before. The clock of the tests needed no change. F9 is corrected. F7 stands in section 4 of `spec.md` as a known limit. The check of the follow-ups is now task 17.
