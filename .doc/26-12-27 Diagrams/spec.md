@@ -78,6 +78,7 @@ Selecting the whole document leaves every drawing, also one at the start or end 
 | `readInclude` | to the host | `id`, `path`, `from`: the file that holds the include, if it is not the document |
 | `include` | to the page | `id`, and `text` with `file`, or nothing. `file` is the path of the file relative to the document, or with `/` at the start relative to the workspace, never absolute. The engine gets it as the ID, and it comes back as `from`. One file always has the same ID. |
 | `copy` | to the host | `text`, for the clipboard |
+| `shown` | to the page | `shown`: `false` when another tab covers the view, `true` when it no longer does. Without it the page counts as shown |
 
 The clipboard goes through the host (`vscode.env.clipboard`), which works without the permission of a browser.
 
@@ -131,6 +132,8 @@ First the text of the path is checked, without touching the disk or the network.
 ## 4. Edge Cases & Risks
 
 - **A very large diagram, or a source that never ends.** Such a source can be written with functions that call themselves. VS Code 1.151.1 runs the frame outside the thread of the page: during a drawing that did not end, the longest pause of the page was 6 ms (measured on 2026-12-27). After 10 seconds the frame is removed, and the next drawing gets a new one, which was ready after 0.9 s. The source that failed is not drawn again until it changes. Diagrams behind it wait that long.
+- **The same with several documents** (seen on 2026-12-28; the trial before it did not try this). VS Code runs the frames of all open views in one process, and removing a frame ends the program in it only if no other view has a frame. So a view gives up its frame when it draws nothing: 1 second after its last drawing if another tab covers it, 30 seconds after it if the user sees it. The next drawing starts a new frame. The host tells the page with the message `shown` when a tab covers it. A covered view first draws what is missing.
+  - **What stays:** a diagram that is drawn in another document while the endless one runs gets the false message "PlantUML did not finish in 10 seconds." (seen). The same may happen to views that are visible side by side (not tried). It stays until the source changes or the document is opened again. In the backlog.
 - **The tests run in Playwright's Chromium,** where frame and page share a thread, so a test with a source that does not end needs real VS Code. If a later version of VS Code shares the thread too, such a source would freeze the view. The plain-text editor still opens the file.
 - **The first drawing after the start** took about 1.2 s in VS Code, with the loading. Until then the source shows. The text below can move once when the drawing arrives. A drawing above the window must not move the text in it.
 - **The error picture can change** with a new version of PlantUML. Then an error would show as a drawing. The version is pinned, and a test holds a real error of each kind.
@@ -275,6 +278,11 @@ The head of `Diagram.feature` explains the words: PlantUML is a language that de
 | a letter typed outside of a diagram | no diagram is drawn again |
 | an included file that never arrives, with a valid diagram behind it | after 10 seconds the message, then the second drawing |
 | a source that does not end, with a valid diagram behind it, in real VS Code (`@slow`) | typed letters appear at once; after 10 seconds the message, then the second drawing |
+| the same, while the tab covers another document with diagrams | the same (one example for both) |
+| nothing drawn for 28 and for 31 seconds | PlantUML is still loaded; no longer loaded, and the next change is drawn |
+| a new drawing begins after 28 seconds and takes 5 | PlantUML is still loaded |
+| another tab covers the view for 2 seconds; only for a moment | PlantUML is no longer loaded; still loaded |
+| another tab covers the view while it still draws | it draws what is missing, then PlantUML is no longer loaded |
 
 **Changed rules.**
 

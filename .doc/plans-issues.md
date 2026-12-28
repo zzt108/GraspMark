@@ -229,6 +229,14 @@ Open questions from its review:
 
 ## Issues
 
+### A diagram that never ends can take others with it (2026-12-28)
+
+Found in Milestone 2a, seen in VS Code 1.151.1. VS Code runs PlantUML for all open documents in one process. While a diagram that never ends is being drawn, up to 10 seconds, no other document can draw. A correct diagram that was changed there 3 seconds after the start of the endless one got "PlantUML did not finish in 10 seconds." after 10.1 seconds. The message stays until its source changes or the document is opened again, because the result is kept; "Check" shows the same one.
+
+The same may happen with documents that are visible side by side (not tried): a view that the user sees keeps PlantUML for 30 seconds after its last drawing, and until then the endless program cannot be stopped.
+
+Low: such a source is rare. Ideas: do not keep this result, so that "Check" draws again; let the host tell all views to give up PlantUML after a timeout.
+
 ### An included file that is a link can lead to a request to a server (2026-12-28)
 
 Found in Milestone 2a, from reading the code. If a file in the folder is a link to `\\server\share`, Graspmark learns where it leads only by following it. The file is not read, but Windows has already asked the server. A diagram alone cannot do this: somebody has to prepare the folder. Accepted by the user on 2026-12-28. A repair would read each link before it is followed (`src/includeFiles.ts`).
@@ -268,7 +276,7 @@ Found in the re-review of Milestone 1c. All low.
 
 Found in the structure review of Milestone 1c. Low.
 
-- `src/imageAddress.ts`, `src/pageText.ts` and `src/outsideChange.ts` are used only by the page but lie in `src/`, so `scripts/editorBuild.ts`, `tsconfig.json` and the steps of `Package` list them by hand. Move them to `src/editor/` when Milestone 2 adds the next file of the page. Planned in Milestone 2a for the first two. `src/outsideChange.ts` stays, because the host uses it too since Milestone 1d.
+- Done in Milestone 2a: `imageAddress.ts` and `pageText.ts` moved to `src/editor/`, because only the page uses them. `src/outsideChange.ts` stays, because the host uses it too since Milestone 1d.
 - `SendBar` (`src/editor/sendBar.js`) both decides what is shown and draws it. Found in the DRY and SOLID analysis of the feature about screen space (2026-12-27). Looked at again in Milestone 1d: it grew a little, and only on the side that decides. Split it if a second place draws the state of the sending, or if its texts are translated.
 - Done in Milestone 1d: the watching of image files has a file of its own, `src/documentImages.ts`.
 

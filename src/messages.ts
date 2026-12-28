@@ -80,4 +80,6 @@ export type MessageToPage =
 	 */
 	| { type: 'include'; id: number; file?: string; text?: string }
 	/** An image file that the page may read was changed, created or deleted. Does not say which one. */
-	| { type: 'imagesChanged' };
+	| { type: 'imagesChanged' }
+	/** Another tab covers the view now, or no longer does. Without it the view is in sight. */
+	| { type: 'shown'; shown: boolean };

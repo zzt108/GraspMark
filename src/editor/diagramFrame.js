@@ -7,6 +7,10 @@ import { worker } from './diagramWorker.js';
 
 /** How long PlantUML may take for one drawing: a source can be a program that never ends. */
 const LIMIT_MS = 10_000;
+/** How long the frame stays while nothing is drawn. A new one takes almost a second. */
+const REST_LIMIT_MS = 30_000;
+/** The same when another tab covers the view. Longer than the pause between two drawings. */
+const COVERED_REST_LIMIT_MS = 1000;
 
 /** Stricter than the policy of the page, which holds there too and allows images from the web. */
 const frameHtml = (nonce) => `<!DOCTYPE html>
@@ -35,7 +39,7 @@ export class DiagramFrame {
 	/** `post` sends a message to the host. */
 	constructor(post) {
 		this.post = post;
-		/** There from the first diagram on, and a new one after a drawing that took too long. */
+		/** There from a drawing on until `rest` or `stop` removes it. */
 		this.frame = undefined;
 		/** The page's end of the channel to the frame. */
 		this.port = undefined;
@@ -45,6 +49,11 @@ export class DiagramFrame {
 		/** The request that has no answer yet. There is never more than one. */
 		this.open = undefined;
 		this.requests = 0;
+		this.isDrawing = false;
+		/** Another tab does not cover the view. */
+		this.isShown = true;
+		/** Runs only while nothing is drawn. */
+		this.resting = undefined;
 		this.hasAskedForEmoji = false;
 		/** By the number that the host gets, the one of the frame for the same included file. */
 		this.includes = new Map();
@@ -55,8 +64,12 @@ export class DiagramFrame {
 	 * `hasInclude` it also depends on other files. To be called again only after the answer.
 	 */
 	async draw(source, dark) {
+		this.isDrawing = true;
+		clearTimeout(this.resting);
 		const asked = this.askedIncludes;
 		const result = await this.resultOf(source, dark);
+		this.isDrawing = false;
+		this.rest();
 		return { ...result, hasInclude: this.askedIncludes > asked };
 	}
 	async resultOf(source, dark) {
@@ -89,13 +102,30 @@ export class DiagramFrame {
 		this.engine = new Promise((resolve) => (this.engineArrived = resolve));
 		this.post({ type: 'needEngine', part: 'engine' });
 	}
+	/** The host tells when another tab covers the view, and when it no longer does. */
+	viewShown(isShown) {
+		this.isShown = isShown;
+		if (!this.isDrawing) this.rest();
+	}
+	/**
+	 * Removes the frame if nothing is drawn for a while. VS Code runs the frames of all views in one process: while
+	 * another view has one, `stop` cannot end a program.
+	 */
+	rest() {
+		clearTimeout(this.resting);
+		this.resting = setTimeout(() => this.remove(), this.isShown ? REST_LIMIT_MS : COVERED_REST_LIMIT_MS);
+	}
 	/** Ends a drawing that takes too long. Only taking the frame away stops the program in it. */
 	stop() {
+		this.remove();
+		this.end({ isTooLate: true });
+	}
+	remove() {
+		if (!this.port) return;
 		this.frame.remove();
 		this.port.close();
 		this.port = undefined;
 		this.hasAskedForEmoji = false;
-		this.end({ isTooLate: true });
 	}
 	end(answer) {
 		const { resolve, limit } = this.open;

@@ -193,6 +193,37 @@ export interface WindowObservations {
 	};
 	/** Text with formatting on the clipboard, Ctrl+Shift+V at the end of the text, saved. Missing if Windows refused the clipboard. */
 	pastedPlain?: { openedText: string; clipboardText: string; clipboardHtml: string; key: string; bytesAfterSaving: string };
+	/** A document with three diagrams, and a file beside it that the second one includes. The third has a mistake. */
+	diagrams?: {
+		file: string;
+		sources: string[];
+		includedFile: { name: string; text: string };
+		/** The texts of each drawing, separated by spaces. */
+		drawn: string[];
+	};
+	/**
+	 * After a click on the button below the third source of `diagrams`. The clipboard is empty here if it
+	 * held anything else than a text of Graspmark. Missing if Windows refused the clipboard.
+	 */
+	errorCopied?: { button: string; clipboard: string };
+	/** Letters typed one after another while a diagram was drawn that never ends, until it had a message. */
+	endlessDiagram?: {
+		/** The names of all open tabs. */
+		tabs: string[];
+		openedText: string;
+		/** The first line at the end, with all letters. */
+		firstLine: string;
+		typedKeys: string;
+		/** The longest time until a letter was in view. */
+		slowestKeyMs: number;
+		/** The texts of the drawings that were there before the message. */
+		drawnMeanwhile: string[];
+		message: string;
+		/** From the opening of the view on, so with the start of PlantUML. */
+		messageAfterMs: number;
+		/** The texts of the drawings after that. */
+		drawnLater: string[];
+	};
 	/** A click at a letter of a drawn table and a letter typed, then a drag there and a letter typed, saved. */
 	tableClicked?: {
 		openedText: string;

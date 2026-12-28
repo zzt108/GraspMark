@@ -33,6 +33,7 @@ export interface Observations {
 	/** Missing only when the probe failed. */
 	loggedActions?: LoggedActions;
 	imageFilesChanged?: ImageFilesChanged;
+	coveredView?: CoveredView;
 	/** The same for a document outside the workspace. */
 	imageFilesChangedOutside?: ImageFilesChanged;
 	imageFilesOutside?: EachImageFile;
@@ -81,6 +82,9 @@ export const answersKey = (answers: string, timing: string): string => `${answer
 
 /** The text of every edit, and the name of its file, contain this. */
 export const SECRET = 'secret-4711';
+
+/** What VS Code told the host about one view, and the values of `shown` in the messages to its page after each step. */
+export type CoveredView = { step: string; told: boolean[] }[];
 
 /** Image files written beside a document while its view is open, and after it was closed. */
 export interface ImageFilesChanged {

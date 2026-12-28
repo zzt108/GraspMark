@@ -129,12 +129,26 @@ A decision about the product or its checks stands in front of the first task tha
   - **Verification:** each example is green. Each protection is taken out once (policy of the frame, check of the sender, refusal of other library names, silent console), and at least one example turns red each time.
   - **Not proven by an example:** the check of the name alone (`name !== 'emoji.js'`), because the loader still answers without it, and the catching of errors that nobody caught in the frame. Both stay as a second line of protection.
 
-- [ ] **16. Real VS Code, and every diagram of this repository.** The 4 `@slow` examples of `test/features/Diagram.feature`: a class diagram (`Diagram.Drawn`), the clipboard (`Diagram.ErrorCopied`), a file beside the document (`Diagram.IncludeRead`), a source that does not end (`Diagram.TypingGoesOn`). Files: `test/window/realVsCode.ts`, `test/window/observations.ts`. One fast test draws all diagrams in the Markdown files of this repository with the real engine (`test/support/`), and skips the faulty example inside a longer fence.
+- [x] **16. Real VS Code, and every diagram of this repository.** The 4 `@slow` examples of `test/features/Diagram.feature`: a class diagram (`Diagram.Drawn`), the clipboard (`Diagram.ErrorCopied`), a file beside the document (`Diagram.IncludeRead`), a source that does not end (`Diagram.TypingGoesOn`). Files: `test/window/realVsCode.ts`, `test/window/observations.ts`. One fast test draws all diagrams in the Markdown files of this repository with the real engine (`test/support/`), and skips the faulty example inside a longer fence.
   - **Fault that no other test would catch:** the frame or the clipboard works in Chromium but not in VS Code; a source that does not end freezes the view; a diagram of ours has an error.
   - The clipboard test uses the clipboard for a moment and puts it back, as the paste test does.
   - **Verification:** `npm run test:all` is green with no known failure, also `Package.OnlyNeededFiles`. The size of the `.vsix` is noted here; the spec expects about 1.9 MB.
+  - **Size of the `.vsix`:** 1,925,222 bytes (1.9 MB; `vsce` says 1.84 MB, because it counts 1024 x 1024).
+  - **Technical repair of the tests in the window (2026-12-28):** the program that runs all windows stopped for 1.3 to 1.5 seconds each time it closed one of them, because it waited for `taskkill`. In that time it measured nothing: a letter that was in view after 1 ms counted as 1.3 seconds, and once "Sent" (3 seconds) was gone before the test read it. Now it goes on while a window closes, and it finds and reads "Sent" in one step.
+  - **Fast test of all diagrams:** `test/support/ownDiagrams.check.ts`, 32 diagrams in 19 files on 2026-12-28, 1.5 seconds.
 
-- [ ] **17. Texts:** `docs/user-guide.md`, `README.md`, `claude-plugin/skills/graspmark/SKILL.md` (PlantUML is drawn now), `npm --prefix test run rules:overview`, `.doc/plans-issues.md`, and the two moved files in `CLAUDE.md` (not in Git).
+**Decision (Claude, 2026-12-28):** a view gives up the frame of PlantUML when it draws nothing: after 1 second if another tab covers it, after 30 seconds if the user sees it. The host tells the page with a new message `shown` whether a tab covers it. **Why:** in real VS Code the limit of 10 seconds did not work when a second document with diagrams was open. VS Code runs the frames of all views in one process, so the endless program went on, and correct diagrams after it got the message "PlantUML did not finish in 10 seconds." too.
+
+- **Why not always after 1 second:** from leaving a block to the new picture it takes 29 ms (median of 11, worst 31) with the frame, and 876 ms (worst 922) with a new one. Everybody who edits a diagram would pay that.
+- **Why the page cannot tell by itself that a tab covers it** (tried in VS Code 1.151.1):
+  - `document.visibilityState` stays `visible`, no event comes, and the size stays the same.
+  - An `IntersectionObserver` says nothing reliable.
+  - Animation frames usually stop, but in 3 of 7 runs they went on, at least once while the user typed in another view.
+  - An `IntersectionObserver` with `trackVisibility` says "not visible" for good after the first time, also when the view is in front again.
+- **Seen after the repair:** the example with the endless source was green 4 times in a row, with the other document covered. Without the repair it was red each time, and a diagram changed in the other document got the false message after 10.1 seconds. In a first version of the repair it was drawn there after 1.0 second.
+- **What stays:** a diagram that is drawn in another document while the endless one runs gets the false message (seen: 10.1 seconds). The same may happen to views side by side (not tried). See `spec.md`, section 4, and the backlog.
+
+- [x] **17. Texts:** `docs/user-guide.md`, `README.md`, `claude-plugin/skills/graspmark/SKILL.md` (PlantUML is drawn now), `npm --prefix test run rules:overview`, `.doc/plans-issues.md`, and the two moved files in `CLAUDE.md` (not in Git).
   - **Verification:** `npm test`, `npm run test:skill`, lint and type check are green. No text for users says any more that PlantUML shows as source.
 
 - [ ] **18. Guided manual check (manual, with the user),** in the test copy of VS Code. Test data: a generated `.md` file with several diagrams, in a temporary folder. Steps: look at the diagrams in the light and the dark theme, edit one, make a mistake, press "Check", copy the error and paste it into a chat.

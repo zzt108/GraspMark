@@ -98,6 +98,14 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		webviewPanel.onDidChangeViewState((e) => viewStateChanged(e.webviewPanel));
 
 		const send = (message: MessageToPage) => void webviewPanel.webview.postMessage(message);
+		let isShown = true;
+		// A page cannot find out by itself that another tab covers it.
+		const sendShown = () => {
+			if (webviewPanel.visible === isShown) return;
+			isShown = webviewPanel.visible;
+			send({ type: 'shown', shown: isShown });
+		};
+		webviewPanel.onDidChangeViewState(sendShown);
 		const page = this.openDocument(document).addPage(send);
 		const images = folders && watchImages(folders, () => send({ type: 'imagesChanged' }));
 
@@ -127,6 +135,9 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				console.log(PAGE_READY_LINE);
 				// Before the first text, so that nothing jumps while the page opens.
 				sendToolbar();
+				// What was sent before had no listener.
+				isShown = true;
+				sendShown();
 			}
 			page.receive(message);
 		});

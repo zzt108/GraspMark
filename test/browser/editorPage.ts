@@ -90,6 +90,8 @@ export interface EditorPage {
 	/** The page gets the focus back. */
 	focusComesBack(): Promise<void>;
 	textHasFocus(): Promise<boolean>;
+	/** The host tells the page whether another tab covers it (`false`) or no longer does. */
+	receiveShown(shown: boolean): Promise<void>;
 	/** The host tells the page whether the toolbar is shown, for example after the command. */
 	receiveToolbar(shown: boolean): Promise<void>;
 	/** Turns the wheel down until this text is shown. */
@@ -259,6 +261,8 @@ export interface PlacedFilesOptions {
 	links?: Record<string, string>;
 	withoutWorkspace?: boolean;
 	undelivered?: string;
+	/** In the workspace. `docs` if missing. */
+	documentFolder?: string;
 }
 
 export interface ShownDiagram {
@@ -788,6 +792,10 @@ export async function openEditorPage(
 				window.dispatchEvent(new Event('focus'));
 			}),
 		textHasFocus: () => editable.evaluate((element) => document.activeElement === element),
+		async receiveShown(shown) {
+			await page.evaluate((value) => window.postMessage({ type: 'shown', shown: value }, '*'), shown);
+			await failOnPageError();
+		},
 		async receiveToolbar(shown) {
 			await page.evaluate((value) => window.postMessage({ type: 'toolbar', shown: value }, '*'), shown);
 			await failOnPageError();
@@ -1238,7 +1246,7 @@ export async function openEditorPage(
 		placeFiles(placed, options = {}) {
 			files = new Map(Object.entries(placed).map(([path, text]) => [path.startsWith('/') ? path : `${WORKSPACE}/${path}`, text]));
 			links = Object.entries(options.links ?? {});
-			folders = { own: `${WORKSPACE}/docs`, workspace: options.withoutWorkspace ? undefined : WORKSPACE };
+			folders = { own: `${WORKSPACE}/${options.documentFolder ?? 'docs'}`, workspace: options.withoutWorkspace ? undefined : WORKSPACE };
 			undelivered = options.undelivered;
 		},
 		askedPaths: () => [...askedPaths],

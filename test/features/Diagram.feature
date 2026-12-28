@@ -84,6 +84,12 @@ Feature: Diagram
         | light  | high contrast       | light |
         | dark   | high contrast light | dark  |
 
+    # The examples with `@slow` run in VS Code with the installed package. All others use only the page, without VS Code.
+    @slow
+    Scenario: A class diagram in the window of VS Code
+      Given a document with the diagram "@startuml\nclass Order\n@enduml", opened with the installed package
+      Then the window shows a drawing with the text "Order"
+
     # PlantUML itself draws nothing that is higher than 8192 pixels, unless it is told to.
     Scenario: A very long diagram
       Given the formatted view holds a diagram with 700 messages
@@ -326,6 +332,12 @@ Feature: Diagram
       When 0.6 seconds pass
       Then the name of the button is "Copy error and source"
 
+    @slow
+    Scenario: The text is on the clipboard of Windows
+      Given a document with the diagram "@startuml\nAlice -> Bob: ok\nthis is no plantuml\n@enduml", opened with the installed package
+      When the user clicks "Copy error and source" in the window
+      Then the clipboard of Windows holds "PlantUML error in line 3: Syntax Error? (Assumed diagram type: sequence)\n\n~~~plantuml\n@startuml\nAlice -> Bob: ok\nthis is no plantuml\n@enduml\n~~~\n"
+
   Rule: Diagram.IncludeRead
     A diagram can include files from the folder of the document, from the workspace, and from the folders inside them. If it includes any other file, Graspmark does not read it, and the user sees an error message instead of the drawing. The reason: somebody else may have written the diagram.
 
@@ -429,6 +441,12 @@ Feature: Diagram
       And the user types "x" into the source, deletes it and leaves the diagram
       Then the view shows a drawing with the text "Eve"
 
+    @slow
+    Scenario: A file beside the document in the window of VS Code
+      Given a document, and beside it the file "style.puml" with the text "participant Ada"
+      When the document with the diagram "@startuml\n!include style.puml\n@enduml" is opened with the installed package
+      Then the window shows a drawing with the text "Ada"
+
   Rule: Diagram.NothingRuns
     The user can safely open a file with diagrams from somebody else. A diagram cannot run a program, load anything from the network, or read the text around it. A click on a link in a drawing opens no page. It shows the source, like any other click on a drawing.
 
@@ -492,3 +510,62 @@ Feature: Diagram
       And 10 seconds pass
       Then the first diagram has the message "PlantUML did not finish in 10 seconds."
       And the view shows a drawing with the text "second"
+
+    # VS Code runs PlantUML for all views in one process. As long as one view has it loaded, no other view can stop it.
+    # Loading it again takes almost a second, so a view that the user sees keeps it for a while.
+    Scenario: The view draws nothing for a while
+      Given the formatted view holds a diagram of the kind class with the source "class Order"
+      Then the view shows a drawing with the text "Order"
+      When 28 more seconds pass
+      Then PlantUML is still loaded
+      When 3 more seconds pass
+      Then PlantUML is no longer loaded
+      When another program changes "Order" to "Invoice"
+      Then the view shows a drawing with the text "Invoice"
+
+    Scenario: A new drawing begins just before that time is over
+      Given the workspace holds the file "docs/never.puml", which VS Code never delivers
+      And the formatted view holds a diagram with the source "class Order"
+      Then the view shows a drawing with the text "Order"
+      When 28 more seconds pass
+      And another program adds a diagram that includes "never.puml"
+      And 5 more seconds pass
+      Then PlantUML is still loaded
+
+    Scenario: Another tab covers the view
+      Given the formatted view holds a diagram of the kind class with the source "class Order"
+      Then the view shows a drawing with the text "Order"
+      When another tab covers the view
+      And 2 more seconds pass
+      Then PlantUML is no longer loaded
+
+    Scenario: Another tab covers the view for a moment
+      Given the formatted view holds a diagram of the kind class with the source "class Order"
+      Then the view shows a drawing with the text "Order"
+      When another tab covers the view
+      And the view is in front again
+      And 2 more seconds pass
+      Then PlantUML is still loaded
+
+    Scenario: Another tab covers the view while it still draws
+      Given the workspace holds the file "docs/never.puml", which VS Code never delivers
+      When the user opens a document with three diagrams, and the second one includes "never.puml"
+      And another tab covers the view
+      And 9 more seconds pass
+      Then PlantUML is still loaded
+      When 2 more seconds pass
+      Then the second diagram has the message "PlantUML did not finish in 10 seconds."
+      And the view shows the first and the third drawing
+      When 3 more seconds pass
+      Then PlantUML is no longer loaded
+
+    # Only VS Code runs PlantUML beside the page. In the browser of the other examples this source stops the page too.
+    @slow
+    Scenario: The source of the first of two diagrams keeps PlantUML busy for years
+      Given a document whose first diagram has functions that call themselves again and again, opened with the installed package
+      And a tab behind it with another document that shows diagrams
+      When the user types one letter after another behind the first line until the diagram has a message
+      Then each letter was there within one second
+      And the second diagram was not drawn before the message
+      And the message came after 10 seconds and says "PlantUML did not finish in 10 seconds."
+      And then the window shows a drawing with the text "second"

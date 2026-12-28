@@ -233,6 +233,8 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 			sendBar.ended(message.result);
 		} else if (message.type === 'engine') {
 			diagramFrame.receive(message);
+		} else if (message.type === 'shown') {
+			diagramFrame.viewShown(message.shown);
 		} else if (message.type === 'include') {
 			diagramFrame.receiveInclude(message);
 		} else if (TEXT_MESSAGES.includes(message.type)) {

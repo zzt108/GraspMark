@@ -3,9 +3,12 @@ import { afterAll, expect } from 'vitest';
 import { closeBrowser, type EditorPage, openEditorPage, type ShownDiagram, type Theme } from '../../browser/editorPage';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
+import { readWindowObservations } from '../../support/observed';
+import type { WindowObservations } from '../../window/observations';
 
 const feature = await loadFeature('features/Diagram.feature');
 
+/** Missing in the examples that read what was seen in VS Code. */
 let page: EditorPage;
 /** The Markdown that the host sent to the view last. */
 let markdown: string;
@@ -38,7 +41,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		files = {};
 		fileOptions = {};
 	});
-	AfterEachScenario(() => page.close());
+	AfterEachScenario(() => page?.close());
 
 	defineSteps(({ Given, When, Then, And }) => {
 		Given('the formatted view holds a block with the language {any} and the source {string}', (_ctx, language: string, source: string) =>
@@ -47,6 +50,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		Given('the formatted view holds a diagram of the kind {any} with the source {string}', (_ctx, _kind: string, source: string) =>
 			open(block(lines(source))),
 		);
+		And('the formatted view holds a diagram with the source {string}', (_ctx, source: string) => open(block(lines(source))));
 		Given('the formatted view holds a block {any}, written as {string}', (_ctx, _block: string, text: string) => open(`${lines(text)}\n`));
 
 		Given('the formatted view holds a diagram that is {number} times as wide as the text', (_ctx, times: number) =>
@@ -421,8 +425,90 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			await expect.poll(includesAsked, PATIENCE).toHaveLength(1);
 			await page.passTime(seconds * 1000);
 		});
-		Then('the first diagram has the message {string}', async (_ctx, text: string) => {
+		const hasMessage = async (_ctx: unknown, text: string) => {
 			await expect.poll(async () => (await page.diagramNotes()).map(({ message }) => message), PATIENCE).toEqual([text]);
+		};
+		Then('the first diagram has the message {string}', hasMessage);
+
+		const frames = () => page.inPage(() => document.querySelectorAll('iframe').length);
+		const isLoaded = async () => expect(await frames()).toBe(1);
+		const isRemoved = () => expect.poll(frames, PATIENCE).toBe(0);
+		Then('PlantUML is still loaded', isLoaded);
+		And('PlantUML is still loaded', isLoaded);
+		Then('PlantUML is no longer loaded', isRemoved);
+		And('PlantUML is no longer loaded', isRemoved);
+		Then('the second diagram has the message {string}', hasMessage);
+		const passSeconds = (_ctx: unknown, seconds: number) => page.passTime(seconds * 1000);
+		When('{number} more seconds pass', passSeconds);
+		And('{number} more seconds pass', passSeconds);
+		When('the user opens a document with three diagrams, and the second one includes {string}', (_ctx, path: string) =>
+			open([block('Alice -> Bob: first'), block(`!include ${path}`), block('Alice -> Bob: third')].join('\n')),
+		);
+		And('the view shows the first and the third drawing', () =>
+			expect.poll(drawnTexts, PATIENCE).toEqual([expect.stringContaining('first'), expect.stringContaining('third')]),
+		);
+		And('another program adds a diagram that includes {string}', async (_ctx, path: string) => {
+			await page.receive(`${markdown}\n${block(`!include ${path}`)}`);
+			await expect.poll(includesAsked, PATIENCE).toHaveLength(1);
+		});
+		When('another tab covers the view', () => page.receiveShown(false));
+		And('another tab covers the view', async () => {
+			await expect.poll(includesAsked, PATIENCE).toHaveLength(1);
+			await page.receiveShown(false);
+		});
+		And('the view is in front again', () => page.receiveShown(true));
+
+		let inWindow: NonNullable<WindowObservations['diagrams']>;
+		/** The place of the diagram among those of the document. */
+		let place: number;
+		const openedInWindow = (_ctx: unknown, source: string) => {
+			inWindow = readWindowObservations().diagrams!;
+			place = inWindow.sources.indexOf(lines(source));
+			expect(place, 'place of the diagram').toBeGreaterThanOrEqual(0);
+		};
+		Given('a document with the diagram {string}, opened with the installed package', openedInWindow);
+		Given('a document, and beside it the file {string} with the text {string}', (_ctx, name: string, text: string) => {
+			expect(readWindowObservations().diagrams!.includedFile).toEqual({ name, text });
+		});
+		When('the document with the diagram {string} is opened with the installed package', openedInWindow);
+		Then('the window shows a drawing with the text {string}', (_ctx, text: string) => {
+			expect(inWindow.drawn[place]).toMatch(new RegExp(`\\b${text}\\b`));
+		});
+		let copied: NonNullable<WindowObservations['errorCopied']>;
+		When('the user clicks {string} in the window', (_ctx, button: string) => {
+			copied = readWindowObservations().errorCopied!;
+			expect(copied, 'Windows refused the clipboard. Is the screen locked?').toBeDefined();
+			expect(copied.button).toBe(button);
+		});
+		Then('the clipboard of Windows holds {string}', (_ctx, text: string) => {
+			expect(copied.clipboard).toBe(lines(text));
+		});
+
+		let endless: NonNullable<WindowObservations['endlessDiagram']>;
+		Given('a document whose first diagram has functions that call themselves again and again, opened with the installed package', () => {
+			endless = readWindowObservations().endlessDiagram!;
+		});
+		And('a tab behind it with another document that shows diagrams', () => {
+			expect(readWindowObservations().diagrams!.drawn.length).toBeGreaterThan(0);
+			expect(endless.tabs).toContain(readWindowObservations().diagrams!.file);
+		});
+		When('the user types one letter after another behind the first line until the diagram has a message', () => {
+			expect(endless.firstLine).toBe(endless.openedText + endless.typedKeys);
+		});
+		Then('each letter was there within one second', () => {
+			expect(endless.slowestKeyMs).toBeLessThan(1000);
+		});
+		And('the second diagram was not drawn before the message', () => {
+			expect(endless.drawnMeanwhile).toEqual([]);
+		});
+		And('the message came after {number} seconds and says {string}', (_ctx, seconds: number, text: string) => {
+			expect(endless.message).toBe(text);
+			expect(endless.messageAfterMs).toBeGreaterThanOrEqual(seconds * 1000);
+			// The view and PlantUML also have to start.
+			expect(endless.messageAfterMs).toBeLessThan(seconds * 2000);
+		});
+		And('then the window shows a drawing with the text {string}', (_ctx, text: string) => {
+			expect(endless.drawnLater).toEqual([expect.stringMatching(new RegExp(`\\b${text}\\b`))]);
 		});
 	});
 
