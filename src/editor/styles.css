@@ -35,6 +35,22 @@ body {
 	color: var(--vscode-editor-selectionForeground, inherit);
 }
 
+/* The line to which a link has led, see `arrival.js`. A theme with high contrast has no colour for this. */
+.cm-arrived {
+	animation: cm-arrived 2s forwards;
+}
+
+@keyframes cm-arrived {
+	0%,
+	60% {
+		background-color: var(--vscode-editor-findMatchHighlightBackground, rgba(234, 92, 0, 0.33));
+	}
+
+	100% {
+		background-color: transparent;
+	}
+}
+
 /* The drawings over the text, see `preview.js`. */
 .cm-content {
 	/* Never wider than the window, also while `images.js` measures a wide picture: the view would scroll. */

@@ -18,6 +18,7 @@ Not part of this: opening a link with the keyboard, links in HTML, `[[wiki links
 
 - `src/editor/links.js` (new): the address of a link node and its hint.
 - `src/editor/linkMouse.js` (new): Ctrl+click.
+- `src/editor/arrival.js` (new), `src/editor/styles.css`: the colour of the line to which a link has led.
 - `src/editor/platform.js` (new): whether the page runs on a Mac, out of `shortcuts.js`.
 - `src/headings.ts` (new): the line that a fragment names in a text. Pure, for the page and the host. Parses the whole text itself.
 - `src/shownAddress.ts` (new): an address or the name of a heading in a form that is safe to show. Pure, for the page and the host.
@@ -66,7 +67,7 @@ The steps, in this order:
 - A folder: is shown in the Explorer if it is in the workspace, else a message. If the setting `files.exclude` hides the folder, a message says so and the Explorer does not open. The host sees it by looking for one file in the folder, with and without the setting. So an empty hidden folder is not noticed: then the Explorer opens without selecting anything. The same happens if the link writes an accented letter in the name of a hidden folder in another case. A visible folder in which the setting hides every file counts as hidden.
 - The new tab is a lasting one, so it does not replace another tab, and the next file does not replace it.
 
-**The place in the file.** The host brings the tab to the front, then sends `goTo` with the fragment to the formatted view. For a view that was just opened, it waits for `initialized`. The page keeps `goTo` until its first text is there. If the heading does not exist, the page answers `noHeading`, and the host shows the message. The page sends `noHeading` also for a link to a heading of its own. The page puts the cursor at the start of the heading and scrolls it to the top. In plain text the host can select a line, and it looks for the heading in the text with the same function. There the cursor is in the line of the heading or in the line that `#L20` names, and that line shows near the top of the window, not exactly at the top: VS Code leaves room for the headings that it pins there (sticky scroll), and does not say how many lines these are. In a file that is not Markdown, VS Code decides how far it scrolls.
+**The place in the file.** The host brings the tab to the front, then sends `goTo` with the fragment to the formatted view. For a view that was just opened, it waits for `initialized`. The page keeps `goTo` until its first text is there. If the heading does not exist, the page answers `noHeading`, and the host shows the message. The page sends `noHeading` also for a link to a heading of its own. The page puts the cursor at the start of the heading and scrolls it to the top. The line gets a coloured background for two seconds, in the colour that the theme has for found text, so that the eye finds it. A line in a drawn table, picture or diagram gets none. In plain text the host can select a line, and it looks for the heading in the text with the same function. There the cursor is in the line of the heading or in the line that `#L20` names, and that line shows near the top of the window, not exactly at the top: VS Code leaves room for the headings that it pins there (sticky scroll), and does not say how many lines these are. In a file that is not Markdown, VS Code decides how far it scrolls.
 
 The name of a heading is made as on GitHub: the text that a reader sees, in small letters. Letters, digits, `_` and `-` stay, each space becomes `-`, and all other signs go. Images, HTML tags and addresses give no text. A second heading with the same name gets `-1`, the next one `-2`; if two names are still the same, the first heading counts. Headings in quotes and lists count, front matter does not. The fragment is compared without regard to large and small letters, to the two Unicode forms of an accent, and to the invisible signs in emoji (U+FE0F, U+200D).
 
@@ -151,11 +152,13 @@ Example Mapping: yes (user, 2026-12-28). All rules are new, in `test/features/Li
 | `sub/b.md`, `../b.md`, `/b.md`, `b%20c.md`, `C:\x\b.md`, `file:///C:/x/b.md` | the right path (`linkTarget.test.ts`) |
 | `https://a.example/x?q=a%26b` | VS Code gets exactly this text (`linkTarget.test.ts`) |
 
-**Rule: Link.HeadingReached.** A link with a `#` and the name of a heading leads to that heading, in the same document or in another file. `#L20` leads to line 20. If there is no such heading, a message says so, and the file is still opened.
+**Rule: Link.HeadingReached.** A link with a `#` and the name of a heading leads to that heading, in the same document or in another file. `#L20` leads to line 20. In the formatted view, that line is coloured for two seconds, so that the eye finds it. If there is no such heading, a message says so, and the file is still opened.
 
 | Input | Expected |
 | --- | --- |
 | `#two` with `# One` … `## Two` and more than a window of text below | "Two" is at the top of the window |
+| `#two`, in the formatted view | the line "Two" is coloured, and after two seconds it no longer is; the text is unchanged |
+| two jumps, the second directly after the first | only the line of the second is coloured |
 | `#two` with "Two" as the last line | "Two" is in the window |
 | `#mi-a-gond` with `## ❓ Mi a gond?` | not found; `#-mi-a-gond` finds it |
 | `#a-b-c` with ``## A **b** `c` `` | found |
@@ -173,7 +176,7 @@ Example Mapping: yes (user, 2026-12-28). All rules are new, in `test/features/Li
 | `#` | the start of the document |
 | `b.md#two`: not open, open behind another tab (VS Code) | "Two" is at the top of the window |
 | `b.md#two`, open as plain text (VS Code) | the cursor is in the line of "Two", and that line shows near the top of the window |
-| `#gone` | the message, nothing scrolls |
+| `#gone` | the message, nothing scrolls, no line is coloured |
 
 **Rule: Link.UnsafeRefused.** Graspmark opens only websites, mail addresses and files. A link to a network server or to a command of VS Code opens nothing, and a message says so. So a document from somebody else cannot start anything.
 

@@ -93,6 +93,10 @@ export interface EditorPage {
 	cursor(): Promise<number>;
 	/** The host sends the page to a place in its document. */
 	receiveGoTo(fragment: string): Promise<void>;
+	/** The lines that got a colour after a jump since the page was opened, in this order. */
+	colouredLines(): Promise<string[]>;
+	/** Those that have it now. */
+	linesWithColour(): Promise<string[]>;
 	/** How far this shown text is below the upper edge of the part that shows text, and the height of that part, in pixels. */
 	placeInWindow(text: string): Promise<{ fromTop: number; height: number }>;
 	/** Moves the mouse to the right of the table, at the height of this text. */
@@ -354,6 +358,7 @@ interface PageWindow extends Window {
 	blocked: string[];
 	blockedImages: string[];
 	notStopped: string[];
+	colouredLines: string[];
 	/** The class names of all elements that were in the page. */
 	everInPage: Set<string>;
 	saidByBar: string[];
@@ -507,6 +512,17 @@ export async function openEditorPage(
 		window.addEventListener('keydown', (event) => {
 			const held = [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.shiftKey && 'Shift'].filter(Boolean);
 			if (!['Control', 'Shift', 'Alt'].includes(event.key)) notStopped.push([...held, event.key].join('+'));
+		});
+	});
+	// The colour is gone after two seconds, which a slow test could miss.
+	await page.addInitScript(() => {
+		if (window !== window.top) return;
+		const coloured: string[] = [];
+		(window as unknown as PageWindow).colouredLines = coloured;
+		window.addEventListener('animationstart', ({ target }) => {
+			const line = target as HTMLElement;
+			const isColoured = !/^(transparent|rgba\(.*, 0\))$/.test(getComputedStyle(line).backgroundColor);
+			if (line.matches('.cm-line') && isColoured) coloured.push((line.textContent ?? '').replace(/^#+ /, ''));
 		});
 	});
 	// A closed page gets nothing any more.
@@ -818,6 +834,8 @@ export async function openEditorPage(
 				return view.state.selection.main.head;
 			}),
 		receiveGoTo: (fragment) => send({ type: 'goTo', fragment }),
+		colouredLines: () => page.evaluate(() => (window as unknown as PageWindow).colouredLines),
+		linesWithColour: async () => (await editable.locator('.cm-arrived').allTextContents()).map((text) => text.replace(/^#+ /, '')),
 		async placeInWindow(text) {
 			await failOnPageError();
 			const { y } = await placeOf(`^${text}`);

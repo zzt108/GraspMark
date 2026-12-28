@@ -44,7 +44,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Link.HintShown | While the mouse rests on a link, a hint shows the address to which the link leads, also if the text of the link names another one. | ✅ | 8 | 25 |  | Link.feature |
 | Link.FileOpened | A link to a file opens the file in VS Code, in a tab of its own in the same tab group. A Markdown file opens in the formatted view. If a tab shows the file already, that tab comes to the front. If there is no such file, a message says so, and no file is created. | ✅ | 6 | 12 |  | Link.feature |
 | Link.UnsafeRefused | Graspmark opens only websites, mail addresses and files. A link to a network server or to a command of VS Code opens nothing, and a message says so. So a document from somebody else cannot start anything. | ✅ | 2 | 3 |  | Link.feature |
-| Link.HeadingReached | A link with a `#` and the name of a heading leads to that heading, in the same document or in another file. `#L20` leads to line 20. If there is no such heading, a message says so, and the file is still opened. | ✅ | 13 | 22 |  | Link.feature |
+| Link.HeadingReached | A link with a `#` and the name of a heading leads to that heading, in the same document or in another file. `#L20` leads to line 20. In the formatted view, that line is coloured for two seconds, so that the eye finds it. If there is no such heading, a message says so, and the file is still opened. | ✅ | 15 | 24 |  | Link.feature |
 
 ## Meta
 

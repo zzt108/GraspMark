@@ -107,7 +107,14 @@ Each new example is seen red before the code that makes it green. The slow tests
 - [x] **11. All tests:** `npm run test:all` (2 to 3 minutes), lint, both type checks.
   - **Verification:** green, no new known failure. The examples of task 9 are seen red once each: without the column for the open tab, without `shownAddress`, and without the wait for `initialized`.
   - **Not met:** without the wait for `initialized` the examples in VS Code stay green, because VS Code keeps early messages by itself (`facts.md`). Only `test/support/formattedViews.test.ts` turns red.
-- [ ] **12. Guided manual check** with the user, about 5 minutes (`manual-check.md`): read the hint, open a link from a question file, go to a heading in another file, open a website whose address has a `%26` and compare it in the browser, click a link without Ctrl.
+- [x] **12. Guided manual check** with the user, about 5 minutes (`manual-check.md`): read the hint, open a link from a question file, go to a heading in another file, open a website whose address has a `%26` and compare it in the browser, click a link without Ctrl.
   - **Verification:** `manual-check.md` has the result of each step, from the user.
+
+**Decision (user, 2026-12-28):** in the formatted view, the line to which a link has led is coloured for about two seconds. **Why:** in the manual check the user did not see at first where the link had led.
+
+- [x] **13. The line of arrival gets a colour** (`Link.HeadingReached`; `src/editor/arrival.js`, new; `src/editor/editor.js`, `src/editor/styles.css`). The colour is the one that the theme has for found text. It changes nothing in the document.
+  - **Verification:** new examples in `Link.HeadingReached`. Faults seen red: the colour never ends, the style is missing, the line of an earlier jump stays coloured.
+- [ ] **14. Repeat step 4 of the manual check** with the user (half a minute).
+  - **Verification:** `manual-check.md` has the result, from the user.
 
 **Bug class:** this is not a fix. The table of link forms in task 6 keeps links in the text and in the cells of tables the same.

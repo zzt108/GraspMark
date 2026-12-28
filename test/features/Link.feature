@@ -338,7 +338,7 @@ Feature: Link
       And when the program is started, it writes "started.txt"
 
   Rule: Link.HeadingReached
-    A link with a `#` and the name of a heading leads to that heading, in the same document or in another file. `#L20` leads to line 20. If there is no such heading, a message says so, and the file is still opened.
+    A link with a `#` and the name of a heading leads to that heading, in the same document or in another file. `#L20` leads to line 20. In the formatted view, that line is coloured for two seconds, so that the eye finds it. If there is no such heading, a message says so, and the file is still opened.
 
     # For a link from another file, VS Code opens the file and sends the page of its formatted view to the heading.
     # Which name a heading has is tested in `test/support/headings.test.ts`.
@@ -385,6 +385,20 @@ Feature: Link
       Then the view reports that there is no heading "g%C3%B6ne"
       And the view has not scrolled
       And the cursor is still at "text 9^9"
+      And no line was coloured
+
+    Scenario: The line to which a link leads is coloured for a moment
+      Given a document of 300 lines with "[go](#two)" in line 1 and "## Two" in line 100
+      When the user clicks at "g^o" with "Control"
+      Then the line "Two" was coloured
+      And soon no line is coloured
+      And the text of the document is unchanged
+
+    Scenario: A second jump colours only the new line
+      Given a document of 300 lines with "[go](b.md)" in line 1 and "## Two" in line 100
+      When VS Code sends the page to "L95"
+      And VS Code sends the page to "two" directly after it
+      Then only the line "Two" is coloured
 
     # After the first click other text is under the mouse.
     Scenario Outline: The second click of a double click does nothing at the new place
@@ -415,6 +429,7 @@ Feature: Link
       And a document of 300 lines with "## Two" in line 100 arrives
       Then "Two" is at the top of the window
       And the cursor is at the start of line 100
+      And the line "Two" was coloured
 
     @slow
     Scenario: A link leads to a heading in another file that a tab shows formatted

@@ -152,6 +152,7 @@ Hold Ctrl and click a link to open it; on a Mac, hold Cmd. A click without the k
 - Other files open as VS Code shows them. A program is not started.
 - A folder of the workspace is selected in the Explorer.
 - The name of a heading is written as on GitHub: small letters, `-` for each space, and no other signs such as `.` or `:`.
+- In the formatted view, the line to which a link leads is coloured for two seconds.
 - In plain text the line of the heading shows near the top of the window, not exactly at the top.
 - If there is no such file or heading, a message says so.
 - Links to a network server or to a command of VS Code do not open, because somebody else may have written the document.

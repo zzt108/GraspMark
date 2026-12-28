@@ -5,6 +5,7 @@ import { Annotation, Compartment, EditorSelection, EditorState, Transaction } fr
 import { EditorView, keymap } from '@codemirror/view';
 import { placeOf } from '../headings.ts';
 import { PageText } from './pageText.ts';
+import { arrival, arrivedAt } from './arrival.js';
 import { backspace, enter, shiftEnter, shiftTab, tab } from './commands.js';
 import { floatingCorner } from './corner.js';
 import { DiagramFrame } from './diagramFrame.js';
@@ -174,6 +175,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		EditorView.lineWrapping,
 		images.of(pictures),
 		preview,
+		arrival,
 		EditorView.updateListener.of((update) => {
 			const byUser = update.transactions.some((t) => t.docChanged && !t.annotation(received));
 			// The emptying comes back here as a change of its own, so that both are posted as one edit.
@@ -203,7 +205,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		const { from } = view.state.doc.line(place.kind === 'line' ? place.line : 1);
 		view.dispatch({
 			selection: { anchor: from },
-			effects: EditorView.scrollIntoView(from, { y: 'start' }),
+			effects: [EditorView.scrollIntoView(from, { y: 'start' }), arrivedAt.of(from)],
 			userEvent: 'select',
 		});
 	}

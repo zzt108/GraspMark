@@ -200,6 +200,26 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			const reported = (await page.postedMessages()).filter(({ type }) => type === 'noHeading');
 			expect(reported.map((message) => message.fragment)).toEqual([fragment]);
 		});
+		const wasColoured = async (_ctx: unknown, text: string) => {
+			await expect.poll(() => page.colouredLines()).toEqual([text]);
+		};
+		Then('the line {string} was coloured', wasColoured);
+		And('the line {string} was coloured', wasColoured);
+		And('no line was coloured', async () => {
+			expect(await page.colouredLines()).toEqual([]);
+		});
+		And('soon no line is coloured', async () => {
+			await expect.poll(() => page.linesWithColour(), { timeout: 10_000 }).toEqual([]);
+		});
+		And('the text of the document is unchanged', async () => {
+			expect(await page.editorText()).toBe(`${numbered(300, { 1: '[go](#two)', 100: '## Two' })}\n`);
+			expect((await page.postedMessages()).filter(({ type }) => type === 'edited')).toEqual([]);
+		});
+		And('VS Code sends the page to {string} directly after it', (_ctx, fragment: string) => page.receiveGoTo(fragment));
+		Then('only the line {string} is coloured', async (_ctx, text: string) => {
+			await expect.poll(() => page.colouredLines()).toContain(text);
+			expect((await page.linesWithColour()).filter((line) => line !== text)).toEqual([]);
+		});
 		And('the view has not scrolled', async () => {
 			expect(await page.scrollTo()).toBe(scrolledBefore);
 		});
