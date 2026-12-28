@@ -2,12 +2,15 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 70 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 73 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## CodeBlock
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
+| CodeBlock.Copied | Each code block that is not empty has the button "Copy". It puts the code on the clipboard, without the fences. In a quote or a list, it also leaves out the `>` or the indent at the start of each line. For two seconds the button then says "Copied", or "Not copied" if the clipboard did not take the text. | ✅ | 7 | 19 |  | CodeBlock.feature |
+| CodeBlock.RunOffered | A code block has the button "Run" only if its language is PowerShell, Bash or cmd. If the script holds an invisible sign, a message with the number of its line stands in place of "Run". The first line of the script has the number 1. The reason: such a script can do something else than the user sees. | ✅ | 7 | 31 |  | CodeBlock.feature |
+| CodeBlock.RunAsksBack | The first click on "Run" runs nothing. The button then asks "Run now?", or "Run 48 lines?" if the script has more than one line. Only a second click within three seconds after the first one runs the script. So a click by mistake runs nothing. | ✅ | 11 | 16 |  | CodeBlock.feature |
 | CodeBlock.ScriptRuns | Graspmark opens a new terminal for each run, in the project folder, and runs the whole script there. If the document is not in the project, the script runs in the folder of the document. The terminal stays open, so that the user can read the output. What runs is the text in the formatted view, also if it is not saved, and Graspmark does not save the document for it. | ✅ | 6 | 12 |  | CodeBlock.feature |
 
 ## Diagram

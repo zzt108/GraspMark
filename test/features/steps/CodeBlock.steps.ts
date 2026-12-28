@@ -4,14 +4,43 @@ import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, vi } from 'vitest';
+import { afterAll, expect, vi } from 'vitest';
 import { runScript } from '../../../src/runScript.ts';
+import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
 import { registerAllScenarios } from '../../support/allScenarios';
+import { builtPageHtml } from '../../support/builtPage';
 import { ALL_PROGRAMS, standInSystem, standInWindow } from '../../support/runWindow';
 
 const feature = await loadFeature('features/CodeBlock.feature');
 
 const GIT_BASH = join(process.env.ProgramFiles ?? '', 'Git', 'bin', 'bash.exe');
+
+/** Missing in the examples without a formatted view. */
+let page: EditorPage | undefined;
+/** What the host tells the page of the computer, by default nothing. */
+let shells: Parameters<EditorPage['receiveRunPlace']>[0] | undefined;
+const FOLDER = 'C:\\Git\\GraspMark';
+
+/** The shells with these names for the user. */
+const shellsNamed = (names: string): typeof shells =>
+	Object.fromEntries(names.split(', ').map((name) => [name.replace('Git ', '').toLowerCase(), name]));
+
+/** The text that an example stands for. */
+const lines = (cell: string) =>
+	cell
+		.replaceAll('\\n', '\n')
+		.replaceAll('~', '`')
+		.replaceAll('·', ' ')
+		.replace(/\(U\+([\dA-F]+)\)/g, (_all, code: string) => String.fromCodePoint(parseInt(code, 16)));
+
+/** With a host that does nothing, a test can move the clock of the page. */
+async function open(text: string): Promise<void> {
+	page = await openEditorPage(builtPageHtml(), undefined, [], () => () => undefined);
+	if (shells) await page.receiveRunPlace(shells, FOLDER);
+	await page.receive(`${text}\n`);
+	// PlantUML needs a clock that runs.
+	if (!text.includes('plantuml')) await page.stopClock();
+}
 
 let top: string;
 let computer: ReturnType<typeof standInSystem>;
@@ -33,6 +62,8 @@ async function carryOut(): Promise<void> {
 	await once(bash, 'close');
 }
 
+afterAll(closeBrowser);
+
 describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScenario }) => {
 	BeforeEachScenario(() => {
 		top = mkdtempSync(join(tmpdir(), 'graspmark-code-'));
@@ -40,7 +71,12 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		computer = standInSystem(top, ALL_PROGRAMS);
 		vsCode = standInWindow({ workspace: [join(top, 'project')] });
 	});
-	AfterEachScenario(() => rmSync(top, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+	AfterEachScenario(async () => {
+		await page?.close();
+		page = undefined;
+		shells = undefined;
+		rmSync(top, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+	});
 
 	defineSteps(({ Given, When, Then, And }) => {
 		Given('a computer without PowerShell, Bash and cmd', () => {
@@ -97,6 +133,86 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			expect(computer.scripts()).toHaveLength(1);
 		});
 		Then('the script file is gone', () => vi.waitFor(() => expect(readdirSync(computer.system.temporary)).toEqual([]), 5000));
+
+		Given('a computer with {string}', (_ctx, names: string) => {
+			shells = shellsNamed(names);
+		});
+		const openLines = (_ctx: unknown, text: string) => open(lines(text));
+		Given('the formatted view holds the Markdown {string}', openLines);
+		And('the formatted view holds the Markdown {string}', openLines);
+		And('the cursor is placed at {string}', async (_ctx, marked: string) => {
+			const text = lines(marked);
+			const found = (await page!.editorText()).indexOf(text.replace('^', ''));
+			expect(found, 'the text is in the document').toBeGreaterThanOrEqual(0);
+			await page!.setCursor(found + text.indexOf('^'));
+		});
+		And('the clipboard takes no text', () => page!.refuseClipboard());
+
+		And('the formatted view holds a {string} script with {number} lines', (_ctx, language: string, count: number) =>
+			open(`\`\`\`${language}\n${'echo a\n'.repeat(count)}\`\`\``),
+		);
+		const click = (_ctx: unknown, name: string) => page!.clickCodeButton(name);
+		When('the button {string} is clicked', click);
+		And('the button {string} is clicked', click);
+		When('the button {string} is clicked again', click);
+		And('the button {string} is clicked again', click);
+		When('the button {string} of the second block is clicked', async (_ctx, name: string) => {
+			// The first block has another word on its button, or the same one.
+			const names = (await page!.codeButtons()).map((one) => one.buttons.includes(name));
+			await page!.clickCodeButton(name, names.filter(Boolean).length);
+		});
+		// A column of an outline is no number yet when the steps are looked up.
+		const clickFast = (_ctx: unknown, name: string, count: string) => page!.clickCodeButton(name, 1, Number(count));
+		When('the button {string} is clicked {any} times as fast as in a double click', clickFast);
+		And('the button {string} is clicked {any} times as fast as in a double click', clickFast);
+		const become = (_ctx: unknown, text: string) => page!.receive(`${lines(text)}\n`);
+		And('the document becomes {string}', become);
+		When('the document becomes {string} again', become);
+		When('the page learns that the computer has {string}', (_ctx, names: string) =>
+			page!.receiveRunPlace(shellsNamed(names)!, FOLDER),
+		);
+		When('the folder of the project becomes {string}', (_ctx, folder: string) => page!.receiveRunPlace(shells!, folder));
+		const rest = (_ctx: unknown, name: string) => page!.mouseToCodeButton(name);
+		When('the mouse rests on the button {string}', rest);
+		And('the mouse rests on the button {string}', rest);
+		When('the user clicks on the drawing', () => page!.clickDiagram());
+		const pass = (_ctx: unknown, seconds: string) => page!.passTime(Number(seconds) * 1000);
+		When('{any} seconds pass', pass);
+		And('{any} seconds pass', pass);
+		const typeKeys = (_ctx: unknown, keys: string) => page!.type(keys);
+		When('{string} is typed', typeKeys);
+		And('{string} is typed', typeKeys);
+
+		Then('the clipboard holds {string}', async (_ctx, text: string) => {
+			await expect.poll(() => page!.copied()).toEqual([lines(text)]);
+		});
+		const showsButtons = (_ctx: unknown, buttons: string) =>
+			expect.poll(async () => (await page!.codeButtons()).map((one) => one.buttons.join(', ')).join(' / ')).toBe(buttons);
+		Then('the view shows the buttons {string}', showsButtons);
+		And('the view shows the buttons {string}', showsButtons);
+		Then('the view still shows the buttons {string}', showsButtons);
+		Then('the view shows the buttons {string} again', showsButtons);
+		/** What the page has sent to run. */
+		const runs = async () => (await page!.postedMessages()).filter(({ type }) => type === 'run');
+		And('nothing has run', async () => {
+			expect(await runs()).toEqual([]);
+		});
+		Then('the {string} script {string} has run once', async (_ctx, language: string, text: string) => {
+			expect(await runs()).toEqual([{ type: 'run', language, text }]);
+		});
+		And('the code block says {string}', async (_ctx, message: string) => {
+			expect((await page!.codeButtons()).map((one) => one.message)).toEqual([message]);
+		});
+		Then('the hint is {string}', async (_ctx, hint: string) => {
+			expect(await page!.hint()).toBe(hint);
+		});
+		Then('the view shows a drawing with the text {string}', async (_ctx, text: string) => {
+			// When many tests run side by side, loading PlantUML takes longer than the usual second. A step may take 5.
+			await expect.poll(async () => (await page!.diagrams()).map((one) => one.text).join(), { timeout: 4000 }).toContain(text);
+		});
+		Then('the document holds the Markdown {string}', async (_ctx, text: string) => {
+			expect(await page!.editorText()).toBe(`${lines(text)}\n`);
+		});
 	});
 
 	registerAllScenarios(feature, Rule);

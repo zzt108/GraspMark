@@ -6,6 +6,7 @@ import { EditorView, keymap } from '@codemirror/view';
 import { placeOf } from '../headings.ts';
 import { PageText } from './pageText.ts';
 import { arrival, arrivedAt } from './arrival.js';
+import { codeButtons } from './codeButtons.js';
 import { backspace, enter, shiftEnter, shiftTab, tab } from './commands.js';
 import { floatingCorner } from './corner.js';
 import { DiagramFrame } from './diagramFrame.js';
@@ -135,6 +136,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		drawDiagram ?? ((source, dark, isChecked) => diagramFrame.draw(source, dark, isChecked)),
 		copy
 	);
+	const buttonsOfCode = codeButtons({ copy, run: (language, text) => post({ type: 'run', language, text }) });
 	const sendBar = new SendBar({
 		send: () => pageText.send(),
 		save: () => pageText.save(),
@@ -175,6 +177,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		EditorView.lineWrapping,
 		images.of(pictures),
 		preview,
+		buttonsOfCode.extension,
 		arrival,
 		EditorView.updateListener.of((update) => {
 			const byUser = update.transactions.some((t) => t.docChanged && !t.annotation(received));
@@ -268,6 +271,8 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		} else if (message.type === 'copied') {
 			copies.get(message.id)?.(message.isCopied);
 			copies.delete(message.id);
+		} else if (message.type === 'runPlace') {
+			buttonsOfCode.setPlace(view, message);
 		} else if (message.type === 'engine') {
 			diagramFrame.receive(message);
 		} else if (message.type === 'shown') {

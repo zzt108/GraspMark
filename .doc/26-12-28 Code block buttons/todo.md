@@ -62,19 +62,24 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 **Decision (user, 2026-12-28):** the buttons always show, in a quiet colour, in the line of the opening fence. **Why:** not recorded. That line is empty while the cursor is elsewhere, so they cover no code (`facts.md`).
 
-- [ ] **5. "Copy"** (`CodeBlock.Copied`; `src/editor/codeButtons.js`, new; `editor.js`, `styles.css`; the words of the buttons in `test/features/steps/View.steps.ts`). The text comes from the parts `CodeText`.
+- [x] **5. "Copy"** (`CodeBlock.Copied`; `src/editor/codeButtons.js`, new; `editor.js`, `styles.css`; the words of the buttons in `test/features/steps/View.steps.ts`). The text comes from the parts `CodeText`.
   - **How the extra spaces are measured** (tried with the parser, `facts.md`): the column of the opening fence, minus the column where the first `CodeText` begins that is not empty. Up to so many spaces go from the start of each line.
   - **Fault that no existing test would catch:** `>` or the indent of a list is in the text; two extra spaces of the fence stay, so that a closing `EOF` is not found; a line of three backticks ends the text too early; the button moves the cursor; a drawn diagram gets a button; "Not copied" does not show.
   - **Verification:** every row of the table is an example, red before the code. The round trip and the other tests of the view stay green. Light, dark and both high-contrast themes are looked at in a picture.
-- [ ] **6. Where "Run" stands** (`CodeBlock.RunOffered`; `codeButtons.js`, the message `runPlace` in `src/messages.ts`, `test/browser/editorPage.ts`).
+  - **Done:** `View.steps.ts` did not change. `shownText()` in `test/browser/editorPage.ts` leaves the buttons out instead, so all tests of the view read the document only. If a block has no closing fence, the line end at the end of the file is not copied. The buttons say what they say through a list in the state of the editor, which moves with the text. A very long block is never cut: the parser reads a block in one step.
+- [x] **6. Where "Run" stands** (`CodeBlock.RunOffered`; `codeButtons.js`, the message `runPlace` in `src/messages.ts`, `test/browser/editorPage.ts`).
   - **Fault that no existing test would catch:** `cmd` gets a button on a system without it; a block without a closing fence can run; the refusal takes "Copy" away; the hint does not name the folder; "Run" shows before the host has sent `runPlace`.
   - **Verification:** every row of the table is an example, red before the code.
+  - **Done:** `runPlace` holds `shells` (each shell that this system can have, with its name for the user) and `folder`. It may come before the first text, so the page keeps it outside of the state of the editor, which each new document replaces.
 
 **Decision (user, 2026-12-28):** "Run" needs two clicks within three seconds. **Why:** a click by mistake runs nothing.
 
-- [ ] **7. The two clicks** (`CodeBlock.RunAsksBack`; `codeButtons.js`, the message `run`).
+**Decision (Claude, 2026-12-28):** a new `runPlace` takes a waiting question away. **Why:** the user has agreed to a run in the folder that the hint named before.
+
+- [x] **7. The two clicks** (`CodeBlock.RunAsksBack`; `codeButtons.js`, the message `run`).
   - **Fault that no existing test would catch:** a double or a triple click runs the script; the text or the language changes between the clicks and the new one runs; two blocks wait at the same time; a change above the block takes the question away, or the wrong block runs.
   - **Verification:** every row of the table is an example, red before the code. "Nothing runs" looks for the message `run` among all that the page has sent.
+  - **Done:** `run` holds `language` (the first word behind the fence, as written) and `text`. The second click compares the block with the one of the question again. If the text or the language changes and then changes back, the question stays away.
 
 ## The host
 

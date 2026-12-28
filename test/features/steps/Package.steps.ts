@@ -136,7 +136,7 @@ const PAGE_SCRIPT = 'src/markdownEditorInitScript.js';
 function copyPageScript(message: string): void {
 	folder = mkdtempSync(join(tmpdir(), 'graspmark-page-'));
 	mkdirSync(join(folder, 'src/editor'), { recursive: true });
-	for (const file of ['tsconfig.page.json', 'src/pageGlobals.d.ts', 'src/messages.ts', 'src/editor/imageAddress.ts']) {
+	for (const file of ['tsconfig.page.json', 'src/pageGlobals.d.ts', 'src/messages.ts', 'src/script.ts', 'src/editor/imageAddress.ts']) {
 		copyFileSync(join(ROOT, file), join(folder, file));
 	}
 	const parts = readFileSync(join(ROOT, PAGE_SCRIPT), 'utf8').split("type: 'initialized'");

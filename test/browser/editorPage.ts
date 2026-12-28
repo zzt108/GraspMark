@@ -24,6 +24,8 @@ export interface PostedMessage {
 	address?: string;
 	/** The name of a heading that the document does not have. */
 	fragment?: string;
+	/** Of a script that shall run. */
+	language?: string;
 }
 
 /** The colour of the line to which VS Code has sent the page. */
@@ -62,7 +64,7 @@ export interface EditorPage {
 	extendSelection(characters: number): Promise<void>;
 	/** Puts the cursor at the end of the last line with text. */
 	placeCursorAtEnd(): Promise<void>;
-	/** What the view shows, which is not the text of the file once something is drawn over it. */
+	/** What the view shows of the text, which is not the text of the file once something is drawn over it. Without buttons. */
 	shownText(): Promise<string>;
 	/** How many parts of the text are drawn as links. */
 	shownLinks(): Promise<number>;
@@ -201,6 +203,14 @@ export interface EditorPage {
 	diagramNotes(): Promise<DiagramNote[]>;
 	/** Clicks this button below the source of a diagram. */
 	clickBelowSource(button: string): Promise<void>;
+	/** What stands in the first line of each code block that has a button, from top to bottom. */
+	codeButtons(): Promise<CodeButtons[]>;
+	/** Clicks this button of a code block; `block` counts those that have it, from 1. `clicks` are as fast as in a double click. */
+	clickCodeButton(name: string, block?: number, clicks?: number): Promise<void>;
+	/** Moves the mouse to the middle of this button of a code block. */
+	mouseToCodeButton(name: string): Promise<void>;
+	/** The host tells the page which shells this system can have, each with its name for the user, and where scripts run. */
+	receiveRunPlace(shells: RunPlace['shells'], folder: string): Promise<void>;
 	/** The size of the first image, and the width of the room for text in its line, in pixels. */
 	imageSize(): Promise<{ width: number; height: number; room: number }>;
 	/** Gives the pictures time to arrive, then counts how often one is loaded after that. */
@@ -322,6 +332,15 @@ export interface DiagramNote {
 	/** The last line with text above it. */
 	below: string;
 }
+
+export interface CodeButtons {
+	/** The names of the buttons, from left to right. */
+	buttons: string[];
+	/** Why the script cannot run; empty without a reason. */
+	message: string;
+}
+
+type RunPlace = Extract<MessageToPage, { type: 'runPlace' }>;
 
 export type Theme = 'light' | 'dark' | 'high contrast' | 'high contrast light';
 
@@ -746,7 +765,16 @@ export async function openEditorPage(
 			await toEndOfText();
 			await failOnPageError();
 		},
-		shownText: async () => (await editable.locator('.cm-line').allTextContents()).join('\n'),
+		shownText: () =>
+			editable.locator('.cm-line').evaluateAll((all) =>
+				all
+					.map((line) => {
+						const copy = line.cloneNode(true) as Element;
+						copy.querySelectorAll('.cm-code-buttons').forEach((buttons) => buttons.remove());
+						return copy.textContent;
+					})
+					.join('\n'),
+			),
 		shownLinks: () => editable.locator('.cm-link').count(),
 		selectedText: () => page.evaluate(() => document.getSelection()?.toString() ?? ''),
 		async clickWithOnePixelMove(word) {
@@ -1103,6 +1131,33 @@ export async function openEditorPage(
 		},
 		async clickBelowSource(button) {
 			await editable.locator('.cm-diagram-note').getByRole('button', { name: button, exact: true }).click();
+			await failOnPageError();
+		},
+		async codeButtons() {
+			await failOnPageError();
+			return editable.locator('.cm-code-buttons').evaluateAll((all) =>
+				all
+					.filter((one) => one.checkVisibility())
+					.map((one) => {
+						const shown = Array.from(one.children).filter((part) => part.checkVisibility());
+						const textsOf = (isButton: boolean) =>
+							shown.filter((part) => (part.tagName === 'BUTTON') === isButton).map((part) => part.textContent!);
+						return { buttons: textsOf(true), message: textsOf(false).join(' ') };
+					}),
+			);
+		},
+		async clickCodeButton(name, block = 1, clicks = 1) {
+			await editable.locator('.cm-code-buttons').getByRole('button', { name, exact: true }).nth(block - 1).click({ clickCount: clicks });
+			await failOnPageError();
+		},
+		async mouseToCodeButton(name) {
+			const button = editable.locator('.cm-code-buttons').getByRole('button', { name, exact: true }).first();
+			const box = (await button.boundingBox())!;
+			mouse = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+			await page.mouse.move(mouse.x, mouse.y);
+		},
+		async receiveRunPlace(shells, folder) {
+			await page.evaluate((message) => window.postMessage(message, '*'), { type: 'runPlace', shells, folder });
 			await failOnPageError();
 		},
 		async diagramNotes() {
