@@ -1,8 +1,12 @@
-import { matchesGlob } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, matchesGlob } from 'node:path';
 import { expect, it } from 'vitest';
 import { loadFeatures } from '../catalog/repoFiles.ts';
 import config from '../vitest.config.ts';
 import { PART_VARIABLE, PARTS } from './parts.ts';
+import { ROOT } from './paths.ts';
+
+const STEPS_FOLDER = join(ROOT, 'test', 'features', 'steps');
 
 interface Project {
 	test: { name: string; include: string[]; exclude?: string[]; env?: Record<string, string> };
@@ -25,3 +29,8 @@ it.each(loadFeatures().map(({ relativePath }) => relativePath.replace('.feature'
 		}
 	},
 );
+
+// A browser for each rule was about 200 in one slow run, and closing them took longer than Vitest waits.
+it.each(readdirSync(STEPS_FOLDER))('%s does not close the browser after each rule', (file) => {
+	expect(readFileSync(join(STEPS_FOLDER, file), 'utf8')).not.toContain('AfterAllScenarios(closeBrowser)');
+});

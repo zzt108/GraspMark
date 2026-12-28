@@ -191,7 +191,7 @@ export interface WindowObservations {
 		/** After another program wrote the file of this address: the width in the file and in the view, and the time. */
 		written: Record<string, { width: number; shownWidth: number; milliseconds: number }>;
 	};
-	/** Text with formatting on the clipboard, Ctrl+Shift+V at the end of the text, saved. */
+	/** Text with formatting on the clipboard, Ctrl+Shift+V at the end of the text, saved. Missing if Windows refused the clipboard. */
 	pastedPlain?: { openedText: string; clipboardText: string; clipboardHtml: string; key: string; bytesAfterSaving: string };
 	/** A click at a letter of a drawn table and a letter typed, then a drag there and a letter typed, saved. */
 	tableClicked?: {

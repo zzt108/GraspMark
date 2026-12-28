@@ -1,5 +1,5 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
-import { expect, vi } from 'vitest';
+import { afterAll, expect, vi } from 'vitest';
 import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
 import {
 	type EditedThroughHost,
@@ -126,13 +126,14 @@ async function firstPostedText(): Promise<string> {
 // A sweep goes over every place of a document, which takes a while.
 vi.setConfig({ testTimeout: 90_000 });
 
-describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
+afterAll(closeBrowser);
+
+describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 	AfterEachScenario(async () => {
 		await page?.close();
 		await secondPage?.close();
 		page = secondPage = lastSave = undefined;
 	});
-	AfterAllScenarios(closeBrowser);
 
 	defineSteps(({ Given, When, Then, And }) => {
 		Given(

@@ -1,5 +1,5 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
-import { expect } from 'vitest';
+import { afterAll, expect } from 'vitest';
 import { closeBrowser, type EditorPage, openEditorPage, type ShownDiagram, type Theme } from '../../browser/editorPage';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
@@ -9,24 +9,36 @@ const feature = await loadFeature('features/Diagram.feature');
 let page: EditorPage;
 /** The Markdown that the host sent to the view last. */
 let markdown: string;
+/** What `placeFiles` gets when the document is opened. */
+let files: Record<string, string>;
+let fileOptions: Parameters<EditorPage['placeFiles']>[1];
 
 /** A cell of an examples table holds `\n` as two characters. */
 const lines = (cell: string) => cell.replaceAll('\\n', '\n').replaceAll('~~~', '```');
 const block = (source: string, language = 'plantuml') => `\`\`\`${language}\n${source}\n\`\`\`\n`;
 
-async function open(text: string): Promise<void> {
-	page = await openEditorPage(builtPageHtml());
+async function open(text: string, prepare?: (opened: EditorPage) => void): Promise<void> {
+	// With a host that does nothing, a test can move the clock of the page.
+	page = await openEditorPage(builtPageHtml(), undefined, [], () => () => undefined);
+	page.placeFiles(files, fileOptions);
+	prepare?.(page);
 	markdown = text;
 	await page.receive(markdown);
 }
 
 /** When many tests run side by side, loading PlantUML takes longer than the usual second. A step may take 5. */
 const PATIENCE = { timeout: 4000 };
+const includesAsked = async () => (await page.postedMessages()).filter(({ type }) => type === 'readInclude');
 const drawnTexts = async () => (await page.diagrams()).map(({ text }) => text);
 
-describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
+afterAll(closeBrowser);
+
+describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScenario }) => {
+	BeforeEachScenario(() => {
+		files = {};
+		fileOptions = {};
+	});
 	AfterEachScenario(() => page.close());
-	AfterAllScenarios(closeBrowser);
 
 	defineSteps(({ Given, When, Then, And }) => {
 		Given('the formatted view holds a block with the language {any} and the source {string}', (_ctx, language: string, source: string) =>
@@ -111,13 +123,16 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		const cursorBefore = (_ctx: unknown, text: string) => page.setCursor(markdown.indexOf(text));
 		And('the cursor is before {string}', cursorBefore);
 		And('the user puts the cursor before {string}', cursorBefore);
+		When('the user puts the cursor before {string}', cursorBefore);
 		When('the user puts the cursor behind {string}', (_ctx, text: string) => page.setCursor(markdown.indexOf(text) + text.length));
 		When('the user clicks on the drawing', () => page.clickDiagram());
-		And('the user changes {string} to {string}', async (_ctx, before: string, after: string) => {
-			await page.setCursor(markdown.indexOf(before));
+		const change = async (_ctx: unknown, before: string, after: string) => {
+			await page.setCursor((await page.editorText()).indexOf(before));
 			await page.extendSelection(before.length);
 			await page.typeWhereTheFocusIs(after);
-		});
+		};
+		When('the user changes {string} to {string}', change);
+		And('the user changes {string} to {string}', change);
 		const press = (_ctx: unknown, key: string) => page.press(key);
 		When('the user presses {string}', press);
 		And('the user presses {string}', press);
@@ -128,10 +143,11 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 		When('the view loses the focus', () => page.loseFocus());
 
-		Then('the view shows the source', async () => {
+		const showsSource = async () => {
 			expect(await page.diagrams()).toEqual([]);
-			expect(await page.shownText()).toContain('Alice -> Bob');
-		});
+			expect(await page.shownText()).toContain('-> Bob');
+		};
+		Then('the view shows the source', showsSource);
 		Then('the view still shows both drawings', async () => {
 			expect(await page.selectedMarkdown()).toBe(markdown);
 			expect(await page.diagrams()).toHaveLength(2);
@@ -152,6 +168,261 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		});
 		Then('the text of the file begins with {string}', async (_ctx, start: string) => {
 			expect((await page.editorText()).slice(0, start.length + 1)).toBe(`${start}\n`);
+		});
+
+		Given('the formatted view holds a plantuml block without any source', () => open('```plantuml\n```\n'));
+		Given('the formatted view holds a diagram with the character U+0008 in a label', () => open(block('Alice -> Bob: be\u0008ll')));
+		let engineProblem: string;
+		Given('the file with PlantUML {any}', (_ctx, problem: string) => {
+			engineProblem = problem;
+		});
+		When('the user opens a document with a diagram', () =>
+			open(block('Alice -> Bob: Hi'), (opened) =>
+				opened.replaceEngineFile('engine', engineProblem === 'cannot be read' ? undefined : 'window.other = 1;'),
+			),
+		);
+
+		const messages = async () => (await page.diagramNotes()).map(({ message }) => message).filter(Boolean);
+		Then('the view shows the source, and below it the message {string}', async (_ctx, message: string) => {
+			const [, source] = /^```plantuml\n([^]*)\n```$/m.exec(await page.editorText())!;
+			await expect.poll(messages, PATIENCE).toEqual([message]);
+			expect(await page.shownText()).toContain(source);
+			// The signs that begin and end the block are hidden, but the last line can be one of the source.
+			expect((await page.diagramNotes())[0]!.below).toBe(source!.split('\n').at(-1));
+		});
+		Then('the view shows the message {string}', (_ctx, message: string) => expect.poll(messages, PATIENCE).toEqual([message]));
+		Then('the view shows a message that begins with {string}', (_ctx, start: string) =>
+			expect.poll(messages, PATIENCE).toEqual([expect.stringMatching(new RegExp(`^${start.replaceAll('.', '\\.')}`))]),
+		);
+		const noMessage = async () => expect(await messages()).toEqual([]);
+		Then('the view shows no message', noMessage);
+		And('the view shows no message', noMessage);
+		And('the view shows only the source, no drawing', async () => {
+			expect(await page.diagrams()).toEqual([]);
+			expect(await page.shownText()).toContain('-> Bob: ');
+		});
+		And('no button stands beside the message', async () => {
+			expect((await page.diagramNotes()).map(({ buttons }) => buttons)).toEqual([[]]);
+		});
+
+		Given('the formatted view holds a block that begins and ends with four backticks, with the source {string}', (_ctx, source: string) =>
+			open(`\`${block(lines(source)).trimEnd()}\`\n`),
+		);
+		Given('the formatted view holds a diagram that includes a missing file with three backticks and a line break in its name', () =>
+			open(block('!include a\u2028```\u2028b')),
+		);
+		const clickButton = (_ctx: unknown, name: string) => page.clickBelowSource(name);
+		When('the user clicks {string}', clickButton);
+		And('the user clicks {string}', clickButton);
+		const buttons = async () => (await page.diagramNotes()).flatMap((note) => note.buttons);
+		Then('below the source stands {string}', (_ctx, message: string) => expect.poll(messages, PATIENCE).toEqual([message]));
+		And('the view still shows the source', showsSource);
+		Then('the button {string} stands below the source', async (_ctx, name: string) => {
+			expect(await buttons()).toEqual([name]);
+			expect((await page.diagramNotes())[0]!.below).toBe('```');
+		});
+		Then('no button {string} is there', async (_ctx, name: string) => {
+			expect(await buttons()).not.toContain(name);
+		});
+		When('the user types {string}', (_ctx, keys: string) => page.typeWhereTheFocusIs(keys));
+		Then('the first line of the source is {string}', async (_ctx, line: string) => {
+			expect(await page.editorText()).toContain(`\`\`\`plantuml\n${line}\n`);
+		});
+		Then('the clipboard holds {string}', async (_ctx, text: string) => {
+			expect(await page.copied()).toEqual([lines(text)]);
+		});
+		Then('the clipboard begins with the line {string}', async (_ctx, line: string) => {
+			const [text] = await page.copied();
+			// U+2028 ends a line too.
+			expect(text!.split(/[\n\u2028]/)[0]).toBe(line);
+		});
+		const buttonIs = async (_ctx: unknown, name: string) => expect(await buttons()).toEqual([name]);
+		Then('the name of the button is {string}', buttonIs);
+		Then('the name of the button is still {string}', buttonIs);
+		When('{number} seconds pass', (_ctx, seconds: number) => page.passTime(seconds * 1000));
+		Then('the text of the file ends with the lines {string} and {string}', async (_ctx, first: string, second: string) => {
+			expect((await page.editorText()).split('\n').slice(-3)).toEqual([lines(first), second, '']);
+		});
+
+		const placeFile = (_ctx: unknown, path: string, text: string) => {
+			files[path] = lines(text);
+		};
+		Given('the workspace holds the file {string} with the text {string}', placeFile);
+		And('the workspace holds the file {string} with the text {string}', placeFile);
+		Given('the workspace holds the file {string} with more than 1 MB of text', (_ctx, path: string) => {
+			files[path] = "' comment\n".repeat(110_000);
+		});
+		Given('the file {string} is in the folder above the document, and no workspace is open', (_ctx, path: string) => {
+			files[path] = 'participant Ada';
+			fileOptions = { withoutWorkspace: true };
+		});
+		// Whatever the text of the path means, it would be found.
+		Given('the disk holds a file for every path', () => {
+			for (const path of ['//server/share/a.puml', '/server/share/a.puml', 'C:/a.puml', 'docs/C:/a.puml', 'docs/C:a.puml', 'docs/style.puml:other']) {
+				files[path] = 'participant Ada';
+			}
+		});
+		Given(
+			'the folder of the workspace is a link to {string}, which holds the file {string} with the text {string}',
+			(_ctx, folder: string, path: string, text: string) => {
+				files[`${folder}/${path}`] = text;
+				fileOptions = { links: { '/workspace': folder } };
+			},
+		);
+		Given('{string} is a link to {string}, which holds the file {string}', (_ctx, link: string, folder: string, name: string) => {
+			files[`${folder}/${name}`] = 'participant Ada';
+			fileOptions = { links: { [`/workspace/${link}`]: folder } };
+		});
+		When('the user opens a document with a diagram that includes {string}', (_ctx, path: string) =>
+			open(`Above\n${block(`@startuml\n!include ${path}\nAlice -> Bob: Hi\n@enduml`)}`),
+		);
+		When('the file {string} gets the text {string}', (_ctx, path: string, text: string) => {
+			files[path] = text;
+			page.placeFiles(files, fileOptions);
+		});
+		And('the user closes the document and opens it again', async () => {
+			await page.close();
+			await open(markdown);
+		});
+		And('the user types {string} into the source, deletes it and leaves the diagram', async (_ctx, keys: string) => {
+			await page.setCursor(markdown.indexOf('Hi'));
+			await page.typeWhereTheFocusIs(keys);
+			await page.press('Backspace');
+			expect(await page.editorText()).toBe(markdown);
+			await page.setCursor(0);
+		});
+		And('the drawing also holds the text {string}', async (_ctx, text: string) => {
+			expect((await drawnTexts())[0]).toContain(text);
+		});
+		And('the disk was not asked', () => {
+			expect(page.askedPaths()).toEqual([]);
+		});
+		And('no request has left the page', () => {
+			expect(page.outsideRequests()).toEqual([]);
+		});
+
+		And('the program has not run', async () => {
+			const hasRun = () => 'hasRun' in window;
+			expect([await page.inPage(hasRun), await page.inFrame(hasRun)]).toEqual([false, false]);
+		});
+		Then('the view shows the link as source, {string}', async (_ctx, text: string) => {
+			expect(await page.shownText()).toContain(text);
+		});
+		And('no page has opened', () => {
+			expect(page.openedPages()).toEqual([]);
+		});
+		let reached: string[];
+		let imageLoaded: boolean;
+		When('a program runs beside PlantUML', async () => {
+			({ reached, imageLoaded } = await page.inFrame(async () => {
+				const ways: Record<string, () => unknown> = {
+					'the text of the page': () => window.parent.document.body.textContent,
+					'the functions of the page': () => (window.parent as unknown as Record<string, unknown>)['createMarkdownEditor'],
+					'VS Code': () => (window as unknown as { acquireVsCodeApi: () => unknown }).acquireVsCodeApi(),
+					'the memory of the page': () => window.localStorage,
+				};
+				const open = Object.entries(ways).filter(([, attempt]) => {
+					try {
+						attempt();
+						return true;
+					} catch {
+						return false;
+					}
+				});
+				const loaded = await new Promise<boolean>((resolve) => {
+					const image = new Image();
+					image.onload = () => resolve(true);
+					image.onerror = () => resolve(false);
+					image.src = 'https://example.com/a.png';
+				});
+				return { reached: open.map(([name]) => name), imageLoaded: loaded };
+			}));
+		});
+		Then('it can neither read the text of the view nor send messages to VS Code', () => {
+			expect(reached).toEqual([]);
+		});
+		And('it cannot load an image from the web', () => {
+			expect(imageLoaded).toBe(false);
+			// The test loads nothing from the web, so only this shows that the browser refused.
+			expect(page.outsideRequests()).toEqual([]);
+		});
+		When(
+			'a program beside PlantUML, and one in a frame inside, tell the view that the text of the file is now {string}',
+			async (_ctx, _text: string) => {
+				await page.inFrame(() => {
+					const attack = `window.top.postMessage({ type: 'documentChanged', text: 'changed', edit: 0, outside: 1 }, '*')`;
+					const nonce = Array.from(document.scripts).find((script) => script.nonce)!.nonce;
+					const inner = document.createElement('iframe');
+					inner.srcdoc = `<script nonce="${nonce}">${attack}</script>`;
+					document.body.append(inner);
+					window.parent.postMessage({ type: 'documentChanged', text: 'changed', edit: 0, outside: 1 }, '*');
+				});
+				await expect.poll(() => page.foreignMessages(), PATIENCE).toBe(2);
+			},
+		);
+		Then('the text of the file has not changed', async () => {
+			expect(await page.editorText()).toBe(markdown);
+		});
+
+		When(
+			'the user opens a document with the line {string} and ten diagrams, and the last one includes {string}',
+			async (_ctx, line: string, path: string) => {
+				const nine = Array.from({ length: 9 }, (_diagram, name) => block(`Alice -> Bob: ${name}\n`.repeat(60).trimEnd()));
+				// The cursor is there before the diagrams are.
+				await open(`${line}\n`);
+				await page.setCursor(line.length);
+				markdown = `${line}\n\n${[...nine, block(`!include ${path}`)].join('\n')}\nBelow\n`;
+				await page.receive(markdown);
+			},
+		);
+		And('the user types {string} behind {string} as soon as the first drawing is there', async (_ctx, keys: string) => {
+			await expect.poll(drawnTexts, PATIENCE).not.toEqual([]);
+			await page.typeWhereTheFocusIs(keys);
+		});
+		And('the view shows the last diagram as source', async () => {
+			await expect.poll(includesAsked, PATIENCE).toHaveLength(1);
+			// Outside of it: with the cursor in a diagram its source shows in any case.
+			await page.setCursor((await page.editorText()).length);
+			expect(await page.shownText()).toContain('!include');
+		});
+		When('the user types {string} behind {string}', async (_ctx, keys: string, line: string) => {
+			await page.setCursor(markdown.indexOf(line) + line.length);
+			await page.typeWhereTheFocusIs(keys);
+		});
+		const countDrawings = () =>
+			page.inFrame(() => {
+				const w = window as unknown as { diagramEngine: { renderToString: (...args: unknown[]) => unknown }; drawn: number };
+				const { renderToString } = w.diagramEngine;
+				w.drawn = 0;
+				w.diagramEngine = {
+					renderToString(...args) {
+						w.drawn++;
+						return renderToString(...args);
+					},
+				};
+			});
+		const drawingsCounted = () => page.inFrame(() => (window as unknown as { drawn: number }).drawn);
+		And('PlantUML is watched from now on', countDrawings);
+		And('the user adds a second diagram', async () => {
+			await page.receive(`${await page.editorText()}\n${block('Alice -> Bob: second')}`);
+			await expect.poll(drawnTexts, PATIENCE).toHaveLength(2);
+		});
+		Then('PlantUML has drawn only the second diagram since then', async () => {
+			expect(await drawingsCounted()).toBe(1);
+		});
+
+		Given('the workspace holds the file {string}, which VS Code never delivers', (_ctx, path: string) => {
+			fileOptions = { undelivered: path.replace('docs/', '') };
+		});
+		When('the user opens a document with a diagram that includes {string}, and with a second diagram', (_ctx, path: string) =>
+			open(`${block(`!include ${path}`)}\n${block('Alice -> Bob: second')}`),
+		);
+		And('{number} seconds pass', async (_ctx, seconds: number) => {
+			await expect.poll(includesAsked, PATIENCE).toHaveLength(1);
+			await page.passTime(seconds * 1000);
+		});
+		Then('the first diagram has the message {string}', async (_ctx, text: string) => {
+			await expect.poll(async () => (await page.diagramNotes()).map(({ message }) => message), PATIENCE).toEqual([text]);
 		});
 	});
 

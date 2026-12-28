@@ -2,7 +2,7 @@
  * Loads the page that the extension builds (`src/pageHtml.ts`) into Chromium, with its own policy
  * and a stand-in for the VS Code side.
  */
-import { type IncludeDisk, readInclude } from '../../src/includeFiles.ts';
+import { type IncludeDisk, type IncludeFolders, readInclude } from '../../src/includeFiles.ts';
 import type { EnginePart, MessageFromPage, MessageToPage } from '../../src/messages.ts';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -154,12 +154,20 @@ export interface EditorPage {
 	passTime(ms: number): Promise<void>;
 	/** The addresses outside the page that it asked for. None of them is ever loaded. */
 	outsideRequests(): string[];
+	/** The addresses of all pages that opened because of this one. */
+	openedPages(): string[];
+	/** How many messages the page got from other windows, which are the frames in it. */
+	foreignMessages(): Promise<number>;
 	/** How many images of the document are loaded and shown. */
 	shownImages(): Promise<number>;
 	/** The drawings of diagrams that the browser shows, from top to bottom. */
 	diagrams(): Promise<ShownDiagram[]>;
 	/** Clicks the middle of the first drawing. */
 	clickDiagram(): Promise<void>;
+	/** What stands below the sources of diagrams, from top to bottom. */
+	diagramNotes(): Promise<DiagramNote[]>;
+	/** Clicks this button below the source of a diagram. */
+	clickBelowSource(button: string): Promise<void>;
 	/** The size of the first image, and the width of the room for text in its line, in pixels. */
 	imageSize(): Promise<{ width: number; height: number; room: number }>;
 	/** Gives the pictures time to arrive, then counts how often one is loaded after that. */
@@ -230,14 +238,27 @@ export interface EditorPage {
 	logLines(): Promise<string[]>;
 	/**
 	 * From now on a diagram can include these files, and no others. Their paths begin at the workspace. The
-	 * document is in its folder `docs`, as in `builtPageHtml`.
+	 * document is in its folder `docs`, as in `builtPageHtml`. A path with `/` at the start is one of the disk, where
+	 * the workspace is `/workspace`. `links` leads from a path of the disk to another one. An include of
+	 * `undelivered` never gets an answer.
 	 */
-	placeFiles(files: Record<string, string>): void;
+	placeFiles(files: Record<string, string>, options?: PlacedFilesOptions): void;
+	/** Every path that was looked for on the disk because of an include. */
+	askedPaths(): string[];
+	/** From now on this file of PlantUML holds other code; without `code` it cannot be read. */
+	replaceEngineFile(part: EnginePart, code?: string): void;
 	/** Every text that the page gave to the host for the clipboard, in order. */
 	copied(): Promise<string[]>;
+	inPage<T>(run: () => T | Promise<T>): Promise<T>;
 	/** Runs in the closed frame for diagrams, as soon as it is there. */
 	inFrame<T>(run: () => T | Promise<T>): Promise<T>;
 	close(): Promise<void>;
+}
+
+export interface PlacedFilesOptions {
+	links?: Record<string, string>;
+	withoutWorkspace?: boolean;
+	undelivered?: string;
 }
 
 export interface ShownDiagram {
@@ -251,6 +272,14 @@ export interface ShownDiagram {
 	shape: number;
 	/** The colour of its first line. */
 	lines: 'light' | 'dark' | undefined;
+}
+
+export interface DiagramNote {
+	/** The error or the result of a check; empty without one. */
+	message: string;
+	buttons: string[];
+	/** The last line with text above it. */
+	below: string;
 }
 
 export type Theme = 'light' | 'dark' | 'high contrast' | 'high contrast light';
@@ -283,6 +312,8 @@ export interface Kept {
 
 /** What the page's scripts and this file share on `window`. */
 interface PageWindow extends Window {
+	/** Messages from other windows. */
+	foreign: number;
 	savedState: unknown;
 	/** The editor of the page, caught when the page's script created it. */
 	editor: { text(): string };
@@ -312,7 +343,7 @@ const WORKSPACE = '/workspace';
 
 let browser: Promise<Browser> | undefined;
 
-/** To be called once after the last page. */
+/** To be called once after the last page, with Vitest's `afterAll`: `AfterAllScenarios` also runs after each rule. */
 export async function closeBrowser(): Promise<void> {
 	await (await browser)?.close();
 	browser = undefined;
@@ -363,6 +394,8 @@ export async function openEditorPage(
 	toolbar?: boolean,
 ): Promise<EditorPage> {
 	const page = await (await (browser ??= chromium.launch())).newPage();
+	const openedPages: string[] = [];
+	page.context().on('page', (other) => openedPages.push(other.url()));
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	/** What the browser logs, and the frame for diagrams. The calls of the page itself never get here. */
@@ -448,8 +481,17 @@ export async function openEditorPage(
 	const toPage = (message: MessageToPage) =>
 		void page.evaluate((sent) => window.postMessage(sent, '*'), message).catch(() => undefined);
 	let files = new Map<string, string>();
+	let links: [string, string][] = [];
+	let folders: IncludeFolders = { own: `${WORKSPACE}/docs`, workspace: WORKSPACE };
+	let undelivered: string | undefined;
+	const askedPaths: string[] = [];
+	const replacedEngine = new Map<EnginePart, string | undefined>();
 	const placedFiles: IncludeDisk = {
-		realPath: async () => undefined,
+		async realPath(path) {
+			askedPaths.push(path);
+			const link = links.find(([from]) => path === from || path.startsWith(`${from}/`));
+			return link && link[1] + path.slice(link[0].length);
+		},
 		sizeOf: async (path) => files.get(path)?.length,
 		read: async (path) => Buffer.from(files.get(path)!),
 	};
@@ -457,10 +499,13 @@ export async function openEditorPage(
 		if (frame !== page.mainFrame()) return;
 		if (message.type === 'needEngine') {
 			const { part } = message;
-			toPage({ type: 'engine', part, code: await readFile(join(ROOT, 'dist', ENGINE_FILES[part]), 'utf8') });
+			const code = replacedEngine.has(part)
+				? replacedEngine.get(part)
+				: await readFile(join(ROOT, 'dist', ENGINE_FILES[part]), 'utf8');
+			toPage({ type: 'engine', part, code });
 		} else if (message.type === 'readInclude') {
 			const { id, path, from } = message;
-			const folders = { own: `${WORKSPACE}/docs`, workspace: WORKSPACE };
+			if (path === undelivered) return;
 			toPage({ type: 'include', id, ...(await readInclude(placedFiles, folders, path, from)) });
 		}
 	});
@@ -937,6 +982,24 @@ export async function openEditorPage(
 			await editable.locator('.cm-diagram img').first().click();
 			await failOnPageError();
 		},
+		async clickBelowSource(button) {
+			await editable.locator('.cm-diagram-note').getByRole('button', { name: button, exact: true }).click();
+			await failOnPageError();
+		},
+		async diagramNotes() {
+			await failOnPageError();
+			return editable.locator('.cm-diagram-note').evaluateAll((notes) => {
+				const lines = Array.from(document.querySelectorAll('.cm-line')).filter((line) => line.textContent);
+				return notes.map((note) => ({
+					message: note.querySelector('.cm-diagram-message')!.textContent!,
+					buttons: Array.from(note.querySelectorAll('button'))
+						.filter((button) => button.checkVisibility())
+						.map((button) => button.textContent!),
+					below:
+						lines.findLast((line) => line.getBoundingClientRect().bottom <= note.getBoundingClientRect().top + 1)?.textContent ?? '',
+				}));
+			});
+		},
 		async diagrams() {
 			await failOnPageError();
 			return editable.locator('.cm-diagram img').evaluateAll((images) =>
@@ -1172,11 +1235,19 @@ export async function openEditorPage(
 			linesTaken.browser = browserLines.length;
 			return [...lines];
 		},
-		placeFiles(placed) {
-			files = new Map(Object.entries(placed).map(([path, text]) => [`${WORKSPACE}/${path}`, text]));
+		placeFiles(placed, options = {}) {
+			files = new Map(Object.entries(placed).map(([path, text]) => [path.startsWith('/') ? path : `${WORKSPACE}/${path}`, text]));
+			links = Object.entries(options.links ?? {});
+			folders = { own: `${WORKSPACE}/docs`, workspace: options.withoutWorkspace ? undefined : WORKSPACE };
+			undelivered = options.undelivered;
 		},
+		askedPaths: () => [...askedPaths],
+		openedPages: () => [...openedPages],
+		foreignMessages: () => page.evaluate(() => (window as unknown as PageWindow).foreign),
+		replaceEngineFile: (part, code) => void replacedEngine.set(part, code),
 		copied: async () =>
 			(await opened.postedMessages()).filter(({ type }) => type === 'copy').map(({ text }) => text!),
+		inPage: (run) => page.evaluate(run),
 		async inFrame(run) {
 			const frame = await (await page.waitForSelector('iframe', { state: 'attached' })).contentFrame();
 			await frame!.waitForLoadState();
@@ -1217,6 +1288,11 @@ function installStandIns({ savedState, toolbar }: { savedState?: unknown; toolba
 
 	/** What the host does: it writes the setting and tells the page its new value. */
 	const tellToolbar = (shown: boolean) => window.postMessage({ type: 'toolbar', shown }, '*');
+
+	w.foreign = 0;
+	window.addEventListener('message', ({ source }) => {
+		if (source !== window) w.foreign++;
+	});
 
 	w.posted = [];
 	type Create = (...args: unknown[]) => PageWindow['editor'];

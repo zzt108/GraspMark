@@ -2,14 +2,20 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 58 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 64 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## Diagram
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
 | Diagram.Drawn | The formatted view shows a code block with the language `plantuml` or `puml` as a drawing, so that the user sees the diagram and not its source. The drawing has the colours of the light or dark theme of VS Code, and changes with it. Drawing changes nothing in the file. | ✅ | 10 | 24 |  | Diagram.feature |
-| Diagram.SourceEdited | While the cursor is in a diagram and the formatted view has the focus, the view shows the source, so that the user can edit it. As soon as the cursor leaves the diagram or the user goes to another window, the view draws the diagram from the present source. | ✅ | 10 | 11 |  | Diagram.feature |
+| Diagram.SourceEdited | While the cursor is in a diagram and the formatted view has the focus, the view shows the source, so that the user can edit it. As soon as the cursor leaves the diagram or the user goes to another window, the view draws the diagram from the present source. | ✅ | 11 | 12 |  | Diagram.feature |
+| Diagram.ErrorShown | If PlantUML cannot draw a source, the view shows the source instead of a drawing, and below it the message of PlantUML, so that the user can find the mistake. The message appears when the document is opened or the cursor leaves the diagram, not while the user types. It names the line, counted from the first line of the source. | ✅ | 9 | 12 |  | Diagram.feature |
+| Diagram.SourceChecked | While the user edits a diagram, the button "Check" stands below the source. After a click on it the view says below the source whether PlantUML can draw it. The cursor stays in its place, so that the user can go on typing. | ✅ | 5 | 5 |  | Diagram.feature |
+| Diagram.ErrorCopied | Beside each error message of PlantUML stands the button "Copy error and source". It puts the message and the whole source of the diagram on the clipboard, so that the user can paste both into an AI chat. | ✅ | 5 | 5 |  | Diagram.feature |
+| Diagram.IncludeRead | A diagram can include files from the folder of the document, from the workspace, and from the folders inside them. If it includes any other file, Graspmark does not read it, and the user sees an error message instead of the drawing. The reason: somebody else may have written the diagram. | ✅ | 12 | 20 |  | Diagram.feature |
+| Diagram.NothingRuns | The user can safely open a file with diagrams from somebody else. A diagram cannot run a program, load anything from the network, or read the text around it. A click on a link in a drawing opens no page. It shows the source, like any other click on a drawing. | ✅ | 5 | 5 |  | Diagram.feature |
+| Diagram.TypingGoesOn | The user can type while the view draws diagrams. The view draws one after another, and typed letters do not wait for the last drawing. If PlantUML does not finish a diagram in 10 seconds, the view stops it, shows an error message, and draws the next one. | ✅ | 3 | 3 |  | Diagram.feature |
 
 ## File
 
@@ -53,8 +59,8 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| Privacy.NoDocumentTextInLogs | Graspmark writes neither the text nor the path of a document into a log, also not if something fails. So the user can pass a log on without showing what they wrote. | ✅ | 2 | 9 |  | Privacy.feature |
-| Privacy.NoNetworkRequests | Graspmark sends nothing to the network when the user opens a document, also if the document holds images from the web. So no server learns that the document was opened. | ✅ | 1 | 4 |  | Privacy.feature |
+| Privacy.NoDocumentTextInLogs | Graspmark writes neither the text nor the path of a document into a log, also not if something fails. So the user can pass a log on without showing what they wrote. | ✅ | 3 | 13 |  | Privacy.feature |
+| Privacy.NoNetworkRequests | Graspmark sends nothing to the network when the user opens a document, also if the document holds images from the web. So no server learns that the document was opened. | ✅ | 1 | 5 |  | Privacy.feature |
 | Privacy.WebImagesAfterClick | Graspmark loads images from the web only after the user has clicked on the box of one of them, because the server of an image can see who loads it. One click loads the images of all boxes in the document, and also every image from the web that is added later, by the user or by another program, until the user closes the view. | ✅ | 10 | 21 |  | Privacy.feature |
 
 ## QuestionFile

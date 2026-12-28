@@ -1,5 +1,5 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
-import { expect } from 'vitest';
+import { afterAll, expect } from 'vitest';
 import { closeBrowser, type EditorPage, type Kept, openEditorPage, type Part } from '../../browser/editorPage';
 import { CONTROL_LINE, type LoggedAction, type LoggedActions } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
@@ -41,20 +41,22 @@ let action: LoggedAction;
 let pageLines: string[];
 let hostLines: string[];
 
-describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
+afterAll(closeBrowser);
+
+describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 	AfterEachScenario(async () => {
 		await page?.close();
 		page = undefined;
 	});
-	AfterAllScenarios(closeBrowser);
 
 	defineSteps(({ Given, When, Then, And }) => {
 		Given('a document that holds {string}', (_ctx, text: string) => {
-			content = text.replaceAll('\\n', '\n').replaceAll('¦', '|');
+			content = text.replaceAll('\\n', '\n').replaceAll('¦', '|').replaceAll('~~~', '```');
 		});
 		const show = async (kept?: Kept) => {
 			page = await openEditorPage(builtPageHtml(), kept?.state, kept?.storage);
 			await page.receive(`${content}\n`);
+			if (content.includes('plantuml')) await expect.poll(() => page!.diagrams(), { timeout: 4000 }).toHaveLength(1);
 			// Time for an image or a font to be asked for.
 			await new Promise((resolve) => setTimeout(resolve, 500));
 		};
@@ -124,6 +126,24 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		Then('the page logged {string}', (_ctx, line: string) => {
 			// Without this, a part that never failed would pass. Compared as a whole: nothing else is printed.
 			expect(pageLines.includes(line), `the line "${line}"`).toBe(true);
+		});
+		Given('a document with a diagram that has {any}, with the source {string}', (_ctx, _mistake: string, source: string) => {
+			documentText = `\`\`\`plantuml\n${source.replaceAll('\\n', '\n')}\n\`\`\`\n`;
+			hostLines = [];
+		});
+		When('the view shows an error message for the diagram', async () => {
+			page = await openEditorPage(builtPageHtml());
+			await page.receive(documentText);
+			const messages = async () => (await page!.diagramNotes()).filter(({ message }) => message);
+			await expect.poll(messages, { timeout: 4000 }).toHaveLength(1);
+		});
+		Then('a harmless log line of the browser was found', async () => {
+			// The browser logs what it refuses to load. Its lines arrive in order, so all from before are there too.
+			await page!.inFrame(() => {
+				new Image().src = 'https://example.com/harmless.png';
+			});
+			await expect.poll(async () => (await page!.logLines()).some((line) => line.includes('harmless.png'))).toBe(true);
+			pageLines = await page!.logLines();
 		});
 		Given('a document with the text {string}', (_ctx, text: string) => {
 			documentText = text;

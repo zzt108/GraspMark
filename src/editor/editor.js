@@ -119,7 +119,10 @@ const TEXT_MESSAGES = ['load', 'documentChanged', 'written'];
 function createMarkdownEditor(parent, post, folders, drawDiagram) {
 	const pictures = new Images(folders);
 	const diagramFrame = new DiagramFrame(post);
-	const plantUml = new Diagrams(drawDiagram ?? ((source, dark) => diagramFrame.draw(source, dark)));
+	const plantUml = new Diagrams(
+		drawDiagram ?? ((source, dark) => diagramFrame.draw(source, dark)),
+		(text) => post({ type: 'copy', text })
+	);
 	const sendBar = new SendBar({
 		send: () => pageText.send(),
 		save: () => pageText.save(),
@@ -230,6 +233,8 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 			sendBar.ended(message.result);
 		} else if (message.type === 'engine') {
 			diagramFrame.receive(message);
+		} else if (message.type === 'include') {
+			diagramFrame.receiveInclude(message);
 		} else if (TEXT_MESSAGES.includes(message.type)) {
 			pageText.receive(message);
 			sendBar.show();

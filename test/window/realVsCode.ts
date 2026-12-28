@@ -832,7 +832,8 @@ async function showImages(page: Page, work: string, seen: WindowObservations): P
 
 /**
  * Uses the real clipboard for a moment and puts back what it held, except copied files. If somebody else has
- * copied something in the meantime, that stays.
+ * copied something in the meantime, that stays. Observes nothing if Windows refuses the clipboard, as it does
+ * while the screen is locked.
  */
 async function pastePlain(app: ElectronApplication, page: Page, work: string, seen: WindowObservations): Promise<void> {
 	const clipboardText = 'bold text';
@@ -840,7 +841,7 @@ async function pastePlain(app: ElectronApplication, page: Page, work: string, se
 	const key = 'Ctrl+Shift+V';
 	const content = await openAtEndOfText(page, 'paste.md');
 	// What was there stays in the process of VS Code: it never reaches a file or an output.
-	await app.evaluate(({ clipboard }, { text, html }) => {
+	const isWritten = await app.evaluate(async ({ clipboard }, { text, html }) => {
 		const image = clipboard.readImage();
 		(globalThis as unknown as { before: Record<string, unknown> }).before = {
 			text: clipboard.readText(),
@@ -848,8 +849,15 @@ async function pastePlain(app: ElectronApplication, page: Page, work: string, se
 			rtf: clipboard.readRTF(),
 			...(image.isEmpty() ? {} : { image }),
 		};
-		clipboard.write({ text, html });
+		// Fails without an error, also while another program has the clipboard open for a moment.
+		for (let attempt = 0; attempt < 50; attempt++) {
+			clipboard.write({ text, html });
+			if (clipboard.readText() === text) return true;
+			await new Promise((resolve) => setTimeout(resolve, 100));
+		}
+		return false;
 	}, { text: clipboardText, html: clipboardHtml });
+	if (!isWritten) return;
 	try {
 		await page.keyboard.press('Control+Shift+V');
 		// VS Code reads the clipboard a moment later. If nothing comes, the observation shows it.

@@ -6,7 +6,7 @@ const QUESTION_TESTS = 'support/questionScripts.test.ts';
 /** Their rules need neither VS Code nor a browser. */
 const META_STEPS = ['features/steps/Meta.steps.ts', QUESTION_STEPS];
 /** Too big for one worker. */
-const BIG_STEPS = ['View', 'File', 'Send'].map((area) => `features/steps/${area}.steps.ts`);
+const BIG_STEPS = ['View', 'File', 'Send', 'Diagram'].map((area) => `features/steps/${area}.steps.ts`);
 /** Every rule in these is `@slow`. */
 const ONLY_SLOW_STEPS: string[] = [];
 
@@ -27,6 +27,8 @@ const inParts = (name: string, { env, ...steps }: Steps) =>
 
 export default defineConfig({
 	test: {
+		// Nearly every worker has a Chromium of its own. With all threads of the computer they get in each other's way.
+		maxWorkers: '60%',
 		reporters: ['default', './support/knownFailureReporter.ts'],
 		projects: [
 			{

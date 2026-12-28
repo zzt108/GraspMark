@@ -96,23 +96,38 @@ A decision about the product or its checks stands in front of the first task tha
 
 **Decision (user, 2026-12-27):** a faulty source shows as source, with the error message below it, and no dimmed old drawing. **Why:** not recorded.
 
-- [ ] **12. Errors** (`Diagram.ErrorShown`, the examples without includes; `test/features/Diagram.feature`): the message below the source, errors without a line, an SVG that the browser cannot show, an engine that cannot be loaded.
+**Decision (Claude, 2026-12-28):** six more examples than agreed: one each in `Diagram.SourceEdited`, `Diagram.ErrorShown`, `Diagram.SourceChecked` and `Diagram.TypingGoesOn`, and two in `Diagram.IncludeRead`. The one with a file that includes itself was asked for in `spec.md` section 4, but had no row. **Why:** each one shows a fault that was found on the way, or that no fast test would have shown. They stand in `spec.md` section 5.
+
+- [x] **12. Errors** (`Diagram.ErrorShown`, the examples without includes; `test/features/Diagram.feature`): the message below the source, errors without a line, an SVG that the browser cannot show, an engine that cannot be loaded.
   - **Fault that no other test would catch:** the picture of an error shows as a drawing; the number of the line is wrong without `@startuml`; the message stays after the correction; a broken image shows.
   - **Verification:** the examples are red without the code and green with it.
 
 **Decision (user, 2026-12-27):** the user can have the source checked while editing, and can copy the message together with the source for an AI chat. **Why:** not recorded.
 
-- [ ] **13. "Check" and "Copy error and source"** (`Diagram.SourceChecked`, 4 examples; `Diagram.ErrorCopied`, 5 examples without `@slow`; `test/features/Diagram.feature`).
+**Repair (2026-12-28):** `scripts/editorBuild.ts` repairs a second fault of `@codemirror/view`: a letter typed at the end of the line above a drawn block joined that line with the next one. The build stops if a new version no longer has that code. The example "directly above the button "Check"" was red without it.
+
+- [x] **13. "Check" and "Copy error and source"** (`Diagram.SourceChecked`, 4 examples; `Diagram.ErrorCopied`, 5 examples without `@slow`; `test/features/Diagram.feature`).
   - **Fault that no other test would catch:** a button takes the cursor or the focus; an old result stays after typing; the fence of the copied text is too short.
   - **Verification:** the examples are red without the code and green with it.
 
-- [ ] **14. Includes** (`Diagram.IncludeRead`, 11 examples without `@slow`; the 2 examples with includes of `Diagram.ErrorShown`; `test/features/Diagram.feature`): from the engine through the frame, the page and the host to `src/includeFiles.ts`, and back.
+- [x] **14. Includes** (`Diagram.IncludeRead`, 11 examples without `@slow`; the 2 examples with includes of `Diagram.ErrorShown`; `test/features/Diagram.feature`): from the engine through the frame, the page and the host to `src/includeFiles.ts`, and back.
   - **Fault that no other test would catch:** an include inside an included file looks in the wrong folder; an included file that changed shows its old content after the document is opened again; a refused include shows no message.
   - **Verification:** the examples are red without the code and green with it. A file that includes itself ends by itself.
 
-- [ ] **15. Safety, privacy and typing** (`Diagram.NothingRuns`, 5 examples; `Diagram.TypingGoesOn`, 2 examples without `@slow`, in `test/features/Diagram.feature`; `Privacy.NoDocumentTextInLogs` and `Privacy.NoNetworkRequests` in `test/features/Privacy.feature`). Also the limit of 10 seconds that removes the frame and makes a new one.
+**Repair of a test (2026-12-28):** `RoundTrip.BytesKept` handles 12 documents at a time instead of 4. **Why:** the step took 12 seconds alone, but up to its limit of 30 seconds beside the new tests. The limit and what is checked are the same.
+
+**Repair of the tests (2026-12-28):** each file with steps now closes its browser once, after its last rule. **Why:** two slow runs were red (44 and 26 tests). `AfterAllScenarios` also runs after each rule, so one run started and closed 198 browsers, and with the diagrams in six parts closing one took up to 13.6 seconds at the busiest moment (measured), while Vitest waits 10. The scenario after it then found its browser closed. No limit and no expected value changed. `test/support/projects.test.ts` fails if a file closes the browser after each rule again.
+
+**Repair of the tests (2026-12-28):** Vitest uses 60% of the threads of the computer. **Why:** closing one browser still took more than 10 seconds in one run. With 31 workers `pagePolicy.check.ts` took 13.2 seconds, with 20 workers 2.4, and all fast tests together only 4 seconds longer.
+
+**Repair of a test (2026-12-28):** `View.ShortcutsWork` says that Windows refused the clipboard, instead of showing a text without the pasted part. **Why:** Windows gives the clipboard to no program while the screen is locked (tried), and VS Code gets no error. The slow tests need an unlocked screen.
+
+**Decision (user, 2026-12-28):** the example "automatic saving" of `File.SaveKeepsNewerText` may turn red now and then. Its fault goes into the backlog without a date. **Why:** not recorded.
+
+- [x] **15. Safety, privacy and typing** (`Diagram.NothingRuns`, 5 examples; `Diagram.TypingGoesOn`, 2 examples without `@slow`, in `test/features/Diagram.feature`; `Privacy.NoDocumentTextInLogs` and `Privacy.NoNetworkRequests` in `test/features/Privacy.feature`). Also the limit of 10 seconds that removes the frame and makes a new one.
   - **Fault that no other test would catch:** the frame passes for the host and replaces the text; the frame loads an image from the web; the browser logs the name of a library or theme; typing waits for the last of ten drawings.
   - **Verification:** each example is green. Each protection is taken out once (policy of the frame, check of the sender, refusal of other library names, silent console), and at least one example turns red each time.
+  - **Not proven by an example:** the check of the name alone (`name !== 'emoji.js'`), because the loader still answers without it, and the catching of errors that nobody caught in the frame. Both stay as a second line of protection.
 
 - [ ] **16. Real VS Code, and every diagram of this repository.** The 4 `@slow` examples of `test/features/Diagram.feature`: a class diagram (`Diagram.Drawn`), the clipboard (`Diagram.ErrorCopied`), a file beside the document (`Diagram.IncludeRead`), a source that does not end (`Diagram.TypingGoesOn`). Files: `test/window/realVsCode.ts`, `test/window/observations.ts`. One fast test draws all diagrams in the Markdown files of this repository with the real engine (`test/support/`), and skips the faulty example inside a longer fence.
   - **Fault that no other test would catch:** the frame or the clipboard works in Chromium but not in VS Code; a source that does not end freezes the view; a diagram of ours has an error.

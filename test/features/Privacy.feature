@@ -4,7 +4,7 @@ Feature: Privacy
   # - Box: stands in the place of an image from the web that is not loaded. It names the server of the image. An image whose
   #   address begins with `http:` gets no box, because Graspmark never loads it. Only `https:` counts.
   # - "No request left the page": the formatted view asked no server for anything.
-  # - In a table of examples, `¦` stands for the sign `|`.
+  # - In a table of examples, `¦` stands for the sign `|`, and `~~~` for three backticks.
 
   Rule: Privacy.NoDocumentTextInLogs
     Graspmark writes neither the text nor the path of a document into a log, also not if something fails. So the user can pass a log on without showing what they wrote.
@@ -40,6 +40,20 @@ Feature: Privacy
         | drawing the whole text  | the text could not be drawn      |
         | posting a typed change  | the editor failed                |
 
+    # PlantUML and the browser log names of their own accord, for example of a library that is missing.
+    Scenario Outline: A diagram with a mistake writes nothing of the document into a log
+      Given a document with a diagram that has <mistake>, with the source "<source>"
+      When the view shows an error message for the diagram
+      Then a harmless log line of the browser was found
+      And no log line contains the text "secret-4711"
+
+      Examples:
+        | mistake                       | source                                              |
+        | a line that means nothing     | @startuml\nsecret-4711 is no plantuml\n@enduml      |
+        | a file that does not exist    | @startuml\n!include secret-4711.puml\n@enduml       |
+        | a library that does not exist | @startuml\n!include <secret-4711/x>\n@enduml        |
+        | a theme that does not exist   | @startuml\n!theme secret-4711\nA -> B: Hi\n@enduml |
+
   Rule: Privacy.NoNetworkRequests
     Graspmark sends nothing to the network when the user opens a document, also if the document holds images from the web. So no server learns that the document was opened.
 
@@ -55,6 +69,7 @@ Feature: Privacy
         | ![web](https://example.com/picture.png)          |
         | ![web](https://main.vscode-cdn.net/picture.png)  |
         | ![in the text](data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==) |
+        | ~~~plantuml\nAlice -> Bob: Hi\n~~~              |
 
   Rule: Privacy.WebImagesAfterClick
     Graspmark loads images from the web only after the user has clicked on the box of one of them, because the server of an image can see who loads it. One click loads the images of all boxes in the document, and also every image from the web that is added later, by the user or by another program, until the user closes the view.

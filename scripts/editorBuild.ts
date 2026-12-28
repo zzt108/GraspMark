@@ -21,18 +21,32 @@ const OUTPUTS = [
 const STAMP = 'dist/editor.stamp';
 
 /**
- * A repair of `@codemirror/view`: its `isAtDocEnd` never leaves a drawn block that follows a line, so
- * what is typed in the line above a drawn table is lost. The build stops when the code is not there
- * any more: then check whether the new version still needs this.
+ * Two repairs of `@codemirror/view`, each as the code there and the code instead of it. The build stops when the
+ * code is not there any more: then check whether the new version still needs the repair.
  */
+const REPAIRS = [
+	// Its `isAtDocEnd` never leaves a drawn block that follows a line, so what is typed in the line above a drawn
+	// table is lost.
+	['(widgets || (widgets = [])).push(tile);', '(widgets || (widgets = [])).push(tile); cur = next;'],
+	// A drawn block that stands between two lines has the line end behind it, which `readRange` forgets. So a
+	// letter typed at the end of the line above the block joins the two lines.
+	[
+		'                else if (isText(cur)) {\n                    this.readTextNode(cur);',
+		'                if (fromTile != null) { if (tile.breakAfter && !this.isAtDocEnd(cur)) this.lineBreak(); }\n' +
+			'                else if (isText(cur)) {\n                    this.readTextNode(cur);',
+	],
+] as const;
+
 const repairedView: Plugin = {
 	name: 'repaired-view',
 	setup(bundler) {
 		bundler.onLoad({ filter: /@codemirror[\\/]view[\\/]dist[\\/]index\.js$/ }, ({ path }) => {
-			const source = readFileSync(path, 'utf8');
-			const broken = '(widgets || (widgets = [])).push(tile);';
-			if (source.split(broken).length !== 2) throw new Error(`The repair of @codemirror/view finds no place in ${path}.`);
-			return { contents: source.replace(broken, `${broken} cur = next;`), loader: 'js' };
+			let contents = readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
+			for (const [broken, repaired] of REPAIRS) {
+				if (contents.split(broken).length !== 2) throw new Error(`A repair of @codemirror/view finds no place in ${path}.`);
+				contents = contents.replace(broken, repaired);
+			}
+			return { contents, loader: 'js' };
 		});
 	},
 };

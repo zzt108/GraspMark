@@ -25,6 +25,7 @@ export function worker() {
 	window.PLANTUML_STDLIB_LOADER = (name, loaded, refuse) => {
 		if (name !== 'emoji.js') return refuse('');
 		emojiArrived = (code) => {
+			emojiArrived = undefined;
 			if (code === undefined) return refuse('');
 			run(code);
 			loaded();
@@ -32,10 +33,25 @@ export function worker() {
 		port.postMessage({ type: 'needEmoji' });
 	};
 
+	/** The questions for included files that have no answer yet. PlantUML can ask for several at once. */
+	const includes = new Map();
+	let asked = 0;
+	window.PLANTUML_FILE_LOADER = (path, from, loaded, refuse) => {
+		includes.set(++asked, { loaded, refuse });
+		port.postMessage({ type: 'readInclude', id: asked, path, from: from ?? undefined });
+	};
+
 	const receive = (message) => {
 		if (message.type === 'engine') return run(message.code);
-		if (message.type === 'emoji') return emojiArrived(message.code);
+		if (message.type === 'emoji') return emojiArrived?.(message.code);
+		if (message.type === 'include') {
+			const { loaded, refuse } = includes.get(message.id);
+			includes.delete(message.id);
+			return message.text === undefined ? refuse('') : loaded(message.file, message.text);
+		}
 		const answer = (part) => port.postMessage({ type: 'drawn', id: message.id, ...part });
+		// The file held something else.
+		if (!window.diagramEngine) return answer({ hasNoEngine: true });
 		try {
 			window.diagramEngine.renderToString(
 				message.source.split('\n'),

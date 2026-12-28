@@ -2,8 +2,11 @@
  * The closed frame that draws diagrams. Somebody else may have written the source, so PlantUML runs where it
  * reaches neither the page nor VS Code nor the network. The page trusts nothing that comes from there.
  */
-import { readAnswer } from './diagramResult.js';
+import { failed, NO_ENGINE, NOT_SHOWN, readAnswer, TOO_LONG } from './diagramResult.js';
 import { worker } from './diagramWorker.js';
+
+/** How long PlantUML may take for one drawing: a source can be a program that never ends. */
+const LIMIT_MS = 10_000;
 
 /** Stricter than the policy of the page, which holds there too and allows images from the web. */
 const frameHtml = (nonce) => `<!DOCTYPE html>
@@ -32,7 +35,9 @@ export class DiagramFrame {
 	/** `post` sends a message to the host. */
 	constructor(post) {
 		this.post = post;
-		/** The page's end of the channel to the frame, from the first diagram on. */
+		/** There from the first diagram on, and a new one after a drawing that took too long. */
+		this.frame = undefined;
+		/** The page's end of the channel to the frame. */
 		this.port = undefined;
 		/** Resolves to whether the engine is there. */
 		this.engine = undefined;
@@ -41,26 +46,38 @@ export class DiagramFrame {
 		this.open = undefined;
 		this.requests = 0;
 		this.hasAskedForEmoji = false;
+		/** By the number that the host gets, the one of the frame for the same included file. */
+		this.includes = new Map();
+		this.askedIncludes = 0;
 	}
 	/**
-	 * Resolves to a drawing with `address`, `width` and `height`, or to a result without them. To be called again
-	 * only after the answer.
+	 * Resolves to a drawing with `address`, `width` and `height`, or to an `error` as in `diagramResult.js`. With
+	 * `hasInclude` it also depends on other files. To be called again only after the answer.
 	 */
 	async draw(source, dark) {
+		const asked = this.askedIncludes;
+		const result = await this.resultOf(source, dark);
+		return { ...result, hasInclude: this.askedIncludes > asked };
+	}
+	async resultOf(source, dark) {
 		if (!this.port) this.start();
-		if (!(await this.engine)) return {};
-		const { svg } = await new Promise((resolve) => {
-			this.open = { id: ++this.requests, resolve };
+		if (!(await this.engine)) return { error: NO_ENGINE };
+		const { svg, reason, hasNoEngine, isTooLate } = await new Promise((resolve) => {
+			const limit = setTimeout(() => this.stop(), LIMIT_MS);
+			this.open = { id: ++this.requests, resolve, limit };
 			this.port.postMessage({ type: 'draw', id: this.open.id, source, dark });
 		});
-		const answer = svg === undefined ? {} : readAnswer(svg);
-		return (answer.svg && (await asImage(answer.svg))) ?? {};
+		if (isTooLate) return { error: TOO_LONG };
+		if (hasNoEngine) return { error: NO_ENGINE };
+		if (typeof svg !== 'string') return { error: failed(String(reason)) };
+		const answer = readAnswer(svg);
+		return answer.error ? answer : ((await asImage(answer.svg)) ?? { error: NOT_SHOWN });
 	}
 	start() {
 		const { port1, port2 } = new MessageChannel();
 		this.port = port1;
 		port1.onmessage = ({ data }) => this.answered(data);
-		const frame = document.createElement('iframe');
+		const frame = (this.frame = document.createElement('iframe'));
 		frame.className = 'graspmark-diagram-frame';
 		frame.setAttribute('sandbox', 'allow-scripts');
 		frame.setAttribute('aria-hidden', 'true');
@@ -72,12 +89,33 @@ export class DiagramFrame {
 		this.engine = new Promise((resolve) => (this.engineArrived = resolve));
 		this.post({ type: 'needEngine', part: 'engine' });
 	}
+	/** Ends a drawing that takes too long. Only taking the frame away stops the program in it. */
+	stop() {
+		this.frame.remove();
+		this.port.close();
+		this.port = undefined;
+		this.hasAskedForEmoji = false;
+		this.end({ isTooLate: true });
+	}
+	end(answer) {
+		const { resolve, limit } = this.open;
+		clearTimeout(limit);
+		this.open = undefined;
+		this.includes.clear();
+		resolve(answer);
+	}
 	/** Takes the answer of the host to `needEngine`: a frame cannot load a file by its address inside VS Code. */
 	receive({ part, code }) {
 		if (part === 'emoji' || code !== undefined) this.port?.postMessage({ type: part, code });
-		// Without the file the next diagram may ask again.
-		if (part === 'emoji') this.hasAskedForEmoji = code !== undefined;
+		// Without the file the next diagram may ask again. An answer can also come for a frame that is gone.
+		if (part === 'emoji' && code === undefined) this.hasAskedForEmoji = false;
 		if (part === 'engine') this.engineArrived?.(code !== undefined);
+	}
+	/** Takes the answer of the host to `readInclude`. One that comes after the end of its drawing goes nowhere. */
+	receiveInclude({ id, file, text }) {
+		if (!this.includes.has(id)) return;
+		this.port.postMessage({ type: 'include', id: this.includes.get(id), file, text });
+		this.includes.delete(id);
 	}
 	/** Only what belongs to the open request counts. */
 	answered(message) {
@@ -86,9 +124,13 @@ export class DiagramFrame {
 			this.hasAskedForEmoji = true;
 			this.post({ type: 'needEngine', part: 'emoji' });
 		}
+		if (message?.type === 'readInclude') {
+			const { path, from } = message;
+			if (typeof path !== 'string' || (from !== undefined && typeof from !== 'string')) return;
+			this.includes.set(++this.askedIncludes, message.id);
+			this.post({ type: 'readInclude', id: this.askedIncludes, path, from });
+		}
 		if (message?.type !== 'drawn' || message.id !== this.open.id) return;
-		const { resolve } = this.open;
-		this.open = undefined;
-		resolve({ svg: typeof message.svg === 'string' ? message.svg : undefined });
+		this.end(message);
 	}
 }

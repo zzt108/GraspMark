@@ -132,6 +132,14 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 
 Left out of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send/spec.md>): the formatted view knows only Ctrl+K as the first key of a shortcut. For a shortcut of the user's own with another first key, the second key is typed into the text.
 
+### Automatic saving can stop when another program writes at that moment (bug, 2026-12-28)
+
+- **Actual:** the user types in the formatted view with `files.autoSave` set to `afterDelay`, and another program writes the file before the automatic save. In 4 of 108 tries in VS Code 1.151.1 the text of both was in the view, but the document stayed unsaved, without a message. In the 2 of them that were watched longer, nothing was saved in the next 25 seconds either. **Expected:** the text of both is saved (`File.SaveKeepsNewerText`).
+- No text is lost: the view shows it, and the tab is marked as unsaved. Not tried: whether the next typed letter or Ctrl+S saves it.
+- The cause is not known. The code for saving is older than Milestone 2a, which did not change it.
+- The example "automatic saving" in `test/features/File.feature` turns red then, about once in 27 runs. Its expected value is right.
+- **Decision (user, 2026-12-28):** stays in the backlog without a date.
+
 ### Undo does not take the unsaved mark away (bug, 2026-12-26)
 
 - **Actual:** after typing a letter in the formatted view, Ctrl+Z takes it out again, but the document stays marked as unsaved, although its text is the same as in the file. **Expected:** the mark goes away when undo brings back the saved text, as in the plain-text editor. Probable cause (read, not tried): the formatted view has an undo history of its own (`src/editor/editor.js`). The undo reaches the document as one more edit (`applyEdit` in `src/markdownEditor.ts`), not as an undo of VS Code. Until it is fixed, saving takes the mark away. Neighbours: redo, and Milestone 1d, because a document with the mark counts as having unsaved changes when another program writes the file. (Reported 26-12-26 during Phase 1 of the three small bugs.)

@@ -195,6 +195,7 @@ The head of `Diagram.feature` explains the words: PlantUML is a language that de
 | the whole document is selected, with a diagram at its start and one at its end | both drawings stay |
 | a selection ends inside the block | source |
 | a selection reaches over the whole diagram | the drawing stays |
+| a letter typed at the end of the closing fence, directly above "Check" | the next line stays a line of its own |
 | the view loses the focus | the drawing |
 | Ctrl+Z after leaving | the old text; the source shows, with the cursor in it |
 | a letter is typed in the line directly above the drawing | the letter is there |
@@ -214,7 +215,7 @@ The head of `Diagram.feature` explains the words: PlantUML is a language that de
 | a drawing larger than 32768 pixels | source, and a message without a line |
 | a label with the character U+0008 | source, and "The drawing cannot be shown." |
 | a valid source with a note that holds `[From textarea (line 3) ]` | a drawing |
-| the engine cannot be loaded | source, and "The diagram engine could not be loaded." |
+| the engine cannot be loaded, or its file holds other code | source, and "The diagram engine could not be loaded." |
 
 **Rule: Diagram.SourceChecked.** While the user edits a diagram, the button "Check" stands below the source. After a click on it the view says below the source whether PlantUML can draw it. The cursor stays in its place, so that the user can go on typing.
 
@@ -224,6 +225,7 @@ The head of `Diagram.feature` explains the words: PlantUML is a language that de
 | faulty source, "Check" | the message with the line, the source still shows |
 | then a letter is typed | the letter is at the cursor, the result is gone |
 | the cursor is outside the block | no button "Check" |
+| the mistake in an included file is corrected, "Check" | "No error found." |
 
 **Rule: Diagram.ErrorCopied.** Beside each error message of PlantUML stands the button "Copy error and source". It puts the message and the whole source of the diagram on the clipboard, so that the user can paste both into an AI chat.
 
@@ -251,6 +253,8 @@ The head of `Diagram.feature` explains the words: PlantUML is a language that de
 | a file that does not exist; one larger than 1 MB | "cannot include" |
 | `https://example.com/a.puml`; `<C4/C4_Container>` | a message, and no request left the page |
 | the included file changes, then the document is opened again | the new content |
+| the included file changes, then a change of the source is taken back | the new content |
+| a file that includes itself | the drawing has its content |
 | a file beside the document in real VS Code (`@slow`) | the drawing has its content |
 
 **Rule: Diagram.NothingRuns.** The user can safely open a file with diagrams from somebody else: a diagram cannot run a program, load anything from the network, or read the text around it. A click on a link in a drawing opens no page. It shows the source, like any other click on a drawing.
@@ -269,6 +273,7 @@ The head of `Diagram.feature` explains the words: PlantUML is a language that de
 | --- | --- |
 | ten diagrams, letters typed while they are drawn | every letter is in the text before the last drawing is there |
 | a letter typed outside of a diagram | no diagram is drawn again |
+| an included file that never arrives, with a valid diagram behind it | after 10 seconds the message, then the second drawing |
 | a source that does not end, with a valid diagram behind it, in real VS Code (`@slow`) | typed letters appear at once; after 10 seconds the message, then the second drawing |
 
 **Changed rules.**

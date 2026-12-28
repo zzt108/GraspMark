@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
-import { expect, vi } from 'vitest';
+import { afterAll, expect, vi } from 'vitest';
 import { closeBrowser, openEditorPage } from '../../browser/editorPage';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
@@ -24,8 +24,9 @@ let changedDocuments: string[];
 /** As the host would send it: no byte order mark, line ends as `\n`. */
 const asPageText = (text: string) => text.replace(/^\uFEFF/, '').replace(/\r\n|\r/g, '\n');
 
-describeFeature(feature, ({ Rule, defineSteps, AfterAllScenarios }) => {
-	AfterAllScenarios(closeBrowser);
+afterAll(closeBrowser);
+
+describeFeature(feature, ({ Rule, defineSteps }) => {
 
 	defineSteps(({ Given, When, Then, And }) => {
 		Given('the sample {string} with {string} line endings', (_ctx, name: string, lineEndings: LineEndings) => {
@@ -70,7 +71,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterAllScenarios }) => {
 			const work = async () => {
 				for (let file = waiting.shift(); file; file = waiting.shift()) await check(file);
 			};
-			await Promise.all(Array.from({ length: 4 }, work));
+			await Promise.all(Array.from({ length: 12 }, work));
 		});
 		Then('at least {number} documents went through it', (_ctx, count: number) => {
 			expect(documents).toBeGreaterThanOrEqual(count);

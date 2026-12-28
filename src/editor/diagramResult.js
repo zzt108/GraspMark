@@ -58,6 +58,13 @@ export function readAnswer(svg) {
 /** The error for a reason that came without a picture. */
 export const failed = (reason) => ({ text: reason.replace(/^java\.lang\.RuntimeException: /, '') });
 
+/** The browser refuses the picture, for example because of a character that no XML may hold. */
+export const NOT_SHOWN = { text: 'The drawing cannot be shown.' };
+export const TOO_LONG = { text: 'PlantUML did not finish in 10 seconds.' };
+
+/** Says nothing about the source, so there is nothing to copy. */
+export const NO_ENGINE = { text: 'The diagram engine could not be loaded.', withoutCopy: true };
+
 export const shownMessage = ({ line, text }) => (line === undefined ? text : `Line ${line}: ${text}`);
 
 /** The message and the source as Markdown, for an AI chat. */
