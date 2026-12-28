@@ -157,7 +157,7 @@
 		"webpack-dev": "webpack --mode development --watch",
 		"package": "node scripts/package.ts",
 		"test-compile": "tsc -p ./",
-		"lint": "eslint src test scripts --ext .ts,.js,.mjs",
+		"lint": "eslint src test scripts --ext .ts,.js,.mjs --report-unused-disable-directives",
 		"test": "npm --prefix test test --",
 		"test:skill": "npm --prefix test run test:skill --",
 		"test:all": "npm --prefix test run test:all --"

@@ -18,6 +18,8 @@ Not part of this: a change of `src/`, of the rule or of an expected value.
 ## 2. Affected Files
 
 - `test/window/realVsCode.ts`: a window of its own for the automatic case; `joinUnsaved` no longer writes the settings file.
+- `test/window/observations.ts`, `test/features/steps/File.steps.ts`: the file directly before the other program writes, and the messages after "Save" at closing the tab (added after the reviews).
+- `package.json`: the lint reports exceptions that are not needed (added after the reviews).
 - `.eslintrc.js`: a rule against writing the settings file of a running VS Code.
 - `.doc/plans-issues.md`: the entry of the bug goes, and the order of the next work moves up. The corrections of the backlog review of 2026-12-28 go into the same branch.
 - `.version/pr-<N>`: the marker of the PR.
@@ -27,10 +29,10 @@ Not part of this: a change of `src/`, of the rule or of an expected value.
 Each entry of `WINDOWS` is a VS Code of its own. An entry can have `settings`, which `useWindow` writes before the start. The windows for groups, links and scripts already use this.
 
 - The automatic case leaves the two halves of `JOIN_CASES` and gets an entry of its own, with `files.autoSave` set to `afterDelay` and `files.autoSaveDelay` set to 3000. The other cases keep automatic saving off, because they press Ctrl+S or answer the question at closing.
-- `joinUnsaved` loses the two writes of the settings file and the wait of 2 seconds. What it types, writes and observes stays the same.
-- `File.steps.ts` finds a case by how it was saved, in the observations of all windows. It does not change.
+- `joinUnsaved` loses the two writes of the settings file and the wait of 2 seconds. What it types and writes stays the same. It now also reads the file directly before the other program writes. If the letter is saved by then, the example says that the save came too early.
+- `File.steps.ts` finds a case by how it was saved, in the observations of all windows. This does not change.
 
-**The lint rule** (`no-restricted-syntax`, only for `test/window/`) refuses `writeFileSync` of `settingsFile` or `window.settingsFile`, and names `WindowPlan.settings` as the way to go. `hideToolbar` gets two exceptions with their reasons: it needs a broken file while VS Code runs, and it puts the old file back.
+**The lint rule** (`no-restricted-syntax`, only for `test/window/`) refuses `writeFileSync` of `settingsFile` or `window.settingsFile`, and names `WindowPlan.settings` as the way to go. `hideToolbar` gets two exceptions with their reasons: it needs a broken file while VS Code runs, and it puts the old file back. The lint also reports an exception that is not needed, so these two show that the rule still works.
 
 ## 4. Edge Cases & Risks
 

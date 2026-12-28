@@ -26,3 +26,19 @@ Specification: `spec.md`. The tests that change are slow ones, so `npm test` doe
 - [x] **5. Backlog:** the entry of the bug goes, and the order of the next work moves up. The throwaway files of the measurement in `test/out/` are deleted.
   - **Verification:** `.doc/plans-issues.md` does not name the bug any more, and no link points to the removed entry.
   - **Done:** as planned.
+
+## After the reviews
+
+**Decision (user, 2026-12-29):** L2, L3 and L4 of the QA review, T1 and T3 of the test review, and D1 and D2 of the DRY and SOLID analysis are repaired. **Why:** each costs a few lines. L2 lets a red run name its cause, and T1 was a check that could not fail.
+
+**Decision (user, 2026-12-29):** L1 (spellings that the lint rule misses) and T2 (no test for newer text at the very moment of an automatic save) stay as they are and do not go into the backlog. **Why:** no test uses such a spelling today, and a test for T2 would depend on milliseconds.
+
+- [x] **6. The observation names its cause** (L2, T1; `test/window/realVsCode.ts`, `test/window/observations.ts`, `test/features/steps/File.steps.ts`): the file is read directly before the other program writes, and the messages are read after "Save" at closing the tab.
+  - **Verification:** with a wait of 4.5 seconds before the write, and with a message put into the window, both examples are red for the right reason.
+  - **Done:** both were red in one slow run with these two faults, and nothing else of the rule. The faults are out again.
+- [x] **7. The lint rule cannot stop unnoticed** (T3; `package.json`): `--report-unused-disable-directives`.
+  - **Verification:** with another name in the rule, `npm run lint` reports both exceptions of `hideToolbar` as unused.
+  - **Done:** as planned.
+- [x] **8. Comments and backlog** (L3, L4, D1, D2): the upper limit of the delay, the window that the automatic case needs, the comment at `settings`. The backlog entry about the narrow window goes.
+  - **Verification:** `npm test`, lint, type check and `npm run test:all` are green.
+  - **Done:** all green, no known failures.

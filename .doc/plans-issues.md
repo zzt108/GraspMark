@@ -303,7 +303,6 @@ Found in the backlog review. All low.
 - The switch key on a Mac, and whether Alt+Shift changes the keyboard language in Windows when V is pressed with it.
 - The key after Cmd+K on a Mac (`src/editor/shortcuts.js`).
 - The formatted view in a theme with high contrast (left out of the manual check of Milestone 0c). The diagrams were checked there on 2026-12-28; the rest of the view was not.
-- The formatted view in a narrow window (left out of the manual check of Milestone 0c).
 - Installing the plugin of the `graspmark` skill from GitHub: its `todo.md` says done, its `manual-check.md` says open. The user does not remember such an installation (2026-12-26), so try it again.
 
 ### Smaller rough edges of images (2026-12-25)

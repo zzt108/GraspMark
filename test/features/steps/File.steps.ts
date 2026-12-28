@@ -478,8 +478,9 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			joined = seen!.find((one) => one.written === `${shownLines(written)}\n` && one.how === how && one.savedBy === savedBy)!;
 			expect(joined, `observation of ${savedBy}`).toBeDefined();
 			expect(joined).toMatchObject({ openedText, unsavedText });
+			expect(joined.fileBefore, 'the save came before the other program wrote: a fault of the test').toBe(openedText);
 			savedBytes = Buffer.from(joined.after.file).toString('base64');
-			shownErrors = 'messages' in joined.after ? joined.after.messages : [];
+			shownErrors = joined.after.messages;
 		};
 		When('another program wrote {string} and held the file, so that VS Code refused a save', (_ctx, text: string) => {
 			const closed = readWindowObservations().closedAfterRefusal!;
