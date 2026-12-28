@@ -130,8 +130,9 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 
 **Next (order of the user, 2026-12-28), in this order:**
 
-1. "A copy button on fenced code blocks" together with "Run a script from a fenced code block".
-2. The rest of Milestone 2. Its icon libraries have a low priority.
+1. "A copy button on fenced code blocks" together with "Run a script from a fenced code block". In work: [feature folder](<26-12-28 Code block buttons/spec.md>).
+2. "Colours for code in fenced code blocks", with a PR of its own (user, 2026-12-28).
+3. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -237,6 +238,13 @@ Notes from Claude for Phase 1, nothing is decided:
 ### Colours for code in fenced code blocks (2026-12-26)
 
 The user's wish from the trial of the rules: a fenced code block shows its code in colours (syntax highlighting), for example Gherkin, JSON or TypeScript. Belongs near "More colours in the formatted view" and "A copy button on fenced code blocks".
+
+### The output of a script for Claude (2026-12-28)
+
+Left out of the "Run" button by the user on 2026-12-28. Claude asks in a question file for a command to be run, and wants to know what came out. Today the user copies the output from the terminal. Belongs to "Guided tests".
+
+- The output can hold passwords or personal data, and could get into Git with the file.
+- The Claude Code extension in VS Code can read the terminal by itself. For the Code tab of the desktop app this is not documented. See the [facts](<26-12-28 Code block buttons/facts.md>).
 
 ### Guided tests (2026-12-26)
 

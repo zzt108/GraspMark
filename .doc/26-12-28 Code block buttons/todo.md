@@ -1,0 +1,96 @@
+# Tasks: the buttons "Copy" and "Run" on code blocks
+
+Specification: `spec.md`. Approved by the user on 2026-12-28, with the changes after the spec review and the new wording of the four rules.
+
+Each new example is seen red before the code that makes it green. The slow tests take 2 to 3 minutes for each run; they are planned in tasks 9 and 11. A decision stands in front of the first task that it caused. The examples are the tables of `spec.md` section 5.
+
+**Decision (user, 2026-12-28):** colours for code are the next feature, with a PR of its own. **Why:** not recorded.
+
+**Decision (user, 2026-12-28):** Graspmark puts the output neither into the document nor to Claude. **Why:** not recorded; it is in the backlog, near "Guided tests".
+
+**Decision (user, 2026-12-28):** the ways A, B, D and E to run a script are left out (`roast.md`, "Dropped sketches"). **Why:** the choice itself is not recorded; `roast.md` names the weakness of each.
+
+**Decision (Claude, 2026-12-28):** no button on a drawn diagram, none on an indented block without fences, and no key for the buttons. The user approved it with the spec. **Why:** not recorded; the keyboard is in the backlog.
+
+- [ ] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
+  - **Verification:** the file is empty, and `<N>` is the number of the PR.
+
+## The parts without a view
+
+**Decision (user, 2026-12-28):** PowerShell, Bash and `cmd` can run, by their usual short names. **Why:** not recorded.
+
+**Decision (user, 2026-12-28):** a script with an invisible sign does not run. Emoji joined with U+200D and digits in a box keep "Run" away too. **Why:** only what the user sees may run.
+
+- [ ] **2. Which text may run** (`CodeBlock.RunOffered`; `src/script.ts`, new; `test/support/script.test.ts`, new): the shell of a language, and the line of the first sign that is not allowed. Pure, for the page and the host. `scripts/editorBuild.ts` counts it as a source (`Package.EditorUpToDate`).
+  - **Fault that no existing test would catch:** `1` with U+FE0F behind it, U+FFF9, U+2800 or half of a sign gets through; `⚠️` or a tab is refused; the line is counted from the fence; `PowerShell` is not known; the tests run with an old editor after a change of this file.
+  - **Verification:** each sign and each language of the table is a unit test, red without the code. The new row of `Package.EditorUpToDate` is red without the change of the build.
+
+**Decision (user, 2026-12-28):** PowerShell gets `-ExecutionPolicy Bypass` for this one start. **Why:** Windows PowerShell refuses script files by default. The setting of the computer does not change.
+
+**Decision (user, 2026-12-28):** the line `chcp` in front of a `cmd` script has the full path of the program. **Why:** `cmd` looks for a bare name in the project folder first, so a file `chcp.cmd` there ran in place of the script (tried).
+
+**Decision (user, 2026-12-28):** the line for PowerShell and Bash names the folder again, and every kind of apostrophe in a path is doubled for PowerShell. **Why:** the profile of the user can have changed the folder, and the name of a folder could run a command (both tried).
+
+- [ ] **3. The script file and its start** (`CodeBlock.ScriptRuns`; `src/scriptStart.ts`, new; `test/support/scriptStart.test.ts`, new): the content for each shell, and the line or the arguments that start it. Pure.
+  - **Fault that no existing test would catch:** `&`, `'`, `’`, a space or brackets in the path break the start or run a command; `\r\n` reaches Bash; accents are wrong in `cmd` or in Windows PowerShell; `chcp.cmd` of the project runs; the script runs in the folder that the profile chose; a path with a pair of `%` starts something for `cmd`.
+  - **Trap:** Claude Code sets `NoDefaultCurrentDirectoryInExePath`. The tests take it out of the environment, else they do not notice the fault with `chcp`.
+  - **Trap:** the shells must not write into the user's own history of commands. Bash gets a `HOME` of its own, PowerShell starts without its history.
+  - **Verification:** the shells really start: `pwsh`, Windows PowerShell 5, Git Bash and `cmd`, each in a folder with all these signs. Red with a bare `chcp`, with only `'` doubled, and without the folder in the line. The shells start side by side, so that `npm test` hardly takes longer than before (65 seconds on 2026-12-28); its time stands here afterwards.
+
+**Decision (user, 2026-12-28):** each run gets a new terminal of VS Code, and the output shows there. **Why:** not recorded; `roast.md` has the other ways.
+
+**Decision (user, 2026-12-28):** a script runs in the main folder of the project. For a document outside of it: in the folder of the document. **Why:** not recorded.
+
+**Decision (user, 2026-12-28):** a document from outside of the project has "Run" too. **Why:** the folder of such a document was chosen for it before, and "Copy" leads to the same script.
+
+**Decision (Claude, 2026-12-28):** it is no task of VS Code. The user approved it with the spec. **Why:** VS Code saves all unsaved documents before a task (tried).
+
+- [ ] **4. The steps of a run** (`CodeBlock.ScriptRuns`; `src/runScript.ts`, new; `test/support/runScript.test.ts`, new; `test/features/CodeBlock.feature` and `test/features/steps/CodeBlock.steps.ts`, new): check, folder, program, file, terminal, start, clean up. Knows no VS Code. It checks the language, the text and the trust again.
+  - **Fault that no existing test would catch:** the host runs `json`, a text with an invisible sign, or in a workspace that is not trusted; `System32\bash.exe`, `usr\bin\bash.exe` or a program from a relative entry of `PATH` starts; the alias of the Microsoft Store is not seen; the line goes out twice, or after the terminal has closed; `cmd` runs in `C:\Windows` for a network folder; an error of the clean-up holds the path and reaches a log; the clean-up deletes a folder of another window.
+  - **Verification:** the examples of `CodeBlock.ScriptRuns` without (VS Code) and the list "Tests without a rule" of `spec.md` are tests with a stand-in for VS Code, red without the code.
+
+## The page
+
+**Decision (user, 2026-12-28):** the buttons always show, in a quiet colour, in the line of the opening fence. **Why:** not recorded. That line is empty while the cursor is elsewhere, so they cover no code (`facts.md`).
+
+- [ ] **5. "Copy"** (`CodeBlock.Copied`; `src/editor/codeButtons.js`, new; `editor.js`, `styles.css`; the words of the buttons in `test/features/steps/View.steps.ts`). The text comes from the parts `CodeText`.
+  - **How the extra spaces are measured** (tried with the parser, `facts.md`): the column of the opening fence, minus the column where the first `CodeText` begins that is not empty. Up to so many spaces go from the start of each line.
+  - **Fault that no existing test would catch:** `>` or the indent of a list is in the text; two extra spaces of the fence stay, so that a closing `EOF` is not found; a line of three backticks ends the text too early; the button moves the cursor; a drawn diagram gets a button; "Not copied" does not show.
+  - **Verification:** every row of the table is an example, red before the code. The round trip and the other tests of the view stay green. Light, dark and both high-contrast themes are looked at in a picture.
+- [ ] **6. Where "Run" stands** (`CodeBlock.RunOffered`; `codeButtons.js`, the message `runPlace` in `src/messages.ts`, `test/browser/editorPage.ts`).
+  - **Fault that no existing test would catch:** `cmd` gets a button on a system without it; a block without a closing fence can run; the refusal takes "Copy" away; the hint does not name the folder; "Run" shows before the host has sent `runPlace`.
+  - **Verification:** every row of the table is an example, red before the code.
+
+**Decision (user, 2026-12-28):** "Run" needs two clicks within three seconds. **Why:** a click by mistake runs nothing.
+
+- [ ] **7. The two clicks** (`CodeBlock.RunAsksBack`; `codeButtons.js`, the message `run`).
+  - **Fault that no existing test would catch:** a double or a triple click runs the script; the text or the language changes between the clicks and the new one runs; two blocks wait at the same time; a change above the block takes the question away, or the wrong block runs.
+  - **Verification:** every row of the table is an example, red before the code. "Nothing runs" looks for the message `run` among all that the page has sent.
+
+## The host
+
+**Decision (user, 2026-12-28):** the terminals of Graspmark do not survive a restart or "Reload Window" (`isTransient`), although a script that still runs ends then. **Why:** without it, VS Code ran a `cmd` script again after a restart, without a click (tried).
+
+- [ ] **8. The run in VS Code** (`src/vsCodeTerminal.ts`, new; `src/markdownEditor.ts`, `src/extension.ts`): the terminal, the shell integration, the search for Git Bash through the Git extension, `runPlace` after `initialized` and when the folders of the workspace change, and the clean-up at the start.
+  - **Fault that no existing test would catch:** see task 9, which tests this part.
+  - **Verification:** `npm test`, lint and both type checks are green, and `npm run webpack` builds.
+- [ ] **9. The examples in VS Code** (`CodeBlock.ScriptRuns`, `Privacy.NoDocumentTextInLogs`; `test/window/realVsCode.ts`, `test/window/observations.ts`; `@slow`). They get a copy of VS Code of their own, on the hidden desktop. The example "closed and started again" needs a second start, about 25 seconds, side by side with the others.
+  - **Fault that no existing test would catch:** the terminal closes at `exit 3`; the script runs a second time after a restart; the unsaved text is saved; a line of an `if` with an empty line in it is lost; the text or the path of a script gets into a log.
+  - **Trap:** the test copy inherits `NoDefaultCurrentDirectoryInExePath` too, see task 3.
+  - **Trap:** its PowerShell reads the profile of the user and writes into the user's history. Find a way that leaves the history alone, and compare the size of the files before and after. If there is none, stop and ask the user.
+  - **Verification:** seen red once each: without `isTransient`, with a bare `chcp`, and with the script typed instead of started as a file. Say the expected time before each run.
+
+## Texts and closing
+
+- [ ] **10. The texts:** `docs/user-guide.md` (also `%%i` in `cmd`, `$PSScriptRoot`, `%~dp0` and `$0`, terminals that end at "Reload Window", nothing is kept between runs), `README.md`, `NOTES.md`, section 6 of `claude-plugin/skills/graspmark/SKILL.md` (a block can be run, in which languages and in which folder), `.doc/rules-overview.md` (generated), and in `.doc/plans-issues.md` the keyboard at "Diagrams without a mouse or with a screen reader".
+  - **No new test:** `plugin.test.ts` already checks the skill, and the overview has its own check.
+  - **Verification:** `npm test` and `npm run test:skill` are green.
+- [ ] **11. All tests:** `npm run test:all` (2 to 3 minutes), lint, both type checks.
+  - **Verification:** green, no new known failure. The time of the run stands here, next to the time before this feature.
+- [ ] **12. Guided manual check** (manual, with the user, about 5 minutes; `manual-check.md`), in the test copy of VS Code: copy a block and paste it, run a script of several lines, run one that asks for an answer, click "Run" once and wait.
+  - **It answers:** are the buttons quiet but easy to find, and is the question "Run now?" noticed?
+  - **Verification:** `manual-check.md` has the result of each step, from the user.
+
+**Not tried, and not planned:** the search for `pwsh` from the Microsoft Store itself (only with a stand-in), macOS, Linux, a remote window.
+
+**Bug class:** this is not a fix.
