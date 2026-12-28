@@ -99,6 +99,8 @@ Feature: Package
         | a source file changed                   | yes   |
         | src/outsideChange.ts changed            | yes   |
         | src/textChange.ts changed               | yes   |
+        | src/headings.ts changed                 | yes   |
+        | src/shownAddress.ts changed             | yes   |
         | package-lock.json changed               | yes   |
         | node_modules/.package-lock.json changed | yes   |
         | the last build was interrupted          | yes   |

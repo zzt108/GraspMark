@@ -92,7 +92,7 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 - Decided 2026-12-27 (user): documents for users, such as the user guide, get an SVG that is generated from PlantUML. Open for Phase 1: which documents count, who generates the SVG (a command of Graspmark, a script or the `graspmark` skill), and where the PlantUML source stays, so that the SVG can be made again, and whether the four kinds from Mermaid get an SVG too.
 - Decided 2026-12-27 (user): three parts, each with its own feature folder and PR.
   - [x] 2a: PlantUML in the formatted view, with the parts that both languages need. [Feature folder](<26-12-27 Diagrams/spec.md>).
-  - [ ] Icon libraries of PlantUML, such as C4 and the cloud services, without the network (user, 2026-12-27: right after 2a, before 2b). They are not in the npm package `@plantuml/core`. Open for Phase 1: where they come from, their size and their licences.
+  - [ ] Icon libraries of PlantUML, such as C4 and the cloud services, without the network. Low priority (user, 2026-12-28; on 2026-12-27 it was right after 2a, before 2b). They are not in the npm package `@plantuml/core`. Open for Phase 1: where they come from, their size and their licences.
     - First task, from the DRY and SOLID analysis of 2a: the emoji file is a special case in the host, the frame and the worker (`src/messages.ts`, `src/markdownEditor.ts`, `src/editor/diagramFrame.js`, `src/editor/diagramWorker.js`, copied in `test/browser/editorPage.ts`). Make it "a file that the engine asks for by its name", with one list of allowed names in the host. The host has to check the name against that list, and the check needs a test.
     - In the same place: "Loader failed for emoji.js" stays after "Check", although the file can be read again. A result with a missing file must not be kept (`canChange` in `diagramFrame.js`). Rare, because the file is part of the package.
   - [ ] 2b: Mermaid, and the rule which kind of diagram goes into which language. Results of a first trial: [facts](<26-12-27 Diagrams/facts.md>).
@@ -128,10 +128,10 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 
 ## Ideas
 
-**Next (order of 2026-12-26, changed by the user on 2026-12-27), in this order:**
+**Next (order of the user, 2026-12-28), in this order:**
 
-1. "A link cannot be opened from the formatted view".
-2. Milestone 2.
+1. "A copy button on fenced code blocks" together with "Run a script from a fenced code block".
+2. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -150,10 +150,14 @@ Left out of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send
 - **Actual:** after typing a letter in the formatted view, Ctrl+Z takes it out again, but the document stays marked as unsaved, although its text is the same as in the file. **Expected:** the mark goes away when undo brings back the saved text, as in the plain-text editor. Probable cause (read, not tried): the formatted view has an undo history of its own (`src/editor/editor.js`). The undo reaches the document as one more edit (`applyEdit` in `src/markdownEditor.ts`), not as an undo of VS Code. Until it is fixed, saving takes the mark away. Neighbours: redo, and Milestone 1d, because a document with the mark counts as having unsaved changes when another program writes the file. (Reported 26-12-26 during Phase 1 of the three small bugs.)
 - **Left out by the user on 2026-12-27.** Tried: "Revert File" takes the mark away and keeps the text and the redo history. But the command takes no file and works on the active tab, so a change of the tab at that very moment can throw away the unsaved changes of another file. During a running save it takes the mark away without loading the file. VS Code's own undo took back only one of three typed letters. Wait for a way of VS Code to do this for one file. Details: `spec-review.md` (H2, M1, M2) and `facts.md` of the [bug package](<26-12-27 Shortcuts, switch and send/spec.md>).
 
-### A link cannot be opened from the formatted view (2026-12-26)
+### Limits of the links in the formatted view (2026-12-28)
 
-- **Actual:** a click on a link in the formatted view only puts the cursor there. Example: `[feladatlista](<26-12-26 Three small bugs/todo.md>)` in the question file. **Expected:** there is a way to open it with the mouse. Cause: never built; it was left out on purpose in Milestone 1a (`.doc/26-12-23 Editor replacement/spec.md`, section 1) and stood in this backlog as half a sentence. The user asks for it a second time: the `graspmark` skill puts links to other files into its questions, and the user cannot follow them there.
-- To decide in Phase 1: which click opens (Ctrl+click as in the plain-text editor, or a plain click); what opens a `.md` file (the formatted view or the user's default); headings (`#name`), web addresses, and files that do not exist. Neighbour: links in tables. (Reported 26-12-26 during Phase 2 of the three small bugs.)
+Links open since 2026-12-28, see the [feature folder](<26-12-28 Open links/spec.md>). Left out, all low:
+
+- There is no key that opens a link. The hint shows only with the mouse.
+- A link with a label (`[a][label]`) in a table shows as source and does not open.
+- An empty folder that the Explorer hides gets no message.
+- Not tried: a Mac, a file outside the workspace in a running VS Code, links in an untitled document.
 
 ### Test runs on macOS and Linux
 
@@ -161,7 +165,7 @@ Parked on 2026-12-22: Windows only for now. Take it up when the project has a re
 
 ### What the new editor of the formatted view leaves out (2026-12-23)
 
-From the design of Milestone 1a: editing a table in its cells, tables drawn inside lists and quotes (5 of 380 real tables; for quotes see "A table in a quote shows broken Markdown with `>` signs"), pasting formatted text from Word or a web page. Opening a link from the view has an entry of its own: "A link cannot be opened from the formatted view".
+From the design of Milestone 1a: editing a table in its cells, tables drawn inside lists and quotes (5 of 380 real tables; for quotes see "A table in a quote shows broken Markdown with `>` signs"), pasting formatted text from Word or a web page. Opening a link from the view has an entry of its own: "Limits of the links in the formatted view".
 
 ### Zoom of the formatted view (2026-12-24)
 
@@ -180,11 +184,11 @@ Found in the QA review of the Send button. All low; the user put them here.
 - `keepTabOpen` (`src/markdownEditor.ts`) has no test where it should do nothing.
 - The random orders (`sendOrder.test.ts`) type nothing into the line of the done box, and their VS Code takes the text for the file when the save begins; so they cannot find the last two.
 - From the QA review of the feature about screen space (2026-12-27): "Save" is pressed and has not reached the host, the host reports newer text, the user reverts the file, whose box is ticked, and types a letter within milliseconds. The waiting "Save" then saves the letter with a ticked box (`src/editor/sendBar.js`, `saveStateChanged`). With 40000 random orders instead of 5000, `sendOrder.test.ts` finds 3 wrong sendings (5400, 17240, 25672); the code before that feature had 1 (25672). The cause of the other two is not known. On 2026-12-27, after PR 13, 40000 random orders found none. The test itself changed in PR 13, so this does not prove that the case is gone. With the test of Milestone 1d the fault still comes, rarely: "sent what nobody sent" in 15 of 840000 random orders, and in 2 of 60000 at the end (40015101, 40031141). In the one order that was followed, a letter typed in a second view goes into the save of the first.
-- From the same review: with a ticked box and unsaved text, a letter typed between VS Code writing the file (Ctrl+S, automatic save) and reporting the save lets the bar say "newer text" until the report. No text is lost. Smallest fix: read the file again after about 200 ms before saying it for the first time (`src/saveState.ts`). Gone with Milestone 1d (2026-12-27): the bar no longer has this message, and a text of our own save does not count as newer.
 - From the same review: a file that was sent before is opened, and reading it takes longer than half a second. The bar can say "Ticked, but not saved" and then "Sent" for 3 seconds, although nothing was sent now. Read, not tried: a view that opens during a slow save can also say "Sent". Nothing is lost. A fix needs a message "still comparing" from the host.
 - From the QA review of Milestone 1d (2026-12-27), left out by the user: a reading of the file that never ends, for example on a network drive that has gone away, lets the bar say "Sending" for ever. Only the handler before a save has a time limit (`FileSync.hasNewText`). Tried with the stand-in for VS Code.
 - From the same review, left out by the user: in a document with two done boxes only the last one counts. If the user ticks the first, and another program removes the last and adds a question, the ticked box is the only one left, and the next save sends a question that nobody has read (`joinWithFile` in `src/fileJoin.ts`). Found in 1 of 840000 random orders.
 - Accepted by the user on 2026-12-27: if another editor ticks the box and the user saves with Ctrl+S, the bar goes without "Sent".
+- From the feature about screen space (2026-12-27), read, not tried: the bar says "Ticked, but not saved", and "File: Revert File" loads a file with a ticked box. The bar can say "Sent" for 3 seconds, although nothing was sent (`follow` in `src/editor/sendBar.js`).
 
 ### Rare cases of the `graspmark` skill (2026-12-26)
 
@@ -218,6 +222,8 @@ The user's wish from the same file. Decided (user, 2026-12-25): the view gives t
 
 Asked by the user while answering a question file in the formatted view: a button or an action that copies the text of a fenced code block (between the ``` lines) to the clipboard, without the fences.
 
+Since Milestone 2a the code that copies a text and checks that it is on the clipboard is there (`src/clipboard.ts`, the message `copy`).
+
 ### Run a script from a fenced code block (2026-12-28)
 
 Asked by the user during the manual check of Milestone 2a, whose question file holds a command to run: a fenced code block with a script, for example `powershell` or `bash`, can be run from the formatted view.
@@ -239,7 +245,7 @@ A long-term goal of the user (2026-12-25): Graspmark leads the user through a ma
 Open questions from its review:
 
 - Does the user want to do the manual checks, if they were easier? The last one (PR 12, 8 steps) was done with the user.
-- Claude and the user write into the same file: needs Milestone 1d, or saving before each send.
+- Claude and the user write into the same file: possible since Milestone 1d, which joins unsaved changes with the file.
 - Testing Graspmark with Graspmark can open the page in the wrong window.
 
 ## Issues
@@ -258,6 +264,7 @@ Found in the QA review of Milestone 2a. A small feature of its own: how it shoul
 
 - The keyboard cannot reach "Check" and "Copy error and source", and no shortcut calls them (`src/editor/diagrams.js`).
 - Every drawing has the name "Diagram" for a screen reader, and the result of "Check" is not announced.
+- The keyboard cannot open a link either: that needs Ctrl+click, and the hint with the address shows only under the mouse (`src/editor/linkMouse.js`, decided on 2026-12-28).
 - Nothing shows that "Check" is working. A second "Check" with the same result changes nothing that can be seen.
 - Four places make a button that leaves the focus in the text, each in its own way (`toolbar.js`, `sendBar.js`, `images.js` and `diagrams.js` in `src/editor/`). Use one shared function, so that one place decides whether the keyboard reaches a button.
 
@@ -271,6 +278,14 @@ Found in Milestone 2a and its QA review. All low.
 - Two repairs of the tests have no check: windows that block each other while one closes, and the share of the threads that Vitest uses. `test/support/projects.test.ts` finds a browser that is closed after each rule only by one spelling.
 - The example for the text that must not move stays green without `view.lineBlockAtHeight(0)` (`src/editor/diagrams.js`), so it does not show that this line is needed.
 - The mouse on diagrams takes two helpers from the mouse on tables (`lineToMouse` and `stop` in `src/editor/tableMouse.js`). They belong into `src/editor/mouse.js`.
+
+### Typing is slower with thousands of links in tables (2026-12-28)
+
+- **Actual:** in a document with 100 tables and 6000 links in them, one letter takes about 35 ms, before the links feature 15 ms. **Expected:** as before. Cause: `src/editor/tables.js` draws all tables again after each letter, and now each link in them also gets its address and hint. Other documents show no difference worth a repair. Low. (Found in the QA review of the links; the user put it here.)
+
+### Light boxes of a diagram are unreadable in a dark theme (2026-12-28)
+
+- A PlantUML element with a light background of its own, such as `rectangle "Import" as a #FFD9D9`, has white text in a dark theme. **Actual:** white on `#FFD9D9` has a contrast of about 1.3 to 1, on `#D9F2D9` about 1.2 to 1. **Expected:** the text is readable in both themes, at least 4.5 to 1. **Cause:** for a dark theme Graspmark draws with PlantUML's option `dark` (`src/editor/diagramWorker.js:61`). It makes the text white, and a colour in the source changes only the background. Not caused by a missing file: the diagram includes no `style.puml`, and its project has none. With this project's `.doc/style.puml` it would not happen, because each status there sets the text colour too. **Neighbours:** a dark background in a light theme (not tried), and the `plantuml` skill, whose rules for colours apply only when the project has a `style.puml`. **Ideas:** let Graspmark choose dark or light text by the background when the source sets no text colour, and tell Claude in the `graspmark` and `plantuml` skills to set the text colour with every background. (Reported by the user 26-12-28 during Phase 1b of "Open links", seen in a question file of another project.)
 
 ### An included file that is a link can lead to a request to a server (2026-12-28)
 
@@ -292,7 +307,7 @@ Found in the backlog review. All low.
 
 - The switch key on a Mac, and whether Alt+Shift changes the keyboard language in Windows when V is pressed with it.
 - The key after Cmd+K on a Mac (`src/editor/shortcuts.js`).
-- The formatted view in a theme with high contrast (left out of the manual check of Milestone 0c).
+- The formatted view in a theme with high contrast (left out of the manual check of Milestone 0c). The diagrams were checked there on 2026-12-28; the rest of the view was not.
 - Installing the plugin of the `graspmark` skill from GitHub: its `todo.md` says done, its `manual-check.md` says open. The user does not remember such an installation (2026-12-26), so try it again.
 
 ### Smaller rough edges of images (2026-12-25)
@@ -307,13 +322,11 @@ Found in the re-review of Milestone 1c. All low.
 - From reading only: other content under the same address, without a report (from the web, or in a folder that is not watched), keeps the old width; a click below it can reach the wrong line.
 - From reading only: the `error` event of an old address that arrives just after the new one was set could mark the new one as failed.
 
-### Three files of the page and the watching of images are not in the best place (2026-12-25)
+### `SendBar` both decides what is shown and draws it (2026-12-27)
 
-Found in the structure review of Milestone 1c. Low.
+Low.
 
-- Done in Milestone 2a: `imageAddress.ts` and `pageText.ts` moved to `src/editor/`, because only the page uses them. `src/outsideChange.ts` stays, because the host uses it too since Milestone 1d.
-- `SendBar` (`src/editor/sendBar.js`) both decides what is shown and draws it. Found in the DRY and SOLID analysis of the feature about screen space (2026-12-27). Looked at again in Milestone 1d: it grew a little, and only on the side that decides. Split it if a second place draws the state of the sending, or if its texts are translated.
-- Done in Milestone 1d: the watching of image files has a file of its own, `src/documentImages.ts`.
+- `src/editor/sendBar.js`. Found in the DRY and SOLID analysis of the feature about screen space (2026-12-27). Looked at again in Milestone 1d: it grew a little, and only on the side that decides. Split it if a second place draws the state of the sending, or if its texts are translated.
 
 ### A click beside a table: the table was gone twice (2026-12-27)
 
@@ -322,6 +335,8 @@ The example "A click beside a table does nothing" (`View.TableClicked`) failed t
 ### Slow tests that type can fail while the computer is in use (2026-12-25)
 
 One of three runs of the same code lost the typed letter in two examples of `File.OutsideChangeKept`; the user had another VS Code open then. The next two runs, with nobody at the computer, were green. In a later run on the same day nothing was pasted in "Ctrl+Shift+V in VS Code pastes only the text" (`View.ShortcutsWork`). The cause is not proven; the window may have lost the focus.
+
+Probably out of date (2026-12-28): since 2026-12-27 the test copies of VS Code run on a hidden desktop of Windows. A paste also fails while the screen is locked. Remove this entry if it does not happen again.
 
 ### The package lacks the licence notices of the bundled libraries (2026-12-23)
 

@@ -4,6 +4,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view
 import { SEND_SIGN } from '../doneBox.ts';
 import { doneBox, tickOutsideHistory } from './doneBox.js';
 import { images, redraw } from './images.js';
+import { addressIn, bareAddress, isFootnote, linkAddress, linkAttributes, urlOf } from './links.js';
 import { mouseHeld } from './mouse.js';
 
 /** The longest the parsing of a whole document may take when it is loaded. */
@@ -88,28 +89,6 @@ export function frontMatterEnd(doc) {
 	return 0;
 }
 
-const labelOf = (text) => text.replace(/^\[|\]$/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
-
-/** The labels that the document defines, by syntax tree: only a new tree can define others. */
-const definitions = new WeakMap();
-function definedLabels(state, tree) {
-	let labels = definitions.get(tree);
-	if (labels) return labels;
-	labels = new Set();
-	tree.iterate({
-		enter: (node) => {
-			if (node.name === 'LinkReference') {
-				const label = node.node.getChild('LinkLabel');
-				if (label) labels.add(labelOf(state.sliceDoc(label.from, label.to)));
-			}
-			// Definitions are blocks; no need to look into text.
-			return !/^(Paragraph|ATXHeading|SetextHeading|FencedCode|CodeBlock|Table)/.test(node.name);
-		},
-	});
-	definitions.set(tree, labels);
-	return labels;
-}
-
 /** What one run of the drawing collects, and what the functions below read. */
 class Drawing {
 	constructor(view) {
@@ -120,6 +99,8 @@ class Drawing {
 		this.ranges = [];
 		/** The list item of each line that is part of one; an inner item replaces an outer one. */
 		this.itemLines = new Map();
+		/** The end of the last link: an address in its text belongs to it. */
+		this.linkEnd = 0;
 	}
 	touched(from, to) {
 		return this.focused && this.state.selection.ranges.some((range) => range.from <= to && range.to >= from);
@@ -162,31 +143,33 @@ function inline(className, markName) {
 	};
 }
 
-function link(drawing, node) {
+function link(drawing, { from, to, node }) {
 	const { state } = drawing;
-	const marks = node.node.getChildren('LinkMark');
-	if (marks.length < 2) return;
-	const [open, close] = marks;
-	const text = state.sliceDoc(open.to, close.from);
-	// A footnote shows as source.
-	if (text.startsWith('^')) {
-		drawing.add(marked('cm-quiet'), node.from, node.to);
+	const [open, close] = node.getChildren('LinkMark');
+	if (!close) return;
+	if (isFootnote(state, node)) {
+		drawing.linkEnd = to;
+		drawing.add(marked('cm-quiet'), from, to);
 		return;
 	}
-	if (!node.node.getChild('URL') && marks.length < 3) {
-		const label = node.node.getChild('LinkLabel');
-		const wanted = label && label.to - label.from > 2 ? state.sliceDoc(label.from, label.to) : text;
-		// Without an address and a definition it is plain text, such as `[!NOTE]` or `[[page]]`.
-		if (!definedLabels(state, drawing.tree).has(labelOf(wanted))) return;
-	}
+	const address = linkAddress(state, node);
+	if (address === undefined) return;
+	drawing.linkEnd = to;
 	if (close.from === open.to) return;
+	// Around all of it: what is hidden has no place for the mouse, and what shows belongs to the link.
+	if (address) drawing.add(Decoration.mark({ attributes: linkAttributes(address) }), from, to);
 	drawing.add(marked('cm-link'), open.to, close.from);
-	if (drawing.touched(node.from, node.to)) return;
+	if (drawing.touched(from, to)) return;
 	drawing.add(hidden, open.from, open.to);
 	// The address and title can go over several lines; a drawing over text cannot.
-	if (state.doc.lineAt(close.from).number === state.doc.lineAt(node.to).number) {
-		drawing.add(hidden, close.from, node.to);
-	}
+	if (state.doc.lineAt(close.from).number === state.doc.lineAt(to).number) drawing.add(hidden, close.from, to);
+}
+
+/** An address that is not part of a link, also one between `<` and `>`. */
+function bareUrl(drawing, { from, to, node }) {
+	if (from < drawing.linkEnd) return;
+	const attributes = linkAttributes(bareAddress(drawing.state, node));
+	drawing.add(Decoration.mark({ class: 'cm-link', attributes }), from, to);
 }
 
 function atxHeading(level) {
@@ -282,29 +265,15 @@ function comment(drawing, node) {
 	return false;
 }
 
-/** An address as Markdown means it: an escaped sign stands for itself, and `&amp;` for `&`. */
-const meant = (text) =>
-	text.replace(/\\([!-/:-@[-`{-~])|&(?:#\d{1,7}|#x[\da-f]{1,6}|[a-z][\da-z]{1,31});/gi, (all, sign) => {
-		if (sign) return sign;
-		// The browser knows the names. The text of a `textarea` is never read as HTML elements.
-		const reader = document.createElement('textarea');
-		reader.innerHTML = all;
-		return reader.value;
-	});
-
 /** The cursor in the image shows its Markdown, and so does everything that is not drawn. */
 function image(drawing, node) {
 	const { state } = drawing;
 	const { from, to } = node;
 	const [open, close] = node.node.getChildren('LinkMark');
-	// The description can hold an address too.
-	const address = node.node.getChildren('URL').find((url) => close && url.from > close.from);
+	const address = urlOf(node.node);
 	const oneLine = state.doc.lineAt(from).to >= to;
 	if (!address || !oneLine || drawing.touched(from, to)) return quiet(drawing, node);
-	const widget = drawing.images.widget(
-		meant(state.sliceDoc(address.from, address.to).replace(/^<|>$/g, '')),
-		state.sliceDoc(open.to, close.from)
-	);
+	const widget = drawing.images.widget(addressIn(state, address), state.sliceDoc(open.to, close.from));
 	if (!widget) return quiet(drawing, node);
 	drawing.add(Decoration.replace({ widget }), from, to);
 	return false;
@@ -327,6 +296,7 @@ const elements = {
 	Strikethrough: inline('cm-strike', 'StrikethroughMark'),
 	InlineCode: inline('cm-code', 'CodeMark'),
 	Link: link,
+	URL: bareUrl,
 	ATXHeading1: atxHeading(1),
 	ATXHeading2: atxHeading(2),
 	ATXHeading3: atxHeading(3),

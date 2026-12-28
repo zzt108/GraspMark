@@ -6,6 +6,7 @@ import { syntaxTree } from '@codemirror/language';
 import { StateField } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType } from '@codemirror/view';
 import { drawings, drawsAgain, editing, sourceShows } from './drawnBlocks.js';
+import { bareAddress, hasOwnAddress, isFootnote, linkAddress, linkAttributes } from './links.js';
 
 /** For each text of a drawn table: where it begins, counted from the start of the table, and its source. */
 const texts = new WeakMap();
@@ -44,6 +45,7 @@ const FORMATS = {
 	Strikethrough: 'cm-strike',
 	InlineCode: 'cm-code',
 	Link: 'cm-link',
+	URL: 'cm-link',
 };
 const SIGNS = new Set(['EmphasisMark', 'StrikethroughMark', 'CodeMark']);
 
@@ -71,38 +73,63 @@ function cellsOf(line) {
 const alignmentOf = (delimiter) =>
 	delimiter.endsWith(':') ? (delimiter.startsWith(':') ? 'center' : 'right') : 'left';
 
+/** The nodes that can be drawn. Brackets that make no link and `<` and `>` are text, the address between them is a link. */
+function* drawable(state, nodes) {
+	for (const node of nodes) {
+		if (node.name === 'Autolink') yield* childrenOf(node);
+		else if (node.name !== 'Link') yield node;
+		else if (isFootnote(state, node)) continue;
+		else if (hasOwnAddress(node)) yield node;
+		// With a defined label it is a link, which shows as source here; the address in its text is that of the link.
+		else if (linkAddress(state, node) === undefined) yield* childrenOf(node);
+	}
+}
+
+function childrenOf(node) {
+	const children = [];
+	for (let child = node.firstChild; child; child = child.nextSibling) children.push(child);
+	return children;
+}
+
+/** The place of the text of a formatted element, without its signs. */
+function innerOf(node, children) {
+	if (node.name === 'URL') return [node.from, node.to];
+	const signs = children.filter((child) => SIGNS.has(child.name));
+	if (node.name !== 'Link') return [signs[0]?.to ?? node.from, signs[signs.length - 1]?.from ?? node.to];
+	const [open, close] = node.getChildren('LinkMark');
+	return [open.to, close.from];
+}
+
 /**
- * Puts the text between `from` and `to` into `into`, formatted as the nodes inside say. Text nodes
- * only; `sources` gets the source of each and where it begins.
+ * Puts the text between `from` and `to` into `into`, formatted as the nodes inside say. Text nodes only.
+ * `found.sources` gets the source of each and where it begins, `found.addresses` where the links lead.
  */
-function write(into, state, from, to, nodes, sources) {
+function write(into, state, from, to, nodes, found, isInLink = false) {
 	let done = from;
 	const plain = (until) => {
 		if (until > done) {
 			const source = state.sliceDoc(done, until);
-			sources.push({ at: done, source });
+			found.sources.push({ at: done, source });
 			into.append(document.createTextNode(source.replaceAll('\\|', '|')));
 		}
 		done = Math.max(done, until);
 	};
-	for (const node of nodes) {
+	for (const node of drawable(state, nodes)) {
 		if (node.from < from || node.to > to) continue;
 		const className = FORMATS[node.name];
-		if (!className) continue;
-		const marks = node.getChildren('LinkMark');
-		// Without an address the brackets are text.
-		if (node.name === 'Link' && !node.getChild('URL')) continue;
+		// An address in the text of a link belongs to that link.
+		if (!className || (isInLink && node.name === 'URL')) continue;
 		plain(node.from);
 		const span = document.createElement('span');
 		span.className = className;
-		const children = [];
-		for (let child = node.firstChild; child; child = child.nextSibling) children.push(child);
-		const signs = children.filter((child) => SIGNS.has(child.name));
-		const inner =
-			node.name === 'Link'
-				? [marks[0].to, marks[1].from]
-				: [signs[0]?.to ?? node.from, signs[signs.length - 1]?.from ?? node.to];
-		write(span, state, inner[0], inner[1], children, sources);
+		const isLink = className === FORMATS.Link;
+		if (isLink) {
+			const address = node.name === 'URL' ? bareAddress(state, node) : linkAddress(state, node);
+			for (const [name, value] of Object.entries(linkAttributes(address))) span.setAttribute(name, value);
+			found.addresses.push(address);
+		}
+		const children = childrenOf(node);
+		write(span, state, ...innerOf(node, children), children, found, isInLink || isLink);
 		into.append(span);
 		done = node.to;
 	}
@@ -121,16 +148,18 @@ function editAt(view, anchor) {
 class Table extends WidgetType {
 	/**
 	 * `rows` hold the cells of each line and its end. A cell has the element's content, the sources of
-	 * its texts and the place of the cursor. All places count from the start of the table.
+	 * its texts and the place of the cursor. All places count from the start of the table. `links` tells apart
+	 * two drawings of the same source: a definition outside of the table can change what is a link.
 	 */
-	constructor(source, rows, alignments) {
+	constructor(source, rows, alignments, links) {
 		super();
 		this.source = source;
+		this.links = links;
 		this.rows = rows;
 		this.alignments = alignments;
 	}
 	eq(other) {
-		return other.source === this.source;
+		return other.source === this.source && other.links === this.links;
 	}
 	toDOM(view) {
 		const box = document.createElement('div');
@@ -175,10 +204,8 @@ class Table extends WidgetType {
 function tableOf(state, node, from, to) {
 	const lines = state.sliceDoc(from, to).split('\n');
 	const alignments = cellsOf(lines[1]).map((cell) => alignmentOf(lines[1].slice(cell.from, cell.to)));
-	const cellNodes = [];
-	for (let row = node.firstChild; row; row = row.nextSibling) {
-		cellNodes.push(...row.getChildren('TableCell'));
-	}
+	const cellNodes = childrenOf(node).flatMap((row) => row.getChildren('TableCell'));
+	const addresses = [];
 	const rows = [];
 	let lineStart = from;
 	lines.forEach((line, number) => {
@@ -188,9 +215,8 @@ function tableOf(state, node, from, to) {
 				const sources = [];
 				const found = cellNodes.find((n) => n.from >= lineStart + cell.at && n.to <= lineStart + line.length);
 				if (!cell.empty && found) {
-					const children = [];
-					for (let child = found.firstChild; child; child = child.nextSibling) children.push(child);
-					write(content, state, lineStart + cell.from, lineStart + cell.to, children, sources);
+					const inside = { sources, addresses };
+					write(content, state, lineStart + cell.from, lineStart + cell.to, childrenOf(found), inside);
 				}
 				// Behind the text of the cell; in an empty one behind the space after the bar.
 				const cursor = cell.empty ? Math.min(cell.at + 1, line.length) : cell.to;
@@ -204,7 +230,7 @@ function tableOf(state, node, from, to) {
 		}
 		lineStart += line.length + 1;
 	});
-	return new Table(state.sliceDoc(from, to), rows, alignments);
+	return new Table(state.sliceDoc(from, to), rows, alignments, addresses.join('\n'));
 }
 
 function draw(state) {

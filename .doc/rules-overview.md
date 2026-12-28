@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 64 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 69 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## Diagram
 
@@ -36,6 +36,16 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | File.LineBreakKept | Inside a paragraph, a line of the file can end in two ways, and an edit in the formatted view keeps each of them as it is. A line break means that the finished text begins a new line there too. Shift+Enter writes one, as two spaces before the line end. A line wrap only keeps the lines of the file short, and the finished text goes on in the same line. | ✅ | 3 | 5 |  | File.feature |
 | File.LineEndingsKept | If all lines of a file end in the same way, with LF or with CRLF, they still do so after an edit in the formatted view and a save, and new lines get the same ending. So Git does not show the whole file as changed after an edit of one line. | ✅ | 1 | 2 |  | File.feature |
 
+## Link
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| Link.CtrlClickOpens | Ctrl+click on a link opens it and does not put the cursor into the link. The cursor stays where it was, unless the link leads to a place in the same document. A click without Ctrl opens nothing and puts the cursor into the link, so that the user can edit it. | ✅ | 15 | 39 |  | Link.feature |
+| Link.HintShown | While the mouse rests on a link, a hint shows the address to which the link leads, also if the text of the link names another one. | ✅ | 8 | 25 |  | Link.feature |
+| Link.FileOpened | A link to a file opens the file in VS Code, in a tab of its own in the same tab group. A Markdown file opens in the formatted view. If a tab shows the file already, that tab comes to the front. If there is no such file, a message says so, and no file is created. | ✅ | 6 | 12 |  | Link.feature |
+| Link.UnsafeRefused | Graspmark opens only websites, mail addresses and files. A link to a network server or to a command of VS Code opens nothing, and a message says so. So a document from somebody else cannot start anything. | ✅ | 2 | 3 |  | Link.feature |
+| Link.HeadingReached | A link with a `#` and the name of a heading leads to that heading, in the same document or in another file. `#L20` leads to line 20. In the formatted view, that line is coloured for two seconds, so that the eye finds it. If there is no such heading, a message says so, and the file is still opened. | ✅ | 17 | 27 |  | Link.feature |
+
 ## Meta
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
@@ -52,7 +62,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Package.OnlyNeededFiles | The package holds exactly the files that VS Code needs to install and run Graspmark, with its licence and its readme. So no test, note or private file of the author gets to the users. | ✅ | 1 | 1 |  | Package.feature |
 | Package.VersionFromPr | The last number of the version of Graspmark is the highest pull request number in the folder `.version/`, so that a package with a newer pull request has a higher version. If a name in the folder or the version in `package.json` does not have the expected form, no package is built, and the error names what is wrong. | ✅ | 2 | 14 |  | Package.feature |
 | Package.CarriesVersion | The package that was built has the version number that comes from the highest pull request number in `.version/`, so that VS Code shows which version is installed. Building it does not change `package.json`. | ✅ | 1 | 1 |  | Package.feature |
-| Package.EditorUpToDate | The build for trying out Graspmark (`npm run webpack`) makes the editor file and the diagram files only if one of them is missing, if their last build was interrupted, or if anything that they are made from has changed. So the developer does not try out an old editor, and does not wait for a build that is not needed. If the files have to be made and an installed library of the editor or of the diagrams is not the version that `package.json` names, the build stops, and the error names the command `npm ci`, which installs the right one. | ✅ | 2 | 12 |  | Package.feature |
+| Package.EditorUpToDate | The build for trying out Graspmark (`npm run webpack`) makes the editor file and the diagram files only if one of them is missing, if their last build was interrupted, or if anything that they are made from has changed. So the developer does not try out an old editor, and does not wait for a build that is not needed. If the files have to be made and an installed library of the editor or of the diagrams is not the version that `package.json` names, the build stops, and the error names the command `npm ci`, which installs the right one. | ✅ | 2 | 14 |  | Package.feature |
 | Package.PageScriptChecked | The commands `npm run webpack` and `npm run package` first check the messages that the page's script sends to the host. If the host does not know one of them, the build stops. So a mistyped name of a message in this script is found before the package reaches a user. | ✅ | 2 | 3 |  | Package.feature |
 
 ## Privacy

@@ -10,6 +10,7 @@ import {
 	quote,
 	toggleTask,
 } from './commands.js';
+import { isMac } from './platform.js';
 
 /**
  * VS Code has no shortcut for pasting plain text, and a script in the page cannot paste. So the host
@@ -40,7 +41,6 @@ export const paragraphKey = Prec.highest(
 /** As long as VS Code waits for the second key of a shortcut. */
 const SECOND_KEY_MS = 5000;
 const MODIFIERS = ['Control', 'Shift', 'Alt', 'AltGraph', 'Meta'];
-const isMac = /Mac/.test(navigator.platform);
 
 /** Ctrl+K, on a Mac Cmd+K. By the key code, as VS Code does, so that it is the same key on every layout. */
 const startsShortcut = (event) =>

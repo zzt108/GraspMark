@@ -3,13 +3,16 @@ import * as vscode from 'vscode';
 import { viewLeft, viewStateChanged } from './activeView';
 import { copyText } from './clipboard';
 import { type DocumentFolders, foldersOf, watchImages } from './documentImages';
+import { FormattedViews } from './formattedViews';
 import type { EnginePart, MessageFromPage, MessageToPage } from './messages';
 import { OpenDocument } from './openDocument';
+import { openLink, warnNoHeading } from './openLink';
 import { pageHtml } from './pageHtml';
 import { FORMATTED_VIEW } from './switchView';
 import { smallestChange, withLineEndings } from './textChange';
 import { isToolbarShown, onToolbarSettingChanged, setToolbarShown } from './toolbarSetting';
 import { diskOf, readIncludeOf, watchFile } from './vsCodeDisk';
+import { fileOf, linkFoldersOf, linkWindow } from './vsCodeLinks';
 
 // Never log document text or paths. The tests wait for this one line.
 const PAGE_READY_LINE = 'Graspmark: the page is ready';
@@ -58,6 +61,9 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 
 	/** One per document, not per view: two views can show the same document. */
 	private readonly openDocuments = new Map<vscode.TextDocument, OpenDocument>();
+
+	private readonly formattedViews = new FormattedViews(process.platform);
+	private readonly linkWindow = linkWindow(this.formattedViews);
 
 	// The tests replace the two functions, to refuse an edit and to see the message.
 	constructor(
@@ -108,6 +114,11 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		};
 		webviewPanel.onDidChangeViewState(sendShown);
 		const page = this.openDocument(document).addPage(send);
+		const view = this.formattedViews.add({
+			file: fileOf(document.uri),
+			column: () => webviewPanel.viewColumn,
+			goTo: (fragment) => send({ type: 'goTo', fragment }),
+		});
 		const images = folders && watchImages(folders, () => send({ type: 'imagesChanged' }));
 
 		const sendToolbar = () => send({ type: 'toolbar', shown: isToolbarShown() });
@@ -115,6 +126,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 
 		webviewPanel.onDidDispose(() => {
 			page.close();
+			view.closed();
 			toolbarSetting.dispose();
 			images?.dispose();
 			viewLeft(webviewPanel);
@@ -131,6 +143,11 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 			}
 			if (message.type === 'setToolbar') return void setToolbarShown(message.shown);
 			if (message.type === 'keepOpen') return keepTabOpen(document, webviewPanel);
+			if (message.type === 'openLink') {
+				const column = webviewPanel.viewColumn ?? vscode.ViewColumn.Active;
+				return void openLink(this.linkWindow, message.address, linkFoldersOf(document), column, process.platform);
+			}
+			if (message.type === 'noHeading') return warnNoHeading(this.linkWindow, message.fragment);
 			if (message.type === 'initialized') {
 				console.log(PAGE_READY_LINE);
 				// Before the first text, so that nothing jumps while the page opens.
@@ -140,6 +157,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				sendShown();
 			}
 			page.receive(message);
+			if (message.type === 'initialized') view.initialized();
 		});
 	}
 
