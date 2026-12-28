@@ -25,6 +25,15 @@ Feature: Privacy
         | save   |
         | scroll |
 
+    # The text stands in every script, and also in the name of a document. VS Code itself writes the path of the script file
+    # of cmd into a log. That line does not count.
+    @slow
+    Scenario: Running a script writes neither its text nor the path of its file into a log
+      Given scripts with the text "secret-4711" that have run in VS Code
+      Then a harmless line was found in the console of the window and in the log files of VS Code
+      And no line in them contains the text "secret-4711"
+      And no line in them contains the path of a script file
+
     # The error that each part gets holds the text, as a real one could.
     Scenario Outline: A part of the view that fails writes no document text into a log
       Given a document with "secret-4711" in every kind of block

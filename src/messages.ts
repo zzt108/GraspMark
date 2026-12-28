@@ -1,4 +1,5 @@
 /** The messages between the host and the page. Only types; the page's script names them in comments. */
+import type { Shell } from './script';
 
 /** The files that draw diagrams. */
 export type EnginePart = 'engine' | 'emoji';
@@ -38,6 +39,11 @@ export type MessageFromPage =
 	| { type: 'noHeading'; fragment: string }
 	/** For the clipboard. */
 	| { type: 'copy'; id: number; text: string }
+	/**
+	 * The user has clicked twice on "Run". `language` is the first word behind the fence of the code block, `text` its
+	 * code as the page shows it. Somebody else may have written both.
+	 */
+	| { type: 'run'; language: string; text: string }
 	/** Sent by our part of the editor build. */
 	| { type: 'plainPaste' };
 
@@ -91,6 +97,12 @@ export type MessageToPage =
 	| { type: 'include'; id: number; file?: string; text?: string }
 	/** The answer to `copy`: whether the clipboard holds the text. */
 	| { type: 'copied'; id: number; isCopied: boolean }
+	/**
+	 * How the scripts of this document run. Comes after `initialized`, and again when the folders of the workspace
+	 * change. Without it no code block has the button "Run". `shells` are those that this system can have, each with
+	 * its name for the user, and `folder` is the one in which they run.
+	 */
+	| { type: 'runPlace'; shells: Partial<Record<Shell, string>>; folder: string }
 	/** An image file that the page may read was changed, created or deleted. Does not say which one. */
 	| { type: 'imagesChanged' }
 	/** Another tab covers the view now, or no longer does. Without it the view is in sight. */

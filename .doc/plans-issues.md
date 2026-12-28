@@ -130,8 +130,9 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 
 **Next (order of the user, 2026-12-28), in this order:**
 
-1. "A copy button on fenced code blocks" together with "Run a script from a fenced code block".
-2. The rest of Milestone 2. Its icon libraries have a low priority.
+1. "Automatic saving can stop when another program writes at that moment", because it turns the full test run red from time to time (user, 2026-12-28).
+2. "Colours for code in fenced code blocks", with a PR of its own (user, 2026-12-28).
+3. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -142,13 +143,18 @@ Left out of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send
 - **Actual:** the user types in the formatted view with `files.autoSave` set to `afterDelay`, and another program writes the file before the automatic save. In 4 of 108 tries in VS Code 1.151.1 the text of both was in the view, but the document stayed unsaved, without a message. In the 2 of them that were watched longer, nothing was saved in the next 25 seconds either. **Expected:** the text of both is saved (`File.SaveKeepsNewerText`).
 - No text is lost: the view shows it, and the tab is marked as unsaved. Not tried: whether the next typed letter or Ctrl+S saves it.
 - The cause is not known. The code for saving is older than Milestone 2a, which did not change it.
+- Measured again on 2026-12-28 with the steps of the test: 2 of 75 tries with version 0.2.17 and 3 of 75 with 0.2.18, so the buttons on code blocks did not cause it. The full test run was red because of it twice in a row, then green. A simpler script that only opens, types and writes did not show it in 376 tries.
 - The example "automatic saving" in `test/features/File.feature` turns red then, about once in 27 runs. Its expected value is right.
-- **Decision (user, 2026-12-28):** stays in the backlog without a date.
+- **Decision (user, 2026-12-28):** stays in the backlog without a date. Replaced on the same day: it is the next work after PR 18.
 
 ### Undo does not take the unsaved mark away (bug, 2026-12-26)
 
 - **Actual:** after typing a letter in the formatted view, Ctrl+Z takes it out again, but the document stays marked as unsaved, although its text is the same as in the file. **Expected:** the mark goes away when undo brings back the saved text, as in the plain-text editor. Probable cause (read, not tried): the formatted view has an undo history of its own (`src/editor/editor.js`). The undo reaches the document as one more edit (`applyEdit` in `src/markdownEditor.ts`), not as an undo of VS Code. Until it is fixed, saving takes the mark away. Neighbours: redo, and Milestone 1d, because a document with the mark counts as having unsaved changes when another program writes the file. (Reported 26-12-26 during Phase 1 of the three small bugs.)
 - **Left out by the user on 2026-12-27.** Tried: "Revert File" takes the mark away and keeps the text and the redo history. But the command takes no file and works on the active tab, so a change of the tab at that very moment can throw away the unsaved changes of another file. During a running save it takes the mark away without loading the file. VS Code's own undo took back only one of three typed letters. Wait for a way of VS Code to do this for one file. Details: `spec-review.md` (H2, M1, M2) and `facts.md` of the [bug package](<26-12-27 Shortcuts, switch and send/spec.md>).
+
+### The mouse pointer does not become a hand over a link (bug, 2026-12-28)
+
+- **Actual:** over a link that can be opened, the mouse pointer in the formatted view stays the one for text, also while Ctrl is held. **Expected:** a hand, so that the user sees that a click leads somewhere. Cause (read, not tried): no code sets it. `.cm-link` in `src/editor/styles.css` has only a colour and an underline, and `src/editor/linkMouse.js` looks at Ctrl only when the button goes down. The specification of the links does not mention the pointer. To decide: the hand always, or only while Ctrl is held (Cmd on a Mac), because a click without Ctrl puts the cursor into the link. Neighbours: links in drawn tables, the source of a link while it shows (it opens too), and images inside a link; a link that leads nowhere (no `data-address`) gets no hand. (Reported 26-12-28 during Phase 3 of the buttons on code blocks.)
 
 ### Limits of the links in the formatted view (2026-12-28)
 
@@ -218,25 +224,16 @@ The user's wish: VS Code's Outline shows the headings of the document in the for
 
 The user's wish from the same file. Decided (user, 2026-12-25): the view gives the colours by itself (headings, ticked boxes, notes), and the file does not change. Colours that the writer gives to a text are out: Markdown has no sign for them.
 
-### A copy button on fenced code blocks (2026-12-25)
-
-Asked by the user while answering a question file in the formatted view: a button or an action that copies the text of a fenced code block (between the ``` lines) to the clipboard, without the fences.
-
-Since Milestone 2a the code that copies a text and checks that it is on the clipboard is there (`src/clipboard.ts`, the message `copy`).
-
-### Run a script from a fenced code block (2026-12-28)
-
-Asked by the user during the manual check of Milestone 2a, whose question file holds a command to run: a fenced code block with a script, for example `powershell` or `bash`, can be run from the formatted view.
-
-Notes from Claude for Phase 1, nothing is decided:
-
-- Safety: the document can come from somebody else. Nothing runs without a click, the user sees the whole command before, and a workspace that VS Code does not trust gets no button.
-- To decide: run at once in the terminal of VS Code, or only put the command there so that the user presses Enter; which languages; what happens with several lines; the folder in which it runs; whether Claude gets the output.
-- Belongs near "A copy button on fenced code blocks" (the same place for the button) and "Guided tests" (steps with commands).
-
 ### Colours for code in fenced code blocks (2026-12-26)
 
 The user's wish from the trial of the rules: a fenced code block shows its code in colours (syntax highlighting), for example Gherkin, JSON or TypeScript. Belongs near "More colours in the formatted view" and "A copy button on fenced code blocks".
+
+### The output of a script for Claude (2026-12-28)
+
+Left out of the "Run" button by the user on 2026-12-28. Claude asks in a question file for a command to be run, and wants to know what came out. Today the user copies the output from the terminal. Belongs to "Guided tests".
+
+- The output can hold passwords or personal data, and could get into Git with the file.
+- The Claude Code extension in VS Code can read the terminal by itself. For the Code tab of the desktop app this is not documented. See the [facts](<26-12-28 Code block buttons/facts.md>).
 
 ### Guided tests (2026-12-26)
 
@@ -249,6 +246,12 @@ Open questions from its review:
 - Testing Graspmark with Graspmark can open the page in the wrong window.
 
 ## Issues
+
+### "Copy" and "Run" can lose spaces of a code block with mixed indents (2026-12-28)
+
+Found in the QA review of the buttons "Copy" and "Run". If the fence and the code are indented in different ways, the text that is copied or run can have fewer spaces than the shown one (`textOf` in `src/editor/codeButtons.js`). Tried with a quote in which the fence has `> ` and the code only `>`, and with a list whose code is indented with tabs and the fence with spaces.
+
+Low: such a mix is rare, and it matters only where spaces count, such as Python or YAML in a heredoc. A repair would measure the extra columns once, for the fence. (User, 2026-12-28: backlog.)
 
 ### A diagram that never ends can take others with it (2026-12-28)
 
@@ -263,6 +266,7 @@ Low: such a source is rare. Since the QA review of Milestone 2a "Check" draws ag
 Found in the QA review of Milestone 2a. A small feature of its own: how it should work is open for Phase 1.
 
 - The keyboard cannot reach "Check" and "Copy error and source", and no shortcut calls them (`src/editor/diagrams.js`).
+- The keyboard cannot reach the buttons "Copy" and "Run" of code blocks either (`src/editor/codeButtons.js`).
 - Every drawing has the name "Diagram" for a screen reader, and the result of "Check" is not announced.
 - The keyboard cannot open a link either: that needs Ctrl+click, and the hint with the address shows only under the mouse (`src/editor/linkMouse.js`, decided on 2026-12-28).
 - Nothing shows that "Check" is working. A second "Check" with the same result changes nothing that can be seen.
@@ -449,6 +453,25 @@ Ideas and issues that are finished. Their texts are as they were.
 Specification and tasks: [Shortcuts, switch and send](<26-12-27 Shortcuts, switch and send/spec.md>).
 
 Repaired: "The second key of a VS Code shortcut is also typed into the text", "The switch of the view can close the tab of another file", the tab group that is lost when its only tab is switched, "Send" and "Save" over newer text, and the focus that did not come back after the command palette, Zen Mode or "Cancel" (found in the manual check and the QA review). "Undo does not take the unsaved mark away" was left out (user, 2026-12-27) and stays under Ideas.
+
+### A copy button on fenced code blocks (2026-12-25, done in PR 18)
+
+Asked by the user while answering a question file in the formatted view: a button or an action that copies the text of a fenced code block (between the ``` lines) to the clipboard, without the fences.
+
+Since Milestone 2a the code that copies a text and checks that it is on the clipboard is there (`src/clipboard.ts`, the message `copy`).
+
+Specification: [Code block buttons](<26-12-28 Code block buttons/spec.md>).
+
+### Run a script from a fenced code block (2026-12-28, done in PR 18)
+
+Asked by the user during the manual check of Milestone 2a, whose question file holds a command to run: a fenced code block with a script, for example `powershell` or `bash`, can be run from the formatted view.
+
+Notes from Claude for Phase 1, nothing is decided:
+
+- Safety: the document can come from somebody else. Nothing runs without a click, the user sees the whole command before, and a workspace that VS Code does not trust gets no button.
+- To decide: run at once in the terminal of VS Code, or only put the command there so that the user presses Enter; which languages; what happens with several lines; the folder in which it runs; whether Claude gets the output.
+- Belonged near "A copy button on fenced code blocks" (the same place for the button) and "Guided tests" (steps with commands).
+- What was decided stands in the [specification](<26-12-28 Code block buttons/spec.md>).
 
 ### A Send button in the formatted view (2026-12-25, done in PR 8)
 

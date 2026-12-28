@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { MarkdownEditorProvider } from './markdownEditor';
+import { removeOldRuns, thisSystem } from './runScript';
 import { FORMATTED_VIEW, switchView } from './switchView';
 import { isToolbarShown, setToolbarShown } from './toolbarSetting';
 
@@ -8,6 +9,8 @@ let formattedViews: MarkdownEditorProvider | undefined;
 export function activate(context: vscode.ExtensionContext) {
 	// Register our custom editor providers
 	formattedViews = MarkdownEditorProvider.register(context);
+	// Nothing waits for it, and it never fails.
+	void removeOldRuns(thisSystem());
 
 	// Helper method to register commands and push subscription
 	function registerCommand(command: string, callback: (...args: any[]) => any) {

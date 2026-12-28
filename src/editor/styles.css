@@ -213,6 +213,67 @@ body {
 	height: auto;
 }
 
+/* The buttons of a code block, see `codeButtons.js`. The line holds them also when they need several rows. */
+.cm-code-first {
+	display: flow-root;
+}
+
+.cm-code-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 4px;
+	justify-content: flex-end;
+	float: right;
+	max-width: 100%;
+	margin-left: 12px;
+	/* The first line of a list item has a negative indent, which goes down to its parts. */
+	text-indent: 0;
+	white-space: normal;
+	user-select: none;
+	font-family: var(--vscode-font-family, sans-serif);
+}
+
+.cm-code-buttons span {
+	padding: 0 8px;
+	color: var(--vscode-descriptionForeground, #808080);
+	font-size: 0.9em;
+	line-height: calc(1.5em / 0.9);
+	overflow-wrap: anywhere;
+}
+
+.cm-code-buttons button {
+	box-sizing: border-box;
+	/* As high as a line of the text, so that the line does not grow. */
+	height: calc(1.5em / 0.9);
+	padding: 0 8px;
+	/* Only the high-contrast themes have this colour. */
+	border: 1px solid var(--vscode-contrastBorder, transparent);
+	border-radius: 4px;
+	background: none;
+	color: var(--vscode-descriptionForeground, #808080);
+	font: inherit;
+	font-size: 0.9em;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.cm-code-buttons [hidden] {
+	display: none;
+}
+
+.cm-code-buttons button:hover {
+	background: var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.25));
+	color: var(--vscode-editor-foreground, inherit);
+}
+
+/* "Run now?": the next click runs the script. */
+.cm-code-buttons .cm-code-asks,
+.cm-code-buttons .cm-code-asks:hover {
+	border-color: var(--vscode-contrastActiveBorder, var(--vscode-button-border, transparent));
+	background: var(--vscode-button-background, #0078d4);
+	color: var(--vscode-button-foreground, #fff);
+}
+
 /* Below the source. One line of text is as high as `estimatedHeight` says. */
 .cm-diagram-note {
 	display: flex;

@@ -2,7 +2,16 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 69 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 73 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+
+## CodeBlock
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| CodeBlock.Copied | Each code block that is not empty has the button "Copy". It puts the code on the clipboard, without the fences. In a quote or a list, it also leaves out the `>` or the indent at the start of each line. For two seconds the button then says "Copied", or "Not copied" if the clipboard did not take the text. | ✅ | 7 | 19 |  | CodeBlock.feature |
+| CodeBlock.RunOffered | A code block has the button "Run" only if its language is PowerShell, Bash or cmd. If the script holds an invisible sign, a message with the number of its line stands in place of "Run". The first line of the script has the number 1. The reason: such a script can do something else than the user sees. | ✅ | 7 | 31 |  | CodeBlock.feature |
+| CodeBlock.RunAsksBack | The first click on "Run" runs nothing. The button then asks "Run now?", or "Run 48 lines?" if the script has more than one line. Only a second click runs the script, and only from half a second to three seconds after the first one. So a click or a double click by mistake runs nothing. | ✅ | 13 | 19 |  | CodeBlock.feature |
+| CodeBlock.ScriptRuns | Graspmark opens a new terminal for each run, in the project folder, and runs the whole script there. If the document is not in the project, the script runs in the folder of the document. The terminal stays open, so that the user can read the output. What runs is the text in the formatted view, also if it is not saved, and Graspmark does not save the document for it. | ✅ | 13 | 23 |  | CodeBlock.feature |
 
 ## Diagram
 
@@ -62,14 +71,14 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Package.OnlyNeededFiles | The package holds exactly the files that VS Code needs to install and run Graspmark, with its licence and its readme. So no test, note or private file of the author gets to the users. | ✅ | 1 | 1 |  | Package.feature |
 | Package.VersionFromPr | The last number of the version of Graspmark is the highest pull request number in the folder `.version/`, so that a package with a newer pull request has a higher version. If a name in the folder or the version in `package.json` does not have the expected form, no package is built, and the error names what is wrong. | ✅ | 2 | 14 |  | Package.feature |
 | Package.CarriesVersion | The package that was built has the version number that comes from the highest pull request number in `.version/`, so that VS Code shows which version is installed. Building it does not change `package.json`. | ✅ | 1 | 1 |  | Package.feature |
-| Package.EditorUpToDate | The build for trying out Graspmark (`npm run webpack`) makes the editor file and the diagram files only if one of them is missing, if their last build was interrupted, or if anything that they are made from has changed. So the developer does not try out an old editor, and does not wait for a build that is not needed. If the files have to be made and an installed library of the editor or of the diagrams is not the version that `package.json` names, the build stops, and the error names the command `npm ci`, which installs the right one. | ✅ | 2 | 14 |  | Package.feature |
+| Package.EditorUpToDate | The build for trying out Graspmark (`npm run webpack`) makes the editor file and the diagram files only if one of them is missing, if their last build was interrupted, or if anything that they are made from has changed. So the developer does not try out an old editor, and does not wait for a build that is not needed. If the files have to be made and an installed library of the editor or of the diagrams is not the version that `package.json` names, the build stops, and the error names the command `npm ci`, which installs the right one. | ✅ | 2 | 15 |  | Package.feature |
 | Package.PageScriptChecked | The commands `npm run webpack` and `npm run package` first check the messages that the page's script sends to the host. If the host does not know one of them, the build stops. So a mistyped name of a message in this script is found before the package reaches a user. | ✅ | 2 | 3 |  | Package.feature |
 
 ## Privacy
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| Privacy.NoDocumentTextInLogs | Graspmark writes neither the text nor the path of a document into a log, also not if something fails. So the user can pass a log on without showing what they wrote. | ✅ | 3 | 13 |  | Privacy.feature |
+| Privacy.NoDocumentTextInLogs | Graspmark writes neither the text nor the path of a document into a log, also not if something fails. So the user can pass a log on without showing what they wrote. | ✅ | 4 | 14 |  | Privacy.feature |
 | Privacy.NoNetworkRequests | Graspmark sends nothing to the network when the user opens a document, also if the document holds images from the web. So no server learns that the document was opened. | ✅ | 1 | 5 |  | Privacy.feature |
 | Privacy.WebImagesAfterClick | Graspmark loads images from the web only after the user has clicked on the box of one of them, because the server of an image can see who loads it. One click loads the images of all boxes in the document, and also every image from the web that is added later, by the user or by another program, until the user closes the view. | ✅ | 10 | 21 |  | Privacy.feature |
 

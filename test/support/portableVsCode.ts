@@ -14,15 +14,30 @@ export interface PortableVsCode {
 	args: string[];
 }
 
+/**
+ * The shells of the terminals get a home folder of their own. Else what the tests run there would go into the user's
+ * history of commands: Git Bash finds it through `HOME`, PowerShell through `USERPROFILE`.
+ */
+function ownHome(folder: string): Record<string, unknown> {
+	const home = join(folder, 'home');
+	// PowerShell keeps its history there, but only if the folder exists.
+	mkdirSync(join(home, 'AppData', 'Roaming'), { recursive: true });
+	return { 'terminal.integrated.env.windows': { HOME: home, USERPROFILE: home } };
+}
+
 /** Makes the folder, because VS Code is only portable when it exists. */
 export function portableVsCode(folder: string, settings: Record<string, unknown> = {}): PortableVsCode {
 	const userData = join(folder, 'user-data');
 	const user = join(userData, 'User');
 	mkdirSync(user, { recursive: true });
-	writeFileSync(join(user, 'settings.json'), JSON.stringify(settings));
+	writeFileSync(join(user, 'settings.json'), JSON.stringify({ ...ownHome(folder), ...settings }));
+	// VS Code then uses it as its folder for temporary files, also for the files of scripts.
+	mkdirSync(join(folder, 'tmp'), { recursive: true });
 	const env = { ...process.env, [PORTABLE_VARIABLE]: folder } as Record<string, string>;
 	// Set when the tests are started from another Electron app.
 	delete env.ELECTRON_RUN_AS_NODE;
+	// Claude Code sets it. With it, `cmd` does not look for a program in the project folder first, as it does for the user.
+	delete env.NoDefaultCurrentDirectoryInExePath;
 	return {
 		env,
 		args: [
