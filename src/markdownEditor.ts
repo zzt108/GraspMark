@@ -2,16 +2,17 @@ import { randomBytes } from 'crypto';
 import * as vscode from 'vscode';
 import { viewLeft, viewStateChanged } from './activeView';
 import { type DocumentFolders, foldersOf, watchImages } from './documentImages';
-import type { MessageFromPage, MessageToPage } from './messages';
+import type { EnginePart, MessageFromPage, MessageToPage } from './messages';
 import { OpenDocument } from './openDocument';
 import { pageHtml } from './pageHtml';
 import { FORMATTED_VIEW } from './switchView';
 import { smallestChange, withLineEndings } from './textChange';
 import { isToolbarShown, onToolbarSettingChanged, setToolbarShown } from './toolbarSetting';
-import { diskOf, watchFile } from './vsCodeDisk';
+import { diskOf, readIncludeOf, watchFile } from './vsCodeDisk';
 
 // Never log document text or paths. The tests wait for this one line.
 const PAGE_READY_LINE = 'Graspmark: the page is ready';
+const NO_ENGINE_LINE = 'Graspmark: a file for drawing diagrams cannot be read';
 
 // Names neither the text nor the path of the document.
 const REFUSED_MESSAGE =
@@ -21,6 +22,8 @@ const REFUSED_MESSAGE =
 const EDITOR_SCRIPT = 'dist/editor.js';
 const EDITOR_STYLE = 'dist/editor.css';
 const INIT_SCRIPT = 'src/markdownEditorInitScript.js';
+/** Sent to the page as text, because the closed frame for diagrams cannot load a file by its address. */
+const ENGINE_SCRIPTS: Record<EnginePart, string> = { engine: 'dist/diagramEngine.js', emoji: 'dist/diagramEmoji.js' };
 
 /** A tab that was opened with one click is replaced by the next file; this makes it a lasting one. */
 function keepTabOpen(document: vscode.TextDocument, { viewColumn }: vscode.WebviewPanel): void {
@@ -117,6 +120,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				vscode.commands.executeCommand('graspmark.openSettings');
 				return;
 			}
+			if (message.type === 'copy') return void vscode.env.clipboard.writeText(message.text);
 			if (message.type === 'setToolbar') return void setToolbarShown(message.shown);
 			if (message.type === 'keepOpen') return keepTabOpen(document, webviewPanel);
 			if (message.type === 'initialized') {
@@ -157,6 +161,8 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				isDirty: () => document.isDirty,
 				disk: diskOf(document),
 				save: async () => document.save(),
+				readEngine: (part) => this.readEngine(part),
+				readInclude: (path, from) => readIncludeOf(document, path, from),
 			},
 			() => void this.showError(REFUSED_MESSAGE),
 			() => {
@@ -181,6 +187,16 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		);
 		this.openDocuments.set(document, opened);
 		return opened;
+	}
+
+	private async readEngine(part: EnginePart): Promise<string | undefined> {
+		try {
+			const file = vscode.Uri.joinPath(this.context.extensionUri, ENGINE_SCRIPTS[part]);
+			return Buffer.from(await vscode.workspace.fs.readFile(file)).toString('utf8');
+		} catch {
+			console.error(NO_ENGINE_LINE);
+			return undefined;
+		}
 	}
 
 	// Save new content to the text document. Only the queue of the document calls this.

@@ -51,6 +51,8 @@ export class QuestionFile {
 				isDirty: () => this.vsCode.isMarked,
 				disk: this.vsCode.disk,
 				save: () => this.vsCode.save(),
+				readEngine: async () => undefined,
+				readInclude: async () => undefined,
 			},
 			() => this.errors.push('refused'),
 			() => undefined,

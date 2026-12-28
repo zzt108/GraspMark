@@ -16,6 +16,8 @@ A decision about the product or its checks stands in front of the first task tha
 
 **Decision (user, 2026-12-27):** the icon libraries of PlantUML, such as C4, are a step of their own right after this one. **Why:** they are not in the npm package, and their size and licences are not checked yet.
 
+**Decision (user, 2026-12-28):** the version is `0.2.<PR>` from now on: its second number follows the milestone. **Why:** not recorded.
+
 - [x] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
   - **Verification:** the file is empty, and `<N>` is the number of the PR.
 
@@ -43,24 +45,26 @@ A decision about the product or its checks stands in front of the first task tha
 
 ## The parts without a view
 
-- [ ] **5. Reading the answers of the engine** (`src/editor/diagramResult.js`, new; unit tests in `test/support/diagramResult.test.ts`, new): drawing or error, message, line, included file, and the text for the clipboard. The tests use stored answers of the real engine.
+**Decision (Claude, 2026-12-28):** if the engine does not tell the line in the block, the message has no "Line N: ". A file that the engine does not name is "An included file". **Why:** for an included file with its own `@startuml`, the engine gives only a name of its own (`desc2`) and the line in that file. For a theme from a folder it gives no line of the block either. A guessed line would send the user to the wrong place.
+
+- [x] **5. Reading the answers of the engine** (`src/editor/diagramResult.js`, new; unit tests in `test/support/diagramResult.test.ts`, new): drawing or error, message, line, included file, and the text for the clipboard. The tests use stored answers of the real engine.
   - **Fault that no other test would catch:** an error in an included file, broken JSON or an unsupported kind counts as a drawing; a diagram that only holds `[From textarea (line 3) ]` counts as an error; three backticks in a message open a fence in the copied text.
   - **Verification:** the unit tests are red without the code and green with it. There is one stored answer for each kind of error in `spec.md` §3.
 
 **Decision (user, 2026-12-27):** `!include` reads local files, from the folder of the document and from the workspace. **Why:** not recorded. These are the folders that images may come from.
 
-- [ ] **6. The guard of the disk** (`src/includeFiles.ts`, new; unit tests in `test/support/includeFiles.test.ts`, new). First the text of the path is checked, then the real path, then the file is read. The disk comes in from outside, so that the tests can count its calls.
+- [x] **6. The guard of the disk** (`src/includeFiles.ts`, new; unit tests in `test/support/includeFiles.test.ts`, new). First the text of the path is checked, then the real path, then the file is read. The disk comes in from outside, so that the tests can count its calls.
   - **Fault that no other test would catch:** a path that names a server is asked for on the network; `real-secret` counts as inside `real`; a workspace behind a link refuses every include; `style.puml:other` is read; `from` leads out of the folders; one file has two IDs; a file ID holds an absolute path.
   - **Verification:** the unit tests are red without the code and green with it. For each path that the text check refuses, the disk was called 0 times. Real links are tried in a temporary folder.
 
 **Decision (Claude, 2026-12-28):** `src/openDocument.ts` answers `needEngine` and `readInclude`, and drops an answer whose page was closed in the meantime. **Why:** VS Code throws for a closed page, and both answers wait for the disk. This class already does the same for `sendEnded`, and its tests run without VS Code.
 
-- [ ] **7. Messages and host** (`src/messages.ts`, `src/openDocument.ts`, `src/markdownEditor.ts`, `src/vsCodeDisk.ts` if needed): `needEngine`, `engine`, `readInclude`, `include`, `copy`. `src/markdownEditor.ts` hands the two functions that read to `OpenDocument`, and does `copy` itself. If the engine cannot be read, one line without document text goes into the log.
+- [x] **7. Messages and host** (`src/messages.ts`, `src/openDocument.ts`, `src/markdownEditor.ts`, `src/vsCodeDisk.ts` if needed): `needEngine`, `engine`, `readInclude`, `include`, `copy`. `src/markdownEditor.ts` hands the two functions that read to `OpenDocument`, and does `copy` itself. If the engine cannot be read, one line without document text goes into the log.
   - **Fault that no other test would catch:** an answer goes to a page that was closed while the file was read. One unit test for both messages in `test/support/openDocument.test.ts`, with its helper `openedDocument`.
   - **No other new test here:** tasks 9, 13, 14 and 15 test the messages in the page, task 16 in real VS Code.
   - **Verification:** the unit test is red without the check and green with it. `npm run check:page`, `npm run test-compile` and `npm run webpack` are green. `src/pageHtml.ts` is unchanged.
 
-- [ ] **8. The test page** (`test/browser/editorPage.ts`): it answers the new messages with the files of `dist/` and with files that a test names, and records `copy`. Its stand-ins stay out of the frame. It also reads what the browser itself logs, and gives a test access to the frame.
+- [x] **8. The test page** (`test/browser/editorPage.ts`): it answers the new messages with the files of `dist/` and with files that a test names, and records `copy`. Its stand-ins stay out of the frame. It also reads what the browser itself logs, and gives a test access to the frame.
   - **Fault that no other test would catch:** the privacy and security examples are green although the frame logs a name or could reach VS Code, because the stand-ins hide it.
   - **Verification:** `npm test` is green. A line logged by a trial frame shows up in the list of the tests, and `acquireVsCodeApi` does not exist in that frame.
 

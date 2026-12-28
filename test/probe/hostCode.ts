@@ -99,7 +99,7 @@ async function openStandInPage(
 			postMessage: async (message: MessageToPage) => {
 				if (message.type === 'imagesChanged') imagesChanged++;
 				if (message.type === 'saveState') saveStates.push(message.saved);
-				if ('text' in message) {
+				if (message.type === 'load' || message.type === 'documentChanged') {
 					sentTexts.push({ ...message });
 					receivedTexts.push(message.text);
 				}

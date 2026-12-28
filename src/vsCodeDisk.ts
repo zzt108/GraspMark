@@ -1,7 +1,10 @@
 /** The file of a document through VS Code: reading, encoding, its time and its changes. */
 import { constants, promises } from 'fs';
+import { sep } from 'path';
 import * as vscode from 'vscode';
+import { foldersOf } from './documentImages';
 import type { Disk } from './fileOnDisk';
+import { fileDisk, type IncludeDisk, type IncludedFile, readInclude } from './includeFiles';
 import { withLineEndings } from './textChange';
 
 /** Stands for a character that an encoding cannot read. A text can also hold it as its own. */
@@ -40,6 +43,34 @@ export function diskOf(document: vscode.TextDocument): Disk {
 /** The bytes can have a mark for the encoding in front. */
 const endsWith = (bytes: Uint8Array, end: Uint8Array) =>
 	end.length <= bytes.length && Buffer.from(bytes.subarray(bytes.length - end.length)).equals(end);
+
+/** The files through VS Code, which does not tell where a link leads. */
+function vsCodeIncludeDisk(folder: vscode.Uri): IncludeDisk {
+	const at = (path: string) => folder.with({ path });
+	return {
+		realPath: async () => undefined,
+		async sizeOf(path) {
+			const { type, size } = await vscode.workspace.fs.stat(at(path));
+			return type & vscode.FileType.File ? size : undefined;
+		},
+		read: async (path) => vscode.workspace.fs.readFile(at(path)),
+	};
+}
+
+/** Reads a file that a diagram of the document includes, from the folders that images may come from. */
+export async function readIncludeOf(
+	document: vscode.TextDocument,
+	path: string,
+	from: string | undefined
+): Promise<IncludedFile | undefined> {
+	const folders = foldersOf(document);
+	if (!folders) return undefined;
+	const { own, workspace } = folders;
+	const isFile = own.scheme === 'file';
+	const pathOf = (folder: vscode.Uri) => (isFile ? folder.fsPath.split(sep).join('/') : folder.path);
+	const disk = isFile ? fileDisk : vsCodeIncludeDisk(own);
+	return readInclude(disk, { own: pathOf(own), workspace: workspace && pathOf(workspace) }, path, from);
+}
 
 /** Calls `changed` after the file of the document was written, also by VS Code itself. */
 export function watchFile({ uri }: vscode.TextDocument, changed: () => void): vscode.Disposable {

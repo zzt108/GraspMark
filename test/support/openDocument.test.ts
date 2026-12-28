@@ -6,6 +6,8 @@ import { type HostDocument, OpenDocument } from '../../src/openDocument.ts';
 import { VsCodeFile } from './vsCodeFile.ts';
 
 const text = (answer: string, letter = ' ') => `${answer}\n\n- [${letter}] done ${SEND_SIGN}\n`;
+/** An answer of the disk. */
+const later = <T>(answer: T) => new Promise<T>((resolve) => setTimeout(resolve, 300, answer));
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
 beforeEach(() => void vi.useFakeTimers());
@@ -23,6 +25,8 @@ function openedDocument(
 			isDirty: () => vsCode.isMarked,
 			disk,
 			save,
+			readEngine: () => later('code'),
+			readInclude: (path) => later({ file: path, text: 'included' }),
 		},
 		() => undefined,
 		onEnd,
@@ -106,6 +110,24 @@ describe('a page that is closed', () => {
 		await pass(3000);
 		const ends = ({ sent }: typeof open) => sent.filter(({ type }) => type === 'sendEnded').length;
 		expect([ends(closed), ends(open)]).toEqual([0, 1]);
+	});
+
+	it('gets no file that was read for a diagram meanwhile', async () => {
+		const { addPage } = openedDocument();
+		const [closed, open] = [addPage(), addPage()];
+		await pass(1000);
+		for (const page of [closed, open]) {
+			page.receive({ type: 'needEngine', part: 'emoji' });
+			page.receive({ type: 'readInclude', id: 7, path: 'a.puml' });
+		}
+		closed.close();
+		await pass(1000);
+		const answers = ({ sent }: typeof open) => sent.filter(({ type }) => type === 'engine' || type === 'include');
+		expect(answers(closed)).toEqual([]);
+		expect(answers(open)).toEqual([
+			{ type: 'engine', part: 'emoji', code: 'code' },
+			{ type: 'include', id: 7, file: 'a.puml', text: 'included' },
+		]);
 	});
 
 	it('ends the document, but only when it is the last one', async () => {

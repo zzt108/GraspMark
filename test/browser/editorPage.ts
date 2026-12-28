@@ -2,9 +2,11 @@
  * Loads the page that the extension builds (`src/pageHtml.ts`) into Chromium, with its own policy
  * and a stand-in for the VS Code side.
  */
-import type { MessageFromPage, MessageToPage } from '../../src/messages.ts';
+import { type IncludeDisk, readInclude } from '../../src/includeFiles.ts';
+import type { EnginePart, MessageFromPage, MessageToPage } from '../../src/messages.ts';
 import { existsSync } from 'node:fs';
-import { isAbsolute, normalize, relative } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { isAbsolute, join, normalize, relative } from 'node:path';
 import { type Browser, chromium } from 'playwright';
 import { DOCUMENT_FOLDER, PAGE_ORIGIN } from '../probe/observations.ts';
 import { ROOT } from '../support/paths.ts';
@@ -212,8 +214,20 @@ export interface EditorPage {
 	clickImage(): Promise<void>;
 	/** Logs a line of its own, as the page's scripts do. */
 	log(line: string): Promise<void>;
-	/** Every `console` call of the page, with the full values of all arguments, separated by tabs. */
+	/**
+	 * Every `console` call of the page, with the full values of all arguments, separated by tabs. Also the calls
+	 * of the frame for diagrams, and what the browser itself logs: both arrive a moment later.
+	 */
 	logLines(): Promise<string[]>;
+	/**
+	 * From now on a diagram can include these files, and no others. Their paths begin at the workspace. The
+	 * document is in its folder `docs`, as in `builtPageHtml`.
+	 */
+	placeFiles(files: Record<string, string>): void;
+	/** Every text that the page gave to the host for the clipboard, in order. */
+	copied(): Promise<string[]>;
+	/** Runs in the closed frame for diagrams, as soon as it is there. */
+	inFrame<T>(run: () => T | Promise<T>): Promise<T>;
 	close(): Promise<void>;
 }
 
@@ -252,6 +266,8 @@ interface PageWindow extends Window {
 	posted: PostedMessage[];
 	/** Hands a message to the connected host. */
 	toHost?(message: PostedMessage): void;
+	/** Hands a message about diagrams to this file. */
+	toStandIn(message: PostedMessage): void;
 	logged: string[];
 	blocked: string[];
 	blockedImages: string[];
@@ -265,6 +281,10 @@ interface PageWindow extends Window {
 }
 
 const PICTURE_DELAY_MS = 150;
+
+const ENGINE_FILES: Record<EnginePart, string> = { engine: 'diagramEngine.js', emoji: 'diagramEmoji.js' };
+/** Of the files that a test gives with `placeFiles`. */
+const WORKSPACE = '/workspace';
 
 let browser: Promise<Browser> | undefined;
 
@@ -321,6 +341,12 @@ export async function openEditorPage(
 	const page = await (await (browser ??= chromium.launch())).newPage();
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
+	/** What the browser logs, and the frame for diagrams. The calls of the page itself never get here. */
+	const browserLines: string[] = [];
+	page.on('console', (line) => browserLines.push(`${line.text()}\t${line.location().url}`));
+	/** All log lines that a test has asked for so far. */
+	const lines: string[] = [];
+	const linesTaken = { page: 0, browser: 0 };
 	/** The last text that was handed to the page, and how many messages it had posted by then. */
 	let received: { text: string; posted: number } | undefined;
 	/** Set when a test breaks a part of the editor on purpose, which then logs its error line. */
@@ -381,8 +407,12 @@ export async function openEditorPage(
 			: route.fulfill({ status: 404 });
 	});
 	await page.addInitScript(installStandIns, { savedState, toolbar });
-	await page.addInitScript((items) => items.forEach(([name, value]) => localStorage.setItem(name, value)), storage);
+	// Playwright runs these scripts in every frame, but VS Code gives nothing to a frame inside the page.
+	await page.addInitScript((items) => {
+		if (window === window.top) items.forEach(([name, value]) => localStorage.setItem(name, value));
+	}, storage);
 	await page.addInitScript(() => {
+		if (window !== window.top) return;
 		const notStopped: string[] = [];
 		(window as unknown as PageWindow).notStopped = notStopped;
 		window.addEventListener('keydown', (event) => {
@@ -390,13 +420,33 @@ export async function openEditorPage(
 			if (!['Control', 'Shift', 'Alt'].includes(event.key)) notStopped.push([...held, event.key].join('+'));
 		});
 	});
+	// A closed page gets nothing any more.
+	const toPage = (message: MessageToPage) =>
+		void page.evaluate((sent) => window.postMessage(sent, '*'), message).catch(() => undefined);
+	let files = new Map<string, string>();
+	const placedFiles: IncludeDisk = {
+		realPath: async () => undefined,
+		sizeOf: async (path) => files.get(path)?.length,
+		read: async (path) => Buffer.from(files.get(path)!),
+	};
+	await page.exposeBinding('toStandIn', async ({ frame }, message: MessageFromPage) => {
+		if (frame !== page.mainFrame()) return;
+		if (message.type === 'needEngine') {
+			const { part } = message;
+			toPage({ type: 'engine', part, code: await readFile(join(ROOT, 'dist', ENGINE_FILES[part]), 'utf8') });
+		} else if (message.type === 'readInclude') {
+			const { id, path, from } = message;
+			const folders = { own: `${WORKSPACE}/docs`, workspace: WORKSPACE };
+			toPage({ type: 'include', id, ...(await readInclude(placedFiles, folders, path, from)) });
+		}
+	});
 	if (connectHost) {
 		// The clock runs on by itself until a test moves it.
 		await page.clock.install();
-		// A closed page gets nothing any more.
-		const toPage = (message: MessageToPage) =>
-			void page.evaluate((sent) => window.postMessage(sent, '*'), message).catch(() => undefined);
-		await page.exposeFunction('toHost', connectHost(toPage));
+		const toHost = connectHost(toPage);
+		await page.exposeBinding('toHost', ({ frame }, message: MessageFromPage) => {
+			if (frame === page.mainFrame()) toHost(message);
+		});
 	}
 	await page.goto(`${PAGE_ORIGIN}/`);
 	await failOnPageError();
@@ -1058,7 +1108,24 @@ export async function openEditorPage(
 			await failOnPageError();
 		},
 		log: (line) => page.evaluate((text) => console.log(text), line),
-		logLines: () => page.evaluate(() => (window as unknown as PageWindow).logged),
+		async logLines() {
+			const logged = await page.evaluate(() => (window as unknown as PageWindow).logged);
+			// Lines that are new are always at the end.
+			lines.push(...logged.slice(linesTaken.page), ...browserLines.slice(linesTaken.browser));
+			linesTaken.page = logged.length;
+			linesTaken.browser = browserLines.length;
+			return [...lines];
+		},
+		placeFiles(placed) {
+			files = new Map(Object.entries(placed).map(([path, text]) => [`${WORKSPACE}/${path}`, text]));
+		},
+		copied: async () =>
+			(await opened.postedMessages()).filter(({ type }) => type === 'copy').map(({ text }) => text!),
+		async inFrame(run) {
+			const frame = await (await page.waitForSelector('iframe', { state: 'attached' })).contentFrame();
+			await frame!.waitForLoadState();
+			return frame!.evaluate(run);
+		},
 		close: () => page.close(),
 	};
 	return opened;
@@ -1066,6 +1133,7 @@ export async function openEditorPage(
 
 /** Runs inside the page, before the editor is loaded. */
 function installStandIns({ savedState, toolbar }: { savedState?: unknown; toolbar?: boolean }): void {
+	if (window !== window.top) return;
 	const w = window as unknown as PageWindow;
 
 	// What is taken out again at once has its own record too.
@@ -1118,7 +1186,8 @@ function installStandIns({ savedState, toolbar }: { savedState?: unknown; toolba
 			w.posted.push(message);
 			if (message.type === 'initialized' && toolbar !== undefined) tellToolbar(toolbar);
 			if (message.type === 'setToolbar') tellToolbar(message.shown!);
-			w.toHost?.(message);
+			if (['needEngine', 'readInclude', 'copy'].includes(message.type)) w.toStandIn(message);
+			else w.toHost?.(message);
 		},
 		getState: () => w.savedState,
 		setState: (newState: unknown) => {

@@ -121,6 +121,8 @@ class World {
 					// "Save" is like Ctrl+S: it also saves what was typed since the click.
 					return isFromPage || this.userSavesNow > 0 ? this.saveForUser() : this.vsCode.save();
 				},
+				readEngine: async () => undefined,
+				readInclude: async () => undefined,
 			},
 			() => undefined,
 			() => undefined,
@@ -375,7 +377,7 @@ class Page {
 		} else if (message.type === 'sendEnded') {
 			this.world.ended[message.result]++;
 			this.bar.ended(message.result);
-		} else if (message.type !== 'imagesChanged' && message.type !== 'toolbar') {
+		} else if ('edit' in message) {
 			this.pageText.receive(message);
 			this.bar.show();
 		}

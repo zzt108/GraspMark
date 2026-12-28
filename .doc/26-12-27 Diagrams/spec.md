@@ -89,6 +89,11 @@ The clipboard goes through the host (`vscode.env.clipboard`), which works withou
 
 The message is "Line N: " and the red text of the picture. For an error in an included file it also names the file and its line: "Line 2: common/bad.puml, line 2: Syntax Error? (...)". The line counts from the first line below the fence. The engine already leaves out an `@startuml` that it added, so nothing is subtracted. After a line that ends with `\` the engine counts one line too few; this is accepted.
 
+For two kinds of files the engine does not tell the line in the block, so the message has no "Line N: " at its start:
+
+- An included file with its own `@startuml`: the engine does not name it either. "An included file, line 3: Syntax Error? (...)"
+- A theme from a folder (`!theme own from looks`): "own from looks, line 2: Syntax Error? (...)"
+
 These are errors without a line. The message then has no "Line N: ", and the copied text begins with "PlantUML error: ":
 
 - errors through the other callback, without `java.lang.RuntimeException: ` at the start, and exceptions
