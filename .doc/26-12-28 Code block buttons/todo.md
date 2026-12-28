@@ -140,7 +140,9 @@ Each new example is seen red before the code that makes it green. The slow tests
 - [x] **16. A busy page** (`CodeBlock.RunAsksBack`; F8). `src/editor/codeButtons.js`, `test/browser/editorPage.ts`. Also F9, the diagram of the specification, and F7 as a known limit in its section 4.
   - **Fault that no existing test would catch:** the page gets the second of two fast clicks late and runs the script.
   - **Verification:** the new example was red before the change and is green now.
-- [ ] **17. Check of the follow-ups:** `npm run test:all`, a short review by a fresh subagent, and steps 2 and 3 of the manual check once more, with the user.
+**Decision (user, 2026-12-28):** Claude repeats steps 2 and 3 of the manual check, not the user. **Why:** not recorded (the remark was "DIY").
+
+- [x] **17. Check of the follow-ups:** `npm run test:all`, a short review by a fresh subagent, and steps 2 and 3 of the manual check once more. The last full run: 5318 passed, no known failures.
 
 **Not tried, and not planned:** the search for `pwsh` from the Microsoft Store itself (only with a stand-in), macOS, Linux, a remote window.
 

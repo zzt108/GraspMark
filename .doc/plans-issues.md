@@ -130,7 +130,7 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 
 **Next (order of the user, 2026-12-28), in this order:**
 
-1. "A copy button on fenced code blocks" together with "Run a script from a fenced code block". In work: [feature folder](<26-12-28 Code block buttons/spec.md>).
+1. "Automatic saving can stop when another program writes at that moment", because it turns the full test run red from time to time (user, 2026-12-28).
 2. "Colours for code in fenced code blocks", with a PR of its own (user, 2026-12-28).
 3. The rest of Milestone 2. Its icon libraries have a low priority.
 
@@ -145,7 +145,7 @@ Left out of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send
 - The cause is not known. The code for saving is older than Milestone 2a, which did not change it.
 - Measured again on 2026-12-28 with the steps of the test: 2 of 75 tries with version 0.2.17 and 3 of 75 with 0.2.18, so the buttons on code blocks did not cause it. The full test run was red because of it twice in a row, then green. A simpler script that only opens, types and writes did not show it in 376 tries.
 - The example "automatic saving" in `test/features/File.feature` turns red then, about once in 27 runs. Its expected value is right.
-- **Decision (user, 2026-12-28):** stays in the backlog without a date.
+- **Decision (user, 2026-12-28):** stays in the backlog without a date. Replaced on the same day: it is the next work after PR 18.
 
 ### Undo does not take the unsaved mark away (bug, 2026-12-26)
 
@@ -223,22 +223,6 @@ The user's wish: VS Code's Outline shows the headings of the document in the for
 ### More colours in the formatted view (2026-12-25)
 
 The user's wish from the same file. Decided (user, 2026-12-25): the view gives the colours by itself (headings, ticked boxes, notes), and the file does not change. Colours that the writer gives to a text are out: Markdown has no sign for them.
-
-### A copy button on fenced code blocks (2026-12-25)
-
-Asked by the user while answering a question file in the formatted view: a button or an action that copies the text of a fenced code block (between the ``` lines) to the clipboard, without the fences.
-
-Since Milestone 2a the code that copies a text and checks that it is on the clipboard is there (`src/clipboard.ts`, the message `copy`).
-
-### Run a script from a fenced code block (2026-12-28)
-
-Asked by the user during the manual check of Milestone 2a, whose question file holds a command to run: a fenced code block with a script, for example `powershell` or `bash`, can be run from the formatted view.
-
-Notes from Claude for Phase 1, nothing is decided:
-
-- Safety: the document can come from somebody else. Nothing runs without a click, the user sees the whole command before, and a workspace that VS Code does not trust gets no button.
-- To decide: run at once in the terminal of VS Code, or only put the command there so that the user presses Enter; which languages; what happens with several lines; the folder in which it runs; whether Claude gets the output.
-- Belongs near "A copy button on fenced code blocks" (the same place for the button) and "Guided tests" (steps with commands).
 
 ### Colours for code in fenced code blocks (2026-12-26)
 
@@ -469,6 +453,25 @@ Ideas and issues that are finished. Their texts are as they were.
 Specification and tasks: [Shortcuts, switch and send](<26-12-27 Shortcuts, switch and send/spec.md>).
 
 Repaired: "The second key of a VS Code shortcut is also typed into the text", "The switch of the view can close the tab of another file", the tab group that is lost when its only tab is switched, "Send" and "Save" over newer text, and the focus that did not come back after the command palette, Zen Mode or "Cancel" (found in the manual check and the QA review). "Undo does not take the unsaved mark away" was left out (user, 2026-12-27) and stays under Ideas.
+
+### A copy button on fenced code blocks (2026-12-25, done in PR 18)
+
+Asked by the user while answering a question file in the formatted view: a button or an action that copies the text of a fenced code block (between the ``` lines) to the clipboard, without the fences.
+
+Since Milestone 2a the code that copies a text and checks that it is on the clipboard is there (`src/clipboard.ts`, the message `copy`).
+
+Specification: [Code block buttons](<26-12-28 Code block buttons/spec.md>).
+
+### Run a script from a fenced code block (2026-12-28, done in PR 18)
+
+Asked by the user during the manual check of Milestone 2a, whose question file holds a command to run: a fenced code block with a script, for example `powershell` or `bash`, can be run from the formatted view.
+
+Notes from Claude for Phase 1, nothing is decided:
+
+- Safety: the document can come from somebody else. Nothing runs without a click, the user sees the whole command before, and a workspace that VS Code does not trust gets no button.
+- To decide: run at once in the terminal of VS Code, or only put the command there so that the user presses Enter; which languages; what happens with several lines; the folder in which it runs; whether Claude gets the output.
+- Belonged near "A copy button on fenced code blocks" (the same place for the button) and "Guided tests" (steps with commands).
+- What was decided stands in the [specification](<26-12-28 Code block buttons/spec.md>).
 
 ### A Send button in the formatted view (2026-12-25, done in PR 8)
 

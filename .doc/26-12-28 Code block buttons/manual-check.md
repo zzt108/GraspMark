@@ -19,3 +19,12 @@ Setup (2026-12-28): the test copy of VS Code 1.151.1 in portable mode, the packa
 Done by the user on 2026-12-28: all seven steps did what was expected. The user found the buttons easily, they do not disturb, and the user noticed the question after the first click. The logs of the test copy hold no text of the document.
 
 **Step 5:** the user left its box empty by mistake and confirmed later that it worked. Before that, Claude had repeated the same steps on the hidden desktop: the Bash script ran in a third terminal, in the folder of the project.
+
+## Steps 2 and 3 again, after the follow-ups of the QA review
+
+Done by Claude on 2026-12-28, because the user left them to Claude ("DIY"). Clicks of Playwright in the test copy on the hidden desktop, with the package built from the code of the commit dc91f73.
+
+- **Two fast clicks on "Run", 150 ms and 4 pixels apart:** the button asked "Run 8 lines?" and said "Run" again after three seconds. No terminal opened, no `eredmeny.txt`.
+- **A click, one second of waiting, and a click on the question:** the script ran in the terminal and wrote `eredmeny.txt` into the folder of the project.
+
+Not repeated by a person with a real mouse.
