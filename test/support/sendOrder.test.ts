@@ -123,6 +123,7 @@ class World {
 				},
 				readEngine: async () => undefined,
 				readInclude: async () => undefined,
+				copyText: async () => true,
 			},
 			() => undefined,
 			() => undefined,

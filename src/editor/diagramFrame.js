@@ -46,6 +46,8 @@ export class DiagramFrame {
 		/** Resolves to whether the engine is there. */
 		this.engine = undefined;
 		this.engineArrived = undefined;
+		/** The host could not read the engine, or its file held something else. */
+		this.isBroken = false;
 		/** The request that has no answer yet. There is never more than one. */
 		this.open = undefined;
 		this.requests = 0;
@@ -61,16 +63,20 @@ export class DiagramFrame {
 	}
 	/**
 	 * Resolves to a drawing with `address`, `width` and `height`, or to an `error` as in `diagramResult.js`. With
-	 * `hasInclude` it also depends on other files. To be called again only after the answer.
+	 * `canChange` another try can give another result: it depends on other files, or says nothing about the source.
+	 * `isChecked`: the user asks for another try, so a missing engine is loaded again. To be called again only
+	 * after the answer.
 	 */
-	async draw(source, dark) {
+	async draw(source, dark, isChecked) {
 		this.isDrawing = true;
 		clearTimeout(this.resting);
+		if (isChecked && this.isBroken) this.remove();
 		const asked = this.askedIncludes;
 		const result = await this.resultOf(source, dark);
 		this.isDrawing = false;
+		this.isBroken = result.error === NO_ENGINE;
 		this.rest();
-		return { ...result, hasInclude: this.askedIncludes > asked };
+		return { ...result, canChange: this.askedIncludes > asked || this.isBroken || result.error === TOO_LONG };
 	}
 	async resultOf(source, dark) {
 		if (!this.port) this.start();

@@ -129,11 +129,6 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				vscode.commands.executeCommand('graspmark.openSettings');
 				return;
 			}
-			if (message.type === 'copy') {
-				const { id, text } = message;
-				void copyText(vscode.env.clipboard, text).then((isCopied) => send({ type: 'copied', id, isCopied }));
-				return;
-			}
 			if (message.type === 'setToolbar') return void setToolbarShown(message.shown);
 			if (message.type === 'keepOpen') return keepTabOpen(document, webviewPanel);
 			if (message.type === 'initialized') {
@@ -179,6 +174,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				save: async () => document.save(),
 				readEngine: (part) => this.readEngine(part),
 				readInclude: (path, from) => readIncludeOf(document, path, from),
+				copyText: (text) => copyText(vscode.env.clipboard, text),
 			},
 			() => void this.showError(REFUSED_MESSAGE),
 			() => {

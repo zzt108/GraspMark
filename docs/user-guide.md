@@ -163,7 +163,7 @@ PlantUML draws UML diagrams, and also JSON, mind maps, schedules and more. The d
 - **When PlantUML cannot draw a source,** the source stays, with a message below it. Most messages name the line; line 1 is the first one below the line with the language.
 - **"Copy error and source"** puts the message and the source on the clipboard, for example to paste them to Claude. If the button then says "Not copied", another program is using the clipboard: try again.
 
-**A diagram may take 10 seconds.** Then Graspmark stops it, shows "PlantUML did not finish in 10 seconds.", and draws the next one. You can go on typing meanwhile. While such a diagram is being drawn, a correct one in another open document can get the same message. Then close that document and open it again.
+**A diagram may take 10 seconds.** Then Graspmark stops it, shows "PlantUML did not finish in 10 seconds.", and draws the next one. You can go on typing meanwhile. While such a diagram is being drawn, a correct one in another open document can get the same message. Then click that diagram and press "Check": Graspmark tries again.
 
 **Other files in a diagram.** `!include common/style.puml` takes in a file. The path starts at the folder of the document or, with `/` at the beginning, at the workspace folder. In an included file it starts at the folder of that file. The file has to be in the workspace folder or, when the document is outside a workspace, in the folder of the document, or below it. It can have up to 1 MB.
 

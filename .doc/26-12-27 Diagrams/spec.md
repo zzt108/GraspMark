@@ -34,10 +34,14 @@ Differences from the starting specification: no drawing beside the source; no di
 | `src/imageAddress.ts`, `src/pageText.ts` | Move to `src/editor/`, as the backlog asks: only the page uses them. `src/outsideChange.ts` stays: since Milestone 1d the host uses it too (`src/fileJoin.ts`). `tsconfig.json`, `tsconfig.page.json`, `scripts/editorBuild.ts` and the steps of `Package` follow. |
 | `src/clipboard.ts` (new) | Host: puts a text on the clipboard, and finds out whether it is there. |
 | `src/includeFiles.ts` (new) | Host: decides whether an included file may be read, and reads it. |
-| `src/editor/editor.js`, `src/editor/preview.js`, the style sheet of the editor | Wiring, and the look of drawing, message and buttons. |
+| `src/editor/editor.js`, the style sheet of the editor | Wiring, and the look of drawing, message and buttons. |
+| `src/editor/diagramMouse.js` (new) | The mouse on drawings: a click, a double click or a drag puts the cursor at the start of the source. |
+| `src/editor/mouse.js` | Lets `diagramMouse.js` say that the button is down. |
+| `src/editor/images.js` | Follows the move of `imageAddress.ts`. |
+| `src/vsCodeDisk.ts` | Reads an included file through VS Code. |
 | `src/editor/tables.js` | Uses `drawnBlocks.js`. Its behaviour does not change, apart from "Select all" with a table at the start or end of the document. |
-| `src/editor/tableMouse.js` | Leaves a press on a diagram to `diagrams.js`. |
-| `src/messages.ts`, `src/markdownEditorInitScript.js`, `src/openDocument.ts`, `src/markdownEditor.ts` | The new messages of section 3. `openDocument.ts` answers `needEngine` and `readInclude`. |
+| `src/editor/tableMouse.js` | Leaves a press on a diagram to `diagramMouse.js`. |
+| `src/messages.ts`, `src/markdownEditorInitScript.js`, `src/openDocument.ts`, `src/markdownEditor.ts` | The new messages of section 3. `openDocument.ts` answers `needEngine`, `readInclude` and `copy`. |
 | `scripts/editorBuild.ts` | Also builds `dist/diagramEngine.js` and `dist/diagramEmoji.js`, and counts the new sources. Its check of the installed versions also covers `@plantuml/`. It makes the licence file. |
 | `package.json`, `package-lock.json` | `@plantuml/core` 1.2026.10, pinned, as a development dependency. |
 | `.vscodeignore`, `dist/diagramEngine.LICENSE.txt` | The new files and their licences go into the package. |
@@ -86,7 +90,7 @@ The clipboard goes through the host (`vscode.env.clipboard`), which works withou
 
 **Order.** One drawing at a time, first the ones in the window, then the rest. Between two drawings the page gets time for keys. A result counts only if the block still has that source.
 
-**Cache.** Results are kept by source and theme, at most 100, for as long as the page lives. A result with an include is not kept over a change of the source of its block or the opening of the document, so a changed included file is read again then.
+**Cache.** Results are kept by source and theme, at most 100, for as long as the page lives. A result with an include is not kept over a change of the source of its block or the opening of the document, so a changed included file is read again then. Two results say nothing about the source and are not kept either: "PlantUML did not finish in 10 seconds." and "The diagram engine could not be loaded."
 
 **Errors.** The engine reports a faulty source as a picture, through its callback for success. `diagramResult.js` recognises it by its first two texts: the version of PlantUML, and `[From <name> (line N) ]`. `<name>` is `textarea` for the source itself, else the included file. Then one such text follows for each including file, and the last one names the line in the block. A diagram that only holds such a text somewhere else is no error.
 
@@ -106,7 +110,7 @@ These are errors without a line. The message then has no "Line N: ", and the cop
 
 **Size.** A drawing may be up to 32768 pixels wide or high (`maxSvgSize`); the default is 8192.
 
-**"Check".** Draws the source as it is now, without leaving it. Below the source then stands "No error found." or the message with "Copy error and source". Typing takes the result away, because it no longer belongs to the source.
+**"Check".** Draws the source as it is now, without leaving it. After one of the two messages that say nothing about the source it tries again, and loads a missing engine again. Below the source then stands "No error found." or the message with "Copy error and source". Typing takes the result away, because it no longer belongs to the source.
 
 **"Copy error and source".** Puts this text on the clipboard, with the fence as long as the source needs it. When the text is there, the button says "Copied" for 2 seconds. If Windows takes no text for 2 seconds, it says "Not copied" for 2 seconds. The message can hold text of the source, so it becomes one line, and backticks in it become `'`.
 
@@ -133,9 +137,9 @@ First the text of the path is checked, without touching the disk or the network.
 
 ## 4. Edge Cases & Risks
 
-- **A very large diagram, or a source that never ends.** Such a source can be written with functions that call themselves. VS Code 1.151.1 runs the frame outside the thread of the page: during a drawing that did not end, the longest pause of the page was 6 ms (measured on 2026-12-27). After 10 seconds the frame is removed, and the next drawing gets a new one, which was ready after 0.9 s. The source that failed is not drawn again until it changes. Diagrams behind it wait that long.
+- **A very large diagram, or a source that never ends.** Such a source can be written with functions that call themselves. VS Code 1.151.1 runs the frame outside the thread of the page: during a drawing that did not end, the longest pause of the page was 6 ms (measured on 2026-12-27). After 10 seconds the frame is removed, and the next drawing gets a new one, which was ready after 0.9 s. The source that failed is not drawn again until it changes or the user presses "Check". Diagrams behind it wait that long.
 - **The same with several documents** (seen on 2026-12-28; the trial before it did not try this). VS Code runs the frames of all open views in one process, and removing a frame ends the program in it only if no other view has a frame. So a view gives up its frame when it draws nothing: 1 second after its last drawing if another tab covers it, 30 seconds after it if the user sees it. The next drawing starts a new frame. The host tells the page with the message `shown` when a tab covers it. A covered view first draws what is missing.
-  - **What stays:** a diagram that is drawn in another document while the endless one runs gets the false message "PlantUML did not finish in 10 seconds." (seen). The same may happen to views that are visible side by side (not tried). It stays until the source changes or the document is opened again. In the backlog.
+  - **What stays:** a diagram that is drawn in another document while the endless one runs gets the false message "PlantUML did not finish in 10 seconds." (seen). The same may happen to views that are visible side by side (not tried). It stays until the source changes, the user presses "Check" or the document is opened again. In the backlog.
 - **The tests run in Playwright's Chromium,** where frame and page share a thread, so a test with a source that does not end needs real VS Code. If a later version of VS Code shares the thread too, such a source would freeze the view. The plain-text editor still opens the file.
 - **The first drawing after the start** took about 1.2 s in VS Code, with the loading. Until then the source shows. The text below can move once when the drawing arrives. A drawing above the window must not move the text in it.
 - **The error picture can change** with a new version of PlantUML. Then an error would show as a drawing. The version is pinned, and a test holds a real error of each kind.
@@ -156,22 +160,24 @@ The head of `Diagram.feature` explains the words: PlantUML is a language that de
 
 "Valid source" is `@startuml`, `Alice -> Bob: Hi`, `@enduml`. "Faulty source" has the line `this is no plantuml` before `@enduml`.
 
+The column "Examples" counts the rows of the tables below.
+
 | Rule ID | New / Changed | Examples | Open questions | Feature file |
 | --- | --- | --- | --- | --- |
-| `Diagram.Drawn` | New | 13 | none | `Diagram.feature` |
-| `Diagram.SourceEdited` | New | 9 | none | `Diagram.feature` |
+| `Diagram.Drawn` | New | 15 | none | `Diagram.feature` |
+| `Diagram.SourceEdited` | New | 11 | none | `Diagram.feature` |
 | `Diagram.ErrorShown` | New | 12 | none | `Diagram.feature` |
-| `Diagram.SourceChecked` | New | 4 | none | `Diagram.feature` |
+| `Diagram.SourceChecked` | New | 8 | none | `Diagram.feature` |
 | `Diagram.ErrorCopied` | New | 8 | none | `Diagram.feature` |
-| `Diagram.IncludeRead` | New | 12 | none | `Diagram.feature` |
+| `Diagram.IncludeRead` | New | 14 | none | `Diagram.feature` |
 | `Diagram.NothingRuns` | New | 5 | none | `Diagram.feature` |
-| `Diagram.TypingGoesOn` | New | 3 | none | `Diagram.feature` |
+| `Diagram.TypingGoesOn` | New | 11 | none | `Diagram.feature` |
 | `Package.OnlyNeededFiles` | Changed | 1 | none | `Package.feature` |
 | `Package.EditorUpToDate` | Changed | 3 | none | `Package.feature` |
 | `Privacy.NoDocumentTextInLogs` | Changed | 4 | none | `Privacy.feature` |
 | `Privacy.NoNetworkRequests` | Changed | 1 | none | `Privacy.feature` |
 
-**Rule: Diagram.Drawn.** The formatted view shows a code block with the language `plantuml` or `puml` as a drawing, so that the user sees the diagram and not its source. The drawing has the colours of the light or dark theme of VS Code, and changes with it. Drawing changes nothing in the file.
+**Rule: Diagram.Drawn.** The formatted view shows a code block with the language `plantuml` or `puml` as a drawing, so that the user sees the diagram and not its source. The drawing has the colours of the light or dark theme of VS Code, and changes with it. After a change of the source the old drawing stays until the new one is there, and no drawing changes while the user holds the mouse button down. Drawing changes nothing in the file.
 
 | Input | Expected |
 | --- | --- |
@@ -187,6 +193,8 @@ The head of `Diagram.feature` explains the words: PlantUML is a language that de
 | the theme changes from light to dark | the drawing has the colours for dark |
 | a source with 700 messages, about 20000 pixels high | a drawing |
 | another program changes the source | the new drawing |
+| the same, and the new drawing is not ready | the old drawing |
+| the same, and the new drawing is ready while the mouse button is down | the old drawing; after the release the new one |
 | a class diagram in real VS Code (`@slow`) | a drawing |
 
 **Rule: Diagram.SourceEdited.** While the cursor is in a diagram and the formatted view has the focus, the view shows the source, so that the user can edit it. As soon as the cursor leaves the diagram or the user goes to another window, the view draws the diagram from the present source.
@@ -231,6 +239,9 @@ The head of `Diagram.feature` explains the words: PlantUML is a language that de
 | then a letter is typed | the letter is at the cursor, the result is gone |
 | the cursor is outside the block | no button "Check" |
 | the mistake in an included file is corrected, "Check" | "No error found." |
+| the engine could not be loaded and is there again, "Check" | "No error found." |
+| PlantUML did not finish and works again, "Check" | "No error found." |
+| PlantUML did not finish and works again, and a change of the source is taken back | the drawing |
 
 **Rule: Diagram.ErrorCopied.** Beside each error message of PlantUML stands the button "Copy error and source". It puts the message and the whole source of the diagram on the clipboard, so that the user can paste both into an AI chat. Then the button says whether the text is really there.
 
@@ -274,11 +285,13 @@ The head of `Diagram.feature` explains the words: PlantUML is a language that de
 | code that runs in the frame | it reaches neither the page nor VS Code, and cannot load an image from the web |
 | code in the frame that posts a message of the host, such as `documentChanged` | the text stays as it was |
 
-**Rule: Diagram.TypingGoesOn.** The user can type while the view draws diagrams. The view draws one after another, and typed letters do not wait for the last drawing. If PlantUML does not finish a diagram in 10 seconds, the view stops it, shows an error message, and draws the next one.
+**Rule: Diagram.TypingGoesOn.** The user can read and type while the view draws diagrams. The view draws one after another, and first those in the window. Typed letters do not wait for the last drawing, and a drawing above the window does not move the text in it. If PlantUML does not finish a diagram in 10 seconds, the view stops it, shows an error message, and draws the next one.
 
 | Input | Expected |
 | --- | --- |
 | ten diagrams, letters typed while they are drawn | every letter is in the text before the last drawing is there |
+| one diagram above the window that never gets ready, and one in it | the one in the window is drawn |
+| eight diagrams above the window are drawn | the text in the window has not moved |
 | a letter typed outside of a diagram | no diagram is drawn again |
 | an included file that never arrives, with a valid diagram behind it | after 10 seconds the message, then the second drawing |
 | a source that does not end, with a valid diagram behind it, in real VS Code (`@slow`) | typed letters appear at once; after 10 seconds the message, then the second drawing |
@@ -297,7 +310,7 @@ The head of `Diagram.feature` explains the words: PlantUML is a language that de
 
 Further checks:
 
-- **Unit tests:** `openDocument.ts` with a page that is closed while a file is read; `diagramResult.js` with stored answers of the engine; `includeFiles.ts` with folders, `..`, links, upper and lower case, other spelling of Windows paths, and a drive letter.
+- **Unit tests:** `openDocument.ts` with a page that is closed while a file is read or a text is copied; `diagramResult.js` with stored answers of the engine; `includeFiles.ts` with folders, `..`, links, upper and lower case, other spelling of Windows paths, and a drive letter.
 - **All diagrams of this repository** are drawn without an error, in one test with the real engine. It reads the Markdown properly, so the faulty example of section 3, inside a longer fence, does not count. The ones that use `.doc/style.puml` test the include too.
 - **Round trip:** the samples with PlantUML stay the same bytes (`RoundTrip.BytesKept`, exists).
 - **Tables:** their tests stay as they are and stay green after the move to `drawnBlocks.js`.
@@ -316,13 +329,23 @@ state "Drawing" as Drawing <<complete>>
 state "Source and message" as Error <<blocked>>
 state "Source with the Check button" as Editing <<inProgress>>
 Source --> Drawing : drawn
-Source --> Error : PlantUML reports an error
+Source --> Error : error, or no answer in 10 seconds
 Source --> Editing : cursor goes in
 Drawing --> Editing : click or arrow key
 Error --> Editing : cursor goes in
 Editing --> Editing : "Check" shows the result below
 Editing --> Drawing : cursor leaves, source is right
 Editing --> Error : cursor leaves, source is faulty
+Drawing --> Error : another program makes\nthe source faulty
+note bottom of Drawing
+  After a change of the source
+  the old drawing stays until
+  the new result is there.
+end note
+note bottom of Error
+  "Check" tries again if the message
+  says nothing about the source.
+end note
 @enduml
 ```
 
@@ -332,7 +355,7 @@ title From the source to the drawing
 participant "Formatted view" as View
 participant "Closed frame\nwith PlantUML" as Frame
 participant "Graspmark in VS Code" as Host
-participant "Disk" as Disk
+participant "Disk and clipboard" as Disk
 View -> Host : first diagram: engine, please
 Host -> View : engine as text
 View -> Frame : engine
@@ -345,11 +368,21 @@ opt the source has an include
   Host -> View : text, or nothing
   View -> Frame : text, or nothing
 end
-Frame -> View : SVG
 alt drawing
+  Frame -> View : SVG
   View -> View : show it as an image
-else error picture
+else error picture, or a reason
+  Frame -> View : SVG, or the reason
+  View -> View : show source and message
+else no answer in 10 seconds
+  View -> Frame : removed
   View -> View : show source and message
 end
+Host -> View : another tab covers the view, or no longer does
+View -> Frame : removed after 30 seconds without a drawing,\n1 second if covered
+View -> Host : copy this error and source
+Host -> Disk : write and read back, for up to 2 seconds
+Host -> View : copied or not
+note right of Host : No answer goes to a closed page
 @enduml
 ```

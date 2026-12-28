@@ -27,6 +27,7 @@ function openedDocument(
 			save,
 			readEngine: () => later('code'),
 			readInclude: (path) => later({ file: path, text: 'included' }),
+			copyText: () => later(true),
 		},
 		() => undefined,
 		onEnd,
@@ -112,21 +113,23 @@ describe('a page that is closed', () => {
 		expect([ends(closed), ends(open)]).toEqual([0, 1]);
 	});
 
-	it('gets no file that was read for a diagram meanwhile', async () => {
+	it('gets no answer about a diagram that was ready only later', async () => {
 		const { addPage } = openedDocument();
 		const [closed, open] = [addPage(), addPage()];
 		await pass(1000);
 		for (const page of [closed, open]) {
 			page.receive({ type: 'needEngine', part: 'emoji' });
 			page.receive({ type: 'readInclude', id: 7, path: 'a.puml' });
+			page.receive({ type: 'copy', id: 8, text: 'error' });
 		}
 		closed.close();
 		await pass(1000);
-		const answers = ({ sent }: typeof open) => sent.filter(({ type }) => type === 'engine' || type === 'include');
+		const answers = ({ sent }: typeof open) => sent.filter(({ type }) => ['engine', 'include', 'copied'].includes(type));
 		expect(answers(closed)).toEqual([]);
 		expect(answers(open)).toEqual([
 			{ type: 'engine', part: 'emoji', code: 'code' },
 			{ type: 'include', id: 7, file: 'a.puml', text: 'included' },
+			{ type: 'copied', id: 8, isCopied: true },
 		]);
 	});
 

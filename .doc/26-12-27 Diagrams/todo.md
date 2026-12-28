@@ -162,3 +162,41 @@ A decision about the product or its checks stands in front of the first task tha
 
 - [x] **18. Guided manual check (manual, with the user),** in the test copy of VS Code. Test data: a generated `.md` file with several diagrams, in a temporary folder. Steps: look at the diagrams in the light and the dark theme, edit one, make a mistake, press "Check", copy the error and paste it into a chat.
   - **Verification:** the user sees each expected result in `manual-check.md`, and says whether the drawings are easy to read beside the chat and whether the text jumps. If code changed after task 16, a slow run follows: all green, no known failure.
+
+**Decision (user, 2026-12-28):** the test data of the manual check stays until the milestone is closed. Deleting it then needs the user's approval. **Why:** a repair after the review may need the manual check again.
+
+- **Where, both generated and not in Git:** `%TEMP%\claude\s\784045109699\scratchpad\kezi-proba\` (68 MB: files, settings of the test copy, `repro\`; a cleanup of Windows can remove it), and `manual-check-tools/` in this folder (19 KB).
+- **`manual-check-tools/start.ps1`** starts the test copy of VS Code. With the argument `install` it installs `graspmark-0.2.16.vsix` there first. The copy in this folder needs one run with `install`.
+- **`manual-check-tools/replay-copy.mjs`** with `hold.ps1` replays the copy fault. Its paths point into the temporary folder: if that is gone, change `S`, and put `hold.ps1` into `repro/` there. Run it in the repository root, only through `test/support/ownDesktop.ps1`. It uses the clipboard for some seconds.
+
+## Follow-ups of the QA review
+
+**Decision (user, 2026-12-28):** "Check" tries again after "PlantUML did not finish in 10 seconds." and "The diagram engine could not be loaded." **Why:** today the button says something false about a correct source.
+
+**Decision (Claude, 2026-12-28):** the two results are not kept at all, like those with an include. So the message also goes away when a change of the source is taken back. **Why:** one rule for all results that can change. The price: an endless diagram is drawn again, for up to 10 seconds, when its block disappears for a moment, for example while somebody types a new fence above it.
+
+- [x] **19. "Check" tries again** (`Diagram.SourceChecked`, 3 new scenarios): `src/editor/diagrams.js`, `src/editor/diagramFrame.js`, `src/editor/editor.js`. **Bug class:** the new examples; a result that can change has the mark `canChange` in one place.
+  - **Fault that no other test catches:** one of the two messages is kept; "Check" does not load a missing engine again.
+  - **Verification:** the examples were red before the repair. Four faults put into a copy turn them red.
+
+**Decision (user, 2026-12-28):** a test for each of the four promises that no test noticed. **Why:** a later change could break them unseen.
+
+- [x] **20. Four tests** (`Diagram.Drawn` and `Diagram.TypingGoesOn`, 2 new scenarios each). The wording of both rules now names the promises.
+  - **Fault that no other test catches:** the four faults that the QA review put into a copy without any test turning red: always the first missing diagram is drawn, no layout after a drawing, a new result is drawn while the mouse button is down, and the source shows until the new result.
+  - **Verification:** each of the four faults, put into a copy, turns exactly its example red.
+
+**Decision (user, 2026-12-28):** no answer to "Copy error and source" goes to a closed page. **Why:** it caused an unhandled error in VS Code.
+
+- [x] **21. `copy` goes through `src/openDocument.ts`,** which has the check for closed pages. **Bug class:** the test in `test/support/openDocument.test.ts` for the other answers now also covers this one. An answer sent past `openDocument.ts` would not be noticed.
+  - **Verification:** the test was red before the repair, and is red again with `send` instead of `answer`.
+
+**Decision (user, 2026-12-28):** the small findings (5 and 6, known points 1, 4 and 5) go into the backlog. **Why:** none of them hinders the use, and the keyboard and screen readers need a design first.
+
+- [x] **22. Texts:** `spec.md` (files, numbers of examples, both diagrams), `NOTES.md`, `docs/user-guide.md`, the overview of the rules, and the backlog.
+  - **Verification:** `npm test`, which also draws the diagrams of `spec.md`.
+
+**Decision (user, 2026-12-28):** "Loader failed for emoji.js" may stay after "Check" for now. It is repaired with the icon libraries. **Why:** it is very rare, and that step rewrites the same code.
+
+**Decision (user, 2026-12-28):** all six findings of the DRY and SOLID analysis go into the backlog, each to the step that it belongs to. **Why:** none is a fault, and what PlantUML and Mermaid share is known only with Mermaid.
+
+**Decision (user, 2026-12-28):** no part of the manual check is repeated after the repairs. **Why:** the tests cover "Check" and the copying, the latter also in VS Code.

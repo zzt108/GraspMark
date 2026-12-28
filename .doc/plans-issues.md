@@ -93,7 +93,12 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 - Decided 2026-12-27 (user): three parts, each with its own feature folder and PR.
   - [ ] 2a: PlantUML in the formatted view, with the parts that both languages need. In progress: [feature folder](<26-12-27 Diagrams/spec.md>).
   - [ ] Icon libraries of PlantUML, such as C4 and the cloud services, without the network (user, 2026-12-27: right after 2a, before 2b). They are not in the npm package `@plantuml/core`. Open for Phase 1: where they come from, their size and their licences.
+    - First task, from the DRY and SOLID analysis of 2a: the emoji file is a special case in the host, the frame and the worker (`src/messages.ts`, `src/markdownEditor.ts`, `src/editor/diagramFrame.js`, `src/editor/diagramWorker.js`, copied in `test/browser/editorPage.ts`). Make it "a file that the engine asks for by its name", with one list of allowed names in the host. The host has to check the name against that list, and the check needs a test.
+    - In the same place: "Loader failed for emoji.js" stays after "Check", although the file can be read again. A result with a missing file must not be kept (`canChange` in `diagramFrame.js`). Rare, because the file is part of the package.
   - [ ] 2b: Mermaid, and the rule which kind of diagram goes into which language. Results of a first trial: [facts](<26-12-27 Diagrams/facts.md>).
+    - First tasks, from the DRY and SOLID analysis of 2a, without a change that the user sees: one key for each block from language, source and theme, instead of five comparisons (`src/editor/diagrams.js`); the reading of PlantUML's errors in a file of its own, apart from the wording for every language (`src/editor/diagramResult.js`); the text "did not finish in 10 seconds" made from the number in `diagramFrame.js`.
+    - One frame for both languages. A second frame in the same view would most likely break the limit of 10 seconds, because VS Code runs the frames of all views in one process (concluded, not tried).
+    - The check of the installed versions in `scripts/editorBuild.ts` knows only names with `@codemirror`, `@lezer` and `@plantuml`. It would pass over the package `mermaid` without a word.
   - [ ] 2c: SVG from PlantUML in documents for users.
 - Decided 2026-12-27 (user): `!include` of local files works, from the folder of the document and from the workspace.
 - Later, after 2a: the source beside the drawing while editing (option C in the [design options](<26-12-27 Diagrams/roast.md>)), and enlarging a wide drawing.
@@ -241,11 +246,31 @@ Open questions from its review:
 
 ### A diagram that never ends can take others with it (2026-12-28)
 
-Found in Milestone 2a, seen in VS Code 1.151.1. VS Code runs PlantUML for all open documents in one process. While a diagram that never ends is being drawn, up to 10 seconds, no other document can draw. A correct diagram that was changed there 3 seconds after the start of the endless one got "PlantUML did not finish in 10 seconds." after 10.1 seconds. The message stays until its source changes or the document is opened again, because the result is kept; "Check" shows the same one.
+Found in Milestone 2a, seen in VS Code 1.151.1. VS Code runs PlantUML for all open documents in one process. While a diagram that never ends is being drawn, up to 10 seconds, no other document can draw. A correct diagram that was changed there 3 seconds after the start of the endless one got "PlantUML did not finish in 10 seconds." after 10.1 seconds. The message stays until its source changes, the user presses "Check", or the document is opened again.
 
 The same may happen with documents that are visible side by side (not tried): a view that the user sees keeps PlantUML for 30 seconds after its last drawing, and until then the endless program cannot be stopped.
 
-Low: such a source is rare. Ideas: do not keep this result, so that "Check" draws again; let the host tell all views to give up PlantUML after a timeout.
+Low: such a source is rare. Since the QA review of Milestone 2a "Check" draws again. Idea: let the host tell all views to give up PlantUML after a timeout.
+
+### Diagrams without a mouse or with a screen reader (2026-12-28)
+
+Found in the QA review of Milestone 2a. A small feature of its own: how it should work is open for Phase 1.
+
+- The keyboard cannot reach "Check" and "Copy error and source", and no shortcut calls them (`src/editor/diagrams.js`).
+- Every drawing has the name "Diagram" for a screen reader, and the result of "Check" is not announced.
+- Nothing shows that "Check" is working. A second "Check" with the same result changes nothing that can be seen.
+- Four places make a button that leaves the focus in the text, each in its own way (`toolbar.js`, `sendBar.js`, `images.js` and `diagrams.js` in `src/editor/`). Use one shared function, so that one place decides whether the keyboard reaches a button.
+
+### Smaller rough edges of the diagrams (2026-12-28)
+
+Found in Milestone 2a and its QA review. All low.
+
+- The text of a message below a source cannot be selected with the mouse. The copy button covers most of the need. Cause: `mousedown` is stopped on the whole line, not only on the buttons (`src/editor/diagrams.js`).
+- Eight different faulty diagrams above the window move the text in it by 3.5 pixels, correct ones by 0. Likely cause, not proven: the place to scroll to is rounded each time.
+- After "The diagram engine could not be loaded." a "Check" repairs only its own diagram. The others keep the message until they are checked, changed or opened again.
+- Two repairs of the tests have no check: windows that block each other while one closes, and the share of the threads that Vitest uses. `test/support/projects.test.ts` finds a browser that is closed after each rule only by one spelling.
+- The example for the text that must not move stays green without `view.lineBlockAtHeight(0)` (`src/editor/diagrams.js`), so it does not show that this line is needed.
+- The mouse on diagrams takes two helpers from the mouse on tables (`lineToMouse` and `stop` in `src/editor/tableMouse.js`). They belong into `src/editor/mouse.js`.
 
 ### An included file that is a link can lead to a request to a server (2026-12-28)
 

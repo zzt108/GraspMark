@@ -249,6 +249,8 @@ export interface EditorPage {
 	askedPaths(): string[];
 	/** From now on this file of PlantUML holds other code; without `code` it cannot be read. */
 	replaceEngineFile(part: EnginePart, code?: string): void;
+	/** Takes `replaceEngineFile` back. */
+	restoreEngineFile(part: EnginePart): void;
 	/** Every text that the page gave to the host for the clipboard, in order. */
 	copied(): Promise<string[]>;
 	/** From now on the clipboard takes no text. */
@@ -1258,6 +1260,7 @@ export async function openEditorPage(
 		openedPages: () => [...openedPages],
 		foreignMessages: () => page.evaluate(() => (window as unknown as PageWindow).foreign),
 		replaceEngineFile: (part, code) => void replacedEngine.set(part, code),
+		restoreEngineFile: (part) => void replacedEngine.delete(part),
 		copied: async () =>
 			(await opened.postedMessages()).filter(({ type }) => type === 'copy').map(({ text }) => text!),
 		refuseClipboard: () => void (takesCopies = false),

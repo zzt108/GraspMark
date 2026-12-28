@@ -39,8 +39,8 @@ const keyOf = (source, dark) => `${dark} ${source}`;
 export class Diagrams {
 	/**
 	 * `draw` gets a source and whether the theme is dark, and resolves to a result: a drawing has an `address`,
-	 * a `width` and a `height`, anything else an `error` as in `diagramResult.js`. With `hasInclude` it also
-	 * depends on other files, which can change.
+	 * a `width` and a `height`, anything else an `error` as in `diagramResult.js`. With `canChange` another try can
+	 * give another result for the same source. `isChecked` tells `draw` that the user has pressed "Check".
 	 * `copy` puts a text on the clipboard, and resolves to whether it is there.
 	 */
 	constructor(draw, copy) {
@@ -69,9 +69,9 @@ export class Diagrams {
 			// The editor is still taking the change in that led here.
 			await undefined;
 			for (let block = nextMissing(view); block; block = nextMissing(view)) {
-				const { source, dark } = block;
-				const result = await this.resultFor(source, dark);
-				if (!result.hasInclude) this.keep(source, dark, result);
+				const { source, dark, isChecked } = block;
+				const result = await this.resultFor(source, dark, isChecked);
+				if (!result.canChange) this.keep(source, dark, result);
 				view.dispatch({ effects: redraw.of({ source, dark, result }) });
 				// CodeMirror keeps the text in the window where it is when something above it changes its height, but
 				// only the last change before a layout, and only with a request to measure or a wrong estimate.
@@ -89,9 +89,9 @@ export class Diagrams {
 		}
 	}
 	/** Always a result: a source without one would be drawn again and again. */
-	async resultFor(source, dark) {
+	async resultFor(source, dark, isChecked) {
 		try {
-			return await this.draw(source, dark);
+			return await this.draw(source, dark, isChecked);
 		} catch {
 			return { error: NOT_SHOWN };
 		}
@@ -277,8 +277,8 @@ const blocks = StateField.define({
 		const isLeft = ({ isChecked, from, to }) => isChecked && !sourceShowsAtEnds(state, from, to);
 		if (wanted === undefined && !found.some(isLeft)) return found;
 		return found.map((block) => {
-			// An included file can have changed since then.
-			const result = block.result?.hasInclude ? undefined : block.result;
+			// For example, an included file can have changed since then.
+			const result = block.result?.canChange ? undefined : block.result;
 			if (block.from === wanted) return { ...block, result, isChecked: true };
 			return isLeft(block) ? { ...block, isChecked: false } : block;
 		});

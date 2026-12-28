@@ -129,7 +129,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 			post({ type: 'copy', id, text });
 		});
 	const plantUml = new Diagrams(
-		drawDiagram ?? ((source, dark) => diagramFrame.draw(source, dark)),
+		drawDiagram ?? ((source, dark, isChecked) => diagramFrame.draw(source, dark, isChecked)),
 		copy
 	);
 	const sendBar = new SendBar({

@@ -71,6 +71,50 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			page.receive(markdown.replace(before, after)),
 		);
 
+		const waitForInclude = () => expect.poll(includesAsked, PATIENCE).toHaveLength(1);
+		When('another program adds the line {string} to the source', async (_ctx, line: string) => {
+			await page.receive(markdown.replace('\n```\n', `\n${line}\n\`\`\`\n`));
+			await waitForInclude();
+		});
+		And('the formatted view holds the line {string} and a diagram with the source {string}', (_ctx, line: string, source: string) =>
+			open(`${line}\n\n${block(lines(source))}`),
+		);
+		When('the user holds the mouse button down on {string}', async (_ctx, text: string) => {
+			await page.mouseTo(`^${text}`);
+			await page.mouseDown();
+		});
+		And(
+			'another program changes {string} to {string}, and adds a diagram that includes {string}',
+			async (_ctx, before: string, after: string, path: string) => {
+				await page.receive(`${markdown.replace(before, after)}\n${block(`!include ${path}`)}`);
+				await waitForInclude();
+			},
+		);
+		When('the user releases the mouse button', () => page.mouseUp());
+		Then('the view still shows the drawing with the text {string}', async (_ctx, text: string) => {
+			expect(await drawnTexts()).toEqual([expect.stringMatching(new RegExp(`\\b${text}\\b`))]);
+		});
+
+		const LAST_LINE = 'line 200';
+		And('the formatted view shows the end of a document with 200 lines', async () => {
+			await open(Array.from({ length: 200 }, (_line, index) => `line ${index + 1}\n`).join('\n'));
+			await page.scrollToEnd();
+		});
+		When(
+			'another program adds a diagram that includes {string} at the start, and one with the text {string} before the line {string}',
+			(_ctx, path: string, text: string, line: string) =>
+				page.receive(`${block(`!include ${path}`)}\n${markdown.replace(line, `${block(`Alice -> Bob: ${text}`)}\n${line}`)}`),
+		);
+		When('another program adds eight diagrams at the start, and a ninth that includes {string}', async (_ctx, path: string) => {
+			const eight = Array.from({ length: 8 }, (_diagram, name) => block(`Alice -> Bob: ${name}\n`.repeat(name + 1).trimEnd()));
+			await page.mouseTo(`^${LAST_LINE}`);
+			await page.receive(`${[...eight, block(`!include ${path}`)].join('\n')}\n${markdown}`);
+		});
+		And('the view has drawn the first eight', waitForInclude);
+		Then('the text in the window has not moved', async () => {
+			expect(await page.distanceFromMouse(LAST_LINE)).toBeLessThan(1);
+		});
+
 		const showsDrawing = async (_ctx: unknown, text: string) => {
 			await expect.poll(drawnTexts, PATIENCE).toEqual([expect.stringMatching(new RegExp(`\\b${text}\\b`))]);
 		};
@@ -176,15 +220,22 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 
 		Given('the formatted view holds a plantuml block without any source', () => open('```plantuml\n```\n'));
 		Given('the formatted view holds a diagram with the character U+0008 in a label', () => open(block('Alice -> Bob: be\u0008ll')));
-		let engineProblem: string;
+		/** What the file with PlantUML holds instead; nothing if it cannot be read. */
+		let brokenEngine: string | undefined;
 		Given('the file with PlantUML {any}', (_ctx, problem: string) => {
-			engineProblem = problem;
+			brokenEngine = problem === 'cannot be read' ? undefined : 'window.other = 1;';
+		});
+		Given('PlantUML never finishes a diagram', () => {
+			brokenEngine = 'window.diagramEngine = { renderToString: () => (window.hasBegun = true) };';
 		});
 		When('the user opens a document with a diagram', () =>
-			open(block('Alice -> Bob: Hi'), (opened) =>
-				opened.replaceEngineFile('engine', engineProblem === 'cannot be read' ? undefined : 'window.other = 1;'),
-			),
+			open(`Above\n${block('Alice -> Bob: Hi')}`, (opened) => opened.replaceEngineFile('engine', brokenEngine)),
 		);
+		And('PlantUML works on it for {number} seconds', async (_ctx, seconds: number) => {
+			await expect.poll(() => page.inFrame(() => 'hasBegun' in window), PATIENCE).toBe(true);
+			await page.passTime(seconds * 1000);
+		});
+		When('PlantUML works again', () => page.restoreEngineFile('engine'));
 
 		const messages = async () => (await page.diagramNotes()).map(({ message }) => message).filter(Boolean);
 		Then('the view shows the source, and below it the message {string}', async (_ctx, message: string) => {

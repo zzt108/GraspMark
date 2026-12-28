@@ -28,12 +28,13 @@ The editor packages (`@codemirror/*`, `@lezer/*`) and `@plantuml/core` are pinne
 ## Architecture
 
 - `src/extension.ts` registers the custom editor and the four commands.
-- `src/markdownEditor.ts` (`MarkdownEditorProvider`) is the host side: it shows the webview and writes its text into the document. `src/vsCodeDisk.ts` reads and watches the file of the document, `src/documentImages.ts` watches the images.
+- `src/markdownEditor.ts` (`MarkdownEditorProvider`) is the host side: it shows the webview and writes its text into the document. `src/vsCodeDisk.ts` reads and watches the file of the document, `src/documentImages.ts` watches the images. `src/includeFiles.ts` decides which files a diagram may include, and reads them. `src/clipboard.ts` copies a text and checks that it is there.
 - `src/fileSync.ts` joins unsaved text with newer text of the file: `src/fileJoin.ts` decides what the text is, `src/lostTexts.ts` which text has to come back after a save, and `src/fileOnDisk.ts` touches the file.
 - `src/pageSync.ts` decides which text the page gets and when; `src/messages.ts` lists the messages between page and host.
 - `src/activeView.ts` knows which formatted view is active.
 - `src/markdownEditorInitScript.js` runs inside the webview, together with the editor.
-- `src/editor/` is the editor: `editor.js` puts it together, `preview.js` draws the formatting over the text, `tables.js` draws tables, `drawnBlocks.js` holds what all drawings of whole lines share, `commands.js` changes the text, `shortcuts.js` and `toolbar.js` call the commands, `styles.css` is the look.
+- `src/editor/` is the editor: `editor.js` puts it together, `preview.js` draws the formatting over the text, `tables.js` draws tables, `drawnBlocks.js` holds what all drawings of whole lines share, `diagrams.js` decides what a PlantUML block shows, `commands.js` changes the text, `shortcuts.js` and `toolbar.js` call the commands, `styles.css` is the look.
+- PlantUML runs in a closed frame, because somebody else may have written the source. `src/editor/diagramFrame.js` makes the frame and asks it for drawings, `diagramWorker.js` is the script inside it, `diagramResult.js` tells a drawing from an error, and `diagramMouse.js` handles clicks on a drawing.
 - `claude-plugin/` is the `graspmark` skill for Claude Code, listed in `.claude-plugin/marketplace.json`. It is not part of the extension's package. Its two scripts do the same in bash and in PowerShell, and `src/doneBox.ts` has the same definition of a done box; `QuestionFile.feature` compares all three.
 - `src/textChange.ts` finds the smallest change between two texts, for the host and the page: only that range of the document is replaced.
 - `scripts/editorBuild.ts` bundles the editor with esbuild and decides whether it is up to date.

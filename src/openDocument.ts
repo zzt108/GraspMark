@@ -18,6 +18,8 @@ export interface HostDocument extends SyncedDocument {
 	readEngine(part: EnginePart): Promise<string | undefined>;
 	/** Returns nothing for a file that may not or cannot be read. */
 	readInclude(path: string, from: string | undefined): Promise<IncludedFile | undefined>;
+	/** Returns whether the clipboard holds the text. */
+	copyText(text: string): Promise<boolean>;
 }
 
 export class OpenDocument {
@@ -89,6 +91,11 @@ export class OpenDocument {
 					case 'readInclude': {
 						const { id, path, from } = message;
 						void this.document.readInclude(path, from).then((file) => answer({ type: 'include', id, ...file }));
+						return;
+					}
+					case 'copy': {
+						const { id, text } = message;
+						void this.document.copyText(text).then((isCopied) => answer({ type: 'copied', id, isCopied }));
 					}
 				}
 			},

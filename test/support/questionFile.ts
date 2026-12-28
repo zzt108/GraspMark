@@ -53,6 +53,7 @@ export class QuestionFile {
 				save: () => this.vsCode.save(),
 				readEngine: async () => undefined,
 				readInclude: async () => undefined,
+				copyText: async () => true,
 			},
 			() => this.errors.push('refused'),
 			() => undefined,

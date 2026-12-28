@@ -8,7 +8,7 @@ Feature: Diagram
   # In the texts "\n" stands for a line end and "~~~" for three backticks, which begin and end a code block.
 
   Rule: Diagram.Drawn
-    The formatted view shows a code block with the language `plantuml` or `puml` as a drawing, so that the user sees the diagram and not its source. The drawing has the colours of the light or dark theme of VS Code, and changes with it. Drawing changes nothing in the file.
+    The formatted view shows a code block with the language `plantuml` or `puml` as a drawing, so that the user sees the diagram and not its source. The drawing has the colours of the light or dark theme of VS Code, and changes with it. After a change of the source the old drawing stays until the new one is there, and no drawing changes while the user holds the mouse button down. Drawing changes nothing in the file.
 
     Scenario Outline: Each kind of diagram is drawn
       Given the formatted view holds a diagram of the kind <kind> with the source "<source>"
@@ -100,6 +100,25 @@ Feature: Diagram
       Given the formatted view holds a block with the language plantuml and the source "Alice -> Bob: Hi"
       And the view shows a drawing with the text "Hi"
       When another program changes "Hi" to "Hello"
+      Then the view shows a drawing with the text "Hello"
+
+    # VS Code never delivers the file, so the new drawing is never there.
+    Scenario: The new drawing is not ready
+      Given the workspace holds the file "docs/never.puml", which VS Code never delivers
+      And the formatted view holds a diagram with the source "Alice -> Bob: Hi"
+      Then the view shows a drawing with the text "Hi"
+      When another program adds the line "!include never.puml" to the source
+      Then the view still shows the drawing with the text "Hi"
+
+    # The view draws one after another. When it asks for the file of the second diagram, the first one is ready.
+    Scenario: The new drawing is ready while the mouse button is down
+      Given the workspace holds the file "docs/never.puml", which VS Code never delivers
+      And the formatted view holds the line "Above" and a diagram with the source "Alice -> Bob: Hi"
+      Then the view shows a drawing with the text "Hi"
+      When the user holds the mouse button down on "Above"
+      And another program changes "Hi" to "Hello", and adds a diagram that includes "never.puml"
+      Then the view still shows the drawing with the text "Hi"
+      When the user releases the mouse button
       Then the view shows a drawing with the text "Hello"
 
   Rule: Diagram.SourceEdited
@@ -290,6 +309,39 @@ Feature: Diagram
       And the user puts the cursor before "@startuml"
       And the user clicks "Check"
       Then below the source stands "No error found."
+
+    Scenario Outline: PlantUML was missing and is there again
+      Given the file with PlantUML <problem>
+      When the user opens a document with a diagram
+      Then the view shows the message "The diagram engine could not be loaded."
+      When PlantUML works again
+      And the user puts the cursor before "Alice"
+      And the user clicks "Check"
+      Then below the source stands "No error found."
+
+      Examples:
+        | problem           |
+        | cannot be read    |
+        | holds other code  |
+
+    Scenario: PlantUML did not finish and works again
+      Given PlantUML never finishes a diagram
+      When the user opens a document with a diagram
+      And PlantUML works on it for 10 seconds
+      Then the view shows the message "PlantUML did not finish in 10 seconds."
+      When PlantUML works again
+      And the user puts the cursor before "Alice"
+      And the user clicks "Check"
+      Then below the source stands "No error found."
+
+    Scenario: PlantUML did not finish, works again, and the user takes a change back
+      Given PlantUML never finishes a diagram
+      When the user opens a document with a diagram
+      And PlantUML works on it for 10 seconds
+      Then the view shows the message "PlantUML did not finish in 10 seconds."
+      When PlantUML works again
+      And the user types "x" into the source, deletes it and leaves the diagram
+      Then the view shows a drawing with the text "Hi"
 
     Scenario: The cursor is outside of the diagram
       Given the formatted view shows a drawing between the lines "Above" and "Below", with the source "Alice -> Bob: Hi"
@@ -498,7 +550,7 @@ Feature: Diagram
       Then the text of the file has not changed
 
   Rule: Diagram.TypingGoesOn
-    The user can type while the view draws diagrams. The view draws one after another, and typed letters do not wait for the last drawing. If PlantUML does not finish a diagram in 10 seconds, the view stops it, shows an error message, and draws the next one.
+    The user can read and type while the view draws diagrams. The view draws one after another, and first those in the window. Typed letters do not wait for the last drawing, and a drawing above the window does not move the text in it. If PlantUML does not finish a diagram in 10 seconds, the view stops it, shows an error message, and draws the next one.
 
     # VS Code never delivers a file for the last one, so the view is still drawing when the test ends.
     Scenario: The user types while the view draws ten diagrams
@@ -507,6 +559,20 @@ Feature: Diagram
       And the user types "abc" behind "Above" as soon as the first drawing is there
       Then the text of the file begins with "Aboveabc"
       And the view shows the last diagram as source
+
+    # With the diagram at the start first, the view would wait for its file and not draw the other one.
+    Scenario: One diagram is above the window and one is in it
+      Given the workspace holds the file "docs/never.puml", which VS Code never delivers
+      And the formatted view shows the end of a document with 200 lines
+      When another program adds a diagram that includes "never.puml" at the start, and one with the text "second" before the line "line 195"
+      Then the view shows a drawing with the text "second"
+
+    Scenario: The view draws diagrams above the window
+      Given the workspace holds the file "docs/never.puml", which VS Code never delivers
+      And the formatted view shows the end of a document with 200 lines
+      When another program adds eight diagrams at the start, and a ninth that includes "never.puml"
+      And the view has drawn the first eight
+      Then the text in the window has not moved
 
     # Every change of an included file must be read again, so no drawing with one is kept for later. If the view drew
     # this diagram again, it could not hide it.
