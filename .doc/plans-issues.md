@@ -132,7 +132,8 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 
 1. "Automatic saving can stop when another program writes at that moment", because it turns the full test run red from time to time (user, 2026-12-28).
 2. "Colours for code in fenced code blocks", with a PR of its own (user, 2026-12-28).
-3. The rest of Milestone 2. Its icon libraries have a low priority.
+3. A package of three small bugs of the formatted view (user, 2026-12-28): "The mouse pointer does not become a hand over a link"; the button Struck at the start of a line, from "Toolbar and Enter in the formatted view can change how neighbouring lines read"; and the small repair of "A table in a quote shows broken Markdown with `>` signs".
+4. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -140,12 +141,8 @@ Left out of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send
 
 ### Automatic saving can stop when another program writes at that moment (bug, 2026-12-28)
 
-- **Actual:** the user types in the formatted view with `files.autoSave` set to `afterDelay`, and another program writes the file before the automatic save. In 4 of 108 tries in VS Code 1.151.1 the text of both was in the view, but the document stayed unsaved, without a message. In the 2 of them that were watched longer, nothing was saved in the next 25 seconds either. **Expected:** the text of both is saved (`File.SaveKeepsNewerText`).
-- No text is lost: the view shows it, and the tab is marked as unsaved. Not tried: whether the next typed letter or Ctrl+S saves it.
-- The cause is not known. The code for saving is older than Milestone 2a, which did not change it.
-- Measured again on 2026-12-28 with the steps of the test: 2 of 75 tries with version 0.2.17 and 3 of 75 with 0.2.18, so the buttons on code blocks did not cause it. The full test run was red because of it twice in a row, then green. A simpler script that only opens, types and writes did not show it in 376 tries.
-- The example "automatic saving" in `test/features/File.feature` turns red then, about once in 27 runs. Its expected value is right.
-- **Decision (user, 2026-12-28):** stays in the backlog without a date. Replaced on the same day: it is the next work after PR 18.
+- **The cause is in the test, not in Graspmark** (measured on 2026-12-28, 800 tries): the example "automatic saving" in `test/features/File.feature` switches automatic saving on just after VS Code has started, and VS Code sometimes misses that. The save can also come before the other program writes, because it waits only 1 second. The example turns red then, about once in 27 runs. Its expected value is right.
+- The repair is planned in the [feature folder](<26-12-28 Automatic saving/spec.md>).
 
 ### Undo does not take the unsaved mark away (bug, 2026-12-26)
 
@@ -160,7 +157,7 @@ Left out of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send
 
 Links open since 2026-12-28, see the [feature folder](<26-12-28 Open links/spec.md>). Left out, all low:
 
-- There is no key that opens a link. The hint shows only with the mouse.
+- There is no key that opens a link: see "Diagrams without a mouse or with a screen reader".
 - A link with a label (`[a][label]`) in a table shows as source and does not open.
 - An empty folder that the Explorer hides gets no message.
 - Not tried: a Mac, a file outside the workspace in a running VS Code, links in an untitled document.
@@ -270,7 +267,7 @@ Found in the QA review of Milestone 2a. A small feature of its own: how it shoul
 - Every drawing has the name "Diagram" for a screen reader, and the result of "Check" is not announced.
 - The keyboard cannot open a link either: that needs Ctrl+click, and the hint with the address shows only under the mouse (`src/editor/linkMouse.js`, decided on 2026-12-28).
 - Nothing shows that "Check" is working. A second "Check" with the same result changes nothing that can be seen.
-- Four places make a button that leaves the focus in the text, each in its own way (`toolbar.js`, `sendBar.js`, `images.js` and `diagrams.js` in `src/editor/`). Use one shared function, so that one place decides whether the keyboard reaches a button.
+- Five places make a button that leaves the focus in the text, each in its own way (`toolbar.js`, `sendBar.js`, `images.js`, `diagrams.js` and `codeButtons.js` in `src/editor/`). Use one shared function, so that one place decides whether the keyboard reaches a button.
 
 ### Smaller rough edges of the diagrams (2026-12-28)
 
@@ -281,7 +278,7 @@ Found in Milestone 2a and its QA review. All low.
 - After "The diagram engine could not be loaded." a "Check" repairs only its own diagram. The others keep the message until they are checked, changed or opened again.
 - Two repairs of the tests have no check: windows that block each other while one closes, and the share of the threads that Vitest uses. `test/support/projects.test.ts` finds a browser that is closed after each rule only by one spelling.
 - The example for the text that must not move stays green without `view.lineBlockAtHeight(0)` (`src/editor/diagrams.js`), so it does not show that this line is needed.
-- The mouse on diagrams takes two helpers from the mouse on tables (`lineToMouse` and `stop` in `src/editor/tableMouse.js`). They belong into `src/editor/mouse.js`.
+- The mouse on diagrams takes two helpers from the mouse on tables (`lineToMouse` and `stop` in `src/editor/tableMouse.js`). The mouse on links takes `stop` from there too (`src/editor/linkMouse.js`). They belong into `src/editor/mouse.js`.
 
 ### Typing is slower with thousands of links in tables (2026-12-28)
 
@@ -312,6 +309,7 @@ Found in the backlog review. All low.
 - The switch key on a Mac, and whether Alt+Shift changes the keyboard language in Windows when V is pressed with it.
 - The key after Cmd+K on a Mac (`src/editor/shortcuts.js`).
 - The formatted view in a theme with high contrast (left out of the manual check of Milestone 0c). The diagrams were checked there on 2026-12-28; the rest of the view was not.
+- The formatted view in a narrow window (left out of the manual check of Milestone 0c).
 - Installing the plugin of the `graspmark` skill from GitHub: its `todo.md` says done, its `manual-check.md` says open. The user does not remember such an installation (2026-12-26), so try it again.
 
 ### Smaller rough edges of images (2026-12-25)
@@ -345,6 +343,8 @@ Probably out of date (2026-12-28): since 2026-12-27 the test copies of VS Code r
 ### The package lacks the licence notices of the bundled libraries (2026-12-23)
 
 Found in the spec review of Milestone 0c. The editor (CodeMirror since Milestone 1a) brings libraries under the MIT licence, whose text has to go with every copy that is given to others. The bundled file keeps only the notices that stand in the code.
+
+Partly done: since Milestone 2a the package holds the licence of PlantUML (`dist/diagramEngine.LICENSE.txt`). The notices of the editor libraries (CodeMirror, Lezer) are still missing.
 
 Must be done before the `.vsix` is given to anyone. Fix idea: the editor build writes a file with the notices from the list of bundled packages. Settle it together with the licence question of Milestone 2.
 
