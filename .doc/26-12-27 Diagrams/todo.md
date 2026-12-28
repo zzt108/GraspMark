@@ -16,7 +16,7 @@ A decision about the product or its checks stands in front of the first task tha
 
 **Decision (user, 2026-12-27):** the icon libraries of PlantUML, such as C4, are a step of their own right after this one. **Why:** they are not in the npm package, and their size and licences are not checked yet.
 
-**Decision (user, 2026-12-28):** the version is `0.2.<PR>` from now on: its second number follows the milestone. **Why:** not recorded.
+**Decision (user, 2026-12-28):** the version is `0.<milestone>.<PR>` from now on, so `0.2.16` for this PR. **Why:** not recorded.
 
 - [x] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
   - **Verification:** the file is empty, and `<N>` is the number of the PR.
@@ -57,6 +57,8 @@ A decision about the product or its checks stands in front of the first task tha
   - **Fault that no other test would catch:** a path that names a server is asked for on the network; `real-secret` counts as inside `real`; a workspace behind a link refuses every include; `style.puml:other` is read; `from` leads out of the folders; one file has two IDs; a file ID holds an absolute path.
   - **Verification:** the unit tests are red without the code and green with it. For each path that the text check refuses, the disk was called 0 times. Real links are tried in a temporary folder.
 
+**Decision (user, 2026-12-28):** a link in the folder that leads to a server is followed before the file is refused, so the server gets a request. This stays as it is, and is in the backlog. **Why:** it needs a prepared folder, not only a document, and such a folder is dangerous in other programs too.
+
 **Decision (Claude, 2026-12-28):** `src/openDocument.ts` answers `needEngine` and `readInclude`, and drops an answer whose page was closed in the meantime. **Why:** VS Code throws for a closed page, and both answers wait for the disk. This class already does the same for `sendEnded`, and its tests run without VS Code.
 
 - [x] **7. Messages and host** (`src/messages.ts`, `src/openDocument.ts`, `src/markdownEditor.ts`, `src/vsCodeDisk.ts` if needed): `needEngine`, `engine`, `readInclude`, `include`, `copy`. `src/markdownEditor.ts` hands the two functions that read to `OpenDocument`, and does `copy` itself. If the engine cannot be read, one line without document text goes into the log.
@@ -70,17 +72,24 @@ A decision about the product or its checks stands in front of the first task tha
 
 ## The view
 
-- [ ] **9. The closed frame and the first drawing** (`Diagram.Drawn`, the examples about kinds, languages and what stays source; `Diagram.feature` and `test/features/steps/Diagram.steps.ts`, both new): `src/editor/diagramFrame.js`, `src/editor/diagramWorker.js`, `src/editor/diagrams.js`, wiring in `src/editor/editor.js` and `src/markdownEditorInitScript.js`, styles. The frame has its stricter policy, its own `MessageChannel` and no console from the start. The page's script drops window messages of the frame. `createMarkdownEditor` takes the function that draws as an option.
-  - **Fault that no other test would catch:** a kind of diagram, a language or a missing `@startuml` is not drawn; a block in a list or without a closing fence is drawn; drawing changes the text.
-  - **Verification:** the examples are red without the code and green with it. A document without a diagram makes no frame. The time of `npm test` before and after is noted here. Before: 41 seconds on 2026-12-28, 2884 passed, with nothing else running. If it is over 1 minute, say so and propose a repair.
+**Decision (Claude, 2026-12-28):** the page takes only window messages with its own origin, instead of refusing those of the frame. **Why:** a frame that is made inside the frame would pass such a refusal and could replace the text. The first try compared the sender with `window.parent`. That dropped every message of VS Code, which sets `window.parent` to the page itself: `npm run test:all` failed with 206 tests, `npm test` stayed green. No fast test can show this, because the test page has no window around it. The slow tests are the check.
 
-- [ ] **10. Theme, size, order and cache** (`Diagram.Drawn`, the other examples without `@slow`; `test/features/Diagram.feature`).
+- [x] **9. The closed frame and the first drawing** (`Diagram.Drawn`, the examples about kinds, languages and what stays source; `Diagram.feature` and `test/features/steps/Diagram.steps.ts`, both new): `src/editor/diagramFrame.js`, `src/editor/diagramWorker.js`, `src/editor/diagrams.js`, wiring in `src/editor/editor.js` and `src/markdownEditorInitScript.js`, styles. The frame has its stricter policy, its own `MessageChannel` and no console from the start. The page's script drops window messages of the frame. `createMarkdownEditor` takes the function that draws as an option.
+  - **Fault that no other test would catch:** a kind of diagram, a language or a missing `@startuml` is not drawn; a block in a list or without a closing fence is drawn; drawing changes the text.
+  - **Verification:** the examples are red without the code and green with it. A document without a diagram makes no frame. The time of `npm test` before and after is noted here. Before: 41 seconds on 2026-12-28, 2884 passed, with nothing else running. After: 46 seconds, 3000 passed. If it is over 1 minute, say so and propose a repair.
+
+**Repair of a test (2026-12-28):** `groupStates` in `test/window/realVsCode.ts` counted the visible views and then asked for the place of each one. If a view closed in between, Playwright waited 20 seconds for it, and all slow tests failed. It now reads all places in one step. Seen once in `npm run test:all`, and shown with a small page whose frame is removed between the two steps. No check of its own: only the timing of a real switch shows it.
+
+- [x] **10. Theme, size, order and cache** (`Diagram.Drawn`, the other examples without `@slow`; `test/features/Diagram.feature`).
   - **Fault that no other test would catch:** a drawing keeps the colours of the old theme; a drawing is wider than the text; the limit of 8192 pixels refuses a long diagram; a change by another program leaves the old drawing.
   - **Verification:** the examples are red without the code and green with it. A drawing above the window does not move the text in it: checked in the page once, and noted here how.
+  - **Checked (2026-12-28):** the built page in Chromium, 8 diagrams above a line at the top of the window. All 8 are drawn, then each becomes 20 messages longer; the place of the line is read after every frame. It moved 4 pixels in all, less than 1 for each drawing (the browser rounds the place it scrolls to). Without the layout after each drawing in `drawMissing` it moved by the height of a drawing or more.
 
 **Decision (user, 2026-12-27):** the source takes the place of the drawing while the cursor is in it. **Why:** not recorded. Tables work in the same way.
 
-- [ ] **11. Editing the source** (`Diagram.SourceEdited`, all 9 examples; `test/features/Diagram.feature`): `src/editor/diagrams.js`, `src/editor/drawnBlocks.js`, `src/editor/tableMouse.js`.
+**Decision (Claude, 2026-12-28):** `Diagram.SourceEdited` has one more example: a selection that reaches over a whole diagram leaves it drawn. **Why:** `spec.md` section 3 asks for it, and no agreed example showed it.
+
+- [x] **11. Editing the source** (`Diagram.SourceEdited`, all 10 examples; `test/features/Diagram.feature`): `src/editor/diagrams.js`, `src/editor/drawnBlocks.js`, `src/editor/tableMouse.js`, `src/editor/diagramMouse.js` (new), `src/editor/mouse.js`.
   - `sourceShows` in `drawnBlocks.js` has the rule of the tables: any overlap with the selection shows the source. For a diagram only the cursor or an end of the selection in the block does (`spec.md` section 3). So a selection that reaches over a whole diagram leaves it drawn. The tables keep their rule.
   - **Fault that no other test would catch:** a click puts the cursor in front of the fence or behind the block; an arrow key jumps over a diagram into the table behind it; "Select all" opens a diagram at the start or end; a letter typed directly above a drawing is lost.
   - **Verification:** the examples are red without the code and green with it. The table tests stay green.

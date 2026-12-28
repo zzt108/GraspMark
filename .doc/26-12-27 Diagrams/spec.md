@@ -65,7 +65,7 @@ Selecting the whole document leaves every drawing, also one at the start or end 
 
 **The closed frame.** The engine runs in an `<iframe sandbox="allow-scripts">` that cannot be seen. It has no access to the page, to the text, or to VS Code. It gets one source at a time and gives back one SVG. The policy of the page also holds in the frame. The HTML of the frame adds a stricter one without `https:` images: `default-src 'none'; script-src 'nonce-...'; style-src 'unsafe-inline'; img-src data:`. So the frame cannot load anything from the network. The frame writes nothing to the console, because the engine would write the names of included files there.
 
-**Page and frame.** They talk over a `MessageChannel` of their own. The page's script drops every window message whose sender is the frame, so the frame cannot pass for the host. The frame takes a port only from its parent, and only once. The page does not trust the answers: it checks their types, takes only an answer to the open request, and passes `readInclude` on only while a drawing is being made.
+**Page and frame.** They talk over a `MessageChannel` of their own. The page's script takes only window messages with the origin of the page, as those of VS Code have. The frame and every frame inside it have no origin. So neither the frame nor a frame inside it can pass for the host. The frame takes a port only from its parent, and only once. The page does not trust the answers: it checks their types, takes only an answer to the open request, and passes `readInclude` on only while a drawing is being made.
 
 **Loading.** The frame is made when the first diagram is found, so a document without one costs nothing. A frame cannot load a file by its address inside VS Code (trial). So the page asks the host, the host reads the engine and sends it as text, and the frame runs it with the nonce of the page. The frame sets `PLANTUML_STDLIB_LOADER`. When the engine asks there for `emoji.js`, the emoji file comes in the same way. Every other name is refused, so the engine never adds a script by itself, which the browser would log with its name.
 
@@ -194,6 +194,7 @@ The head of `Diagram.feature` explains the words: PlantUML is a language that de
 | arrow down above a diagram that a table follows directly | the cursor is in the diagram |
 | the whole document is selected, with a diagram at its start and one at its end | both drawings stay |
 | a selection ends inside the block | source |
+| a selection reaches over the whole diagram | the drawing stays |
 | the view loses the focus | the drawing |
 | Ctrl+Z after leaving | the old text; the source shows, with the cursor in it |
 | a letter is typed in the line directly above the drawing | the letter is there |

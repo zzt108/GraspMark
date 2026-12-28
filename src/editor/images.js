@@ -1,6 +1,7 @@
 /**
- * Draws the images of the text. Only this file creates an `<img>` with an address: the page's policy allows every
- * `https:` address, so what is here keeps images from the web back until the user asks for them.
+ * Draws the images of the text. Only this file creates an `<img>` with an address of a file or of the web, and
+ * `diagrams.js` one that holds its whole drawing. The page's policy allows every `https:` address, so what is
+ * here keeps images from the web back until the user asks for them.
  */
 import { Facet, StateEffect } from '@codemirror/state';
 import { WidgetType } from '@codemirror/view';

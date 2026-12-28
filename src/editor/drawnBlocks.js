@@ -16,18 +16,28 @@ const focused = StateField.define({
 		transaction.effects.reduce((now, effect) => (effect.is(editing) ? effect.value : now), value),
 });
 
-/** The fields that hold the drawings of each kind, as a set of decorations. */
+/**
+ * The fields that hold the drawings of each kind, as a set of decorations. With `fenced` in its `spec` the
+ * first and the last line of a drawing are not part of the source.
+ */
 export const drawings = Facet.define();
 
-/** Whether the lines from `from` to `to` show their source: the user is in them. */
-export function sourceShows(state, from, to) {
+function userIsIn(state, isIn) {
 	if (!state.field(focused)) return false;
 	return state.selection.ranges.some((range) => {
 		// Selecting the whole text is not going into a block.
 		if (!range.empty && range.from === 0 && range.to === state.doc.length) return false;
-		return range.from <= to && range.to >= from;
+		return isIn(range);
 	});
 }
+
+/** Whether the lines from `from` to `to` show their source: a part of them is selected, or the cursor is there. */
+export const sourceShows = (state, from, to) =>
+	userIsIn(state, (range) => range.from <= to && range.to >= from);
+
+/** The same for a drawing that stays when the selection reaches over all of it. */
+export const sourceShowsAtEnds = (state, from, to) =>
+	userIsIn(state, ({ anchor, head }) => [anchor, head].some((end) => end >= from && end <= to));
 
 /** Whether to draw again after this transaction. While the mouse button is down, nothing is. */
 export function drawsAgain({ startState, state, docChanged, selection }) {
@@ -49,19 +59,21 @@ function into(forward, move) {
 		if (!range.empty) return false;
 		const target = move(view, range, forward).head;
 		let nearest;
+		let isFenced;
 		for (const field of state.facet(drawings)) {
-			state.field(field).between(0, state.doc.length, (from, to) => {
-				if (forward && from > range.head && from <= Math.max(target, range.head + 1)) {
-					nearest = Math.min(nearest ?? from, from);
-				}
-				if (!forward && to < range.head && to >= Math.min(target, range.head - 1)) {
-					nearest = Math.max(nearest ?? to, to);
-				}
+			state.field(field).between(0, state.doc.length, (from, to, { spec }) => {
+				const isNearest = forward
+					? from > range.head && from <= Math.max(target, range.head + 1) && from < (nearest ?? Infinity)
+					: to < range.head && to >= Math.min(target, range.head - 1) && to > (nearest ?? -1);
+				if (!isNearest) return;
+				nearest = forward ? from : to;
+				isFenced = spec.fenced;
 			});
 		}
 		if (nearest === undefined) return false;
 		// From below into the last line of the source, from above into the first one.
-		const anchor = state.doc.lineAt(nearest).from;
+		const { number } = state.doc.lineAt(nearest);
+		const { from: anchor } = state.doc.line(isFenced ? number + (forward ? 1 : -1) : number);
 		view.dispatch({ selection: { anchor }, scrollIntoView: true, userEvent: 'select' });
 		return true;
 	};

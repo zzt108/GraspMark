@@ -22,7 +22,11 @@ try {
 	console.error('Graspmark: the editor failed to start');
 }
 
-// Handle messages sent from the extension to the webview
-window.addEventListener('message', (event) => editor?.receive(event.data));
+// Handle messages sent from the extension to the webview. VS Code sends them with the origin of the page. The
+// closed frame, which draws diagrams of strangers, and all frames inside it have none, so they cannot pass for the
+// host. Not `event.source`: VS Code sets `window.parent` to the page itself.
+window.addEventListener('message', (event) => {
+	if (event.origin === window.origin) editor?.receive(event.data);
+});
 
 if (editor) post({ type: 'initialized' });

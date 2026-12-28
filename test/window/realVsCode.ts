@@ -1012,8 +1012,14 @@ async function textIfThere(page: Page, reading: Promise<string>): Promise<string
 /** All tab groups, the left one first. */
 async function groupStates(page: Page): Promise<GroupState[]> {
 	const groups = await page.locator('.editor-group-container').all();
-	const views = await page.locator('iframe.webview:visible').all();
-	const framed = await Promise.all(views.map(async (view) => ({ view, box: await view.boundingBox() })));
+	const views = page.locator('iframe.webview:visible');
+	// All at once: during a switch a view can go, and Playwright would wait for its place.
+	const boxes = await views.evaluateAll((frames) =>
+		frames.map((frame) => {
+			const { x, width } = frame.getBoundingClientRect();
+			return { x, width };
+		}),
+	);
 	const states = await Promise.all(
 		groups.map(async (group) => {
 			const { x, width } = (await group.boundingBox())!;
@@ -1024,12 +1030,12 @@ async function groupStates(page: Page): Promise<GroupState[]> {
 				})),
 			);
 			// VS Code lays the page of a view over the group, outside of its elements.
-			const frame = framed.find(({ box }) => box && box.x + box.width / 2 > x && box.x + box.width / 2 < x + width);
+			const frame = boxes.findIndex((box) => box.x + box.width / 2 > x && box.x + box.width / 2 < x + width);
 			const plain = group.locator('.monaco-editor .view-lines').first();
 			let view: View = 'neither';
 			let text: string | undefined;
-			if (frame) {
-				const content = frame.view.contentFrame().frameLocator('iframe#active-frame').locator('.cm-content');
+			if (frame >= 0) {
+				const content = views.nth(frame).contentFrame().frameLocator('iframe#active-frame').locator('.cm-content');
 				view = 'formatted view';
 				text = await textIfThere(page, viewText(content));
 			} else if (await plain.isVisible()) {

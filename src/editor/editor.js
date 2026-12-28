@@ -6,6 +6,9 @@ import { EditorView, keymap } from '@codemirror/view';
 import { PageText } from './pageText.ts';
 import { backspace, enter, shiftEnter, shiftTab, tab } from './commands.js';
 import { floatingCorner } from './corner.js';
+import { DiagramFrame } from './diagramFrame.js';
+import { diagramMouse } from './diagramMouse.js';
+import { Diagrams, diagrams, drawnBlocksOfDiagrams } from './diagrams.js';
 import { drawnBlocks } from './drawnBlocks.js';
 import { Images, images } from './images.js';
 import { mouse } from './mouse.js';
@@ -106,9 +109,17 @@ function keepInView(view, change) {
 /** Runs a change that shows, hides or moves parts around the text. */
 const changeLayout = (view, change) => keepFocus(view, () => keepInView(view, change));
 
-/** `post` sends a message to the host; `folders` are those of `ImageFolders`. */
-function createMarkdownEditor(parent, post, folders) {
+/** The messages that `PageText` takes. */
+const TEXT_MESSAGES = ['load', 'documentChanged', 'written'];
+
+/**
+ * `post` sends a message to the host; `folders` are those of `ImageFolders`. `drawDiagram` is what `Diagrams`
+ * needs; without it PlantUML draws, in a closed frame.
+ */
+function createMarkdownEditor(parent, post, folders, drawDiagram) {
 	const pictures = new Images(folders);
+	const diagramFrame = new DiagramFrame(post);
+	const plantUml = new Diagrams(drawDiagram ?? ((source, dark) => diagramFrame.draw(source, dark)));
 	const sendBar = new SendBar({
 		send: () => pageText.send(),
 		save: () => pageText.save(),
@@ -137,7 +148,10 @@ function createMarkdownEditor(parent, post, folders) {
 		mouse,
 		drawnBlocks,
 		drawnTables,
+		diagrams.of(plantUml),
+		drawnBlocksOfDiagrams,
 		tableMouse,
+		diagramMouse,
 		keymap.of(keptFromVsCode([...writingKeymap, ...shortcutKeymap, ...undoKeymap, ...standardKeymap])),
 		// Without the package's own keys and helpers: they would change text that the user did not type.
 		markdown({ base: markdownLanguage, addKeymap: false, completeHTMLTags: false, pasteURLAsLink: false }),
@@ -214,7 +228,9 @@ function createMarkdownEditor(parent, post, folders) {
 			sendBar.saveStateChanged(message);
 		} else if (message.type === 'sendEnded') {
 			sendBar.ended(message.result);
-		} else {
+		} else if (message.type === 'engine') {
+			diagramFrame.receive(message);
+		} else if (TEXT_MESSAGES.includes(message.type)) {
 			pageText.receive(message);
 			sendBar.show();
 		}

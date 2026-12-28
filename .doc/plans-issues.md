@@ -221,6 +221,10 @@ Open questions from its review:
 
 ## Issues
 
+### An included file that is a link can lead to a request to a server (2026-12-28)
+
+Found in Milestone 2a, from reading the code. If a file in the folder is a link to `\\server\share`, Graspmark learns where it leads only by following it. The file is not read, but Windows has already asked the server. A diagram alone cannot do this: somebody has to prepare the folder. Accepted by the user on 2026-12-28. A repair would read each link before it is followed (`src/includeFiles.ts`).
+
 ### Smaller rough edges of the switch key (2026-12-25)
 
 Found in the reviews of the switch key. All low.

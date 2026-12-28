@@ -69,8 +69,11 @@ export interface EditorPage {
 	selectAll(): Promise<void>;
 	/** Does every action at every place of the text, each followed by one undo. All in the page, for speed. */
 	tryEach(text: string, places: number[], actions: Action[]): Promise<Tried[]>;
-	/** Puts the cursor at any place of the text, also where no key press leads in one step. */
-	setCursor(at: number): Promise<void>;
+	/**
+	 * Puts the cursor at any place of the text, also where no key press leads in one step. With `from` the text
+	 * between the two is selected.
+	 */
+	setCursor(at: number, from?: number): Promise<void>;
 	headerAlignments(): Promise<string[]>;
 	clickCell(text: string): Promise<void>;
 	/** Moves the mouse to a place of the shown text, written as in "qu^ick"; the text stands in one piece there. */
@@ -123,6 +126,8 @@ export interface EditorPage {
 	clickLine(text: string): Promise<void>;
 	/** Sets a variable of VS Code's theme, as VS Code does for a webview. */
 	setThemeColour(variable: string, colour: string): Promise<void>;
+	/** Marks the page with the theme, as VS Code does. */
+	setTheme(theme: Theme): Promise<void>;
 	colourOf(part: ColouredPart): Promise<string>;
 	/** From now on this part of the view throws an error with this message. */
 	breakPart(part: Part, message: string): Promise<void>;
@@ -151,6 +156,10 @@ export interface EditorPage {
 	outsideRequests(): string[];
 	/** How many images of the document are loaded and shown. */
 	shownImages(): Promise<number>;
+	/** The drawings of diagrams that the browser shows, from top to bottom. */
+	diagrams(): Promise<ShownDiagram[]>;
+	/** Clicks the middle of the first drawing. */
+	clickDiagram(): Promise<void>;
 	/** The size of the first image, and the width of the room for text in its line, in pixels. */
 	imageSize(): Promise<{ width: number; height: number; room: number }>;
 	/** Gives the pictures time to arrive, then counts how often one is loaded after that. */
@@ -230,6 +239,21 @@ export interface EditorPage {
 	inFrame<T>(run: () => T | Promise<T>): Promise<T>;
 	close(): Promise<void>;
 }
+
+export interface ShownDiagram {
+	/** The texts in the drawing, separated by spaces. */
+	text: string;
+	/** Its size in the view, and the width of the room for text, in pixels. */
+	width: number;
+	height: number;
+	room: number;
+	/** The width of the drawing, divided by its height, before the view made it smaller. */
+	shape: number;
+	/** The colour of its first line. */
+	lines: 'light' | 'dark' | undefined;
+}
+
+export type Theme = 'light' | 'dark' | 'high contrast' | 'high contrast light';
 
 /** "elsewhere" would be a fault. */
 export type SendPlace = 'toolbar' | 'floating' | 'bar' | 'elsewhere';
@@ -626,18 +650,18 @@ export async function openEditorPage(
 			await page.mouse.up();
 			await failOnPageError();
 		},
-		async setCursor(at) {
+		async setCursor(at, from = at) {
 			if (!(await focused())) {
 				await editable.focus();
 				// The editor reports its new focus a moment later.
 				await page.waitForTimeout(100);
 			}
-			await page.evaluate((anchor) => {
+			await page.evaluate((selection) => {
 				const content = document.querySelector('.cm-content') as unknown as {
 					cmTile: { root: { view: { dispatch(spec: unknown): void } } };
 				};
-				content.cmTile.root.view.dispatch({ selection: { anchor }, scrollIntoView: true });
-			}, at);
+				content.cmTile.root.view.dispatch({ selection, scrollIntoView: true });
+			}, { anchor: from, head: at });
 			await failOnPageError();
 		},
 		async tryEach(text, places, actions) {
@@ -828,6 +852,13 @@ export async function openEditorPage(
 				{ name: variable, value: colour },
 			);
 		},
+		async setTheme(theme) {
+			await page.evaluate((name) => {
+				document.body.classList.remove('vscode-light', 'vscode-dark', 'vscode-high-contrast', 'vscode-high-contrast-light');
+				document.body.classList.add(`vscode-${name.replaceAll(' ', '-')}`);
+				if (name === 'high contrast light') document.body.classList.add('vscode-high-contrast');
+			}, theme);
+		},
 		colourOf(part) {
 			const selected = { 'selected text': ['.cm-line', '::selection'], 'selected text of a table': ['.cm-table td', '::highlight(table-selection)'] };
 			if (part === 'text of a table, by the browser') {
@@ -902,6 +933,31 @@ export async function openEditorPage(
 			editable
 				.locator('img')
 				.evaluateAll((images) => images.filter((image) => (image as HTMLImageElement).naturalWidth > 0).length),
+		async clickDiagram() {
+			await editable.locator('.cm-diagram img').first().click();
+			await failOnPageError();
+		},
+		async diagrams() {
+			await failOnPageError();
+			return editable.locator('.cm-diagram img').evaluateAll((images) =>
+				(images as HTMLImageElement[])
+					.filter((image) => image.complete && image.naturalWidth > 0)
+					.map((image) => {
+						const svg = decodeURIComponent(image.src.slice(image.src.indexOf(',') + 1));
+						const drawn = new DOMParser().parseFromString(svg, 'image/svg+xml');
+						const { width, height } = image.getBoundingClientRect();
+						const colour = drawn.querySelector('line')?.getAttribute('stroke');
+						return {
+							text: Array.from(drawn.querySelectorAll('text')).map(({ textContent }) => textContent).join(' '),
+							width,
+							height,
+							room: image.parentElement!.clientWidth,
+							shape: image.naturalWidth / image.naturalHeight,
+							lines: colour ? (parseInt(colour.slice(1, 3), 16) > 127 ? 'light' : 'dark') : undefined,
+						};
+					}),
+			);
+		},
 		async reportChangedImageFiles() {
 			await page.evaluate(() => window.postMessage({ type: 'imagesChanged' }, '*'));
 			await page.waitForTimeout(3 * PICTURE_DELAY_MS);

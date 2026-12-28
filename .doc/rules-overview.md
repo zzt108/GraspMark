@@ -2,7 +2,14 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 56 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 58 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+
+## Diagram
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| Diagram.Drawn | The formatted view shows a code block with the language `plantuml` or `puml` as a drawing, so that the user sees the diagram and not its source. The drawing has the colours of the light or dark theme of VS Code, and changes with it. Drawing changes nothing in the file. | ✅ | 10 | 24 |  | Diagram.feature |
+| Diagram.SourceEdited | While the cursor is in a diagram and the formatted view has the focus, the view shows the source, so that the user can edit it. As soon as the cursor leaves the diagram or the user goes to another window, the view draws the diagram from the present source. | ✅ | 10 | 11 |  | Diagram.feature |
 
 ## File
 
