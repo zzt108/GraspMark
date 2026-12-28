@@ -114,6 +114,7 @@ function hashInputs(root: string): string {
 		'src/textChange.ts',
 		'src/headings.ts',
 		'src/shownAddress.ts',
+		'src/script.ts',
 		'scripts/buildEditor.ts',
 		'scripts/editorBuild.ts',
 		'package-lock.json',

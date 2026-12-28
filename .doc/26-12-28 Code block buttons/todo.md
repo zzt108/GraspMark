@@ -12,7 +12,7 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 **Decision (Claude, 2026-12-28):** no button on a drawn diagram, none on an indented block without fences, and no key for the buttons. The user approved it with the spec. **Why:** not recorded; the keyboard is in the backlog.
 
-- [ ] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
+- [x] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
   - **Verification:** the file is empty, and `<N>` is the number of the PR.
 
 ## The parts without a view
@@ -21,9 +21,10 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 **Decision (user, 2026-12-28):** a script with an invisible sign does not run. Emoji joined with U+200D and digits in a box keep "Run" away too. **Why:** only what the user sees may run.
 
-- [ ] **2. Which text may run** (`CodeBlock.RunOffered`; `src/script.ts`, new; `test/support/script.test.ts`, new): the shell of a language, and the line of the first sign that is not allowed. Pure, for the page and the host. `scripts/editorBuild.ts` counts it as a source (`Package.EditorUpToDate`).
+- [x] **2. Which text may run** (`CodeBlock.RunOffered`; `src/script.ts`, new; `test/support/script.test.ts`, new): the shell of a language, and the line of the first sign that is not allowed. Pure, for the page and the host. `scripts/editorBuild.ts` counts it as a source (`Package.EditorUpToDate`).
   - **Fault that no existing test would catch:** `1` with U+FE0F behind it, U+FFF9, U+2800 or half of a sign gets through; `⚠️` or a tab is refused; the line is counted from the fence; `PowerShell` is not known; the tests run with an old editor after a change of this file.
   - **Verification:** each sign and each language of the table is a unit test, red without the code. The new row of `Package.EditorUpToDate` is red without the change of the build.
+  - **Done:** as planned. A `\r` without `\n` counts as a control sign, `\r\n` as a line end.
 
 **Decision (user, 2026-12-28):** PowerShell gets `-ExecutionPolicy Bypass` for this one start. **Why:** Windows PowerShell refuses script files by default. The setting of the computer does not change.
 
@@ -31,11 +32,16 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 **Decision (user, 2026-12-28):** the line for PowerShell and Bash names the folder again, and every kind of apostrophe in a path is doubled for PowerShell. **Why:** the profile of the user can have changed the folder, and the name of a folder could run a command (both tried).
 
-- [ ] **3. The script file and its start** (`CodeBlock.ScriptRuns`; `src/scriptStart.ts`, new; `test/support/scriptStart.test.ts`, new): the content for each shell, and the line or the arguments that start it. Pure.
+**Decision (Claude, 2026-12-28):** if the folder of a run has a pair of brackets in its path, the line for PowerShell ends with `-Command 'Set-Location ...; & <file>'` in place of `-File '<file>'`. **Why:** Windows PowerShell 5 does not start in such a folder but in its own one below `C:\Windows`, so the script ran there (tried). All other folders get the line of the specification.
+
+**Decision (Claude, 2026-12-28):** a control sign in a path keeps the script from starting, with the message "Graspmark could not start the script." **Why:** in a line that goes into a terminal it is a key such as Enter. Windows allows no such name, other systems do.
+
+- [x] **3. The script file and its start** (`CodeBlock.ScriptRuns`; `src/scriptStart.ts`, new; `test/support/scriptStart.test.ts`, new): the content for each shell, and the line or the arguments that start it. Pure.
   - **Fault that no existing test would catch:** `&`, `'`, `’`, a space or brackets in the path break the start or run a command; `\r\n` reaches Bash; accents are wrong in `cmd` or in Windows PowerShell; `chcp.cmd` of the project runs; the script runs in the folder that the profile chose; a path with a pair of `%` starts something for `cmd`.
   - **Trap:** Claude Code sets `NoDefaultCurrentDirectoryInExePath`. The tests take it out of the environment, else they do not notice the fault with `chcp`.
   - **Trap:** the shells must not write into the user's own history of commands. Bash gets a `HOME` of its own, PowerShell starts without its history.
-  - **Verification:** the shells really start: `pwsh`, Windows PowerShell 5, Git Bash and `cmd`, each in a folder with all these signs. Red with a bare `chcp`, with only `'` doubled, and without the folder in the line. The shells start side by side, so that `npm test` hardly takes longer than before (65 seconds on 2026-12-28); its time stands here afterwards.
+  - **Verification:** the shells really start: `pwsh`, Windows PowerShell 5, Git Bash and `cmd`, each in a folder with all these signs. Red with a bare `chcp`, with only `'` doubled, and without the folder in the line. The shells start side by side, so that `npm test` hardly takes longer than before (65 seconds on 2026-12-28); its time stands here afterwards: 70 to 74 seconds in three runs, and 68 in one run without the four new test files.
+  - **Done:** a real Git Bash also takes `\r\n`, so only the test of the content notices that fault. The scripts write a file with accents in its name: without it, a wrong code page in `cmd` did not show.
 
 **Decision (user, 2026-12-28):** each run gets a new terminal of VS Code, and the output shows there. **Why:** not recorded; `roast.md` has the other ways.
 
@@ -45,9 +51,12 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 **Decision (Claude, 2026-12-28):** it is no task of VS Code. The user approved it with the spec. **Why:** VS Code saves all unsaved documents before a task (tried).
 
-- [ ] **4. The steps of a run** (`CodeBlock.ScriptRuns`; `src/runScript.ts`, new; `test/support/runScript.test.ts`, new; `test/features/CodeBlock.feature` and `test/features/steps/CodeBlock.steps.ts`, new): check, folder, program, file, terminal, start, clean up. Knows no VS Code. It checks the language, the text and the trust again.
+**Decision (Claude, 2026-12-28):** if the Git that VS Code uses has no Bash, the usual folders of Git are searched too. **Why:** a small Git without Bash can stand next to a whole one.
+
+- [x] **4. The steps of a run** (`CodeBlock.ScriptRuns`; `src/runScript.ts`, new; `test/support/runScript.test.ts`, new; `test/features/CodeBlock.feature` and `test/features/steps/CodeBlock.steps.ts`, new): check, folder, program, file, terminal, start, clean up. Knows no VS Code. It checks the language, the text and the trust again.
   - **Fault that no existing test would catch:** the host runs `json`, a text with an invisible sign, or in a workspace that is not trusted; `System32\bash.exe`, `usr\bin\bash.exe` or a program from a relative entry of `PATH` starts; the alias of the Microsoft Store is not seen; the line goes out twice, or after the terminal has closed; `cmd` runs in `C:\Windows` for a network folder; an error of the clean-up holds the path and reaches a log; the clean-up deletes a folder of another window.
   - **Verification:** the examples of `CodeBlock.ScriptRuns` without (VS Code) and the list "Tests without a rule" of `spec.md` are tests with a stand-in for VS Code, red without the code.
+  - **Done:** the stand-ins are in `test/support/runWindow.ts`. The example with the profile starts a real Git Bash with a home folder of its own.
 
 ## The page
 

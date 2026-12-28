@@ -2,7 +2,13 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 69 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 70 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+
+## CodeBlock
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| CodeBlock.ScriptRuns | Graspmark opens a new terminal for each run, in the project folder, and runs the whole script there. If the document is not in the project, the script runs in the folder of the document. The terminal stays open, so that the user can read the output. What runs is the text in the formatted view, also if it is not saved, and Graspmark does not save the document for it. | ✅ | 6 | 12 |  | CodeBlock.feature |
 
 ## Diagram
 
@@ -62,7 +68,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Package.OnlyNeededFiles | The package holds exactly the files that VS Code needs to install and run Graspmark, with its licence and its readme. So no test, note or private file of the author gets to the users. | ✅ | 1 | 1 |  | Package.feature |
 | Package.VersionFromPr | The last number of the version of Graspmark is the highest pull request number in the folder `.version/`, so that a package with a newer pull request has a higher version. If a name in the folder or the version in `package.json` does not have the expected form, no package is built, and the error names what is wrong. | ✅ | 2 | 14 |  | Package.feature |
 | Package.CarriesVersion | The package that was built has the version number that comes from the highest pull request number in `.version/`, so that VS Code shows which version is installed. Building it does not change `package.json`. | ✅ | 1 | 1 |  | Package.feature |
-| Package.EditorUpToDate | The build for trying out Graspmark (`npm run webpack`) makes the editor file and the diagram files only if one of them is missing, if their last build was interrupted, or if anything that they are made from has changed. So the developer does not try out an old editor, and does not wait for a build that is not needed. If the files have to be made and an installed library of the editor or of the diagrams is not the version that `package.json` names, the build stops, and the error names the command `npm ci`, which installs the right one. | ✅ | 2 | 14 |  | Package.feature |
+| Package.EditorUpToDate | The build for trying out Graspmark (`npm run webpack`) makes the editor file and the diagram files only if one of them is missing, if their last build was interrupted, or if anything that they are made from has changed. So the developer does not try out an old editor, and does not wait for a build that is not needed. If the files have to be made and an installed library of the editor or of the diagrams is not the version that `package.json` names, the build stops, and the error names the command `npm ci`, which installs the right one. | ✅ | 2 | 15 |  | Package.feature |
 | Package.PageScriptChecked | The commands `npm run webpack` and `npm run package` first check the messages that the page's script sends to the host. If the host does not know one of them, the build stops. So a mistyped name of a message in this script is found before the package reaches a user. | ✅ | 2 | 3 |  | Package.feature |
 
 ## Privacy

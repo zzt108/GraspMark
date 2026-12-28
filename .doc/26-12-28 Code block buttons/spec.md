@@ -51,13 +51,13 @@ Not part of this: colours for code (the next feature), the output in the documen
 
 1. It finds the program and always uses its full path. If there is none, a message says so, and nothing else happens.
    - PowerShell: `pwsh` from `PATH`, else Windows PowerShell from the folder of Windows. An alias of the Microsoft Store counts, only `lstat` sees it.
-   - Bash on Windows: `bin\bash.exe` in the main folder of the Git that the Git extension of VS Code uses. If that extension is off or fails, in the usual folders of Git. Never `usr\bin\bash.exe`, which does not find the programs of Git, and never `System32\bash.exe`, which is WSL. Elsewhere `bash` from `PATH`.
+   - Bash on Windows: `bin\bash.exe` in the main folder of the Git that the Git extension of VS Code uses. If that extension is off or fails, or its Git has no Bash, in the usual folders of Git. Never `usr\bin\bash.exe`, which does not find the programs of Git, and never `System32\bash.exe`, which is WSL. Elsewhere `bash` from `PATH`.
    - `cmd`: from `%ComSpec%`.
    - Entries of `PATH` that are not a full path with its drive do not count.
 2. It writes the text into a new file in a new folder `graspmark-run-...` in the folder for temporary files (`mkdtemp`). PowerShell gets a BOM and `\r\n`. `cmd` gets `\r\n`, and in front the line `@"%SystemRoot%\System32\chcp.com" 65001 >nul`, so that accents are right. With the full path, because `cmd` looks for a bare name in the project folder first (tried). Bash gets `\n`.
 3. It opens a new terminal with this program, the name "Graspmark: powershell" (`bash`, `cmd`), the folder, and `isTransient`. Without `isTransient`, VS Code opens the terminal again after a restart and runs a `cmd` script once more, without a click (tried). The terminal shows at once. It takes the focus when the script is started, because a script can ask something.
 4. It starts the file as a program of its own. So an `exit` ends only the script, and the terminal stays open:
-   - PowerShell: `Set-Location -LiteralPath '<folder>' -ErrorAction Stop; & '<program>' -NoProfile -ExecutionPolicy Bypass -File '<file>'`
+   - PowerShell: `Set-Location -LiteralPath '<folder>' -ErrorAction Stop; & '<program>' -NoProfile -ExecutionPolicy Bypass -File '<file>'`. If the folder has a pair of brackets in its path, the end is `-Command 'Set-Location -LiteralPath ''<folder>'' -ErrorAction Stop; & ''<file>'''` instead: Windows PowerShell 5 does not start in such a folder, and the script ran in its own one below `C:\Windows` (tried).
    - Bash: `cd '<folder>' && '<program>' '<file>'`
    - `cmd` gets nothing typed. The terminal starts with this one string as its arguments: `/d /s /k ""<program>" /d /s /c ^""<file>"^""`. It also works with `&` in the path (tried). With a pair of `%` in the path it does not: then nothing starts, and a message says so.
 
@@ -73,7 +73,7 @@ The folder of the run is the workspace folder that holds the document, also when
 **Messages** (`showWarningMessage`), without the text of the script:
 
 - "Graspmark did not find PowerShell." ("Git Bash", "Bash", "cmd")
-- "Graspmark could not start the script." The file could not be written, or its path has a pair of `%` for `cmd`. If the terminal does not start, VS Code says so itself.
+- "Graspmark could not start the script." The file could not be written, its path has a pair of `%` for `cmd`, or a path has a control sign, which would be a key such as Enter in a terminal. If the terminal does not start, VS Code says so itself.
 - "cmd cannot run in a network folder." It would run in `C:\Windows` (tried). Nothing starts.
 
 ## 4. Edge Cases & Risks
