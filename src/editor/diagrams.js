@@ -14,7 +14,7 @@ const LANGUAGES = ['plantuml', 'puml'];
 /** The most results that are kept for later. */
 const KEPT = 100;
 
-/** How long the button says that it has copied. */
+/** How long the button says whether it has copied. */
 const COPIED_MS = 2000;
 const COPY = 'Copy error and source';
 
@@ -41,7 +41,7 @@ export class Diagrams {
 	 * `draw` gets a source and whether the theme is dark, and resolves to a result: a drawing has an `address`,
 	 * a `width` and a `height`, anything else an `error` as in `diagramResult.js`. With `hasInclude` it also
 	 * depends on other files, which can change.
-	 * `copy` puts a text on the clipboard.
+	 * `copy` puts a text on the clipboard, and resolves to whether it is there.
 	 */
 	constructor(draw, copy) {
 		this.draw = draw;
@@ -190,10 +190,12 @@ class Note extends WidgetType {
 		box.append(
 			button('Check', ({ from }) => view.dispatch({ effects: check.of(from) })),
 			message,
-			button(COPY, ({ source, result }, element) => {
+			button(COPY, async ({ source, result }, element) => {
 				if (!result?.error) return;
-				view.state.facet(diagrams).copy(copiedText(result.error, source));
-				element.textContent = 'Copied';
+				const isCopied = await view.state.facet(diagrams).copy(copiedText(result.error, source));
+				// Another message came meanwhile.
+				if (message.textContent !== shownMessage(result.error)) return;
+				element.textContent = isCopied ? 'Copied' : 'Not copied';
 				setTimeout(() => (element.textContent = COPY), COPIED_MS);
 			})
 		);

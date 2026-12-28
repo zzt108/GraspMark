@@ -27,7 +27,7 @@ export type MessageFromPage =
 	/** `from` is the `file` of the `include` that holds this path; without it the document holds it. */
 	| { type: 'readInclude'; id: number; path: string; from?: string }
 	/** For the clipboard. */
-	| { type: 'copy'; text: string }
+	| { type: 'copy'; id: number; text: string }
 	/** Sent by our part of the editor build. */
 	| { type: 'plainPaste' };
 
@@ -79,6 +79,8 @@ export type MessageToPage =
 	 * to the document, or with `/` at the start to the workspace.
 	 */
 	| { type: 'include'; id: number; file?: string; text?: string }
+	/** The answer to `copy`: whether the clipboard holds the text. */
+	| { type: 'copied'; id: number; isCopied: boolean }
 	/** An image file that the page may read was changed, created or deleted. Does not say which one. */
 	| { type: 'imagesChanged' }
 	/** Another tab covers the view now, or no longer does. Without it the view is in sight. */

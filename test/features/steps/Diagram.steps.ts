@@ -240,7 +240,9 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			// U+2028 ends a line too.
 			expect(text!.split(/[\n\u2028]/)[0]).toBe(line);
 		});
-		const buttonIs = async (_ctx: unknown, name: string) => expect(await buttons()).toEqual([name]);
+		And('the clipboard takes no text', () => page.refuseClipboard());
+		// The host answers first.
+		const buttonIs = (_ctx: unknown, name: string) => expect.poll(buttons, PATIENCE).toEqual([name]);
 		Then('the name of the button is {string}', buttonIs);
 		Then('the name of the button is still {string}', buttonIs);
 		When('{number} seconds pass', (_ctx, seconds: number) => page.passTime(seconds * 1000));
@@ -475,8 +477,13 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			expect(inWindow.drawn[place]).toMatch(new RegExp(`\\b${text}\\b`));
 		});
 		let copied: NonNullable<WindowObservations['errorCopied']>;
+		let isHeld = false;
+		And('another program holds the clipboard of Windows for half a second', () => {
+			isHeld = true;
+		});
 		When('the user clicks {string} in the window', (_ctx, button: string) => {
-			copied = readWindowObservations().errorCopied!;
+			const { errorCopied, errorCopiedWhileHeld } = readWindowObservations();
+			copied = (isHeld ? errorCopiedWhileHeld : errorCopied)!;
 			expect(copied, 'Windows refused the clipboard. Is the screen locked?').toBeDefined();
 			expect(copied.button).toBe(button);
 		});

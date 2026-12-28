@@ -251,6 +251,8 @@ export interface EditorPage {
 	replaceEngineFile(part: EnginePart, code?: string): void;
 	/** Every text that the page gave to the host for the clipboard, in order. */
 	copied(): Promise<string[]>;
+	/** From now on the clipboard takes no text. */
+	refuseClipboard(): void;
 	inPage<T>(run: () => T | Promise<T>): Promise<T>;
 	/** Runs in the closed frame for diagrams, as soon as it is there. */
 	inFrame<T>(run: () => T | Promise<T>): Promise<T>;
@@ -488,6 +490,7 @@ export async function openEditorPage(
 	let links: [string, string][] = [];
 	let folders: IncludeFolders = { own: `${WORKSPACE}/docs`, workspace: WORKSPACE };
 	let undelivered: string | undefined;
+	let takesCopies = true;
 	const askedPaths: string[] = [];
 	const replacedEngine = new Map<EnginePart, string | undefined>();
 	const placedFiles: IncludeDisk = {
@@ -507,6 +510,8 @@ export async function openEditorPage(
 				? replacedEngine.get(part)
 				: await readFile(join(ROOT, 'dist', ENGINE_FILES[part]), 'utf8');
 			toPage({ type: 'engine', part, code });
+		} else if (message.type === 'copy') {
+			toPage({ type: 'copied', id: message.id, isCopied: takesCopies });
 		} else if (message.type === 'readInclude') {
 			const { id, path, from } = message;
 			if (path === undelivered) return;
@@ -1255,6 +1260,7 @@ export async function openEditorPage(
 		replaceEngineFile: (part, code) => void replacedEngine.set(part, code),
 		copied: async () =>
 			(await opened.postedMessages()).filter(({ type }) => type === 'copy').map(({ text }) => text!),
+		refuseClipboard: () => void (takesCopies = false),
 		inPage: (run) => page.evaluate(run),
 		async inFrame(run) {
 			const frame = await (await page.waitForSelector('iframe', { state: 'attached' })).contentFrame();

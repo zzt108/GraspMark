@@ -206,6 +206,8 @@ export interface WindowObservations {
 	 * held anything else than a text of Graspmark. Missing if Windows refused the clipboard.
 	 */
 	errorCopied?: { button: string; clipboard: string };
+	/** The same while another program held the clipboard for half a second. */
+	errorCopiedWhileHeld?: { button: string; clipboard: string };
 	/** Letters typed one after another while a diagram was drawn that never ends, until it had a message. */
 	endlessDiagram?: {
 		/** The names of all open tabs. */

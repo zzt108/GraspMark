@@ -119,9 +119,18 @@ const TEXT_MESSAGES = ['load', 'documentChanged', 'written'];
 function createMarkdownEditor(parent, post, folders, drawDiagram) {
 	const pictures = new Images(folders);
 	const diagramFrame = new DiagramFrame(post);
+	/** By the number of the copy, what waits for the answer of the host. */
+	const copies = new Map();
+	let copyCount = 0;
+	const copy = (text) =>
+		new Promise((resolve) => {
+			const id = ++copyCount;
+			copies.set(id, resolve);
+			post({ type: 'copy', id, text });
+		});
 	const plantUml = new Diagrams(
 		drawDiagram ?? ((source, dark) => diagramFrame.draw(source, dark)),
-		(text) => post({ type: 'copy', text })
+		copy
 	);
 	const sendBar = new SendBar({
 		send: () => pageText.send(),
@@ -231,6 +240,9 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 			sendBar.saveStateChanged(message);
 		} else if (message.type === 'sendEnded') {
 			sendBar.ended(message.result);
+		} else if (message.type === 'copied') {
+			copies.get(message.id)?.(message.isCopied);
+			copies.delete(message.id);
 		} else if (message.type === 'engine') {
 			diagramFrame.receive(message);
 		} else if (message.type === 'shown') {

@@ -161,7 +161,7 @@ PlantUML draws UML diagrams, and also JSON, mind maps, schedules and more. The d
 - **To edit a diagram,** click it, or move the cursor into it with the arrow keys. It shows as source. When the cursor leaves it, it is drawn again.
 - **"Check"** below the source draws it while you stay in it, and says "No error found." or what is wrong.
 - **When PlantUML cannot draw a source,** the source stays, with a message below it. Most messages name the line; line 1 is the first one below the line with the language.
-- **"Copy error and source"** puts the message and the source on the clipboard, for example to paste them to Claude.
+- **"Copy error and source"** puts the message and the source on the clipboard, for example to paste them to Claude. If the button then says "Not copied", another program is using the clipboard: try again.
 
 **A diagram may take 10 seconds.** Then Graspmark stops it, shows "PlantUML did not finish in 10 seconds.", and draws the next one. You can go on typing meanwhile. While such a diagram is being drawn, a correct one in another open document can get the same message. Then close that document and open it again.
 

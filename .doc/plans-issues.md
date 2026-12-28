@@ -213,6 +213,16 @@ The user's wish from the same file. Decided (user, 2026-12-25): the view gives t
 
 Asked by the user while answering a question file in the formatted view: a button or an action that copies the text of a fenced code block (between the ``` lines) to the clipboard, without the fences.
 
+### Run a script from a fenced code block (2026-12-28)
+
+Asked by the user during the manual check of Milestone 2a, whose question file holds a command to run: a fenced code block with a script, for example `powershell` or `bash`, can be run from the formatted view.
+
+Notes from Claude for Phase 1, nothing is decided:
+
+- Safety: the document can come from somebody else. Nothing runs without a click, the user sees the whole command before, and a workspace that VS Code does not trust gets no button.
+- To decide: run at once in the terminal of VS Code, or only put the command there so that the user presses Enter; which languages; what happens with several lines; the folder in which it runs; whether Claude gets the output.
+- Belongs near "A copy button on fenced code blocks" (the same place for the button) and "Guided tests" (steps with commands).
+
 ### Colours for code in fenced code blocks (2026-12-26)
 
 The user's wish from the trial of the rules: a fenced code block shows its code in colours (syntax highlighting), for example Gherkin, JSON or TypeScript. Belongs near "More colours in the formatted view" and "A copy button on fenced code blocks".

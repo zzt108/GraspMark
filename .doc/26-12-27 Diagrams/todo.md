@@ -151,5 +151,14 @@ A decision about the product or its checks stands in front of the first task tha
 - [x] **17. Texts:** `docs/user-guide.md`, `README.md`, `claude-plugin/skills/graspmark/SKILL.md` (PlantUML is drawn now), `npm --prefix test run rules:overview`, `.doc/plans-issues.md`, and the two moved files in `CLAUDE.md` (not in Git).
   - **Verification:** `npm test`, `npm run test:skill`, lint and type check are green. No text for users says any more that PlantUML shows as source.
 
-- [ ] **18. Guided manual check (manual, with the user),** in the test copy of VS Code. Test data: a generated `.md` file with several diagrams, in a temporary folder. Steps: look at the diagrams in the light and the dark theme, edit one, make a mistake, press "Check", copy the error and paste it into a chat.
+**Decision (user, 2026-12-28):** The button says "Copied" only when the text is on the clipboard. Graspmark tries for 2 seconds, then the button says "Not copied". **Why:** in the manual check the button said "Copied", but the old text was pasted.
+- **Cause, most likely:** Windows takes no text while another program has the clipboard open, and VS Code reports no error. Claude held the clipboard for 1.5 seconds in real VS Code: the button said "Copied", and the old text was pasted, as the user saw it. Which program held it on the user's computer is not known.
+
+- [x] **17a. Copy for certain:** `src/clipboard.ts`, the message `copied`, and the button. **Bug class:** the new `@slow` example of `Diagram.ErrorCopied` holds the clipboard of Windows; `test/support/clipboard.test.ts` checks the attempts; a fast example checks "Not copied".
+  - **Fault that no other test catches:** the clipboard refuses the text, and the button says "Copied".
+  - **Verification:** `npm test`, lint, type check and `npm run test:all` are green. A replay of the new `@slow` example with the package from before the repair shows the fault: "Copied", and the old text is pasted.
+
+**Decision (user, 2026-12-28):** one successful repeat of step 5 is enough to finish the manual check; if the copy fails again, it becomes a bug report. **Why:** the fault does not show up every time, and more repeats are not worth the effort.
+
+- [x] **18. Guided manual check (manual, with the user),** in the test copy of VS Code. Test data: a generated `.md` file with several diagrams, in a temporary folder. Steps: look at the diagrams in the light and the dark theme, edit one, make a mistake, press "Check", copy the error and paste it into a chat.
   - **Verification:** the user sees each expected result in `manual-check.md`, and says whether the drawings are easy to read beside the chat and whether the text jumps. If code changed after task 16, a slow run follows: all green, no known failure.

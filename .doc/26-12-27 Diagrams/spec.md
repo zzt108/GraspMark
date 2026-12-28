@@ -32,6 +32,7 @@ Differences from the starting specification: no drawing beside the source; no di
 | `src/editor/drawnBlocks.js` (new) | What tables and diagrams share, moved out of `src/editor/tables.js`: when the source shows, and arrow keys that go into a drawing. |
 | `src/editor/diagramResult.js` (new) | Tells a drawing from an error picture, reads message and line, and makes the text for the clipboard. Pure. |
 | `src/imageAddress.ts`, `src/pageText.ts` | Move to `src/editor/`, as the backlog asks: only the page uses them. `src/outsideChange.ts` stays: since Milestone 1d the host uses it too (`src/fileJoin.ts`). `tsconfig.json`, `tsconfig.page.json`, `scripts/editorBuild.ts` and the steps of `Package` follow. |
+| `src/clipboard.ts` (new) | Host: puts a text on the clipboard, and finds out whether it is there. |
 | `src/includeFiles.ts` (new) | Host: decides whether an included file may be read, and reads it. |
 | `src/editor/editor.js`, `src/editor/preview.js`, the style sheet of the editor | Wiring, and the look of drawing, message and buttons. |
 | `src/editor/tables.js` | Uses `drawnBlocks.js`. Its behaviour does not change, apart from "Select all" with a table at the start or end of the document. |
@@ -77,10 +78,11 @@ Selecting the whole document leaves every drawing, also one at the start or end 
 | `engine` | to the page | `part`, `code`; no `code` if the file cannot be read |
 | `readInclude` | to the host | `id`, `path`, `from`: the file that holds the include, if it is not the document |
 | `include` | to the page | `id`, and `text` with `file`, or nothing. `file` is the path of the file relative to the document, or with `/` at the start relative to the workspace, never absolute. The engine gets it as the ID, and it comes back as `from`. One file always has the same ID. |
-| `copy` | to the host | `text`, for the clipboard |
+| `copy` | to the host | `id`, and `text` for the clipboard |
+| `copied` | to the page | `id`, and `isCopied`: whether the clipboard holds the text |
 | `shown` | to the page | `shown`: `false` when another tab covers the view, `true` when it no longer does. Without it the page counts as shown |
 
-The clipboard goes through the host (`vscode.env.clipboard`), which works without the permission of a browser.
+The clipboard goes through the host (`vscode.env.clipboard`), which works without the permission of a browser. VS Code does not say when Windows refuses the text, because another program has the clipboard open. So the host (`src/clipboard.ts`) reads the clipboard after writing, and tries again for 2 seconds. It never logs what it reads.
 
 **Order.** One drawing at a time, first the ones in the window, then the rest. Between two drawings the page gets time for keys. A result counts only if the block still has that source.
 
@@ -106,7 +108,7 @@ These are errors without a line. The message then has no "Line N: ", and the cop
 
 **"Check".** Draws the source as it is now, without leaving it. Below the source then stands "No error found." or the message with "Copy error and source". Typing takes the result away, because it no longer belongs to the source.
 
-**"Copy error and source".** Puts this text on the clipboard, with the fence as long as the source needs it. Then the button says "Copied" for 2 seconds. The message can hold text of the source, so it becomes one line, and backticks in it become `'`.
+**"Copy error and source".** Puts this text on the clipboard, with the fence as long as the source needs it. When the text is there, the button says "Copied" for 2 seconds. If Windows takes no text for 2 seconds, it says "Not copied" for 2 seconds. The message can hold text of the source, so it becomes one line, and backticks in it become `'`.
 
 ````markdown
 PlantUML error in line 3: Syntax Error? (Assumed diagram type: sequence)
@@ -160,7 +162,7 @@ The head of `Diagram.feature` explains the words: PlantUML is a language that de
 | `Diagram.SourceEdited` | New | 9 | none | `Diagram.feature` |
 | `Diagram.ErrorShown` | New | 12 | none | `Diagram.feature` |
 | `Diagram.SourceChecked` | New | 4 | none | `Diagram.feature` |
-| `Diagram.ErrorCopied` | New | 6 | none | `Diagram.feature` |
+| `Diagram.ErrorCopied` | New | 8 | none | `Diagram.feature` |
 | `Diagram.IncludeRead` | New | 12 | none | `Diagram.feature` |
 | `Diagram.NothingRuns` | New | 5 | none | `Diagram.feature` |
 | `Diagram.TypingGoesOn` | New | 3 | none | `Diagram.feature` |
@@ -230,7 +232,7 @@ The head of `Diagram.feature` explains the words: PlantUML is a language that de
 | the cursor is outside the block | no button "Check" |
 | the mistake in an included file is corrected, "Check" | "No error found." |
 
-**Rule: Diagram.ErrorCopied.** Beside each error message of PlantUML stands the button "Copy error and source". It puts the message and the whole source of the diagram on the clipboard, so that the user can paste both into an AI chat.
+**Rule: Diagram.ErrorCopied.** Beside each error message of PlantUML stands the button "Copy error and source". It puts the message and the whole source of the diagram on the clipboard, so that the user can paste both into an AI chat. Then the button says whether the text is really there.
 
 | Input | Expected on the clipboard |
 | --- | --- |
@@ -239,7 +241,9 @@ The head of `Diagram.feature` explains the words: PlantUML is a language that de
 | broken JSON | begins with "PlantUML error: ", without a line |
 | the message holds three backticks and a line break | they do not end the first line or open a fence |
 | the click is done | the button says "Copied", after 2 seconds its old text |
+| the clipboard takes no text | the button says "Not copied", after 2 seconds its old text |
 | the same in real VS Code (`@slow`) | the text of section 3 |
+| the same while another program holds the clipboard for half a second (`@slow`) | the text of section 3 |
 
 **Rule: Diagram.IncludeRead.** A diagram can include files from the folder of the document, from the workspace, and from the folders inside them. If it includes any other file, Graspmark does not read it, and the user sees an error message instead of the drawing. The reason: somebody else may have written the diagram.
 

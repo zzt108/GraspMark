@@ -299,7 +299,7 @@ Feature: Diagram
       Then no button "Check" is there
 
   Rule: Diagram.ErrorCopied
-    Beside each error message of PlantUML stands the button "Copy error and source". It puts the message and the whole source of the diagram on the clipboard, so that the user can paste both into an AI chat.
+    Beside each error message of PlantUML stands the button "Copy error and source". It puts the message and the whole source of the diagram on the clipboard, so that the user can paste both into an AI chat. Then the button says whether the text is really there.
 
     Scenario: The source of a diagram has a mistake
       Given the formatted view holds a block with the language plantuml and the source "@startuml\nAlice -> Bob: ok\nthis is no plantuml\n@enduml"
@@ -332,9 +332,25 @@ Feature: Diagram
       When 0.6 seconds pass
       Then the name of the button is "Copy error and source"
 
+    # Another program can hold the clipboard, and then Windows takes no text.
+    Scenario: The clipboard does not take the text
+      Given the formatted view holds a block with the language plantuml and the source "this is no plantuml"
+      And the clipboard takes no text
+      When the user clicks "Copy error and source"
+      Then the name of the button is "Not copied"
+      When 2.1 seconds pass
+      Then the name of the button is "Copy error and source"
+
     @slow
     Scenario: The text is on the clipboard of Windows
       Given a document with the diagram "@startuml\nAlice -> Bob: ok\nthis is no plantuml\n@enduml", opened with the installed package
+      When the user clicks "Copy error and source" in the window
+      Then the clipboard of Windows holds "PlantUML error in line 3: Syntax Error? (Assumed diagram type: sequence)\n\n~~~plantuml\n@startuml\nAlice -> Bob: ok\nthis is no plantuml\n@enduml\n~~~\n"
+
+    @slow
+    Scenario: Another program holds the clipboard for a moment
+      Given a document with the diagram "@startuml\nAlice -> Bob: ok\nthis is no plantuml\n@enduml", opened with the installed package
+      And another program holds the clipboard of Windows for half a second
       When the user clicks "Copy error and source" in the window
       Then the clipboard of Windows holds "PlantUML error in line 3: Syntax Error? (Assumed diagram type: sequence)\n\n~~~plantuml\n@startuml\nAlice -> Bob: ok\nthis is no plantuml\n@enduml\n~~~\n"
 

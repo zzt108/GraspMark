@@ -957,10 +957,33 @@ async function drawDiagrams({ page, seen }: Window): Promise<void> {
 }
 
 /** In the document that `drawDiagrams` leaves open. */
-async function copyError({ app, page, seen }: Window): Promise<void> {
+/** Opens the clipboard of Windows for half a second, as another program does. Resolves when it has it. */
+function holdClipboard(): Promise<void> {
+	const script = [
+		`Add-Type -Namespace Test -Name Clipboard -MemberDefinition '[DllImport("user32.dll")] public static extern bool OpenClipboard(IntPtr window); [DllImport("user32.dll")] public static extern bool CloseClipboard();'`,
+		'while (-not [Test.Clipboard]::OpenClipboard([IntPtr]::Zero)) { Start-Sleep -Milliseconds 20 }',
+		"[Console]::Out.WriteLine('held')",
+		'Start-Sleep -Milliseconds 500',
+		'[void][Test.Clipboard]::CloseClipboard()',
+	].join('\n');
+	const program = spawn('powershell', ['-NoProfile', '-Command', script], { stdio: ['ignore', 'pipe', 'ignore'], timeout: STEP_LIMIT_MS });
+	return new Promise((resolve, reject) => {
+		program.stdout.once('data', () => resolve());
+		program.once('error', reject);
+		program.once('exit', () => reject(new Error('The clipboard could not be held.')));
+	});
+}
+
+async function copyError(window: Window): Promise<void> {
+	window.seen.errorCopied = await copiedError(window);
+	window.seen.errorCopiedWhileHeld = await copiedError(window, holdClipboard);
+}
+
+async function copiedError({ app, page }: Window, before?: () => Promise<void>): Promise<{ button: string; clipboard: string } | undefined> {
 	const button = 'Copy error and source';
 	let clipboard = '';
 	const isUsed = await useClipboard(app, { text: 'nothing copied yet' }, async () => {
+		await before?.();
 		await formatted(page).getByRole('button', { name: button, exact: true }).last().click();
 		// If nothing comes, the observation shows it. What somebody else copies stays in the process of VS Code.
 		const end = Date.now() + STEP_LIMIT_MS;
@@ -972,7 +995,7 @@ async function copyError({ app, page, seen }: Window): Promise<void> {
 			}, COPIED_START);
 		}
 	});
-	if (isUsed) seen.errorCopied = { button, clipboard };
+	return isUsed ? { button, clipboard } : undefined;
 }
 
 /**

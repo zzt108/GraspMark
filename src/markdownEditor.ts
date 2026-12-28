@@ -1,6 +1,7 @@
 import { randomBytes } from 'crypto';
 import * as vscode from 'vscode';
 import { viewLeft, viewStateChanged } from './activeView';
+import { copyText } from './clipboard';
 import { type DocumentFolders, foldersOf, watchImages } from './documentImages';
 import type { EnginePart, MessageFromPage, MessageToPage } from './messages';
 import { OpenDocument } from './openDocument';
@@ -128,7 +129,11 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				vscode.commands.executeCommand('graspmark.openSettings');
 				return;
 			}
-			if (message.type === 'copy') return void vscode.env.clipboard.writeText(message.text);
+			if (message.type === 'copy') {
+				const { id, text } = message;
+				void copyText(vscode.env.clipboard, text).then((isCopied) => send({ type: 'copied', id, isCopied }));
+				return;
+			}
 			if (message.type === 'setToolbar') return void setToolbarShown(message.shown);
 			if (message.type === 'keepOpen') return keepTabOpen(document, webviewPanel);
 			if (message.type === 'initialized') {
