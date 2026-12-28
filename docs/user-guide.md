@@ -11,6 +11,7 @@ This guide describes what works today. Of the work together with Claude, questio
 - [Tables](#tables)
 - [Images](#images)
 - [Diagrams](#diagrams)
+- [Code blocks: copy and run](#code-blocks-copy-and-run)
 - [Question files and the Send button](#question-files-and-the-send-button)
 - [The skill for Claude Code](#the-skill-for-claude-code)
 - [Changes from outside](#changes-from-outside)
@@ -195,6 +196,41 @@ PlantUML draws UML diagrams, and also JSON, mind maps, schedules and more. The d
 Web addresses, `<C4/...>` and the other libraries of PlantUML do not work; the message then says that the file cannot be included.
 
 When an included file changes, the drawing stays as it is. To see the change, click the diagram and press "Check", or close the document and open it again.
+
+## Code blocks: copy and run
+
+A code block, between two lines of three or more backticks, has buttons at the right end of its first line. They are for the mouse: the keyboard does not reach them.
+
+| Button | Which blocks have it |
+| --- | --- |
+| Copy | Each block that is not empty. A drawn diagram gets it when it shows as source. |
+| Run | A block with the language `powershell`, `pwsh`, `ps1`, `bash`, `sh`, `cmd` or `bat`, in small or large letters. It needs its closing backticks and something to run. `cmd` and `bat` run on Windows only. |
+
+**"Copy"** puts the code on the clipboard, without the backticks. In a quote or a list, it also leaves out the `>` or the indent. For two seconds the button says "Copied", or "Not copied" if the clipboard did not take the text.
+
+**"Run" needs two clicks.** After the first click the button asks "Run now?", or for a script of several lines "Run 5 lines?" with its number of lines. A second click within three seconds runs the script. A double click counts as one click. If the text or the language of the block changes meanwhile, the button says "Run" again.
+
+**Before the second click, read the whole script.** A script from somebody else can do anything that you can do. This also holds for a file from another folder that you open in the window of a project that you trust.
+
+If a script has a sign that you cannot see, such as a zero-width space, or one that only looks like a space, there is no "Run". A message such as "Cannot run: invisible sign in line 3" names the line, counted from the first line of the code. Letters that look like other letters are not found.
+
+**Where and how a script runs:**
+
+- Each run gets a new terminal, which stays open so that you can read the output.
+- The script runs in the main folder of the project. If the document is outside the project, it runs in the folder of the document. A document that is not saved as a file yet uses the first folder of the project, else your user folder. The hint of "Run" names the program and the folder.
+- What runs is the text that you see, also if it is not saved. Graspmark does not save the document for it.
+- PowerShell is PowerShell 7, else Windows PowerShell. The script runs without your PowerShell profile, so without its functions and short names, and with the execution policy `Bypass` for this one start.
+- Bash on Windows is Git Bash, never the one of WSL.
+
+**Limits of "Run":**
+
+- Nothing is kept between runs, such as variables or the current folder.
+- A script runs from a temporary file. So `$PSScriptRoot`, `%~dp0` and `$0` name that file or its folder, not your project.
+- In `cmd` this also means that a loop needs `%%i`, not `%i`.
+- The history of PowerShell and Bash gets the line that starts the temporary file, not the lines of your script.
+- "Reload Window" and a restart of VS Code close these terminals, also when a script still runs, and VS Code does not bring them back.
+- `cmd` cannot run in a network folder.
+- In a workspace that you have not trusted, VS Code turns Graspmark off, so there is no formatted view and no "Run".
 
 ## Question files and the Send button
 

@@ -92,7 +92,7 @@ The folder of the run is the workspace folder that holds the document, also when
 - **The script does not see** functions and short names from the user's PowerShell profile. It sees the environment.
 - **A profile that asks something** when a shell starts, without shell integration: the line can go into that question.
 - **A script that still runs** when the terminal is closed ends, as always in VS Code.
-- **Logs:** neither the text nor a path goes into a log (`Privacy.NoDocumentTextInLogs`).
+- **Logs:** Graspmark writes neither the text nor a path into a log (`Privacy.NoDocumentTextInLogs`). VS Code itself writes the path of the temporary script file into its log `ptyhost.log` for each `cmd` run. It holds neither the text of the script nor the path of the document. Accepted by the user on 2026-12-28.
 - **macOS, Linux, a remote folder:** meant to work, not tested, as the rest of Graspmark.
 
 ## 5. Verification Strategy — Rules & Examples

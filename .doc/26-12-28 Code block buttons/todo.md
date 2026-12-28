@@ -94,6 +94,8 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 **Decision (Claude, 2026-12-28):** two copies of VS Code instead of one: one for the scripts, one for the restart and the folder `a [b]`. **Why:** they run side by side, and only the second one needs the restart and a computer without PowerShell 7.
 
+**Decision (user, 2026-12-28):** the line that VS Code itself writes into `ptyhost.log` for a `cmd` run, with the path of the temporary script file, stays. **Why:** it holds nothing of the document, and a way around it could bring new faults.
+
 - [x] **9. The examples in VS Code** (`CodeBlock.ScriptRuns`, `Privacy.NoDocumentTextInLogs`; `test/window/realVsCode.ts`, `test/window/observations.ts`; `@slow`). They get a copy of VS Code of their own, on the hidden desktop. The example "closed and started again" needs a second start, about 25 seconds, side by side with the others.
   - **Fault that no existing test would catch:** the terminal closes at `exit 3`; the script runs a second time after a restart; the unsaved text is saved; a line of an `if` with an empty line in it is lost; the text or the path of a script gets into a log.
   - **Trap:** the test copy inherits `NoDefaultCurrentDirectoryInExePath` too, see task 3.
@@ -101,15 +103,16 @@ Each new example is seen red before the code that makes it green. The slow tests
   - **Verification:** seen red once each: without `isTransient`, with a bare `chcp`, and with the script typed instead of started as a file. Say the expected time before each run.
   - **Done:** seen red: without `isTransient`, with a bare `chcp`, with the script typed, with the document saved first, with the text and the path in the log, with script files left behind, with `-File` in `a [b]`, without the Git extension, and with the focus left in the document. Without `isTransient` the example sees that the terminal comes back. The script itself runs a second time only if its file is still there, and Graspmark deletes it when VS Code closes. That was seen red too, with both faults together. A shell integration that never reports turns nothing red here: the run is only 3 seconds slower, and `test/support/runScript.test.ts` covers it.
   - **Repaired later:** before the test types the next line, it waits until the terminal shows its prompt again. Git Bash mixes up the order of keys that come between the end of a command and its next prompt, also without Graspmark, and that turned the example with `exit 3` red by chance.
-  - **Open:** VS Code writes a warning of its own into its log `ptyhost.log` for each `cmd` run, with the arguments of the terminal and so with the path of the temporary script file. It holds neither the text of the script nor the path of the document. The test leaves out exactly this line.
+  - **Accepted, see the decision above:** VS Code writes a warning of its own into its log `ptyhost.log` for each `cmd` run, with the arguments of the terminal and so with the path of the temporary script file. It holds neither the text of the script nor the path of the document. The test leaves out exactly this line.
 
 ## Texts and closing
 
-- [ ] **10. The texts:** `docs/user-guide.md` (also `%%i` in `cmd`, `$PSScriptRoot`, `%~dp0` and `$0`, terminals that end at "Reload Window", nothing is kept between runs), `README.md`, `NOTES.md`, section 6 of `claude-plugin/skills/graspmark/SKILL.md` (a block can be run, in which languages and in which folder), `.doc/rules-overview.md` (generated), and in `.doc/plans-issues.md` the keyboard at "Diagrams without a mouse or with a screen reader".
+- [x] **10. The texts:** `docs/user-guide.md` (also `%%i` in `cmd`, `$PSScriptRoot`, `%~dp0` and `$0`, terminals that end at "Reload Window", nothing is kept between runs), `README.md`, `NOTES.md`, section 6 of `claude-plugin/skills/graspmark/SKILL.md` (a block can be run, in which languages and in which folder), `.doc/rules-overview.md` (generated), and in `.doc/plans-issues.md` the keyboard at "Diagrams without a mouse or with a screen reader".
   - **No new test:** `plugin.test.ts` already checks the skill, and the overview has its own check.
   - **Verification:** `npm test` and `npm run test:skill` are green.
-- [ ] **11. All tests:** `npm run test:all` (2 to 3 minutes), lint, both type checks.
+- [x] **11. All tests:** `npm run test:all` (2 to 3 minutes), lint, both type checks.
   - **Verification:** green, no new known failure. The time of the run stands here, next to the time before this feature.
+  - **Done:** 5284 tests green, no known failure, lint and both type checks clean, on 2026-12-28. The run took 2 minutes 56 seconds. Earlier runs on this branch took up to 3 minutes 30 seconds. The time before this feature was 2 to 3 minutes (`CLAUDE.md`).
 - [ ] **12. Guided manual check** (manual, with the user, about 5 minutes; `manual-check.md`), in the test copy of VS Code: copy a block and paste it, run a script of several lines, run one that asks for an answer, click "Run" once and wait.
   - **It answers:** are the buttons quiet but easy to find, and is the question "Run now?" noticed?
   - **Verification:** `manual-check.md` has the result of each step, from the user.
