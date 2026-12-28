@@ -4,6 +4,7 @@ import {
 	answerEdits,
 	changeEachImageFile,
 	changeImageFiles,
+	coverView,
 	listReadableFolders,
 	changeOutside,
 	changeWhileSaving,
@@ -155,6 +156,7 @@ async function act(workFolder: string, observations: Observations): Promise<void
 		'firstx\n',
 		'added outside\n',
 	);
+	observations.coveredView = await coverView(path.join(editedFolder, 'covered.md'));
 	observations.imageFilesChanged = await changeImageFiles(path.join(editedFolder, 'with-images.md'));
 	// Beside the workspace folder, so outside of the workspace.
 	const outsideFolder = path.join(path.dirname(workFolder), 'outside-workspace');

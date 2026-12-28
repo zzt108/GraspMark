@@ -14,7 +14,7 @@ let editor;
 try {
 	// The editor's script sets it.
 	const place = /** @type {HTMLElement} */ (document.querySelector('#editor'));
-	/** @type {import('./imageAddress').ImageFolders} */
+	/** @type {import('./editor/imageAddress').ImageFolders} */
 	const folders = { document: place.dataset.documentFolder, workspace: place.dataset.workspaceFolder };
 	editor = /** @type {any} */ (window).createMarkdownEditor(place, post, folders);
 } catch {
@@ -22,7 +22,11 @@ try {
 	console.error('Graspmark: the editor failed to start');
 }
 
-// Handle messages sent from the extension to the webview
-window.addEventListener('message', (event) => editor?.receive(event.data));
+// Handle messages sent from the extension to the webview. VS Code sends them with the origin of the page. The
+// closed frame, which draws diagrams of strangers, and all frames inside it have none, so they cannot pass for the
+// host. Not `event.source`: VS Code sets `window.parent` to the page itself.
+window.addEventListener('message', (event) => {
+	if (event.origin === window.origin) editor?.receive(event.data);
+});
 
 if (editor) post({ type: 'initialized' });

@@ -3,6 +3,8 @@ Feature: Package
   # - Pull request: a change of Graspmark on GitHub, with a number. For each one the folder `.version/` holds an
   #   empty file with this number in its name, for example `pr-9`.
   # - Editor file: the part of Graspmark in which the user types, built from many source files.
+  # - Diagram files: the program that draws PlantUML diagrams and its emoji pictures. Both come from the library
+  #   `@plantuml/core`, and are built together with the editor file.
   # - Page: the formatted view, which is a web page inside VS Code. Host: the part of Graspmark that saves the text
   #   and talks to VS Code. The two send messages to each other.
   # - Page's script: `src/markdownEditorInitScript.js`, the small script that starts the page. The editor file is not
@@ -20,6 +22,9 @@ Feature: Package
         | [Content_Types].xml                                    |
         | extension.vsixmanifest                                 |
         | extension/LICENSE.txt                                  |
+        | extension/dist/diagramEmoji.js                         |
+        | extension/dist/diagramEngine.LICENSE.txt               |
+        | extension/dist/diagramEngine.js                        |
         | extension/dist/editor.css                              |
         | extension/dist/editor.js                               |
         | extension/dist/extension.js                            |
@@ -76,9 +81,9 @@ Feature: Package
       And building it did not change "package.json"
 
   Rule: Package.EditorUpToDate
-    The build for trying out Graspmark (`npm run webpack`) makes the editor file only if it is missing, if its last build was interrupted, or if anything that it is made from has changed. So the developer does not try out an old editor, and does not wait for a build that is not needed. If the editor file has to be made and an installed editor library is not the version that `package.json` names, the build stops, and the error names the command `npm ci`, which installs the right one.
+    The build for trying out Graspmark (`npm run webpack`) makes the editor file and the diagram files only if one of them is missing, if their last build was interrupted, or if anything that they are made from has changed. So the developer does not try out an old editor, and does not wait for a build that is not needed. If the files have to be made and an installed library of the editor or of the diagrams is not the version that `package.json` names, the build stops, and the error names the command `npm ci`, which installs the right one.
 
-    # `npm run package` makes the editor file every time.
+    # `npm run package` makes these files every time.
 
     Scenario Outline: The editor is built only when it is needed
       Given an editor that was built
@@ -89,22 +94,27 @@ Feature: Package
       Examples:
         | change                                  | built |
         | no editor file                          | yes   |
+        | no diagram engine file                  | yes   |
+        | no diagram emoji file                   | yes   |
         | a source file changed                   | yes   |
-        | src/imageAddress.ts changed             | yes   |
         | src/outsideChange.ts changed            | yes   |
-        | src/pageText.ts changed                 | yes   |
         | src/textChange.ts changed               | yes   |
         | package-lock.json changed               | yes   |
         | node_modules/.package-lock.json changed | yes   |
         | the last build was interrupted          | yes   |
         | nothing changed                         | no    |
 
-    Scenario: An editor package that does not fit "package.json" stops the build
+    Scenario Outline: A library that does not fit "package.json" stops the build
       Given an editor that was built
-      And since then: "another version of an editor package is installed"
+      And since then: "another version of <library> is installed"
       When the editor is built if needed
       Then it was built: "no"
       And the build failed with an error that names "npm ci"
+
+      Examples:
+        | library           |
+        | an editor library |
+        | @plantuml/core    |
 
   Rule: Package.PageScriptChecked
     The commands `npm run webpack` and `npm run package` first check the messages that the page's script sends to the host. If the host does not know one of them, the build stops. So a mistyped name of a message in this script is found before the package reaches a user.

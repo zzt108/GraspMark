@@ -7,7 +7,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { findDoneBox, SEND_SIGN } from '../../src/doneBox.ts';
 import type { MessageFromPage, MessageToPage, SaveStateSeen } from '../../src/messages.ts';
 import { OpenDocument } from '../../src/openDocument.ts';
-import { type OutsideText, PageText } from '../../src/pageText.ts';
+import { type OutsideText, PageText } from '../../src/editor/pageText.ts';
 import { COLLECT_MS } from '../../src/pageSync.ts';
 import { VsCodeFile } from './vsCodeFile.ts';
 
@@ -121,6 +121,9 @@ class World {
 					// "Save" is like Ctrl+S: it also saves what was typed since the click.
 					return isFromPage || this.userSavesNow > 0 ? this.saveForUser() : this.vsCode.save();
 				},
+				readEngine: async () => undefined,
+				readInclude: async () => undefined,
+				copyText: async () => true,
 			},
 			() => undefined,
 			() => undefined,
@@ -375,7 +378,7 @@ class Page {
 		} else if (message.type === 'sendEnded') {
 			this.world.ended[message.result]++;
 			this.bar.ended(message.result);
-		} else if (message.type !== 'imagesChanged' && message.type !== 'toolbar') {
+		} else if ('edit' in message) {
 			this.pageText.receive(message);
 			this.bar.show();
 		}

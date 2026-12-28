@@ -116,5 +116,5 @@ The watching ends with your session. After that, or where neither script can run
 - Short paragraphs, and headings that say something. Lists for three or more parallel items.
 - Tables only with short cells. Long text belongs below the table.
 - No HTML and no formulas: Graspmark shows their source.
-- Diagrams as the setting `diagrams` says. PlantUML goes into a code block with the language `plantuml`; Graspmark shows its source for now. PlantUML draws more than UML, for example JSON, mind maps, schedules and sketches of screens: use the kind that fits. For an image, prefer SVG; PNG is for screenshots and photos. Do not draw diagrams with text characters.
+- Diagrams as the setting `diagrams` says. PlantUML goes into a code block with the language `plantuml`, not inside a list or a quote; Graspmark draws it. PlantUML draws more than UML, for example JSON, mind maps, schedules and sketches of screens: use the kind that fits. For an image, prefer SVG; PNG is for screenshots and photos. Do not draw diagrams with text characters.
 - An image from the computer has a path relative to the file. Put images made for a question file into `<Project>-dialogue-images/` beside it.

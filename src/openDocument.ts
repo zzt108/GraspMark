@@ -1,7 +1,8 @@
 /** One document with all its pages: carries out what the pages ask for. Knows no VS Code. */
 import { DocumentSync, type SyncedDocument } from './documentSync';
 import { findDoneBox } from './doneBox';
-import type { MessageFromPage, MessageToPage } from './messages';
+import type { IncludedFile } from './includeFiles';
+import type { EnginePart, MessageFromPage, MessageToPage } from './messages';
 import type { Disk } from './fileOnDisk';
 import { FileSync } from './fileSync';
 import { SaveState } from './saveState';
@@ -13,6 +14,12 @@ export interface HostDocument extends SyncedDocument {
 	readonly disk: Disk;
 	/** Returns whether VS Code did it. */
 	save(): Promise<boolean>;
+	/** Returns nothing if the file cannot be read. */
+	readEngine(part: EnginePart): Promise<string | undefined>;
+	/** Returns nothing for a file that may not or cannot be read. */
+	readInclude(path: string, from: string | undefined): Promise<IncludedFile | undefined>;
+	/** Returns whether the clipboard holds the text. */
+	copyText(text: string): Promise<boolean>;
 }
 
 export class OpenDocument {
@@ -50,6 +57,10 @@ export class OpenDocument {
 	addPage(send: (message: MessageToPage) => void) {
 		const view = this.sync.addView(send);
 		this.pages.add(send);
+		// VS Code throws for a page that was closed in the meantime.
+		const answer = (message: MessageToPage) => {
+			if (this.pages.has(send)) send(message);
+		};
 		return {
 			receive: (message: MessageFromPage): void => {
 				switch (message.type) {
@@ -62,16 +73,30 @@ export class OpenDocument {
 						view.pageEdited(message);
 						return;
 					case 'send':
-						void sendDocument(view, message, this.file, () => this.save(true)).then((result) => {
-							// VS Code throws for a page that was closed in the meantime.
-							if (this.pages.has(send)) send({ type: 'sendEnded', result });
-						});
+						void sendDocument(view, message, this.file, () => this.save(true)).then((result) =>
+							answer({ type: 'sendEnded', result })
+						);
 						return;
 					case 'save':
 						void saveDocument(view, this.file, () => this.save(false));
 						return;
 					case 'merge':
 						void this.file.merge();
+						return;
+					case 'needEngine': {
+						const { part } = message;
+						void this.document.readEngine(part).then((code) => answer({ type: 'engine', part, code }));
+						return;
+					}
+					case 'readInclude': {
+						const { id, path, from } = message;
+						void this.document.readInclude(path, from).then((file) => answer({ type: 'include', id, ...file }));
+						return;
+					}
+					case 'copy': {
+						const { id, text } = message;
+						void this.document.copyText(text).then((isCopied) => answer({ type: 'copied', id, isCopied }));
+					}
 				}
 			},
 			close: () => {

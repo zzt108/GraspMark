@@ -4,8 +4,9 @@
  */
 import { EditorSelection } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
+import { editing } from './drawnBlocks.js';
 import { mouseHeld } from './mouse.js';
-import { editing, hasDrawnTable, letterAt, placeOfCell, placeOfLetter } from './tables.js';
+import { hasDrawnTable, letterAt, placeOfCell, placeOfLetter } from './tables.js';
 
 const CELL = '.cm-table th, .cm-table td';
 const SELECTED = 'table-selection';
@@ -102,7 +103,7 @@ function colour(view) {
 }
 
 /** Brings the line of this place to the height of the mouse. */
-function lineToMouse(view, pos, mouseY) {
+export function lineToMouse(view, pos, mouseY) {
 	const visible = view.scrollDOM.getBoundingClientRect();
 	const line = view.coordsAtPos(pos);
 	const height = line ? line.bottom - line.top : view.defaultLineHeight;
@@ -110,7 +111,7 @@ function lineToMouse(view, pos, mouseY) {
 	view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: 'start', yMargin }) });
 }
 
-function stop(event) {
+export function stop(event) {
 	event.preventDefault();
 	event.stopPropagation();
 }

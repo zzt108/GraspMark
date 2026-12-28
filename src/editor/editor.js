@@ -3,9 +3,13 @@ import { history, isolateHistory, redo, standardKeymap, undo } from '@codemirror
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { Annotation, Compartment, EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
-import { PageText } from '../pageText.ts';
+import { PageText } from './pageText.ts';
 import { backspace, enter, shiftEnter, shiftTab, tab } from './commands.js';
 import { floatingCorner } from './corner.js';
+import { DiagramFrame } from './diagramFrame.js';
+import { diagramMouse } from './diagramMouse.js';
+import { Diagrams, diagrams, drawnBlocksOfDiagrams } from './diagrams.js';
+import { drawnBlocks } from './drawnBlocks.js';
 import { Images, images } from './images.js';
 import { mouse } from './mouse.js';
 import { parseWholly, preview } from './preview.js';
@@ -105,9 +109,29 @@ function keepInView(view, change) {
 /** Runs a change that shows, hides or moves parts around the text. */
 const changeLayout = (view, change) => keepFocus(view, () => keepInView(view, change));
 
-/** `post` sends a message to the host; `folders` are those of `ImageFolders`. */
-function createMarkdownEditor(parent, post, folders) {
+/** The messages that `PageText` takes. */
+const TEXT_MESSAGES = ['load', 'documentChanged', 'written'];
+
+/**
+ * `post` sends a message to the host; `folders` are those of `ImageFolders`. `drawDiagram` is what `Diagrams`
+ * needs; without it PlantUML draws, in a closed frame.
+ */
+function createMarkdownEditor(parent, post, folders, drawDiagram) {
 	const pictures = new Images(folders);
+	const diagramFrame = new DiagramFrame(post);
+	/** By the number of the copy, what waits for the answer of the host. */
+	const copies = new Map();
+	let copyCount = 0;
+	const copy = (text) =>
+		new Promise((resolve) => {
+			const id = ++copyCount;
+			copies.set(id, resolve);
+			post({ type: 'copy', id, text });
+		});
+	const plantUml = new Diagrams(
+		drawDiagram ?? ((source, dark, isChecked) => diagramFrame.draw(source, dark, isChecked)),
+		copy
+	);
 	const sendBar = new SendBar({
 		send: () => pageText.send(),
 		save: () => pageText.save(),
@@ -134,8 +158,12 @@ function createMarkdownEditor(parent, post, folders) {
 		secondKey,
 		paragraphKey,
 		mouse,
+		drawnBlocks,
 		drawnTables,
+		diagrams.of(plantUml),
+		drawnBlocksOfDiagrams,
 		tableMouse,
+		diagramMouse,
 		keymap.of(keptFromVsCode([...writingKeymap, ...shortcutKeymap, ...undoKeymap, ...standardKeymap])),
 		// Without the package's own keys and helpers: they would change text that the user did not type.
 		markdown({ base: markdownLanguage, addKeymap: false, completeHTMLTags: false, pasteURLAsLink: false }),
@@ -212,7 +240,16 @@ function createMarkdownEditor(parent, post, folders) {
 			sendBar.saveStateChanged(message);
 		} else if (message.type === 'sendEnded') {
 			sendBar.ended(message.result);
-		} else {
+		} else if (message.type === 'copied') {
+			copies.get(message.id)?.(message.isCopied);
+			copies.delete(message.id);
+		} else if (message.type === 'engine') {
+			diagramFrame.receive(message);
+		} else if (message.type === 'shown') {
+			diagramFrame.viewShown(message.shown);
+		} else if (message.type === 'include') {
+			diagramFrame.receiveInclude(message);
+		} else if (TEXT_MESSAGES.includes(message.type)) {
 			pageText.receive(message);
 			sendBar.show();
 		}

@@ -10,6 +10,7 @@ This guide describes what works today. Of the work together with Claude, questio
 - [Lists and tasks](#lists-and-tasks)
 - [Tables](#tables)
 - [Images](#images)
+- [Diagrams](#diagrams)
 - [Question files and the Send button](#question-files-and-the-send-button)
 - [The skill for Claude Code](#the-skill-for-claude-code)
 - [Changes from outside](#changes-from-outside)
@@ -31,10 +32,10 @@ npm ci
 npm run package
 ```
 
-The last command writes a file named `graspmark-0.1.<number>.vsix` into the folder. Install it with its real name:
+The last command writes a file named `graspmark-<version>.vsix` into the folder. Install it with its real name:
 
 ```
-code --install-extension graspmark-0.1.<number>.vsix
+code --install-extension graspmark-<version>.vsix
 ```
 
 You can also run "Extensions: Install from VSIX..." from VS Code's command palette (Ctrl+Shift+P). If VS Code was open, run "Developer: Reload Window" afterwards.
@@ -145,6 +146,31 @@ A table shows as a table. Click into it, and it shows as Markdown source that yo
 
 These images show as Markdown: with a reference (`![a][ref]`), HTML (`<img>`), in a table, with an `http:` address, with Markdown over several lines, and those from the computer that cannot be loaded.
 
+## Diagrams
+
+A code block with the language `plantuml` or `puml` shows as a drawing, made by [PlantUML](https://plantuml.com/):
+
+````markdown
+```plantuml
+Alice -> Bob: Hello
+```
+````
+
+PlantUML draws UML diagrams, and also JSON, mind maps, schedules and more. The drawing follows the light or dark theme of VS Code. Blocks inside lists and quotes show as source, and so do Mermaid diagrams.
+
+- **To edit a diagram,** click it, or move the cursor into it with the arrow keys. It shows as source. When the cursor leaves it, it is drawn again.
+- **"Check"** below the source draws it while you stay in it, and says "No error found." or what is wrong.
+- **When PlantUML cannot draw a source,** the source stays, with a message below it. Most messages name the line; line 1 is the first one below the line with the language.
+- **"Copy error and source"** puts the message and the source on the clipboard, for example to paste them to Claude. If the button then says "Not copied", another program is using the clipboard: try again.
+
+**A diagram may take 10 seconds.** Then Graspmark stops it, shows "PlantUML did not finish in 10 seconds.", and draws the next one. You can go on typing meanwhile. While such a diagram is being drawn, a correct one in another open document can get the same message. Then click that diagram and press "Check": Graspmark tries again.
+
+**Other files in a diagram.** `!include common/style.puml` takes in a file. The path starts at the folder of the document or, with `/` at the beginning, at the workspace folder. In an included file it starts at the folder of that file. The file has to be in the workspace folder or, when the document is outside a workspace, in the folder of the document, or below it. It can have up to 1 MB.
+
+Web addresses, `<C4/...>` and the other libraries of PlantUML do not work; the message then says that the file cannot be included.
+
+When an included file changes, the drawing stays as it is. To see the change, click the diagram and press "Check", or close the document and open it again.
+
 ## Question files and the Send button
 
 Claude, or another program, can ask you something in a Markdown file. [A skill](#the-skill-for-claude-code) teaches Claude Code how. When the file has a "done" box with a hidden sign, the formatted view has a button "Send" at the right end of the toolbar, or floating in the lower right corner when the toolbar is hidden:
@@ -209,7 +235,6 @@ What you write in the chat or in a `CLAUDE.md` wins over the settings.
 
 - Claude notices the answer only while its session runs. After that, write "done" in the chat.
 - Claude does not find the settings of VS Code Insiders, of a VS Code profile, of a `.code-workspace` file, or of a VS Code on another computer (WSL, SSH). Write your wishes into the `CLAUDE.md` of the project instead.
-- PlantUML diagrams show as source for now.
 - The scripts are tested on Windows only.
 
 ## Changes from outside
@@ -265,7 +290,7 @@ Local History does not hold:
 - Pasting inserts plain text, also from Word or a web page.
 - The numbers of a numbered list change when it gets, loses or moves an item. This is the only place where an edit changes more than what you edit.
 - A file with both kinds of line ending gets one kind when it is saved, as in VS Code's plain-text editor.
-- Diagrams (PlantUML, Mermaid) and formulas show as source.
+- Mermaid diagrams and formulas show as source.
 
 ## Something does not work
 
@@ -276,6 +301,7 @@ Local History does not hold:
 | "The active tab is not a Markdown file." | This also appears in VS Code's own Markdown preview, which does not tell which file it shows. Go to the tab with the text and switch there. |
 | "The active tab is not a formatted view." | You ran "Open plain text", but the active tab does not show the formatted view. Go to the tab with the formatted view and run it there. |
 | Letters you type do not appear | Click into the text. See [Write and format](#write-and-format). |
+| A diagram shows as source | See [Diagrams](#diagrams). A message below the source says what is wrong. |
 | An image shows as Markdown | See [Images](#images) for what is shown as a picture. |
 
 Anything else: [open an issue](https://github.com/zzt108/GraspMark/issues). Please do not put private text from your documents into it; issues are public.

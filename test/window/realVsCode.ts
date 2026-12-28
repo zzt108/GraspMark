@@ -2,7 +2,7 @@
  * Installs the package into the empty extension folder of the test copy of VS Code and lets
  * Playwright use it as a person would: open a file, switch the views, type and save.
  */
-import { exec, spawn, spawnSync } from 'node:child_process';
+import { exec, spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { _electron, type ElectronApplication, type FrameLocator, type Locator, type Page } from 'playwright';
@@ -512,10 +512,8 @@ function questionFiles(page: Page, work: string) {
 	const fileText = (file: string) => readFileSync(join(work, file), 'utf8');
 	const bar = () => formatted(page).locator('.graspmark-send');
 	const sendButton = () => formatted(page).getByRole('button', { name: 'Send', exact: true });
-	const says = async (text: string) => {
-		await bar().getByText(text, { exact: true }).waitFor();
-		return bar().innerText();
-	};
+	/** Waits and reads in one step, because "Sent" is gone after 3 seconds. */
+	const says = (text: string) => bar().filter({ has: page.locator(`:text-is("${text}")`) }).innerText();
 	const openToAnswer = async (file: string) => {
 		await openFromExplorer(page, file);
 		if (file !== BEHIND_FILE) {
@@ -830,17 +828,17 @@ async function showImages(page: Page, work: string, seen: WindowObservations): P
 	seen.images = { widths, asMarkdown, webBoxes, written };
 }
 
+/** How every text begins that Graspmark puts on the clipboard. */
+const COPIED_START = 'PlantUML error';
+
 /**
  * Uses the real clipboard for a moment and puts back what it held, except copied files. If somebody else has
- * copied something in the meantime, that stays.
+ * copied something in the meantime, that stays. Returns whether it did: Windows refuses the clipboard while the
+ * screen is locked. Two windows must not do this at the same time.
  */
-async function pastePlain(app: ElectronApplication, page: Page, work: string, seen: WindowObservations): Promise<void> {
-	const clipboardText = 'bold text';
-	const clipboardHtml = '<b>bold</b> <i>text</i>';
-	const key = 'Ctrl+Shift+V';
-	const content = await openAtEndOfText(page, 'paste.md');
+async function useClipboard(app: ElectronApplication, start: { text: string; html?: string }, use: () => Promise<void>): Promise<boolean> {
 	// What was there stays in the process of VS Code: it never reaches a file or an output.
-	await app.evaluate(({ clipboard }, { text, html }) => {
+	const isWritten = await app.evaluate(async ({ clipboard }, held) => {
 		const image = clipboard.readImage();
 		(globalThis as unknown as { before: Record<string, unknown> }).before = {
 			text: clipboard.readText(),
@@ -848,22 +846,43 @@ async function pastePlain(app: ElectronApplication, page: Page, work: string, se
 			rtf: clipboard.readRTF(),
 			...(image.isEmpty() ? {} : { image }),
 		};
-		clipboard.write({ text, html });
-	}, { text: clipboardText, html: clipboardHtml });
+		// Fails without an error, also while another program has the clipboard open for a moment.
+		for (let attempt = 0; attempt < 50; attempt++) {
+			clipboard.write(held);
+			if (clipboard.readText() === held.text) return true;
+			await new Promise((resolve) => setTimeout(resolve, 100));
+		}
+		return false;
+	}, start);
+	if (!isWritten) return false;
 	try {
-		await page.keyboard.press('Control+Shift+V');
-		// VS Code reads the clipboard a moment later. If nothing comes, the observation shows it.
-		const end = Date.now() + STEP_LIMIT_MS;
-		while ((await viewText(content)).trim() === OPENED_TEXT && Date.now() < end) await page.waitForTimeout(100);
+		await use();
 	} finally {
-		await app.evaluate(({ clipboard }, text) => {
-			if (clipboard.readText() !== text) return;
+		await app.evaluate(({ clipboard }, { text, copiedStart }) => {
+			const now = clipboard.readText();
+			if (now !== text && !now.startsWith(copiedStart)) return;
 			const { before } = globalThis as unknown as { before: Record<string, unknown> };
 			const held = Object.fromEntries(Object.entries(before).filter(([, value]) => value));
 			clipboard.clear();
 			if (Object.keys(held).length > 0) clipboard.write(held);
-		}, clipboardText);
+		}, { text: start.text, copiedStart: COPIED_START });
 	}
+	return true;
+}
+
+/** Observes nothing if Windows refuses the clipboard. */
+async function pastePlain({ app, page, work, seen }: Window): Promise<void> {
+	const clipboardText = 'bold text';
+	const clipboardHtml = '<b>bold</b> <i>text</i>';
+	const key = 'Ctrl+Shift+V';
+	const content = await openAtEndOfText(page, 'paste.md');
+	const isUsed = await useClipboard(app, { text: clipboardText, html: clipboardHtml }, async () => {
+		await page.keyboard.press('Control+Shift+V');
+		// VS Code reads the clipboard a moment later. If nothing comes, the observation shows it.
+		const end = Date.now() + STEP_LIMIT_MS;
+		while ((await viewText(content)).trim() === OPENED_TEXT && Date.now() < end) await page.waitForTimeout(100);
+	});
+	if (!isUsed) return;
 	await save(page);
 	seen.pastedPlain = {
 		openedText: OPENED_TEXT,
@@ -871,6 +890,155 @@ async function pastePlain(app: ElectronApplication, page: Page, work: string, se
 		clipboardHtml,
 		key,
 		bytesAfterSaving: readFileSync(join(work, 'paste.md')).toString('base64'),
+	};
+}
+
+const DIAGRAMS_FILE = 'diagrams.md';
+const ENDLESS_FILE = 'endless.md';
+const INCLUDED_FILE = { name: 'style.puml', text: 'participant Ada' };
+const DRAWN_SOURCES = ['@startuml\nclass Order\n@enduml', `@startuml\n!include ${INCLUDED_FILE.name}\n@enduml`];
+const FAULTY_SOURCE = '@startuml\nAlice -> Bob: ok\nthis is no plantuml\n@enduml';
+const ALL_SOURCES = [...DRAWN_SOURCES, FAULTY_SOURCE];
+/** Each call makes two more, so the functions would end only after many years. */
+const ENDLESS_SOURCES = [
+	`@startuml
+!function $double($n)
+!if ($n == 0)
+!return 1
+!endif
+!return $double($n - 1) + $double($n - 1)
+!endfunction
+Alice -> Bob: $double(60)
+@enduml`,
+	'@startuml\nAlice -> Bob: second\n@enduml',
+];
+/** PlantUML may take this long. */
+const DRAWING_LIMIT_MS = 10000;
+
+function writeDiagramDocuments(work: string): void {
+	const write = (name: string, sources: string[]) => {
+		const blocks = sources.map((source) => `\`\`\`plantuml\n${source}\n\`\`\`\n`);
+		writeFileSync(join(work, name), [`${OPENED_TEXT}\n`, ...blocks].join('\n'));
+	};
+	write(DIAGRAMS_FILE, ALL_SOURCES);
+	write(ENDLESS_FILE, ENDLESS_SOURCES);
+	writeFileSync(join(work, INCLUDED_FILE.name), `${INCLUDED_FILE.text}\n`);
+}
+
+/** The texts of each drawing that the browser shows. */
+const drawingTexts = (content: Locator) =>
+	content.locator('.cm-diagram img').evaluateAll((images) =>
+		(images as HTMLImageElement[])
+			.filter(({ naturalWidth }) => naturalWidth > 0)
+			.map(({ src }) => {
+				const svg = decodeURIComponent(src.slice(src.indexOf(',') + 1));
+				const texts = new DOMParser().parseFromString(svg, 'image/svg+xml').querySelectorAll('text');
+				return Array.from(texts, ({ textContent }) => textContent).join(' ');
+			}),
+	);
+/** What is wrong with each source that cannot be drawn. */
+const diagramMessages = (content: Locator) => content.locator('.cm-diagram-error').allTextContents();
+
+/** Waits for so many drawings and returns what is there, also when it is something else. */
+async function drawingsAfterWaiting(page: Page, content: Locator, count: number): Promise<string[]> {
+	const end = Date.now() + STEP_LIMIT_MS;
+	let texts = await drawingTexts(content);
+	while (texts.length !== count && Date.now() < end) {
+		await page.waitForTimeout(50);
+		texts = await drawingTexts(content);
+	}
+	return texts;
+}
+
+async function drawDiagrams({ page, seen }: Window): Promise<void> {
+	const content = await openAtEndOfText(page, DIAGRAMS_FILE);
+	const drawn = await drawingsAfterWaiting(page, content, DRAWN_SOURCES.length);
+	seen.diagrams = { file: DIAGRAMS_FILE, sources: ALL_SOURCES, includedFile: INCLUDED_FILE, drawn };
+}
+
+/** In the document that `drawDiagrams` leaves open. */
+/** Opens the clipboard of Windows for half a second, as another program does. Resolves when it has it. */
+function holdClipboard(): Promise<void> {
+	const script = [
+		`Add-Type -Namespace Test -Name Clipboard -MemberDefinition '[DllImport("user32.dll")] public static extern bool OpenClipboard(IntPtr window); [DllImport("user32.dll")] public static extern bool CloseClipboard();'`,
+		'while (-not [Test.Clipboard]::OpenClipboard([IntPtr]::Zero)) { Start-Sleep -Milliseconds 20 }',
+		"[Console]::Out.WriteLine('held')",
+		'Start-Sleep -Milliseconds 500',
+		'[void][Test.Clipboard]::CloseClipboard()',
+	].join('\n');
+	const program = spawn('powershell', ['-NoProfile', '-Command', script], { stdio: ['ignore', 'pipe', 'ignore'], timeout: STEP_LIMIT_MS });
+	return new Promise((resolve, reject) => {
+		program.stdout.once('data', () => resolve());
+		program.once('error', reject);
+		program.once('exit', () => reject(new Error('The clipboard could not be held.')));
+	});
+}
+
+async function copyError(window: Window): Promise<void> {
+	window.seen.errorCopied = await copiedError(window);
+	window.seen.errorCopiedWhileHeld = await copiedError(window, holdClipboard);
+}
+
+async function copiedError({ app, page }: Window, before?: () => Promise<void>): Promise<{ button: string; clipboard: string } | undefined> {
+	const button = 'Copy error and source';
+	let clipboard = '';
+	const isUsed = await useClipboard(app, { text: 'nothing copied yet' }, async () => {
+		await before?.();
+		await formatted(page).getByRole('button', { name: button, exact: true }).last().click();
+		// If nothing comes, the observation shows it. What somebody else copies stays in the process of VS Code.
+		const end = Date.now() + STEP_LIMIT_MS;
+		while (!clipboard && Date.now() < end) {
+			await page.waitForTimeout(50);
+			clipboard = await app.evaluate((electron, start) => {
+				const text = electron.clipboard.readText();
+				return text.startsWith(start) ? text : '';
+			}, COPIED_START);
+		}
+	});
+	return isUsed ? { button, clipboard } : undefined;
+}
+
+/**
+ * Uses a whole processor core until Graspmark stops the diagram. The tab of `drawDiagrams` stays open behind it: VS Code
+ * runs the frames of both in one process, so that one of them could keep it alive.
+ */
+async function drawEndless({ page, seen }: Window): Promise<void> {
+	const typedKey = 'x';
+	await openFromExplorer(page, ENDLESS_FILE);
+	await viewAfterWaiting(page, 'plain text');
+	const opened = Date.now();
+	await openFormattedView(page);
+	const content = formatted(page).locator('.cm-content');
+	await goToEndOfText(page, content);
+	const firstLine = content.locator('.cm-line').first();
+	let typedKeys = '';
+	let slowestKeyMs = 0;
+	let drawnMeanwhile: string[] = [];
+	let messages: string[] = [];
+	const end = opened + DRAWING_LIMIT_MS + STEP_LIMIT_MS;
+	while (!messages.length && Date.now() < end) {
+		drawnMeanwhile = await drawingTexts(content);
+		typedKeys += typedKey;
+		const start = Date.now();
+		await page.keyboard.type(typedKey);
+		while ((await firstLine.textContent()) !== OPENED_TEXT + typedKeys && Date.now() < end) await page.waitForTimeout(10);
+		slowestKeyMs = Math.max(slowestKeyMs, Date.now() - start);
+		// As a person types.
+		await page.waitForTimeout(100);
+		messages = await diagramMessages(content);
+	}
+	const messageAfterMs = Date.now() - opened;
+	const drawnLater = await drawingsAfterWaiting(page, content, 1);
+	seen.endlessDiagram = {
+		tabs: await tabNames(page),
+		openedText: OPENED_TEXT,
+		firstLine: (await firstLine.textContent()) ?? '',
+		typedKeys,
+		slowestKeyMs,
+		drawnMeanwhile,
+		message: messages.join('\n'),
+		messageAfterMs,
+		drawnLater,
 	};
 }
 
@@ -1012,8 +1180,14 @@ async function textIfThere(page: Page, reading: Promise<string>): Promise<string
 /** All tab groups, the left one first. */
 async function groupStates(page: Page): Promise<GroupState[]> {
 	const groups = await page.locator('.editor-group-container').all();
-	const views = await page.locator('iframe.webview:visible').all();
-	const framed = await Promise.all(views.map(async (view) => ({ view, box: await view.boundingBox() })));
+	const views = page.locator('iframe.webview:visible');
+	// All at once: during a switch a view can go, and Playwright would wait for its place.
+	const boxes = await views.evaluateAll((frames) =>
+		frames.map((frame) => {
+			const { x, width } = frame.getBoundingClientRect();
+			return { x, width };
+		}),
+	);
 	const states = await Promise.all(
 		groups.map(async (group) => {
 			const { x, width } = (await group.boundingBox())!;
@@ -1024,12 +1198,12 @@ async function groupStates(page: Page): Promise<GroupState[]> {
 				})),
 			);
 			// VS Code lays the page of a view over the group, outside of its elements.
-			const frame = framed.find(({ box }) => box && box.x + box.width / 2 > x && box.x + box.width / 2 < x + width);
+			const frame = boxes.findIndex((box) => box.x + box.width / 2 > x && box.x + box.width / 2 < x + width);
 			const plain = group.locator('.monaco-editor .view-lines').first();
 			let view: View = 'neither';
 			let text: string | undefined;
-			if (frame) {
-				const content = frame.view.contentFrame().frameLocator('iframe#active-frame').locator('.cm-content');
+			if (frame >= 0) {
+				const content = views.nth(frame).contentFrame().frameLocator('iframe#active-frame').locator('.cm-content');
 				view = 'formatted view';
 				text = await textIfThere(page, viewText(content));
 			} else if (await plain.isVisible()) {
@@ -1326,11 +1500,12 @@ const WINDOWS: WindowPlan[] = [
 			({ page, work, seen }) => undoAndRedo(page, work, seen),
 			({ page, work, seen }) => pressBold(page, work, seen),
 			({ page, work, seen }) => writeByProgram(page, work, seen),
-			({ app, page, work, seen }) => pastePlain(app, page, work, seen),
 			({ page, work, seen }) => clickTable(page, work, seen),
 			({ page, work, seen }) => showImages(page, work, seen),
 		],
 	},
+	// The only window that uses the clipboard.
+	{ steps: [pastePlain, drawDiagrams, copyError, drawEndless] },
 	{ steps: [sendQuestions] },
 	{ steps: [sendWhileWritten, revertFile, closeAfterRefusal] },
 	{
@@ -1352,10 +1527,14 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 	/** Read at the start: Playwright forgets it when a step closes VS Code. */
 	let processId: number | undefined;
 	let timer: NodeJS.Timeout | undefined;
-	// Only the process tree started here.
-	const stop = () => {
-		if (processId) spawnSync('taskkill', ['/pid', String(processId), '/t', '/f'], { stdio: 'ignore' });
-	};
+	// Only the process tree started here. Must not block: the steps of the other windows measure times meanwhile.
+	const stop = () =>
+		new Promise<void>((resolve) => {
+			if (!processId) return resolve();
+			const taskkill = spawn('taskkill', ['/pid', String(processId), '/t', '/f'], { stdio: 'ignore' });
+			taskkill.on('error', () => resolve());
+			taskkill.on('exit', () => resolve());
+		});
 	try {
 		const work = join(temporary, 'work');
 		const portable = portableVsCode(join(temporary, 'portable'), { ...SETTINGS, ...plan.settings });
@@ -1384,6 +1563,7 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 		for (const file of [...JOIN_CASES.map((one) => one.file), REVERTED_FILE, HELD_FILE]) writeFileSync(join(work, file), JOIN_TEXT);
 		for (const name of QUESTION_FILES) writeFileSync(join(work, name), QUESTION_TEXT);
 		writeImagesDocument(work);
+		writeDiagramDocuments(work);
 		const cells = [{ cell_type: 'markdown', metadata: {}, source: [OPENED_TEXT] }];
 		writeFileSync(join(work, NOTEBOOK_FILE), JSON.stringify({ cells, metadata: {}, nbformat: 4, nbformat_minor: 5 }));
 		const outside = join(temporary, 'outside');
@@ -1429,7 +1609,7 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 		seen.harnessError = error instanceof Error ? (error.stack ?? error.message) : String(error);
 	} finally {
 		clearTimeout(timer);
-		stop();
+		await stop();
 	}
 	return seen;
 }

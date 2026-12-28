@@ -2,9 +2,11 @@
  * Loads the page that the extension builds (`src/pageHtml.ts`) into Chromium, with its own policy
  * and a stand-in for the VS Code side.
  */
-import type { MessageFromPage, MessageToPage } from '../../src/messages.ts';
+import { type IncludeDisk, type IncludeFolders, readInclude } from '../../src/includeFiles.ts';
+import type { EnginePart, MessageFromPage, MessageToPage } from '../../src/messages.ts';
 import { existsSync } from 'node:fs';
-import { isAbsolute, normalize, relative } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { isAbsolute, join, normalize, relative } from 'node:path';
 import { type Browser, chromium } from 'playwright';
 import { DOCUMENT_FOLDER, PAGE_ORIGIN } from '../probe/observations.ts';
 import { ROOT } from '../support/paths.ts';
@@ -67,8 +69,11 @@ export interface EditorPage {
 	selectAll(): Promise<void>;
 	/** Does every action at every place of the text, each followed by one undo. All in the page, for speed. */
 	tryEach(text: string, places: number[], actions: Action[]): Promise<Tried[]>;
-	/** Puts the cursor at any place of the text, also where no key press leads in one step. */
-	setCursor(at: number): Promise<void>;
+	/**
+	 * Puts the cursor at any place of the text, also where no key press leads in one step. With `from` the text
+	 * between the two is selected.
+	 */
+	setCursor(at: number, from?: number): Promise<void>;
 	headerAlignments(): Promise<string[]>;
 	clickCell(text: string): Promise<void>;
 	/** Moves the mouse to a place of the shown text, written as in "qu^ick"; the text stands in one piece there. */
@@ -85,6 +90,8 @@ export interface EditorPage {
 	/** The page gets the focus back. */
 	focusComesBack(): Promise<void>;
 	textHasFocus(): Promise<boolean>;
+	/** The host tells the page whether another tab covers it (`false`) or no longer does. */
+	receiveShown(shown: boolean): Promise<void>;
 	/** The host tells the page whether the toolbar is shown, for example after the command. */
 	receiveToolbar(shown: boolean): Promise<void>;
 	/** Turns the wheel down until this text is shown. */
@@ -121,6 +128,8 @@ export interface EditorPage {
 	clickLine(text: string): Promise<void>;
 	/** Sets a variable of VS Code's theme, as VS Code does for a webview. */
 	setThemeColour(variable: string, colour: string): Promise<void>;
+	/** Marks the page with the theme, as VS Code does. */
+	setTheme(theme: Theme): Promise<void>;
 	colourOf(part: ColouredPart): Promise<string>;
 	/** From now on this part of the view throws an error with this message. */
 	breakPart(part: Part, message: string): Promise<void>;
@@ -147,8 +156,20 @@ export interface EditorPage {
 	passTime(ms: number): Promise<void>;
 	/** The addresses outside the page that it asked for. None of them is ever loaded. */
 	outsideRequests(): string[];
+	/** The addresses of all pages that opened because of this one. */
+	openedPages(): string[];
+	/** How many messages the page got from other windows, which are the frames in it. */
+	foreignMessages(): Promise<number>;
 	/** How many images of the document are loaded and shown. */
 	shownImages(): Promise<number>;
+	/** The drawings of diagrams that the browser shows, from top to bottom. */
+	diagrams(): Promise<ShownDiagram[]>;
+	/** Clicks the middle of the first drawing. */
+	clickDiagram(): Promise<void>;
+	/** What stands below the sources of diagrams, from top to bottom. */
+	diagramNotes(): Promise<DiagramNote[]>;
+	/** Clicks this button below the source of a diagram. */
+	clickBelowSource(button: string): Promise<void>;
 	/** The size of the first image, and the width of the room for text in its line, in pixels. */
 	imageSize(): Promise<{ width: number; height: number; room: number }>;
 	/** Gives the pictures time to arrive, then counts how often one is loaded after that. */
@@ -212,10 +233,64 @@ export interface EditorPage {
 	clickImage(): Promise<void>;
 	/** Logs a line of its own, as the page's scripts do. */
 	log(line: string): Promise<void>;
-	/** Every `console` call of the page, with the full values of all arguments, separated by tabs. */
+	/**
+	 * Every `console` call of the page, with the full values of all arguments, separated by tabs. Also the calls
+	 * of the frame for diagrams, and what the browser itself logs: both arrive a moment later.
+	 */
 	logLines(): Promise<string[]>;
+	/**
+	 * From now on a diagram can include these files, and no others. Their paths begin at the workspace. The
+	 * document is in its folder `docs`, as in `builtPageHtml`. A path with `/` at the start is one of the disk, where
+	 * the workspace is `/workspace`. `links` leads from a path of the disk to another one. An include of
+	 * `undelivered` never gets an answer.
+	 */
+	placeFiles(files: Record<string, string>, options?: PlacedFilesOptions): void;
+	/** Every path that was looked for on the disk because of an include. */
+	askedPaths(): string[];
+	/** From now on this file of PlantUML holds other code; without `code` it cannot be read. */
+	replaceEngineFile(part: EnginePart, code?: string): void;
+	/** Takes `replaceEngineFile` back. */
+	restoreEngineFile(part: EnginePart): void;
+	/** Every text that the page gave to the host for the clipboard, in order. */
+	copied(): Promise<string[]>;
+	/** From now on the clipboard takes no text. */
+	refuseClipboard(): void;
+	inPage<T>(run: () => T | Promise<T>): Promise<T>;
+	/** Runs in the closed frame for diagrams, as soon as it is there. */
+	inFrame<T>(run: () => T | Promise<T>): Promise<T>;
 	close(): Promise<void>;
 }
+
+export interface PlacedFilesOptions {
+	links?: Record<string, string>;
+	withoutWorkspace?: boolean;
+	undelivered?: string;
+	/** In the workspace. `docs` if missing. */
+	documentFolder?: string;
+}
+
+export interface ShownDiagram {
+	/** The texts in the drawing, separated by spaces. */
+	text: string;
+	/** Its size in the view, and the width of the room for text, in pixels. */
+	width: number;
+	height: number;
+	room: number;
+	/** The width of the drawing, divided by its height, before the view made it smaller. */
+	shape: number;
+	/** The colour of its first line. */
+	lines: 'light' | 'dark' | undefined;
+}
+
+export interface DiagramNote {
+	/** The error or the result of a check; empty without one. */
+	message: string;
+	buttons: string[];
+	/** The last line with text above it. */
+	below: string;
+}
+
+export type Theme = 'light' | 'dark' | 'high contrast' | 'high contrast light';
 
 /** "elsewhere" would be a fault. */
 export type SendPlace = 'toolbar' | 'floating' | 'bar' | 'elsewhere';
@@ -245,6 +320,8 @@ export interface Kept {
 
 /** What the page's scripts and this file share on `window`. */
 interface PageWindow extends Window {
+	/** Messages from other windows. */
+	foreign: number;
 	savedState: unknown;
 	/** The editor of the page, caught when the page's script created it. */
 	editor: { text(): string };
@@ -252,6 +329,8 @@ interface PageWindow extends Window {
 	posted: PostedMessage[];
 	/** Hands a message to the connected host. */
 	toHost?(message: PostedMessage): void;
+	/** Hands a message about diagrams to this file. */
+	toStandIn(message: PostedMessage): void;
 	logged: string[];
 	blocked: string[];
 	blockedImages: string[];
@@ -266,9 +345,13 @@ interface PageWindow extends Window {
 
 const PICTURE_DELAY_MS = 150;
 
+const ENGINE_FILES: Record<EnginePart, string> = { engine: 'diagramEngine.js', emoji: 'diagramEmoji.js' };
+/** Of the files that a test gives with `placeFiles`. */
+const WORKSPACE = '/workspace';
+
 let browser: Promise<Browser> | undefined;
 
-/** To be called once after the last page. */
+/** To be called once after the last page, with Vitest's `afterAll`: `AfterAllScenarios` also runs after each rule. */
 export async function closeBrowser(): Promise<void> {
 	await (await browser)?.close();
 	browser = undefined;
@@ -319,8 +402,16 @@ export async function openEditorPage(
 	toolbar?: boolean,
 ): Promise<EditorPage> {
 	const page = await (await (browser ??= chromium.launch())).newPage();
+	const openedPages: string[] = [];
+	page.context().on('page', (other) => openedPages.push(other.url()));
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
+	/** What the browser logs, and the frame for diagrams. The calls of the page itself never get here. */
+	const browserLines: string[] = [];
+	page.on('console', (line) => browserLines.push(`${line.text()}\t${line.location().url}`));
+	/** All log lines that a test has asked for so far. */
+	const lines: string[] = [];
+	const linesTaken = { page: 0, browser: 0 };
 	/** The last text that was handed to the page, and how many messages it had posted by then. */
 	let received: { text: string; posted: number } | undefined;
 	/** Set when a test breaks a part of the editor on purpose, which then logs its error line. */
@@ -381,8 +472,12 @@ export async function openEditorPage(
 			: route.fulfill({ status: 404 });
 	});
 	await page.addInitScript(installStandIns, { savedState, toolbar });
-	await page.addInitScript((items) => items.forEach(([name, value]) => localStorage.setItem(name, value)), storage);
+	// Playwright runs these scripts in every frame, but VS Code gives nothing to a frame inside the page.
+	await page.addInitScript((items) => {
+		if (window === window.top) items.forEach(([name, value]) => localStorage.setItem(name, value));
+	}, storage);
 	await page.addInitScript(() => {
+		if (window !== window.top) return;
 		const notStopped: string[] = [];
 		(window as unknown as PageWindow).notStopped = notStopped;
 		window.addEventListener('keydown', (event) => {
@@ -390,13 +485,48 @@ export async function openEditorPage(
 			if (!['Control', 'Shift', 'Alt'].includes(event.key)) notStopped.push([...held, event.key].join('+'));
 		});
 	});
+	// A closed page gets nothing any more.
+	const toPage = (message: MessageToPage) =>
+		void page.evaluate((sent) => window.postMessage(sent, '*'), message).catch(() => undefined);
+	let files = new Map<string, string>();
+	let links: [string, string][] = [];
+	let folders: IncludeFolders = { own: `${WORKSPACE}/docs`, workspace: WORKSPACE };
+	let undelivered: string | undefined;
+	let takesCopies = true;
+	const askedPaths: string[] = [];
+	const replacedEngine = new Map<EnginePart, string | undefined>();
+	const placedFiles: IncludeDisk = {
+		async realPath(path) {
+			askedPaths.push(path);
+			const link = links.find(([from]) => path === from || path.startsWith(`${from}/`));
+			return link && link[1] + path.slice(link[0].length);
+		},
+		sizeOf: async (path) => files.get(path)?.length,
+		read: async (path) => Buffer.from(files.get(path)!),
+	};
+	await page.exposeBinding('toStandIn', async ({ frame }, message: MessageFromPage) => {
+		if (frame !== page.mainFrame()) return;
+		if (message.type === 'needEngine') {
+			const { part } = message;
+			const code = replacedEngine.has(part)
+				? replacedEngine.get(part)
+				: await readFile(join(ROOT, 'dist', ENGINE_FILES[part]), 'utf8');
+			toPage({ type: 'engine', part, code });
+		} else if (message.type === 'copy') {
+			toPage({ type: 'copied', id: message.id, isCopied: takesCopies });
+		} else if (message.type === 'readInclude') {
+			const { id, path, from } = message;
+			if (path === undelivered) return;
+			toPage({ type: 'include', id, ...(await readInclude(placedFiles, folders, path, from)) });
+		}
+	});
 	if (connectHost) {
 		// The clock runs on by itself until a test moves it.
 		await page.clock.install();
-		// A closed page gets nothing any more.
-		const toPage = (message: MessageToPage) =>
-			void page.evaluate((sent) => window.postMessage(sent, '*'), message).catch(() => undefined);
-		await page.exposeFunction('toHost', connectHost(toPage));
+		const toHost = connectHost(toPage);
+		await page.exposeBinding('toHost', ({ frame }, message: MessageFromPage) => {
+			if (frame === page.mainFrame()) toHost(message);
+		});
 	}
 	await page.goto(`${PAGE_ORIGIN}/`);
 	await failOnPageError();
@@ -576,18 +706,18 @@ export async function openEditorPage(
 			await page.mouse.up();
 			await failOnPageError();
 		},
-		async setCursor(at) {
+		async setCursor(at, from = at) {
 			if (!(await focused())) {
 				await editable.focus();
 				// The editor reports its new focus a moment later.
 				await page.waitForTimeout(100);
 			}
-			await page.evaluate((anchor) => {
+			await page.evaluate((selection) => {
 				const content = document.querySelector('.cm-content') as unknown as {
 					cmTile: { root: { view: { dispatch(spec: unknown): void } } };
 				};
-				content.cmTile.root.view.dispatch({ selection: { anchor }, scrollIntoView: true });
-			}, at);
+				content.cmTile.root.view.dispatch({ selection, scrollIntoView: true });
+			}, { anchor: from, head: at });
 			await failOnPageError();
 		},
 		async tryEach(text, places, actions) {
@@ -669,6 +799,10 @@ export async function openEditorPage(
 				window.dispatchEvent(new Event('focus'));
 			}),
 		textHasFocus: () => editable.evaluate((element) => document.activeElement === element),
+		async receiveShown(shown) {
+			await page.evaluate((value) => window.postMessage({ type: 'shown', shown: value }, '*'), shown);
+			await failOnPageError();
+		},
 		async receiveToolbar(shown) {
 			await page.evaluate((value) => window.postMessage({ type: 'toolbar', shown: value }, '*'), shown);
 			await failOnPageError();
@@ -778,6 +912,13 @@ export async function openEditorPage(
 				{ name: variable, value: colour },
 			);
 		},
+		async setTheme(theme) {
+			await page.evaluate((name) => {
+				document.body.classList.remove('vscode-light', 'vscode-dark', 'vscode-high-contrast', 'vscode-high-contrast-light');
+				document.body.classList.add(`vscode-${name.replaceAll(' ', '-')}`);
+				if (name === 'high contrast light') document.body.classList.add('vscode-high-contrast');
+			}, theme);
+		},
 		colourOf(part) {
 			const selected = { 'selected text': ['.cm-line', '::selection'], 'selected text of a table': ['.cm-table td', '::highlight(table-selection)'] };
 			if (part === 'text of a table, by the browser') {
@@ -852,6 +993,49 @@ export async function openEditorPage(
 			editable
 				.locator('img')
 				.evaluateAll((images) => images.filter((image) => (image as HTMLImageElement).naturalWidth > 0).length),
+		async clickDiagram() {
+			await editable.locator('.cm-diagram img').first().click();
+			await failOnPageError();
+		},
+		async clickBelowSource(button) {
+			await editable.locator('.cm-diagram-note').getByRole('button', { name: button, exact: true }).click();
+			await failOnPageError();
+		},
+		async diagramNotes() {
+			await failOnPageError();
+			return editable.locator('.cm-diagram-note').evaluateAll((notes) => {
+				const lines = Array.from(document.querySelectorAll('.cm-line')).filter((line) => line.textContent);
+				return notes.map((note) => ({
+					message: note.querySelector('.cm-diagram-message')!.textContent!,
+					buttons: Array.from(note.querySelectorAll('button'))
+						.filter((button) => button.checkVisibility())
+						.map((button) => button.textContent!),
+					below:
+						lines.findLast((line) => line.getBoundingClientRect().bottom <= note.getBoundingClientRect().top + 1)?.textContent ?? '',
+				}));
+			});
+		},
+		async diagrams() {
+			await failOnPageError();
+			return editable.locator('.cm-diagram img').evaluateAll((images) =>
+				(images as HTMLImageElement[])
+					.filter((image) => image.complete && image.naturalWidth > 0)
+					.map((image) => {
+						const svg = decodeURIComponent(image.src.slice(image.src.indexOf(',') + 1));
+						const drawn = new DOMParser().parseFromString(svg, 'image/svg+xml');
+						const { width, height } = image.getBoundingClientRect();
+						const colour = drawn.querySelector('line')?.getAttribute('stroke');
+						return {
+							text: Array.from(drawn.querySelectorAll('text')).map(({ textContent }) => textContent).join(' '),
+							width,
+							height,
+							room: image.parentElement!.clientWidth,
+							shape: image.naturalWidth / image.naturalHeight,
+							lines: colour ? (parseInt(colour.slice(1, 3), 16) > 127 ? 'light' : 'dark') : undefined,
+						};
+					}),
+			);
+		},
 		async reportChangedImageFiles() {
 			await page.evaluate(() => window.postMessage({ type: 'imagesChanged' }, '*'));
 			await page.waitForTimeout(3 * PICTURE_DELAY_MS);
@@ -1058,7 +1242,34 @@ export async function openEditorPage(
 			await failOnPageError();
 		},
 		log: (line) => page.evaluate((text) => console.log(text), line),
-		logLines: () => page.evaluate(() => (window as unknown as PageWindow).logged),
+		async logLines() {
+			const logged = await page.evaluate(() => (window as unknown as PageWindow).logged);
+			// Lines that are new are always at the end.
+			lines.push(...logged.slice(linesTaken.page), ...browserLines.slice(linesTaken.browser));
+			linesTaken.page = logged.length;
+			linesTaken.browser = browserLines.length;
+			return [...lines];
+		},
+		placeFiles(placed, options = {}) {
+			files = new Map(Object.entries(placed).map(([path, text]) => [path.startsWith('/') ? path : `${WORKSPACE}/${path}`, text]));
+			links = Object.entries(options.links ?? {});
+			folders = { own: `${WORKSPACE}/${options.documentFolder ?? 'docs'}`, workspace: options.withoutWorkspace ? undefined : WORKSPACE };
+			undelivered = options.undelivered;
+		},
+		askedPaths: () => [...askedPaths],
+		openedPages: () => [...openedPages],
+		foreignMessages: () => page.evaluate(() => (window as unknown as PageWindow).foreign),
+		replaceEngineFile: (part, code) => void replacedEngine.set(part, code),
+		restoreEngineFile: (part) => void replacedEngine.delete(part),
+		copied: async () =>
+			(await opened.postedMessages()).filter(({ type }) => type === 'copy').map(({ text }) => text!),
+		refuseClipboard: () => void (takesCopies = false),
+		inPage: (run) => page.evaluate(run),
+		async inFrame(run) {
+			const frame = await (await page.waitForSelector('iframe', { state: 'attached' })).contentFrame();
+			await frame!.waitForLoadState();
+			return frame!.evaluate(run);
+		},
 		close: () => page.close(),
 	};
 	return opened;
@@ -1066,6 +1277,7 @@ export async function openEditorPage(
 
 /** Runs inside the page, before the editor is loaded. */
 function installStandIns({ savedState, toolbar }: { savedState?: unknown; toolbar?: boolean }): void {
+	if (window !== window.top) return;
 	const w = window as unknown as PageWindow;
 
 	// What is taken out again at once has its own record too.
@@ -1094,6 +1306,11 @@ function installStandIns({ savedState, toolbar }: { savedState?: unknown; toolba
 	/** What the host does: it writes the setting and tells the page its new value. */
 	const tellToolbar = (shown: boolean) => window.postMessage({ type: 'toolbar', shown }, '*');
 
+	w.foreign = 0;
+	window.addEventListener('message', ({ source }) => {
+		if (source !== window) w.foreign++;
+	});
+
 	w.posted = [];
 	type Create = (...args: unknown[]) => PageWindow['editor'];
 	let create: Create | undefined;
@@ -1118,7 +1335,8 @@ function installStandIns({ savedState, toolbar }: { savedState?: unknown; toolba
 			w.posted.push(message);
 			if (message.type === 'initialized' && toolbar !== undefined) tellToolbar(toolbar);
 			if (message.type === 'setToolbar') tellToolbar(message.shown!);
-			w.toHost?.(message);
+			if (['needEngine', 'readInclude', 'copy'].includes(message.type)) w.toStandIn(message);
+			else w.toHost?.(message);
 		},
 		getState: () => w.savedState,
 		setState: (newState: unknown) => {

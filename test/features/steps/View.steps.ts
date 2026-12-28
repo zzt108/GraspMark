@@ -1,5 +1,5 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
-import { expect } from 'vitest';
+import { afterAll, expect } from 'vitest';
 import { closeBrowser, type EditorPage, openEditorPage, type ColouredPart } from '../../browser/editorPage';
 import type { ChangedOutside, OpenedAndClosed } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
@@ -24,12 +24,13 @@ let switched: Switch | undefined;
 const DRAWING = `data:image/svg+xml;base64,${Buffer.from(drawing(100, 20)).toString('base64')}`;
 const lines = (cell: string) => cell.replaceAll('\\n', '\n').replaceAll('\\t', '\t').replaceAll('·', ' ').replaceAll('¦', '|').replaceAll('EMBEDDED', embedded(40, 20)).replaceAll('DRAWING', DRAWING);
 
-describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
+afterAll(closeBrowser);
+
+describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 	AfterEachScenario(async () => {
 		await page?.close();
 		page = undefined;
 	});
-	AfterAllScenarios(closeBrowser);
 
 	defineSteps(({ Given, When, Then, And }) => {
 		Given('the sample {string} with {string} line endings', (_ctx, sample: string, eol: string) => {
@@ -408,6 +409,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 		let pasted: NonNullable<ReturnType<typeof readWindowObservations>['pastedPlain']>;
 		Given('a text with formatting on the clipboard: {string} from {string}', (_ctx, text: string, html: string) => {
 			pasted = readWindowObservations().pastedPlain!;
+			expect(pasted, 'Windows refused the clipboard. Is the screen locked?').toBeDefined();
 			expect(pasted).toMatchObject({ clipboardText: text, clipboardHtml: html });
 		});
 		When('{string} is pressed at the end of {string} in VS Code, and the document is saved', (_ctx, key: string, text: string) => {
@@ -560,6 +562,11 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenar
 			page = await openEditorPage(builtPageHtml());
 			await page.receive(`${lines(text)}\n`);
 			expect(await page.editorText()).toBe(`${lines(text)}\n`);
+		});
+		Given('the formatted view holds the Markdown {string}, without a line break at the end', async (_ctx, text: string) => {
+			page = await openEditorPage(builtPageHtml());
+			await page.receive(lines(text));
+			expect(await page.editorText()).toBe(lines(text));
 		});
 		const receiveMarkdown = async (_ctx: unknown, text: string) => {
 			await page!.receive(`${lines(text)}\n`);

@@ -1,5 +1,8 @@
 /** The messages between the host and the page. Only types; the page's script names them in comments. */
 
+/** The files that draw diagrams. */
+export type EnginePart = 'engine' | 'emoji';
+
 export type MessageFromPage =
 	| { type: 'initialized' }
 	/**
@@ -19,6 +22,12 @@ export type MessageFromPage =
 	| { type: 'openSettings' }
 	/** "Hide toolbar" or "Show toolbar" was clicked. The page waits for `toolbar`, which comes when the setting is written. */
 	| { type: 'setToolbar'; shown: boolean }
+	/** The first diagram was found, or one that needs the pictures of the emoji codes. */
+	| { type: 'needEngine'; part: EnginePart }
+	/** `from` is the `file` of the `include` that holds this path; without it the document holds it. */
+	| { type: 'readInclude'; id: number; path: string; from?: string }
+	/** For the clipboard. */
+	| { type: 'copy'; id: number; text: string }
 	/** Sent by our part of the editor build. */
 	| { type: 'plainPaste' };
 
@@ -63,5 +72,16 @@ export type MessageToPage =
 	| { type: 'toolbar'; shown: boolean }
 	| ({ type: 'saveState' } & SaveStateSeen)
 	| { type: 'sendEnded'; result: SendEnd }
+	/** The answer to `needEngine`. No `code` if the file cannot be read. */
+	| { type: 'engine'; part: EnginePart; code?: string }
+	/**
+	 * The answer to `readInclude`. Only `id` if the file may not or cannot be read. `file` is its path relative
+	 * to the document, or with `/` at the start to the workspace.
+	 */
+	| { type: 'include'; id: number; file?: string; text?: string }
+	/** The answer to `copy`: whether the clipboard holds the text. */
+	| { type: 'copied'; id: number; isCopied: boolean }
 	/** An image file that the page may read was changed, created or deleted. Does not say which one. */
-	| { type: 'imagesChanged' };
+	| { type: 'imagesChanged' }
+	/** Another tab covers the view now, or no longer does. Without it the view is in sight. */
+	| { type: 'shown'; shown: boolean };

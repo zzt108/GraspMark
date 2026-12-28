@@ -1,0 +1,64 @@
+' The common look of the PlantUML diagrams of this project.
+'
+' Use it at the start of a diagram, with the path from the Markdown file to this one:
+'   !include ../style.puml
+'   rectangle "Done" <<complete>>
+'
+' No background and no colours for plain elements: they follow the light or dark theme.
+' Each status has dark text on a light background, with a contrast of at least 4.5 to 1.
+
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam shadowing false
+hide stereotype
+
+<style>
+.complete {
+  BackgroundColor #c8e6c9
+  LineColor #1b5e20
+  FontColor #1b5e20
+  LineThickness 2
+}
+.inProgress {
+  BackgroundColor #fff9c4
+  LineColor #8a4500
+  FontColor #8a4500
+  LineThickness 2
+}
+.planning {
+  BackgroundColor #e1f5ff
+  LineColor #01579b
+  FontColor #01579b
+  LineThickness 2
+}
+.testing {
+  BackgroundColor #bbdefb
+  LineColor #0d47a1
+  FontColor #0d47a1
+  LineThickness 2
+}
+.blocked {
+  BackgroundColor #ffcdd2
+  LineColor #b71c1c
+  FontColor #b71c1c
+  LineThickness 2
+}
+.bugError {
+  BackgroundColor #ffccbc
+  LineColor #9f2d0a
+  FontColor #9f2d0a
+  LineThickness 2
+}
+.success {
+  BackgroundColor #a5d6a7
+  LineColor #1b5e20
+  FontColor #1b5e20
+  LineThickness 2
+}
+.info {
+  BackgroundColor #e0e0e0
+  LineColor #212121
+  FontColor #212121
+  LineThickness 2
+}
+</style>

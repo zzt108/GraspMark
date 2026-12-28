@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { imageAddress } from '../../src/imageAddress.ts';
+import { imageAddress } from '../../src/editor/imageAddress.ts';
 
 const HOST = 'https://file%2B.vscode-resource.vscode-cdn.net';
 const folders = { document: `${HOST}/c%3A/work/docs/`, workspace: `${HOST}/c%3A/work/` };

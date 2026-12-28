@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { SEND_SIGN } from '../../src/doneBox.ts';
 import type { MessageFromPage } from '../../src/messages.ts';
-import { type OutsideText, PageText, type TextView } from '../../src/pageText.ts';
+import { type OutsideText, PageText, type TextView } from '../../src/editor/pageText.ts';
 
 /** A page that shows "a", in which "ab" was typed: edit 1. */
 function pageWithOneEdit() {

@@ -20,6 +20,7 @@ import {
 	PostedEqual,
 	PostedTogether,
 	AnsweredEdits,
+	CoveredView,
 	SECRET,
 	EachImageFile,
 	ImageFilesChanged,
@@ -56,6 +57,10 @@ interface StandInPage {
 	sentTexts: SentText[];
 	/** How often the page was told that image files have changed. */
 	imagesChanged(): number;
+	/** What the page was told each time about being covered by another tab. */
+	shownStates: boolean[];
+	/** VS Code reports how the tab of the view is now. */
+	setViewState(state: { active: boolean; visible: boolean }): void;
 	/** Posts an edit with its number and the newest outside change that the page knows, as the page does. */
 	postText(text: string, outside?: number): void;
 	/** Whether the file has the whole text, as the page was told each time. */
@@ -82,12 +87,14 @@ async function openStandInPage(
 	const receivedTexts: string[] = [];
 	const sentTexts: SentText[] = [];
 	const saveStates: boolean[] = [];
+	const shownStates: boolean[] = [];
 	let imagesChanged = 0;
 	const messages = new vscode.EventEmitter<unknown>();
 	const viewState = new vscode.EventEmitter<vscode.WebviewPanelOnDidChangeViewStateEvent>();
 	const disposed = new vscode.EventEmitter<void>();
 	const panel = {
 		active: false,
+		visible: true,
 		onDidChangeViewState: viewState.event,
 		onDidDispose: disposed.event,
 		webview: {
@@ -98,8 +105,9 @@ async function openStandInPage(
 			onDidReceiveMessage: messages.event,
 			postMessage: async (message: MessageToPage) => {
 				if (message.type === 'imagesChanged') imagesChanged++;
+				if (message.type === 'shown') shownStates.push(message.shown);
 				if (message.type === 'saveState') saveStates.push(message.saved);
-				if ('text' in message) {
+				if (message.type === 'load' || message.type === 'documentChanged') {
 					sentTexts.push({ ...message });
 					receivedTexts.push(message.text);
 				}
@@ -119,6 +127,8 @@ async function openStandInPage(
 		receivedTexts,
 		sentTexts,
 		imagesChanged: () => imagesChanged,
+		shownStates,
+		setViewState: (state) => viewState.fire({ webviewPanel: Object.assign(panel, state) }),
 		postText: (text, outside = sentTexts[sentTexts.length - 1]?.outside ?? 0) =>
 			messages.fire({ type: 'webviewChanged', text, edit: ++edit, outside }),
 		saveStates,
@@ -517,6 +527,26 @@ async function scrollBeside(file: string, line: string): Promise<void> {
 }
 
 /** Writes image files into a folder below the document, while its view is open and after it was closed. */
+export async function coverView(file: string): Promise<CoveredView> {
+	fs.writeFileSync(file, 'alpha\n');
+	const page = await openStandInPage(await vscode.workspace.openTextDocument(vscode.Uri.file(file)));
+	const seen: CoveredView = [];
+	const after = (step: string, act?: () => void) => {
+		act?.();
+		seen.push({ step, told: page.shownStates.splice(0) });
+	};
+	try {
+		after('opened');
+		after('another group is active', () => page.setViewState({ active: false, visible: true }));
+		after('covered', () => page.setViewState({ active: false, visible: false }));
+		after('page loaded again', () => page.loadAgain());
+		after('in front', () => page.setViewState({ active: true, visible: true }));
+		return seen;
+	} finally {
+		page.dispose();
+	}
+}
+
 export async function changeImageFiles(file: string): Promise<ImageFilesChanged> {
 	fs.writeFileSync(file, 'alpha\n');
 	const folder = path.join(path.dirname(file), 'images');

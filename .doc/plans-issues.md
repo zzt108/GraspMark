@@ -90,9 +90,19 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 - Decided 2026-12-27 (user): the formatted view draws Mermaid diagrams too. The starting specification planned them for later. Mermaid needs a renderer of its own; its licence, its size and the page policy it needs are not checked yet.
 - Decided 2026-12-27 (user): Git graphs (`gitGraph`), Sankey diagrams, user journeys and Kanban boards are created in Mermaid. Everything else stays with PlantUML, especially Salt (sketches of screens), ArchiMate and timing diagrams. The rule also has to go into the `graspmark` skill and the texts of the setting `graspmark.questions.diagrams`, which name only PlantUML today.
 - Decided 2026-12-27 (user): documents for users, such as the user guide, get an SVG that is generated from PlantUML. Open for Phase 1: which documents count, who generates the SVG (a command of Graspmark, a script or the `graspmark` skill), and where the PlantUML source stays, so that the SVG can be made again, and whether the four kinds from Mermaid get an SVG too.
-- Open question: do any diagrams use `!include` with local files? Assumed: no.
-- (R) Licence: `@plantuml/core` is MIT, but its layout file `viz-global.js` contains Graphviz (EPL 1.0) and Expat. The EPL may conflict with GPLv3. Fine for personal use; settle it before giving the `.vsix` to anyone.
-- (R) No check covers comments on a diagram with the two-diagram preview.
+- Decided 2026-12-27 (user): three parts, each with its own feature folder and PR.
+  - [x] 2a: PlantUML in the formatted view, with the parts that both languages need. [Feature folder](<26-12-27 Diagrams/spec.md>).
+  - [ ] Icon libraries of PlantUML, such as C4 and the cloud services, without the network (user, 2026-12-27: right after 2a, before 2b). They are not in the npm package `@plantuml/core`. Open for Phase 1: where they come from, their size and their licences.
+    - First task, from the DRY and SOLID analysis of 2a: the emoji file is a special case in the host, the frame and the worker (`src/messages.ts`, `src/markdownEditor.ts`, `src/editor/diagramFrame.js`, `src/editor/diagramWorker.js`, copied in `test/browser/editorPage.ts`). Make it "a file that the engine asks for by its name", with one list of allowed names in the host. The host has to check the name against that list, and the check needs a test.
+    - In the same place: "Loader failed for emoji.js" stays after "Check", although the file can be read again. A result with a missing file must not be kept (`canChange` in `diagramFrame.js`). Rare, because the file is part of the package.
+  - [ ] 2b: Mermaid, and the rule which kind of diagram goes into which language. Results of a first trial: [facts](<26-12-27 Diagrams/facts.md>).
+    - First tasks, from the DRY and SOLID analysis of 2a, without a change that the user sees: one key for each block from language, source and theme, instead of five comparisons (`src/editor/diagrams.js`); the reading of PlantUML's errors in a file of its own, apart from the wording for every language (`src/editor/diagramResult.js`); the text "did not finish in 10 seconds" made from the number in `diagramFrame.js`.
+    - One frame for both languages. A second frame in the same view would most likely break the limit of 10 seconds, because VS Code runs the frames of all views in one process (concluded, not tried).
+    - The check of the installed versions in `scripts/editorBuild.ts` knows only names with `@codemirror`, `@lezer` and `@plantuml`. It would pass over the package `mermaid` without a word.
+  - [ ] 2c: SVG from PlantUML in documents for users.
+- Decided 2026-12-27 (user): `!include` of local files works, from the folder of the document and from the workspace.
+- Later, after 2a: the source beside the drawing while editing (option C in the [design options](<26-12-27 Diagrams/roast.md>)), and enlarging a wide drawing.
+- (R) Licence, **to be settled before anyone else gets the `.vsix`**: `@plantuml/core` is MIT, but the layout engine built into it (Smetana) is a translation of Graphviz under EPL 1.0, which does not fit the GPL. Leaving out `viz-global.js` (Graphviz itself), as decided on 2026-12-27, does not settle it.
 
 ### [ ] Milestone 3: [Comments and Claude in the plain-text editor](project-starting-spec.md#3-comments-and-claude-in-the-plain-text-editor)
 
@@ -110,6 +120,7 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 
 ### [ ] Milestone 5: [Comments in the formatted view](project-starting-spec.md#5-comments-in-the-formatted-view)
 
+- Moved here from Milestone 2 on 2026-12-27 (user): comments on a diagram, and both drawings side by side before the user accepts a change of its source. No check covers this yet.
 - Optional, see Milestone 4.
 - (R) The scope table puts private notes and comments in the formatted view into Version 1, but this milestone is optional. Decide whether Version 1 ends with Milestone 4 or 5.
 
@@ -125,6 +136,14 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
 Left out of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send/spec.md>): the formatted view knows only Ctrl+K as the first key of a shortcut. For a shortcut of the user's own with another first key, the second key is typed into the text.
+
+### Automatic saving can stop when another program writes at that moment (bug, 2026-12-28)
+
+- **Actual:** the user types in the formatted view with `files.autoSave` set to `afterDelay`, and another program writes the file before the automatic save. In 4 of 108 tries in VS Code 1.151.1 the text of both was in the view, but the document stayed unsaved, without a message. In the 2 of them that were watched longer, nothing was saved in the next 25 seconds either. **Expected:** the text of both is saved (`File.SaveKeepsNewerText`).
+- No text is lost: the view shows it, and the tab is marked as unsaved. Not tried: whether the next typed letter or Ctrl+S saves it.
+- The cause is not known. The code for saving is older than Milestone 2a, which did not change it.
+- The example "automatic saving" in `test/features/File.feature` turns red then, about once in 27 runs. Its expected value is right.
+- **Decision (user, 2026-12-28):** stays in the backlog without a date.
 
 ### Undo does not take the unsaved mark away (bug, 2026-12-26)
 
@@ -199,6 +218,16 @@ The user's wish from the same file. Decided (user, 2026-12-25): the view gives t
 
 Asked by the user while answering a question file in the formatted view: a button or an action that copies the text of a fenced code block (between the ``` lines) to the clipboard, without the fences.
 
+### Run a script from a fenced code block (2026-12-28)
+
+Asked by the user during the manual check of Milestone 2a, whose question file holds a command to run: a fenced code block with a script, for example `powershell` or `bash`, can be run from the formatted view.
+
+Notes from Claude for Phase 1, nothing is decided:
+
+- Safety: the document can come from somebody else. Nothing runs without a click, the user sees the whole command before, and a workspace that VS Code does not trust gets no button.
+- To decide: run at once in the terminal of VS Code, or only put the command there so that the user presses Enter; which languages; what happens with several lines; the folder in which it runs; whether Claude gets the output.
+- Belongs near "A copy button on fenced code blocks" (the same place for the button) and "Guided tests" (steps with commands).
+
 ### Colours for code in fenced code blocks (2026-12-26)
 
 The user's wish from the trial of the rules: a fenced code block shows its code in colours (syntax highlighting), for example Gherkin, JSON or TypeScript. Belongs near "More colours in the formatted view" and "A copy button on fenced code blocks".
@@ -214,6 +243,38 @@ Open questions from its review:
 - Testing Graspmark with Graspmark can open the page in the wrong window.
 
 ## Issues
+
+### A diagram that never ends can take others with it (2026-12-28)
+
+Found in Milestone 2a, seen in VS Code 1.151.1. VS Code runs PlantUML for all open documents in one process. While a diagram that never ends is being drawn, up to 10 seconds, no other document can draw. A correct diagram that was changed there 3 seconds after the start of the endless one got "PlantUML did not finish in 10 seconds." after 10.1 seconds. The message stays until its source changes, the user presses "Check", or the document is opened again.
+
+The same may happen with documents that are visible side by side (not tried): a view that the user sees keeps PlantUML for 30 seconds after its last drawing, and until then the endless program cannot be stopped.
+
+Low: such a source is rare. Since the QA review of Milestone 2a "Check" draws again. Idea: let the host tell all views to give up PlantUML after a timeout.
+
+### Diagrams without a mouse or with a screen reader (2026-12-28)
+
+Found in the QA review of Milestone 2a. A small feature of its own: how it should work is open for Phase 1.
+
+- The keyboard cannot reach "Check" and "Copy error and source", and no shortcut calls them (`src/editor/diagrams.js`).
+- Every drawing has the name "Diagram" for a screen reader, and the result of "Check" is not announced.
+- Nothing shows that "Check" is working. A second "Check" with the same result changes nothing that can be seen.
+- Four places make a button that leaves the focus in the text, each in its own way (`toolbar.js`, `sendBar.js`, `images.js` and `diagrams.js` in `src/editor/`). Use one shared function, so that one place decides whether the keyboard reaches a button.
+
+### Smaller rough edges of the diagrams (2026-12-28)
+
+Found in Milestone 2a and its QA review. All low.
+
+- The text of a message below a source cannot be selected with the mouse. The copy button covers most of the need. Cause: `mousedown` is stopped on the whole line, not only on the buttons (`src/editor/diagrams.js`).
+- Eight different faulty diagrams above the window move the text in it by 3.5 pixels, correct ones by 0. Likely cause, not proven: the place to scroll to is rounded each time.
+- After "The diagram engine could not be loaded." a "Check" repairs only its own diagram. The others keep the message until they are checked, changed or opened again.
+- Two repairs of the tests have no check: windows that block each other while one closes, and the share of the threads that Vitest uses. `test/support/projects.test.ts` finds a browser that is closed after each rule only by one spelling.
+- The example for the text that must not move stays green without `view.lineBlockAtHeight(0)` (`src/editor/diagrams.js`), so it does not show that this line is needed.
+- The mouse on diagrams takes two helpers from the mouse on tables (`lineToMouse` and `stop` in `src/editor/tableMouse.js`). They belong into `src/editor/mouse.js`.
+
+### An included file that is a link can lead to a request to a server (2026-12-28)
+
+Found in Milestone 2a, from reading the code. If a file in the folder is a link to `\\server\share`, Graspmark learns where it leads only by following it. The file is not read, but Windows has already asked the server. A diagram alone cannot do this: somebody has to prepare the folder. Accepted by the user on 2026-12-28. A repair would read each link before it is followed (`src/includeFiles.ts`).
 
 ### Smaller rough edges of the switch key (2026-12-25)
 
@@ -250,7 +311,7 @@ Found in the re-review of Milestone 1c. All low.
 
 Found in the structure review of Milestone 1c. Low.
 
-- `src/imageAddress.ts`, `src/pageText.ts` and `src/outsideChange.ts` are used only by the page but lie in `src/`, so `scripts/editorBuild.ts`, `tsconfig.json` and the steps of `Package` list them by hand. Move them to `src/editor/` when Milestone 2 adds the next file of the page.
+- Done in Milestone 2a: `imageAddress.ts` and `pageText.ts` moved to `src/editor/`, because only the page uses them. `src/outsideChange.ts` stays, because the host uses it too since Milestone 1d.
 - `SendBar` (`src/editor/sendBar.js`) both decides what is shown and draws it. Found in the DRY and SOLID analysis of the feature about screen space (2026-12-27). Looked at again in Milestone 1d: it grew a little, and only on the side that decides. Split it if a second place draws the state of the sending, or if its texts are translated.
 - Done in Milestone 1d: the watching of image files has a file of its own, `src/documentImages.ts`.
 

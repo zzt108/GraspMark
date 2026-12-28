@@ -30,6 +30,16 @@ test('an image from an address that is not https is not loaded', async () => {
 	expect(await blocked.blockedImages()).toEqual(['http://127.0.0.1/a.png']);
 });
 
+// Else the examples about privacy and safety would be green whatever the frame for diagrams does.
+test('a frame gets nothing of the stand-in for VS Code, and all of its log lines are seen', async () => {
+	const inFrame = "<script nonce='test'>console.info('from the frame')</script><img src='http://127.0.0.1/a.png'>";
+	const page = await openEditorPage(pageWith(`<iframe sandbox="allow-scripts" srcdoc="${inFrame}"></iframe>`));
+	expect(await page.inFrame(() => ['acquireVsCodeApi' in window, 'posted' in window])).toEqual([false, false]);
+	await expect.poll(() => page.logLines()).toContainEqual(expect.stringMatching(/^from the frame\t/));
+	// This one the browser writes.
+	await expect.poll(async () => (await page.logLines()).join('\n')).toContain('http://127.0.0.1/a.png');
+});
+
 test('an image inside the document text is shown', async () => {
 	const page = await openEditorPage(builtPageHtml());
 	await page.receive(`![dot](${ONE_PIXEL})\n`);

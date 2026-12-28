@@ -10,5 +10,5 @@
 		"strict": true,
 		"noEmit": true
 	},
-	"files": ["src/markdownEditorInitScript.js", "src/pageGlobals.d.ts", "src/imageAddress.ts"]
+	"files": ["src/markdownEditorInitScript.js", "src/pageGlobals.d.ts", "src/editor/imageAddress.ts"]
 }

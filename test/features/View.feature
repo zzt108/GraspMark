@@ -276,7 +276,7 @@ Feature: View
         | [[page]]  |
 
   Rule: View.TableDrawn
-    The formatted view draws a table with rows and columns, so that the user can read it easily. While the cursor or the selection is in the table and the view has the focus, the view shows the Markdown of the table instead, so that the user can edit it. After the user leaves the table, the view draws it again with the new content.
+    The formatted view draws a table with rows and columns, so that the user can read it easily. While the cursor or the selection is in the table and the view has the focus, the view shows the Markdown of the table instead, so that the user can edit it. After the user leaves the table, the view draws it again with the new content. If the whole text is selected, every table stays drawn.
 
     # A table in a list or in a quote is not drawn: it always shows as Markdown.
     # "Source" in the titles is the Markdown of the table.
@@ -355,6 +355,13 @@ Feature: View
       When the cursor is placed at "before^"
       And "ArrowDown" is pressed twice
       Then the view shows no table
+
+    Scenario: Selecting the whole text leaves a table at its start and one at its end drawn
+      Given the formatted view holds the Markdown "| a |\n| - |\n| 1 |\n\nbetween\n\n| b |\n| - |\n| 2 |", without a line break at the end
+      When the cell "1" is clicked
+      Then the view shows a table with the cells "b, 2"
+      When the shortcut "Ctrl+A" is pressed
+      Then the view shows a table with the cells "a, 1, b, 2"
 
     Scenario: A new table is drawn after the cursor has left it
       Given the formatted view holds the Markdown "after"

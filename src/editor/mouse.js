@@ -6,7 +6,8 @@
 import { StateEffect, StateField } from '@codemirror/state';
 import { ViewPlugin } from '@codemirror/view';
 
-const changed = StateEffect.define();
+/** The button is down or up. For a press that never reaches the watcher below. */
+export const holding = StateEffect.define();
 
 const MODIFIERS = ['Shift', 'Control', 'Alt', 'Meta'];
 const ENDS = ['mouseup', 'drop', 'dragend'];
@@ -14,7 +15,7 @@ const ENDS = ['mouseup', 'drop', 'dragend'];
 export const mouseHeld = StateField.define({
 	create: () => false,
 	update: (held, transaction) =>
-		transaction.effects.reduce((value, effect) => (effect.is(changed) ? effect.value : value), held),
+		transaction.effects.reduce((value, effect) => (effect.is(holding) ? effect.value : value), held),
 });
 
 const watcher = ViewPlugin.fromClass(
@@ -22,7 +23,7 @@ const watcher = ViewPlugin.fromClass(
 		constructor(view) {
 			this.document = view.dom.ownerDocument;
 			this.release = () => {
-				if (view.state.field(mouseHeld)) view.dispatch({ effects: changed.of(false) });
+				if (view.state.field(mouseHeld)) view.dispatch({ effects: holding.of(false) });
 			};
 			// A drag of the selected text ends without a `mouseup`: with `drop`, or with `dragend` when
 			// it is given up. After a drop the dragged line can be gone, and `dragend` with it.
@@ -35,7 +36,7 @@ const watcher = ViewPlugin.fromClass(
 	{
 		eventHandlers: {
 			mousedown(event, view) {
-				if (event.button === 0) view.dispatch({ effects: changed.of(true) });
+				if (event.button === 0) view.dispatch({ effects: holding.of(true) });
 			},
 			keydown(event) {
 				if (!MODIFIERS.includes(event.key)) this.release();

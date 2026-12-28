@@ -1,17 +1,19 @@
 import { randomBytes } from 'crypto';
 import * as vscode from 'vscode';
 import { viewLeft, viewStateChanged } from './activeView';
+import { copyText } from './clipboard';
 import { type DocumentFolders, foldersOf, watchImages } from './documentImages';
-import type { MessageFromPage, MessageToPage } from './messages';
+import type { EnginePart, MessageFromPage, MessageToPage } from './messages';
 import { OpenDocument } from './openDocument';
 import { pageHtml } from './pageHtml';
 import { FORMATTED_VIEW } from './switchView';
 import { smallestChange, withLineEndings } from './textChange';
 import { isToolbarShown, onToolbarSettingChanged, setToolbarShown } from './toolbarSetting';
-import { diskOf, watchFile } from './vsCodeDisk';
+import { diskOf, readIncludeOf, watchFile } from './vsCodeDisk';
 
 // Never log document text or paths. The tests wait for this one line.
 const PAGE_READY_LINE = 'Graspmark: the page is ready';
+const NO_ENGINE_LINE = 'Graspmark: a file for drawing diagrams cannot be read';
 
 // Names neither the text nor the path of the document.
 const REFUSED_MESSAGE =
@@ -21,6 +23,8 @@ const REFUSED_MESSAGE =
 const EDITOR_SCRIPT = 'dist/editor.js';
 const EDITOR_STYLE = 'dist/editor.css';
 const INIT_SCRIPT = 'src/markdownEditorInitScript.js';
+/** Sent to the page as text, because the closed frame for diagrams cannot load a file by its address. */
+const ENGINE_SCRIPTS: Record<EnginePart, string> = { engine: 'dist/diagramEngine.js', emoji: 'dist/diagramEmoji.js' };
 
 /** A tab that was opened with one click is replaced by the next file; this makes it a lasting one. */
 function keepTabOpen(document: vscode.TextDocument, { viewColumn }: vscode.WebviewPanel): void {
@@ -95,6 +99,14 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		webviewPanel.onDidChangeViewState((e) => viewStateChanged(e.webviewPanel));
 
 		const send = (message: MessageToPage) => void webviewPanel.webview.postMessage(message);
+		let isShown = true;
+		// A page cannot find out by itself that another tab covers it.
+		const sendShown = () => {
+			if (webviewPanel.visible === isShown) return;
+			isShown = webviewPanel.visible;
+			send({ type: 'shown', shown: isShown });
+		};
+		webviewPanel.onDidChangeViewState(sendShown);
 		const page = this.openDocument(document).addPage(send);
 		const images = folders && watchImages(folders, () => send({ type: 'imagesChanged' }));
 
@@ -123,6 +135,9 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				console.log(PAGE_READY_LINE);
 				// Before the first text, so that nothing jumps while the page opens.
 				sendToolbar();
+				// What was sent before had no listener.
+				isShown = true;
+				sendShown();
 			}
 			page.receive(message);
 		});
@@ -157,6 +172,9 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				isDirty: () => document.isDirty,
 				disk: diskOf(document),
 				save: async () => document.save(),
+				readEngine: (part) => this.readEngine(part),
+				readInclude: (path, from) => readIncludeOf(document, path, from),
+				copyText: (text) => copyText(vscode.env.clipboard, text),
 			},
 			() => void this.showError(REFUSED_MESSAGE),
 			() => {
@@ -181,6 +199,16 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		);
 		this.openDocuments.set(document, opened);
 		return opened;
+	}
+
+	private async readEngine(part: EnginePart): Promise<string | undefined> {
+		try {
+			const file = vscode.Uri.joinPath(this.context.extensionUri, ENGINE_SCRIPTS[part]);
+			return Buffer.from(await vscode.workspace.fs.readFile(file)).toString('utf8');
+		} catch {
+			console.error(NO_ENGINE_LINE);
+			return undefined;
+		}
 	}
 
 	// Save new content to the text document. Only the queue of the document calls this.

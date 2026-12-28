@@ -1,5 +1,5 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
-import { expect, vi } from 'vitest';
+import { afterAll, expect, vi } from 'vitest';
 import { SEND_SIGN } from '../../../src/doneBox';
 import { type ButtonPlace, closeBrowser, type EditorPage, openEditorPage, type SendPlace } from '../../browser/editorPage';
 import { registerAllScenarios } from '../../support/allScenarios';
@@ -68,12 +68,13 @@ const seenInWindow = () => {
 
 vi.setConfig({ testTimeout: 30_000 });
 
-describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario, AfterAllScenarios }) => {
+afterAll(closeBrowser);
+
+describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 	AfterEachScenario(async () => {
 		await Promise.all(pages.map((opened) => opened.close()));
 		pages = [];
 	});
-	AfterAllScenarios(closeBrowser);
 
 	defineSteps(({ Given, When, Then, And }) => {
 		Given('the question file is open', () => open(QUESTION));

@@ -190,6 +190,60 @@ body {
 	border: 1px solid var(--vscode-textSeparator-foreground, rgba(127, 127, 127, 0.5));
 }
 
+/* Diagrams, see `diagrams.js`. Without a padding, because `estimatedHeight` there is that of the image. */
+.cm-diagram img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+
+/* Below the source. One line of text is as high as `estimatedHeight` says. */
+.cm-diagram-note {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 12px;
+	box-sizing: border-box;
+	min-height: 32px;
+	padding: 4px 6px;
+	font: 13px var(--vscode-font-family, sans-serif);
+	/* Room for the button even beside a message that is one long word. */
+	overflow-wrap: anywhere;
+}
+
+.cm-diagram-error {
+	color: var(--vscode-errorForeground, #c72e2e);
+}
+
+.cm-diagram-note button {
+	padding: 2px 10px;
+	border: 1px solid var(--vscode-button-border, transparent);
+	border-radius: 4px;
+	background: var(--vscode-button-secondaryBackground, rgba(127, 127, 127, 0.25));
+	color: var(--vscode-button-secondaryForeground, inherit);
+	font: inherit;
+	cursor: pointer;
+}
+
+.cm-diagram-note button:hover {
+	background: var(--vscode-button-secondaryHoverBackground, rgba(127, 127, 127, 0.4));
+}
+
+.cm-diagram-note button[hidden] {
+	display: none;
+}
+
+/* Not `display: none`: PlantUML measures its texts there. Fixed, so that the page does not get longer. */
+.graspmark-diagram-frame {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 1px;
+	height: 1px;
+	border: 0;
+	visibility: hidden;
+}
+
 /* The toolbar, see `toolbar.js`. */
 .cm-editor .cm-panels {
 	background: var(--vscode-editor-background, transparent);
