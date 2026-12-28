@@ -112,6 +112,8 @@ function hashInputs(root: string): string {
 		'src/doneBox.ts',
 		'src/outsideChange.ts',
 		'src/textChange.ts',
+		'src/headings.ts',
+		'src/shownAddress.ts',
 		'scripts/buildEditor.ts',
 		'scripts/editorBuild.ts',
 		'package-lock.json',

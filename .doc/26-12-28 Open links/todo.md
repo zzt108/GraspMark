@@ -27,13 +27,15 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 **Decision (user, 2026-12-28):** messages and hints show an address only in a form that cannot become a link. **Why:** VS Code turns `[text](command:...)` in a message into a link that runs the command, so a refused link would come back through its message.
 
-- [ ] **3. What may be shown** (`src/shownAddress.ts`, new; `test/support/shownAddress.test.ts`, new).
+- [x] **3. What may be shown** (`src/shownAddress.ts`, new; `test/support/shownAddress.test.ts`, new).
   - **Fault that no other test would catch:** `[`, `]`, a line break or a sign that turns the direction of the text goes into a message or a hint; a long address fills the screen; a cut in the middle of an emoji.
   - **Verification:** the unit tests are red without the code. One of them runs the pattern that VS Code uses on the message of `x[y](command:z).md` and finds no link.
 
 **Decision (user, 2026-12-28):** a link may lead to a file outside of the workspace. Servers, commands and all other schemes are refused. **Why:** somebody else may have written the document.
 
-- [ ] **4. What an address means** (`Link.UnsafeRefused`, `Link.FileOpened`; `src/linkTarget.ts`, new; `test/support/linkTarget.test.ts`, new). The steps in the order of `spec.md` section 3. The result is a website, a file with its fragment, or refused.
+**Decision (Claude, 2026-12-28):** a control sign is refused in every address, also in one of a website. **Why:** browsers leave out line breaks and tabs, so the address could mean something else there than here.
+
+- [x] **4. What an address means** (`Link.UnsafeRefused`, `Link.FileOpened`; `src/linkTarget.ts`, new; `test/support/linkTarget.test.ts`, new). The steps in the order of `spec.md` section 3. The result is a website, a file with its fragment, or refused.
   - **Fault that no other test would catch:** a spelling of a server or a second stream of a file gets through; `%25` is resolved twice; `%26` in a web address changes; a path with a drive counts as a scheme.
   - **Verification:** every row of the tables of both rules that names `linkTarget` or an address is a test. The function gets no disk and no VS Code, so "the disk is not asked" follows from its result.
 
@@ -41,7 +43,11 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 **Decision (user, 2026-12-28):** one function finds a heading in a plain text, for the page and for the host. **Why:** the host has no editor, and the tree of the editor can be incomplete in a long document.
 
-- [ ] **5. The line that a fragment names** (`Link.HeadingReached`; `src/headings.ts`, new; `test/support/headings.test.ts`, new). `scripts/editorBuild.ts` counts `src/headings.ts` and `src/shownAddress.ts` as sources (`Package.EditorUpToDate`).
+**Decision (Claude, 2026-12-28):** rare names of signs in a heading, such as `&szlig;`, are not resolved, so such a heading is found only by the name as it is written. **Why:** the page can read all 2000 names, but the host cannot, and a list of them would be larger than the feature.
+
+**Decision (Claude, 2026-12-28):** `tsconfig.json` has `"moduleResolution": "node"`. **Why:** without it, the type check in webpack did not find `@lezer/markdown`.
+
+- [x] **5. The line that a fragment names** (`Link.HeadingReached`; `src/headings.ts`, new; `test/support/headings.test.ts`, new). `scripts/editorBuild.ts` counts `src/headings.ts` and `src/shownAddress.ts` as sources (`Package.EditorUpToDate`).
   - **Fault that no other test would catch:** `⚠️` leaves an invisible sign in the name; the other Unicode form is not found; front matter counts as a heading; the second heading of the same name is not found; the tests run with an old editor after a change of one of the two files.
   - **Verification:** every row about names in the table of `Link.HeadingReached` is a unit test. The changed example of `Package.EditorUpToDate` is red without the change of the build.
 

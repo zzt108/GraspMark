@@ -50,9 +50,9 @@ Not part of this: opening a link with the keyboard, links in HTML, `[[wiki links
 The steps, in this order:
 
 1. What stands behind the first `#` is the fragment. A web address keeps it.
-2. The scheme is read without regard to large and small letters. `C:\` and `C:/` are a drive, not a scheme. `file:` goes through Node's `fileURLToPath`; if that fails, the link is refused.
+2. The scheme is read without regard to large and small letters. `C:\` and `C:/` are a drive, not a scheme; where there are no drives (Mac, Linux), they are refused. `file:` goes through Node's `fileURLToPath`; if that fails, the link is refused.
 3. In a path, `%20` and the like are resolved once, and never again: the result goes to `Uri.file`, not to `Uri.parse`.
-4. Only then the path is checked. Refused are: two slashes at the start, in any mix of `/` and `\` (this includes `\\?\` and `\\.\`), a `:` anywhere but in the drive at the start, and a control sign.
+4. Only then the path is checked. Refused are: two slashes at the start, in any mix of `/` and `\` (this includes `\\?\` and `\\.\`), a `:` anywhere but in the drive at the start, and a control sign. A control sign is refused in a web address too.
 5. A path without a drive is joined to its folder, so it cannot leave the drive or the network folder of the document. Without a workspace, an address with `/` at the start is refused.
 
 **The host opens the file** (`openLink.ts`). It asks the disk first whether the file is there.
