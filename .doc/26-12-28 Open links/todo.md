@@ -8,14 +8,14 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 **Decision (user, 2026-12-28):** no opening with the keyboard, no wiki links, no links in HTML, no footnotes, and no links with a label in tables. **Why:** not recorded; the keyboard goes to the backlog.
 
-- [ ] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
+- [x] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
   - **Verification:** the file is empty, and `<N>` is the number of the PR.
 
 ## What VS Code really does
 
 **Decision (user, 2026-12-28):** what the spec review only read in the program files of VS Code is tried first. **Why:** the design rests on it, and nobody has seen it in a running VS Code.
 
-- [ ] **2. Trial in the test copy of VS Code** (a script outside the repository, on the hidden desktop through `test/support/ownDesktop.ps1`; no product code). It answers:
+- [x] **2. Trial in the test copy of VS Code** (a script outside the repository, on the hidden desktop through `test/support/ownDesktop.ps1`; no product code). It answers:
   1. Is `[text](command:...)` in a warning message clickable, and is it plain text with `%5B`?
   2. Does `vscode.openWith` with the column of its group leave an open tab where it is, and does another column move it?
   3. Does `vscode.open` with a column show `run.cmd` as text and not start it? The file would only write a file into the temporary folder.
@@ -69,8 +69,12 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 **Decision (user, 2026-12-28):** a file that is open already comes to the front where it is, also as plain text. A folder of the workspace is shown in the Explorer. **Why:** not recorded.
 
+**Decision (user, 2026-12-28):** if a file has formatted views in several tab groups, the one in the group of the link comes to the front. **Why:** the eyes of the user are there, and it is the same rule as for plain text. The trial of task 2 showed that VS Code allows several formatted views of one file.
+
+**Decision (user, 2026-12-28):** a link to a folder that `files.exclude` hides shows a message. **Why:** not recorded. VS Code does not tell whether it found the folder, so the host finds it out with `workspace.findFiles`, with and without the setting. This way is not tried yet: try it first in this task.
+
 - [ ] **9. Opening the target** (`Link.FileOpened`, `Link.HeadingReached`, `Link.UnsafeRefused`; `src/openLink.ts`, new; `src/markdownEditor.ts`, `src/openDocument.ts`). The host checks that the address is a text and decides again by itself. It finds the tab, opens the file, sends `goTo` after `initialized`, and shows the messages.
-  - **Fault that no other test would catch:** an open tab moves to another group; `B.md` opens a second tab beside `b.md`; `run.cmd` starts; a message names the address without `shownAddress`; an address gets into a log.
+  - **Fault that no other test would catch:** a second tab of an open file appears in another group; of two views of one file the wrong one comes to the front; `B.md` opens a second tab beside `b.md`; `run.cmd` starts; a hidden folder opens an empty Explorer without a word; a message names the address without `shownAddress`; an address gets into a log.
   - **Verification:** the examples with (VS Code) are written with `@slow` in this task and are seen in task 11. Unit tests with a stand-in for VS Code cover the choice of the tab, the order of `goTo` and a view that closes before it. `npm test`, lint and both type checks are green.
 
 ## Texts and closing

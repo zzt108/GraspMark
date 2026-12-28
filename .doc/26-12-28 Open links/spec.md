@@ -57,9 +57,9 @@ The steps, in this order:
 
 **The host opens the file** (`openLink.ts`). It asks the disk first whether the file is there.
 
-- A `.md` file: if a formatted view shows it, that tab comes to the front, else a tab with its plain text, else it opens in the formatted view. The tab stays in its group: VS Code would move it into the group that `vscode.openWith` names, so the host names the group of the tab. A new tab opens in the group of the view with the link. If plain-text tabs are in several groups, that group comes first too. On Windows, large and small letters in a path make no difference. A comparison and VS Code's own preview do not count as open.
+- A `.md` file: if a formatted view shows it, that tab comes to the front, else a tab with its plain text, else it opens in the formatted view. The tab stays in its group. With another group, or without one, `vscode.openWith` would open a second formatted view of the file there, so the host names the group of the tab (tried, see `facts.md`). A new tab opens in the group of the view with the link. If tabs of the file are in several groups, that group comes first too, for formatted views and for plain text. Only the view that comes to the front gets `goTo`. On Windows, large and small letters in a path make no difference. A comparison and VS Code's own preview do not count as open.
 - Any other file: opens in VS Code as VS Code shows it, never as a program. For this the host always names a column: without one, `vscode.open` could pass the file to Windows.
-- A folder: is shown in the Explorer if it is in the workspace, else a message.
+- A folder: is shown in the Explorer if it is in the workspace, else a message. If the setting `files.exclude` hides the folder, a message says so and the Explorer does not open. The host sees it by looking for one file in the folder, with and without the setting. So an empty hidden folder is not noticed: then the Explorer opens without selecting anything.
 - The new tab is a lasting one, so it does not replace another tab, and the next file does not replace it.
 
 **The place in the file.** The host brings the tab to the front, then sends `goTo` with the fragment to the formatted view. For a view that was just opened, it waits for `initialized`. The page keeps `goTo` until its first text is there. If the heading does not exist, the page answers `noHeading`, and the host shows the message. The page sends `noHeading` also for a link to a heading of its own. The page puts the cursor at the start of the heading and scrolls it to the top. In plain text the host can select a line, and it looks for the heading in the text with the same function.
@@ -72,6 +72,7 @@ The name of a heading is made as on GitHub: the text that a reader sees, in smal
 
 - "There is no file at <address>."
 - "The file has no heading #<name>." The file is open then.
+- "The Explorer hides this folder: <address>."
 - "Graspmark does not open this kind of link: <address>."
 
 VS Code turns `[text](command:...)` in a message into a link that runs the command. So the messages and the hint show an address or the name of a heading only through one function, `shownAddress`: `[`, `]`, control signs and signs that change the direction of the text appear as `%5B` and so on, and after 200 letters comes `…`.
@@ -135,9 +136,12 @@ Example Mapping: yes (user, 2026-12-28). All rules are new, in `test/features/Li
 | --- | --- |
 | `b.md`, not open (VS Code) | a new tab with the formatted view of `b.md`; the first tab is still open |
 | `b.md`, open in the formatted view or as plain text (VS Code) | its tab is in front, no new tab |
-| `b.md`, open in another tab group (VS Code) | its tab is in front there, and has not moved |
+| `b.md`, open in another tab group (VS Code) | its tab is in front there, and no second tab opens |
+| `b.md`, open in the formatted view in both tab groups (VS Code) | the tab in the group of the link is in front |
 | `B.md`, with `b.md` open as plain text (VS Code) | the tab of `b.md` is in front, no new tab |
 | `notes.txt` (VS Code) | a new tab with its text |
+| `sub`, a folder of the workspace (VS Code) | it is selected in the Explorer |
+| `hidden`, a folder with a file, hidden by `files.exclude` (VS Code) | the message, the Explorer does not open |
 | `gone.md` (VS Code) | the message, no new tab, no new file |
 | `sub/b.md`, `../b.md`, `/b.md`, `b%20c.md`, `C:\x\b.md`, `file:///C:/x/b.md` | the right path (`linkTarget.test.ts`) |
 | `https://a.example/x?q=a%26b` | VS Code gets exactly this text (`linkTarget.test.ts`) |
