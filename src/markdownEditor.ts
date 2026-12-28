@@ -8,11 +8,13 @@ import type { EnginePart, MessageFromPage, MessageToPage } from './messages';
 import { OpenDocument } from './openDocument';
 import { openLink, warnNoHeading } from './openLink';
 import { pageHtml } from './pageHtml';
+import { runPlace, runScript, thisSystem } from './runScript';
 import { FORMATTED_VIEW } from './switchView';
 import { smallestChange, withLineEndings } from './textChange';
 import { isToolbarShown, onToolbarSettingChanged, setToolbarShown } from './toolbarSetting';
 import { diskOf, readIncludeOf, watchFile } from './vsCodeDisk';
 import { fileOf, linkFoldersOf, linkWindow } from './vsCodeLinks';
+import { pathOf, runWindow } from './vsCodeTerminal';
 
 // Never log document text or paths. The tests wait for this one line.
 const PAGE_READY_LINE = 'Graspmark: the page is ready';
@@ -124,10 +126,15 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		const sendToolbar = () => send({ type: 'toolbar', shown: isToolbarShown() });
 		const toolbarSetting = onToolbarSettingChanged(sendToolbar);
 
+		// Not in a document that is saved under another name: VS Code closes this view then.
+		const sendRunPlace = () => send(runPlace(runWindow, thisSystem(), pathOf(document)));
+		const workspaceFolders = vscode.workspace.onDidChangeWorkspaceFolders(sendRunPlace);
+
 		webviewPanel.onDidDispose(() => {
 			page.close();
 			view.closed();
 			toolbarSetting.dispose();
+			workspaceFolders.dispose();
 			images?.dispose();
 			viewLeft(webviewPanel);
 		});
@@ -147,11 +154,16 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				const column = webviewPanel.viewColumn ?? vscode.ViewColumn.Active;
 				return void openLink(this.linkWindow, message.address, linkFoldersOf(document), column, process.platform);
 			}
+			if (message.type === 'run') {
+				// It checks the message itself.
+				return void runScript(runWindow, thisSystem(), message, pathOf(document));
+			}
 			if (message.type === 'noHeading') return warnNoHeading(this.linkWindow, message.fragment);
 			if (message.type === 'initialized') {
 				console.log(PAGE_READY_LINE);
 				// Before the first text, so that nothing jumps while the page opens.
 				sendToolbar();
+				sendRunPlace();
 				// What was sent before had no listener.
 				isShown = true;
 				sendShown();

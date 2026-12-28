@@ -135,6 +135,15 @@ export interface OpenedLink {
 	writtenByProgram?: string[];
 }
 
+/** A script that was run with two clicks on "Run". */
+export interface ScriptRun {
+	/** The file that the script writes into the main folder of the project, and its text; nothing if it is not there. */
+	file: string;
+	text: string | undefined;
+	/** The names of all terminals after it. */
+	terminals: string[];
+}
+
 export interface WindowObservations {
 	/** The view that opened when the file was clicked in the Explorer. */
 	openedFromExplorer?: { file: string; view: View };
@@ -301,6 +310,27 @@ export interface WindowObservations {
 	};
 	/** The names on the settings screen after a click on the gear. */
 	settingsScreen?: string[];
+	/** By the language. Each script has several lines and ends with `exit 3`. */
+	wholeScripts?: Record<string, ScriptRun & { /** Whether the terminal then carried out a typed line. */ carriedOutLater: boolean }>;
+	/** Whether the file `chcp.cmd` of the project has run. */
+	projectChcpRan?: boolean;
+	/** A letter was typed at the end of the script and not saved. */
+	unsavedScript?: ScriptRun & Typed & { unsaved: boolean; fileUnchanged: boolean };
+	/** How many folders with script files there were before and after all terminals were closed. */
+	scriptFolders?: { before: number; after: number };
+	/** How many lines were found in the console of the window and in the log files of VS Code. */
+	loggedDuringScripts?: {
+		/** Lines that are always there. They show that the logs were really read. */
+		harmless: { console: number; files: number };
+		/** Lines with a word that stood in every script and in the name of one document. */
+		withSecret: number;
+		/** Lines with the path of a script file, without those of VS Code itself. */
+		withScriptFile: number;
+	};
+	/** Windows PowerShell in a project whose folder has a pair of brackets in its name. */
+	inBrackets?: ScriptRun & { folder: string };
+	/** What a `cmd` script wrote, one line for each run: before VS Code was closed, and after it had started again. */
+	afterRestart?: { before: string | undefined; after: string | undefined; terminals: string[] };
 	/** Set when the harness failed; never a result of the code under test. */
 	harnessError?: string;
 }

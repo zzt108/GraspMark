@@ -6,6 +6,7 @@
 import { promises } from 'fs';
 import { homedir, tmpdir } from 'os';
 import { posix, win32 } from 'path';
+import type { MessageToPage } from './messages';
 import { isEmptyScript, lineOfInvisibleSign, type Shell, shellOf } from './script';
 import { scriptFile, startOf } from './scriptStart';
 
@@ -92,6 +93,22 @@ export function runFolder(
 ): string {
 	if (document === undefined) return window.firstWorkspaceFolder() ?? home;
 	return window.workspaceFolderOf(document) ?? pathsOf(platform).dirname(document);
+}
+
+/** Tells the page how the scripts of a document would run now. The programs are only looked for at a run. */
+export function runPlace(
+	window: Pick<RunWindow, 'workspaceFolderOf' | 'firstWorkspaceFolder'>,
+	system: Pick<RunSystem, 'platform' | 'home'>,
+	document: string | undefined
+): MessageToPage {
+	const { platform } = system;
+	const shells: Shell[] = platform === 'win32' ? ['powershell', 'bash', 'cmd'] : ['powershell', 'bash'];
+	return {
+		type: 'runPlace',
+		shells: Object.fromEntries(shells.map((shell) => [shell, shellName(shell, platform)])),
+		// VS Code writes the letter of a drive small, Windows does not.
+		folder: runFolder(window, system, document).replace(/^[a-z]:/, (drive) => drive.toUpperCase()),
+	};
 }
 
 /** Any other path depends on the folder in which VS Code was started, so somebody else could put a program there. */

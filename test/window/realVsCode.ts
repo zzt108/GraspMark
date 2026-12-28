@@ -3,13 +3,15 @@
  * Playwright use it as a person would: open a file, switch the views, type and save.
  */
 import { exec, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
 import { _electron, type ElectronApplication, type FrameLocator, type Locator, type Page } from 'playwright';
+import { PAGE_READY_LINE, SECRET } from '../probe/observations.ts';
 import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
 import { picture } from '../support/picture.ts';
 import { PORTABLE_VARIABLE, type PortableVsCode, portableVsCode } from '../support/portableVsCode.ts';
-import type { CrossedState, GroupState, JoinedFile, LinkState, NewerText, OpenedLink, SavedBy, SwitchWith, ToolbarState, View, WindowObservations } from './observations.ts';
+import type { CrossedState, GroupState, JoinedFile, LinkState, NewerText, OpenedLink, SavedBy, ScriptRun, SwitchWith, ToolbarState, View, WindowObservations } from './observations.ts';
 
 const RUN_LIMIT_MS = 300000;
 const START_LIMIT_MS = 60000;
@@ -359,9 +361,18 @@ async function openAndType(page: Page, name: string) {
 	return content;
 }
 
-/** The text of the view, line by line, exactly as the editor shows it. */
-const viewText = async (content: Locator) =>
-	(await content.locator('.cm-line').allTextContents()).join('\n');
+/** The texts of these lines, exactly as the editor shows them. The buttons of a code block are no text. */
+const lineTexts = (lines: Locator) =>
+	lines.evaluateAll((all) =>
+		all.map((line) => {
+			const copy = line.cloneNode(true) as Element;
+			copy.querySelectorAll('.cm-code-buttons').forEach((buttons) => buttons.remove());
+			return copy.textContent ?? '';
+		}),
+	);
+
+/** The text of the view, line by line. */
+const viewText = async (content: Locator) => (await lineTexts(content.locator('.cm-line'))).join('\n');
 
 /** The error messages of Graspmark that the window shows. */
 const errorMessages = (page: Page) =>
@@ -1021,7 +1032,7 @@ async function drawEndless({ page, seen }: Window): Promise<void> {
 		typedKeys += typedKey;
 		const start = Date.now();
 		await page.keyboard.type(typedKey);
-		while ((await firstLine.textContent()) !== OPENED_TEXT + typedKeys && Date.now() < end) await page.waitForTimeout(10);
+		while ((await lineTexts(firstLine)).join() !== OPENED_TEXT + typedKeys && Date.now() < end) await page.waitForTimeout(10);
 		slowestKeyMs = Math.max(slowestKeyMs, Date.now() - start);
 		// As a person types.
 		await page.waitForTimeout(100);
@@ -1032,7 +1043,7 @@ async function drawEndless({ page, seen }: Window): Promise<void> {
 	seen.endlessDiagram = {
 		tabs: await tabNames(page),
 		openedText: OPENED_TEXT,
-		firstLine: (await firstLine.textContent()) ?? '',
+		firstLine: (await lineTexts(firstLine)).join(),
 		typedKeys,
 		slowestKeyMs,
 		drawnMeanwhile,
@@ -1520,7 +1531,11 @@ const topLineOf = (lines: Locator, isPlain: boolean) =>
 		const area = elements[0]?.closest(plain ? '.monaco-editor' : '.cm-scroller')?.getBoundingClientRect();
 		const top = Math.max(area?.top ?? 0, cover ? cover.getBoundingClientRect().bottom : 0) - 1;
 		return elements
-			.map((element) => ({ place: element.getBoundingClientRect(), text: element.textContent ?? '' }))
+			.map((element) => {
+				const copy = element.cloneNode(true) as Element;
+				copy.querySelectorAll('.cm-code-buttons').forEach((buttons) => buttons.remove());
+				return { place: element.getBoundingClientRect(), text: copy.textContent ?? '' };
+			})
 			.filter(({ place, text }) => place.top >= top && place.height > 0 && text.trim() !== '')
 			.sort((a, b) => a.place.top - b.place.top)[0]
 			?.text.replace(/\u00a0/g, ' ') ?? '';
@@ -1681,11 +1696,189 @@ async function openLinks({ app, page, work, seen }: Window, cases: LinkCase[]): 
 	}
 }
 
+const ACCENTS = 'tűrő';
+const SCRIPT_WORD = `${SECRET} ${ACCENTS}`;
+/** Each writes the word into a file with accents in its name. The empty line would end the `if` in a terminal. */
+const WHOLE_SCRIPTS: Record<string, { file: string; text: string }> = {
+	cmd: {
+		file: `cmd ${ACCENTS}.txt`,
+		text: `set "word=${SCRIPT_WORD}"\nif defined word (\n\n\techo %word%> "cmd ${ACCENTS}.txt"\n)\nexit 3`,
+	},
+	powershell: {
+		file: `powershell ${ACCENTS}.txt`,
+		text: `$word = '${SCRIPT_WORD}'\nif ($word) {\n\n\tSet-Content 'powershell ${ACCENTS}.txt' $word\n}\nexit 3`,
+	},
+	bash: {
+		file: `bash ${ACCENTS}.txt`,
+		text: `word='${SCRIPT_WORD}'\nif [ -n "$word" ]; then\n\n\techo "$word" > 'bash ${ACCENTS}.txt'\nfi\nexit 3`,
+	},
+};
+const UNSAVED_SCRIPT = { document: `unsaved ${SECRET}.md`, file: 'unsaved.txt', text: `> unsaved.txt echo ${SECRET}` };
+const ONCE_SCRIPT = { document: 'once.md', file: 'once.txt', text: 'echo ran>> once.txt' };
+const BRACKETS_FOLDER = 'a [b]';
+const BRACKETS_SCRIPT = {
+	document: 'brackets.md',
+	file: 'brackets.txt',
+	text: '"PowerShell $($PSVersionTable.PSVersion.Major)" | Out-File -Encoding ascii -LiteralPath brackets.txt',
+};
+const CHCP_FILE = 'chcp-ran.txt';
+const RUN_FOLDER_START = 'graspmark-run-';
+/** VS Code writes it into a log when it starts Graspmark. */
+const EXTENSION_ID = 'zzt108.graspmark';
+/** The list of the terminals always shows, not only when there are two. Without the graphics card, their text is in the page. */
+const SCRIPT_SETTINGS = { 'terminal.integrated.tabs.hideCondition': 'never', 'terminal.integrated.gpuAcceleration': 'off' };
+/** The end of what a terminal shows when its shell waits for a line again. Only `cmd` does not show the line that starts the script. */
+const PROMPT_AFTER_SCRIPT: Record<string, RegExp> = {
+	cmd: />$/,
+	powershell: /script\.ps1'.*PS .*>$/,
+	bash: /script\.sh'.*\$$/,
+};
+
+const scriptDocument = (language: string, text: string) => `\`\`\`${language}\n${text}\n\`\`\`\n`;
+
+function writeWholeScripts(work: string): void {
+	for (const [language, { text }] of Object.entries(WHOLE_SCRIPTS)) writeFileSync(join(work, `${language}.md`), scriptDocument(language, text));
+	writeFileSync(join(work, UNSAVED_SCRIPT.document), scriptDocument('bash', UNSAVED_SCRIPT.text));
+	writeFileSync(join(work, 'chcp.cmd'), `@echo ran> "%~dp0${CHCP_FILE}"\r\n`);
+}
+
+function writeRestartScripts(work: string): void {
+	writeFileSync(join(work, ONCE_SCRIPT.document), scriptDocument('cmd', ONCE_SCRIPT.text));
+	writeFileSync(join(work, BRACKETS_SCRIPT.document), scriptDocument('powershell', BRACKETS_SCRIPT.text));
+}
+
+/** The text of a file that a script or a terminal writes, as soon as it is there. */
+async function writtenText(page: Page, path: string): Promise<string | undefined> {
+	const end = Date.now() + STEP_LIMIT_MS;
+	for (;;) {
+		const text = existsSync(path) ? readFileSync(path, 'utf8') : '';
+		// It can be there before its text is.
+		if (text.endsWith('\n')) return text.trimEnd().replaceAll('\r', '');
+		if (Date.now() > end) return undefined;
+		await page.waitForTimeout(50);
+	}
+}
+
+const terminalNames = async (page: Page) =>
+	(await page.locator('.terminal-tabs-entry .label-name').allInnerTexts()).map((name) => name.trim());
+
+/** False if the prompt does not come, for example because the terminal has closed. */
+async function promptIsBack(page: Page, language: string): Promise<boolean> {
+	const rows = page.locator('.terminal-wrapper.active .xterm-rows > div');
+	const end = Date.now() + STEP_LIMIT_MS;
+	for (;;) {
+		const shown = (await rows.allTextContents()).join('').replaceAll('\u00a0', ' ').trimEnd();
+		if (PROMPT_AFTER_SCRIPT[language].test(shown)) return true;
+		if (Date.now() > end) return false;
+		await page.waitForTimeout(50);
+	}
+}
+
+/** Clicks twice on "Run" in the open view, and waits for the file that the script writes. */
+async function runShownScript(page: Page, work: string, file: string): Promise<ScriptRun> {
+	const buttons = formatted(page).locator('.cm-code-buttons');
+	await buttons.getByRole('button', { name: 'Run', exact: true }).click();
+	await buttons.getByRole('button', { name: /^Run .+\?$/ }).click();
+	return { file, text: await writtenText(page, join(work, file)), terminals: await terminalNames(page) };
+}
+
+async function openAndRun(page: Page, work: string, document: string, file: string): Promise<ScriptRun> {
+	await openFromExplorer(page, document);
+	await viewAfterWaiting(page, 'plain text');
+	await openFormattedView(page);
+	return runShownScript(page, work, file);
+}
+
+/** Runs a script in each shell. Closes VS Code, so nothing can come after it. */
+async function runScripts({ app, page, work, folder, seen }: Window): Promise<void> {
+	const consoleLines: string[] = [];
+	page.on('console', (message) => consoleLines.push(message.text()));
+	seen.wholeScripts = {};
+	for (const [language, { file }] of Object.entries(WHOLE_SCRIPTS)) {
+		const seenRun = await openAndRun(page, work, `${language}.md`, file);
+		// The terminal has the focus. If it closes at the end of the script, nobody carries out this line.
+		const later = `later-${language}.txt`;
+		// Git Bash mixes up the order of keys that come between the end of a command and its next prompt.
+		const isReady = await promptIsBack(page, language);
+		if (isReady) await page.keyboard.type(`echo open > ${later}\n`);
+		const carriedOutLater = isReady && (await writtenText(page, join(work, later))) !== undefined;
+		seen.wholeScripts[language] = { ...seenRun, terminals: await terminalNames(page), carriedOutLater };
+	}
+	seen.projectChcpRan = existsSync(join(work, CHCP_FILE));
+
+	const { document, file, text } = UNSAVED_SCRIPT;
+	await openAtEndOfText(page, document, text);
+	const typedKeys = 'x';
+	await page.keyboard.type(typedKeys);
+	await page.locator('.tabs-container .tab.active.dirty').waitFor();
+	const unsavedRun = await runShownScript(page, work, file);
+	seen.unsavedScript = {
+		...unsavedRun,
+		openedText: text,
+		typedKeys,
+		unsaved: (await page.locator('.tabs-container .tab.active.dirty').count()) === 1,
+		fileUnchanged: readFileSync(join(work, document), 'utf8') === scriptDocument('bash', text),
+	};
+
+	const scriptFolders = () => readdirSync(join(folder, 'tmp')).filter((name) => name.startsWith(RUN_FOLDER_START)).length;
+	const before = scriptFolders();
+	await chooseCommand(page, 'Terminal: Kill All Terminals');
+	const end = Date.now() + STEP_LIMIT_MS;
+	while (scriptFolders() && Date.now() < end) await page.waitForTimeout(50);
+	seen.scriptFolders = { before, after: scriptFolders() };
+
+	// Then all of the logs is on the disk.
+	await app.close();
+	const logs = join(folder, 'user-data', 'logs');
+	const logFiles = readdirSync(logs, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+	const fileLines = logFiles.flatMap((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8').split('\n'));
+	// VS Code itself writes with which arguments it has started `cmd`, and the path of the script file is one of them.
+	const ofGraspmark = fileLines.filter((line) => !line.includes('Shell integration cannot be enabled for executable'));
+	// Counted, because a log can hold the text of a document.
+	const count = (lines: string[], part: string) => lines.filter((line) => line.includes(part)).length;
+	seen.loggedDuringScripts = {
+		harmless: { console: count(consoleLines, PAGE_READY_LINE), files: count(fileLines, EXTENSION_ID) },
+		withSecret: count([...consoleLines, ...fileLines], SECRET),
+		withScriptFile: count([...consoleLines, ...ofGraspmark], RUN_FOLDER_START),
+	};
+}
+
+async function runBeforeRestart({ page, work, seen }: Window): Promise<void> {
+	const { document, file } = ONCE_SCRIPT;
+	seen.afterRestart = { before: (await openAndRun(page, work, document, file)).text, after: undefined, terminals: [] };
+	// VS Code notes only after half a second which terminals are open, and nothing shows when it has. Without this note it
+	// opens none of them again, and this test would not see that a script runs a second time.
+	await page.waitForTimeout(2000);
+}
+
+async function runAfterRestart({ page, work, seen }: Window): Promise<void> {
+	const { document, file } = BRACKETS_SCRIPT;
+	seen.inBrackets = { ...(await openAndRun(page, work, document, file)), folder: basename(work) };
+	// VS Code brings the terminals of the last time back before it opens a new one, and this one has already worked.
+	const once = join(work, ONCE_SCRIPT.file);
+	Object.assign(seen.afterRestart!, { after: await writtenText(page, once), terminals: await terminalNames(page) });
+}
+
+/** Then Graspmark finds Git Bash only through the Git extension, and not in the usual folders. */
+function withoutUsualFolders(env: Record<string, string>): void {
+	for (const name of ['ProgramFiles', 'ProgramW6432', 'ProgramFiles(x86)']) env[name] = 'C:\\none';
+}
+
+/** Then Graspmark takes Windows PowerShell. */
+function withoutPowerShell7(env: Record<string, string>): void {
+	const name = Object.keys(env).find((one) => one.toUpperCase() === 'PATH')!;
+	// `lstat`, because only it sees an alias of the Microsoft Store.
+	const has = (folder: string) => lstatSync(join(folder, 'pwsh.exe'), { throwIfNoEntry: false }) !== undefined;
+	env[name] = env[name]!.split(';').filter((folder) => !has(folder)).join(';');
+}
+
 interface Window {
 	app: ElectronApplication;
 	page: Page;
 	work: string;
 	settingsFile: string;
+	/** The folder of the portable mode. */
+	folder: string;
 	seen: WindowObservations;
 }
 type Step = (window: Window) => Promise<void> | void;
@@ -1695,6 +1888,12 @@ interface WindowPlan {
 	settings?: Record<string, unknown>;
 	/** Files that only this window has. */
 	prepare?(work: string): void;
+	/** The name of the folder that is open in VS Code. */
+	project?: string;
+	/** Changes the environment of VS Code. */
+	changeEnvironment?(env: Record<string, string>): void;
+	/** After VS Code was closed and started again. */
+	stepsAfterRestart?: Step[];
 }
 /** Shows the buttons of a tab also in a group that is not active. */
 const BUTTONS_EVERYWHERE = { 'workbench.editor.alwaysShowEditorActions': true };
@@ -1755,6 +1954,15 @@ const WINDOWS: WindowPlan[] = [
 		settings: LINK_SETTINGS,
 		prepare: writeLinkFiles,
 	})),
+	{ steps: [runScripts], settings: SCRIPT_SETTINGS, prepare: writeWholeScripts, changeEnvironment: withoutUsualFolders },
+	{
+		steps: [runBeforeRestart],
+		stepsAfterRestart: [runAfterRestart],
+		settings: SCRIPT_SETTINGS,
+		prepare: writeRestartScripts,
+		project: BRACKETS_FOLDER,
+		changeEnvironment: withoutPowerShell7,
+	},
 ];
 
 async function useWindow(executable: string, temporary: string, plan: WindowPlan): Promise<WindowObservations> {
@@ -1771,8 +1979,9 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 			taskkill.on('exit', () => resolve());
 		});
 	try {
-		const work = join(temporary, 'work');
-		const portable = portableVsCode(join(temporary, 'portable'), { ...SETTINGS, ...plan.settings });
+		const work = join(temporary, plan.project ?? 'work');
+		const folder = join(temporary, 'portable');
+		const portable = portableVsCode(folder, { ...SETTINGS, ...plan.settings });
 		mkdirSync(work, { recursive: true });
 		writeFileSync(join(work, EXPLORER_FILE), 'first\n');
 		writeFileSync(join(work, 'table.md'), TABLE_TEXT);
@@ -1806,13 +2015,14 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 		writeFileSync(join(outside, OTHER_LANGUAGE_FILE), `${OPENED_TEXT}\n`);
 		plan.prepare?.(work);
 		await install(executable, portable);
+		plan.changeEnvironment?.(portable.env);
 		const limit = new Promise<never>((_resolve, reject) => {
 			timer = setTimeout(
 				() => reject(new Error(`VS Code did not finish within ${RUN_LIMIT_MS} ms.`)),
 				RUN_LIMIT_MS,
 			);
 		});
-		const run = async () => {
+		const run = async (steps: Step[]) => {
 			const app = await _electron.launch({
 				executablePath: executable,
 				env: portable.env,
@@ -1837,10 +2047,17 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 			await page.locator('.explorer-folders-view .monaco-list-row').first().waitFor({ timeout: START_LIMIT_MS });
 			const portableIn = await app.evaluate((_electronApp, name) => process.env[name], PORTABLE_VARIABLE);
 			if (!portableIn) throw new Error('VS Code does not run in portable mode.');
-			const settingsFile = join(temporary, 'portable', 'user-data', 'User', 'settings.json');
-			for (const step of plan.steps) await step({ app, page, work, settingsFile, seen });
+			const settingsFile = join(folder, 'user-data', 'User', 'settings.json');
+			for (const step of steps) await step({ app, page, work, settingsFile, folder, seen });
+			return app;
 		};
-		await Promise.race([run(), limit]);
+		const runAll = async () => {
+			const app = await run(plan.steps);
+			if (!plan.stepsAfterRestart) return;
+			await app.close();
+			await run(plan.stepsAfterRestart);
+		};
+		await Promise.race([runAll(), limit]);
 	} catch (error) {
 		seen.harnessError = error instanceof Error ? (error.stack ?? error.message) : String(error);
 	} finally {
@@ -1850,12 +2067,20 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 	return seen;
 }
 
+/** Whether a history of commands of the user holds this text. Other terminals of the user can write into it meanwhile. */
+function isInHistoryOfUser(text: string): boolean {
+	const powerShell = join(process.env.APPDATA ?? '', 'Microsoft', 'Windows', 'PowerShell', 'PSReadLine');
+	const files = existsSync(powerShell) ? readdirSync(powerShell).map((name) => join(powerShell, name)) : [];
+	return [...files, join(homedir(), '.bash_history')].some((file) => existsSync(file) && readFileSync(file, 'utf8').includes(text));
+}
+
 /** Failures are written into the observations; the steps that ask then turn red. */
 export async function observeRealVsCode(executable: string, temporary: string): Promise<void> {
 	const all = await Promise.all(
 		WINDOWS.map((plan, index) => useWindow(executable, join(temporary, `window-${index + 1}`), plan)),
 	);
 	const errors = all.flatMap(({ harnessError }, index) => (harnessError ? [`VS Code ${index + 1}: ${harnessError}`] : []));
+	if (isInHistoryOfUser(basename(temporary))) errors.push('A terminal of the tests wrote into the history of the user.');
 	const seen: WindowObservations = Object.assign({}, ...all, {
 		switches: all.flatMap(({ switches }) => switches),
 		joinedFiles: all.flatMap(({ joinedFiles }) => joinedFiles ?? []),

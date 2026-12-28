@@ -9,7 +9,9 @@ import { runScript } from '../../../src/runScript.ts';
 import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
+import { readWindowObservations } from '../../support/observed';
 import { ALL_PROGRAMS, standInSystem, standInWindow } from '../../support/runWindow';
+import type { ScriptRun, WindowObservations } from '../../window/observations';
 
 const feature = await loadFeature('features/CodeBlock.feature');
 
@@ -41,6 +43,11 @@ async function open(text: string): Promise<void> {
 	// PlantUML needs a clock that runs.
 	if (!text.includes('plantuml')) await page.stopClock();
 }
+
+/** What was seen in VS Code. */
+let seen: WindowObservations;
+let scriptRun: ScriptRun;
+let word: string;
 
 let top: string;
 let computer: ReturnType<typeof standInSystem>;
@@ -133,6 +140,80 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			expect(computer.scripts()).toHaveLength(1);
 		});
 		Then('the script file is gone', () => vi.waitFor(() => expect(readdirSync(computer.system.temporary)).toEqual([]), 5000));
+
+		const readSeen = () => {
+			seen = readWindowObservations();
+		};
+		Given('a project that is open in VS Code', readSeen);
+		Given('a project that is open in VS Code, with a file {string} in its main folder', readSeen);
+		When(
+			'the user runs a {string} script of several lines, which writes the word {string} into a file',
+			(_ctx, language: string, written: string) => {
+				scriptRun = seen.wholeScripts![language]!;
+				word = written;
+			},
+		);
+		Then('the file with the word is in the main folder of the project', () => {
+			expect(scriptRun.file).toContain(word);
+			expect(scriptRun.text).toBe(`secret-4711 ${word}`);
+		});
+		And('a terminal {string} is open', (_ctx, name: string) => {
+			expect(scriptRun.terminals).toContain(name);
+		});
+		When('a {string} script has ended with "exit 3"', (_ctx, language: string) => {
+			scriptRun = seen.wholeScripts![language]!;
+			expect(scriptRun.text, 'the script has run').toBeDefined();
+		});
+		Then('the terminal {string} is still open', (_ctx, name: string) => {
+			expect(scriptRun.terminals).toContain(name);
+		});
+		And('it carries out the next line that the user types', () => {
+			expect((scriptRun as NonNullable<typeof seen.wholeScripts>[string]).carriedOutLater).toBe(true);
+		});
+		When('the user runs a {string} script', (_ctx, language: string) => {
+			scriptRun = seen.wholeScripts![language]!;
+		});
+		Then('the script has run', () => {
+			expect(scriptRun.text).toBeDefined();
+		});
+		And('{string} has not run', () => {
+			expect(seen.projectChcpRan).toBe(false);
+		});
+		Given('a {string} script that has run once in VS Code, and its terminal is open', () => {
+			readSeen();
+			expect(seen.afterRestart!.before).toBe('ran');
+		});
+		When('VS Code is closed and started again', () => undefined);
+		Then('the script has still run once', () => {
+			expect(seen.afterRestart!.after).toBe('ran');
+		});
+		And('the terminal {string} is gone', (_ctx, name: string) => {
+			expect(seen.afterRestart!.terminals).not.toContain(name);
+		});
+		Given('a document in VS Code, in which the user has typed {string} at the end of a script', (_ctx, typed: string) => {
+			readSeen();
+			expect(seen.unsavedScript!.typedKeys).toBe(typed);
+		});
+		When('the user runs the script', () => undefined);
+		Then('what has run is the text with the {string}', (_ctx, typed: string) => {
+			expect(seen.unsavedScript!.text).toBe(`secret-4711${typed}`);
+		});
+		And('the document is still unsaved', () => {
+			expect(seen.unsavedScript!).toMatchObject({ unsaved: true, fileUnchanged: true });
+		});
+		When('the user has run {number} scripts and closes all terminals', (_ctx, count: number) => {
+			expect(seen.scriptFolders!.before).toBe(count);
+		});
+		Then('no script file is left', () => {
+			expect(seen.scriptFolders!.after).toBe(0);
+		});
+		Given('a computer that has Windows PowerShell 5 only, and the project {string}', readSeen);
+		When('the user runs a {string} script, which writes the version of PowerShell into a file', () => {
+			scriptRun = seen.inBrackets!;
+		});
+		Then('the file is in the folder {string} and holds the version {number}', (_ctx, folder: string, version: number) => {
+			expect(seen.inBrackets).toMatchObject({ folder, text: `PowerShell ${version}` });
+		});
 
 		Given('a computer with {string}', (_ctx, names: string) => {
 			shells = shellsNamed(names);

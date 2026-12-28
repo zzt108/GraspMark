@@ -110,6 +110,23 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			expect(changes).toEqual([]);
 		});
 
+		let logged: NonNullable<ReturnType<typeof readWindowObservations>['loggedDuringScripts']>;
+		Given('scripts with the text {string} that have run in VS Code', (_ctx, text: string) => {
+			const { wholeScripts, loggedDuringScripts } = readWindowObservations();
+			for (const run of Object.values(wholeScripts!)) expect(run.text).toContain(text);
+			logged = loggedDuringScripts!;
+		});
+		Then('a harmless line was found in the console of the window and in the log files of VS Code', () => {
+			expect(logged.harmless.console).toBeGreaterThan(0);
+			expect(logged.harmless.files).toBeGreaterThan(0);
+		});
+		And('no line in them contains the text {string}', () => {
+			expect(logged.withSecret).toBe(0);
+		});
+		And('no line in them contains the path of a script file', () => {
+			expect(logged.withScriptFile).toBe(0);
+		});
+
 		Given('a document with {string} in every kind of block', (_ctx, word: string) => {
 			documentText = ['---', `t: ${word}`, '---', `# ${word}`, `- ${word}`, `**${word}** [${word}](u)`, '',
 				`|${word}|b|`, '|-|-|', `|c|${word}|`].join('\n');

@@ -85,14 +85,23 @@ Each new example is seen red before the code that makes it green. The slow tests
 
 **Decision (user, 2026-12-28):** the terminals of Graspmark do not survive a restart or "Reload Window" (`isTransient`), although a script that still runs ends then. **Why:** without it, VS Code ran a `cmd` script again after a restart, without a click (tried).
 
-- [ ] **8. The run in VS Code** (`src/vsCodeTerminal.ts`, new; `src/markdownEditor.ts`, `src/extension.ts`): the terminal, the shell integration, the search for Git Bash through the Git extension, `runPlace` after `initialized` and when the folders of the workspace change, and the clean-up at the start.
+- [x] **8. The run in VS Code** (`src/vsCodeTerminal.ts`, new; `src/markdownEditor.ts`, `src/extension.ts`): the terminal, the shell integration, the search for Git Bash through the Git extension, `runPlace` after `initialized` and when the folders of the workspace change, and the clean-up at the start.
   - **Fault that no existing test would catch:** see task 9, which tests this part.
   - **Verification:** `npm test`, lint and both type checks are green, and `npm run webpack` builds.
-- [ ] **9. The examples in VS Code** (`CodeBlock.ScriptRuns`, `Privacy.NoDocumentTextInLogs`; `test/window/realVsCode.ts`, `test/window/observations.ts`; `@slow`). They get a copy of VS Code of their own, on the hidden desktop. The example "closed and started again" needs a second start, about 25 seconds, side by side with the others.
+  - **Done:** what `runPlace` holds is worked out in `src/runScript.ts`, so that fast tests cover it. Tried in VS Code: the hint of "Run" follows when a folder is added to the workspace, and "Save As" closes the formatted view, so a view never changes its document. An untrusted workspace needs no code here: VS Code turns the extension off there, and `runScript` checks it too.
+
+**Decision (Claude, 2026-12-28):** the terminals of every test copy of VS Code get a home folder of their own (`HOME` and `USERPROFILE`, through the setting `terminal.integrated.env.windows`), and the copy has its own folder for temporary files. **Why:** PowerShell and Git Bash find the profile and the history of the user through these two. The test stops with an error if a line of it still gets into the user's history.
+
+**Decision (Claude, 2026-12-28):** two copies of VS Code instead of one: one for the scripts, one for the restart and the folder `a [b]`. **Why:** they run side by side, and only the second one needs the restart and a computer without PowerShell 7.
+
+- [x] **9. The examples in VS Code** (`CodeBlock.ScriptRuns`, `Privacy.NoDocumentTextInLogs`; `test/window/realVsCode.ts`, `test/window/observations.ts`; `@slow`). They get a copy of VS Code of their own, on the hidden desktop. The example "closed and started again" needs a second start, about 25 seconds, side by side with the others.
   - **Fault that no existing test would catch:** the terminal closes at `exit 3`; the script runs a second time after a restart; the unsaved text is saved; a line of an `if` with an empty line in it is lost; the text or the path of a script gets into a log.
   - **Trap:** the test copy inherits `NoDefaultCurrentDirectoryInExePath` too, see task 3.
   - **Trap:** its PowerShell reads the profile of the user and writes into the user's history. Find a way that leaves the history alone, and compare the size of the files before and after. If there is none, stop and ask the user.
   - **Verification:** seen red once each: without `isTransient`, with a bare `chcp`, and with the script typed instead of started as a file. Say the expected time before each run.
+  - **Done:** seen red: without `isTransient`, with a bare `chcp`, with the script typed, with the document saved first, with the text and the path in the log, with script files left behind, with `-File` in `a [b]`, without the Git extension, and with the focus left in the document. Without `isTransient` the example sees that the terminal comes back. The script itself runs a second time only if its file is still there, and Graspmark deletes it when VS Code closes. That was seen red too, with both faults together. A shell integration that never reports turns nothing red here: the run is only 3 seconds slower, and `test/support/runScript.test.ts` covers it.
+  - **Repaired later:** before the test types the next line, it waits until the terminal shows its prompt again. Git Bash mixes up the order of keys that come between the end of a command and its next prompt, also without Graspmark, and that turned the example with `exit 3` red by chance.
+  - **Open:** VS Code writes a warning of its own into its log `ptyhost.log` for each `cmd` run, with the arguments of the terminal and so with the path of the temporary script file. It holds neither the text of the script nor the path of the document. The test leaves out exactly this line.
 
 ## Texts and closing
 

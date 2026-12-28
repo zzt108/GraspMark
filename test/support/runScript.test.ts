@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, u
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { removeOldRuns, runFolder, runScript, shellName } from '../../src/runScript.ts';
+import { removeOldRuns, runFolder, runPlace, runScript, shellName } from '../../src/runScript.ts';
 import { ALL_PROGRAMS, standInSystem, standInWindow } from './runWindow.ts';
 
 let top: string;
@@ -106,6 +106,26 @@ describe('the search for the program', () => {
 
 	test('on other systems, the message names Bash', () => {
 		expect([shellName('bash', 'linux'), shellName('bash', 'win32')]).toEqual(['Bash', 'Git Bash']);
+	});
+});
+
+describe('what the page learns', () => {
+	const { window } = standInWindow({ workspace: ['c:\\Git\\a'] });
+
+	test('on Windows: all shells, and the folder with the letter of the drive as Windows writes it', () => {
+		expect(runPlace(window, { platform: 'win32', home: '' }, 'c:\\Git\\a\\docs\\b.md')).toEqual({
+			type: 'runPlace',
+			shells: { powershell: 'PowerShell', bash: 'Git Bash', cmd: 'cmd' },
+			folder: 'C:\\Git\\a',
+		});
+	});
+
+	test('on other systems: no cmd', () => {
+		expect(runPlace(standInWindow().window, { platform: 'linux', home: '/home/a' }, undefined)).toEqual({
+			type: 'runPlace',
+			shells: { powershell: 'PowerShell', bash: 'Bash' },
+			folder: '/home/a',
+		});
 	});
 });
 

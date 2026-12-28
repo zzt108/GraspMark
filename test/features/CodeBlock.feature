@@ -347,3 +347,67 @@ Feature: CodeBlock
       Then there is a script file
       When the terminal closes
       Then the script file is gone
+
+    # The script writes the word into a file that has the word in its name too. The empty line would end the "if" if the
+    # lines were typed into the terminal one by one.
+    @slow
+    Scenario Outline: VS Code runs the whole script, also with an empty line in an "if" and with accents
+      Given a project that is open in VS Code
+      When the user runs a "<language>" script of several lines, which writes the word "tűrő" into a file
+      Then the file with the word is in the main folder of the project
+      And a terminal "Graspmark: <language>" is open
+
+      Examples:
+        | language   |
+        | powershell |
+        | bash       |
+        | cmd        |
+
+    @slow
+    Scenario Outline: The terminal is still open after a script that ends with "exit 3"
+      Given a project that is open in VS Code
+      When a "<language>" script has ended with "exit 3"
+      Then the terminal "Graspmark: <language>" is still open
+      And it carries out the next line that the user types
+
+      Examples:
+        | language   |
+        | powershell |
+        | bash       |
+        | cmd        |
+
+    # The script file of cmd begins with the command "chcp".
+    @slow
+    Scenario: A file "chcp.cmd" in the project does not run in place of the script
+      Given a project that is open in VS Code, with a file "chcp.cmd" in its main folder
+      When the user runs a "cmd" script
+      Then the script has run
+      And "chcp.cmd" has not run
+
+    @slow
+    Scenario: A script does not run a second time when VS Code is closed and started again
+      Given a "cmd" script that has run once in VS Code, and its terminal is open
+      When VS Code is closed and started again
+      Then the script has still run once
+      And the terminal "Graspmark: cmd" is gone
+
+    @slow
+    Scenario: The unsaved text runs, and the document stays unsaved
+      Given a document in VS Code, in which the user has typed "x" at the end of a script
+      When the user runs the script
+      Then what has run is the text with the "x"
+      And the document is still unsaved
+
+    # The scenario above has a stand-in for the terminal, this one uses the terminals of VS Code.
+    @slow
+    Scenario: The script files are gone when the terminals of VS Code close
+      Given a project that is open in VS Code
+      When the user has run 4 scripts and closes all terminals
+      Then no script file is left
+
+    # Windows PowerShell 5 does not start in such a folder, but in its own one.
+    @slow
+    Scenario: Windows PowerShell runs a script in a project whose folder has a pair of brackets in its name
+      Given a computer that has Windows PowerShell 5 only, and the project "a [b]"
+      When the user runs a "powershell" script, which writes the version of PowerShell into a file
+      Then the file is in the folder "a [b]" and holds the version 5
