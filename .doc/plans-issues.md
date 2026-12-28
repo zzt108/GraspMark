@@ -130,19 +130,13 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 
 **Next (order of the user, 2026-12-28), in this order:**
 
-1. "Automatic saving can stop when another program writes at that moment", because it turns the full test run red from time to time (user, 2026-12-28).
-2. "Colours for code in fenced code blocks", with a PR of its own (user, 2026-12-28).
-3. A package of three small bugs of the formatted view (user, 2026-12-28): "The mouse pointer does not become a hand over a link"; the button Struck at the start of a line, from "Toolbar and Enter in the formatted view can change how neighbouring lines read"; and the small repair of "A table in a quote shows broken Markdown with `>` signs".
-4. The rest of Milestone 2. Its icon libraries have a low priority.
+1. "Colours for code in fenced code blocks", with a PR of its own (user, 2026-12-28).
+2. A package of three small bugs of the formatted view (user, 2026-12-28): "The mouse pointer does not become a hand over a link"; the button Struck at the start of a line, from "Toolbar and Enter in the formatted view can change how neighbouring lines read"; and the small repair of "A table in a quote shows broken Markdown with `>` signs".
+3. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
 Left out of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send/spec.md>): the formatted view knows only Ctrl+K as the first key of a shortcut. For a shortcut of the user's own with another first key, the second key is typed into the text.
-
-### Automatic saving can stop when another program writes at that moment (bug, 2026-12-28)
-
-- **The cause is in the test, not in Graspmark** (measured on 2026-12-28, 800 tries): the example "automatic saving" in `test/features/File.feature` switches automatic saving on just after VS Code has started, and VS Code sometimes misses that. The save can also come before the other program writes, because it waits only 1 second. The example turns red then, about once in 27 runs. Its expected value is right.
-- The repair is planned in the [feature folder](<26-12-28 Automatic saving/spec.md>).
 
 ### Undo does not take the unsaved mark away (bug, 2026-12-26)
 

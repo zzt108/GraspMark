@@ -616,9 +616,8 @@ const REVERTED_FILE = 'reverted.md';
 const HELD_FILE = 'held.md';
 
 /** Another program writes files with unsaved changes. Needs no open tab and leaves none. */
-async function joinUnsaved({ page, work, settingsFile, seen }: Window, cases: typeof JOIN_CASES): Promise<void> {
+async function joinUnsaved({ page, work, seen }: Window, cases: typeof JOIN_CASES): Promise<void> {
 	seen.joinedFiles = [];
-	const settings = readFileSync(settingsFile, 'utf8');
 	await chooseCommand(page, 'Notifications: Clear All Notifications');
 	const maybe = (waiting: Promise<unknown>) => waiting.catch(() => undefined);
 	const isSaved = () => maybe(page.locator('.editor-group-container.active .tab.active:not(.dirty)').waitFor({ timeout: JOIN_LIMIT_MS }));
@@ -652,12 +651,6 @@ async function joinUnsaved({ page, work, settingsFile, seen }: Window, cases: ty
 		const path = join(work, file);
 		const seenFile: Omit<JoinedFile, 'after'> = { savedBy, how, written, openedText: JOIN_TEXT, unsavedText: '' };
 		const isMerge = savedBy === '"Merge" and Ctrl+S';
-		if (savedBy === 'automatic saving') {
-			const automatic = { ...JSON.parse(settings), 'files.autoSave': 'afterDelay', 'files.autoSaveDelay': 1000 };
-			writeFileSync(settingsFile, JSON.stringify(automatic));
-			// The time for VS Code to notice the change.
-			await page.waitForTimeout(2000);
-		}
 		await (isMerge ? typeInPlainText(file) : typeInFormattedView(file));
 		seenFile.unsavedText = await viewText(content);
 		if (savedBy === '"Save" at closing the tab') {
@@ -685,7 +678,6 @@ async function joinUnsaved({ page, work, settingsFile, seen }: Window, cases: ty
 			await isSaved();
 			seen.joinedFiles.push({ ...seenFile, after: await crossedState(page, path) });
 		}
-		if (savedBy === 'automatic saving') writeFileSync(settingsFile, settings);
 		await chooseCommand(page, 'Notifications: Clear All Notifications');
 		await dropTabs(page);
 	}
@@ -1161,6 +1153,7 @@ async function hideToolbar(page: Page, settingsFile: string, seen: WindowObserva
 	const settings = readFileSync(settingsFile, 'utf8');
 	// Without its last brace the file still gives its values, but VS Code does not write into it.
 	const broken = settings.replace(/\}\s*$/, '');
+	// eslint-disable-next-line no-restricted-syntax -- needs a broken file while VS Code runs; no value changes
 	writeFileSync(settingsFile, broken);
 	try {
 		// The time for VS Code to notice the change.
@@ -1178,6 +1171,7 @@ async function hideToolbar(page: Page, settingsFile: string, seen: WindowObserva
 		};
 		seen.toolbar = { before, hidden, commandOffered, shownAgain, refused };
 	} finally {
+		// eslint-disable-next-line no-restricted-syntax -- puts the file back
 		writeFileSync(settingsFile, settings);
 	}
 }
@@ -1899,6 +1893,9 @@ interface WindowPlan {
 }
 /** Shows the buttons of a tab also in a group that is not active. */
 const BUTTONS_EVERYWHERE = { 'workbench.editor.alwaysShowEditorActions': true };
+/** Long enough for another program to write before the save, also on a busy computer. */
+const SAVES_BY_ITSELF = { 'files.autoSave': 'afterDelay', 'files.autoSaveDelay': 3000 };
+const isAutomatic = ({ savedBy }: { savedBy: SavedBy }) => savedBy === 'automatic saving';
 const inHalves = <T>(cases: T[]): T[][] => {
 	const half = Math.ceil(cases.length / 2);
 	return [cases.slice(0, half), cases.slice(half)];
@@ -1946,7 +1943,10 @@ const WINDOWS: WindowPlan[] = [
 			({ page, settingsFile, seen }) => hideToolbar(page, settingsFile, seen),
 		],
 	},
-	...inHalves(JOIN_CASES).map((cases) => ({ steps: [(window: Window) => joinUnsaved(window, cases)] })),
+	...inHalves(JOIN_CASES.filter((one) => !isAutomatic(one))).map((cases) => ({
+		steps: [(window: Window) => joinUnsaved(window, cases)],
+	})),
+	{ steps: [(window) => joinUnsaved(window, JOIN_CASES.filter(isAutomatic))], settings: SAVES_BY_ITSELF },
 	...inHalves(GROUP_CASES).map((cases) => ({
 		steps: [(window: Window) => switchInGroups(window, cases)],
 		settings: BUTTONS_EVERYWHERE,
