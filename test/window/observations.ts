@@ -41,10 +41,12 @@ export interface JoinedFile {
 	/** What the other program wrote, and how. */
 	written: string;
 	how: NewerText;
+	/** The file directly before the other program wrote it. */
+	fileBefore: string;
 	/** Before the save, if there was time to look. */
 	before?: CrossedState;
 	/** After the save. The tab can be closed by then. */
-	after: CrossedState | { file: string };
+	after: CrossedState | { file: string; messages: string[] };
 }
 
 /** One moment of the question file that another program wrote. */

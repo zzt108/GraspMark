@@ -497,6 +497,8 @@ async function chooseCommand(page: Page, name: string): Promise<boolean> {
 const QUESTION_FILES = ['question.md', BEHIND_FILE, 'question-crossed.md', 'question-length.md', 'question-time.md'] as const;
 const QUESTION_TEXT = 'question\r\n\r\n- [ ] done <!-- graspmark:send -->\r\n';
 
+const shownMessages = (page: Page) => page.locator('.notifications-toasts .notification-list-item').allInnerTexts();
+
 /** What the active formatted view shows after some time in which nothing more should happen. */
 async function crossedState(page: Page, path: string): Promise<CrossedState> {
 	await page.waitForTimeout(1500);
@@ -512,7 +514,7 @@ async function crossedState(page: Page, path: string): Promise<CrossedState> {
 					button: (await bar.getByRole('button').allInnerTexts()).join(),
 				}
 			: undefined,
-		messages: await page.locator('.notifications-toasts .notification-list-item').allInnerTexts(),
+		messages: await shownMessages(page),
 	};
 }
 
@@ -610,15 +612,18 @@ const JOIN_CASES: { file: string; savedBy: SavedBy; how: NewerText; written: str
 	{ file: 'join-closing.md', savedBy: '"Save" at closing the tab', how: 'same length', written: 'one\ntwo\nTHREE\n' },
 	{ file: 'join-merge.md', savedBy: '"Merge" and Ctrl+S', how: 'another length', written: 'zero\none\ntwo\nthree\n' },
 ];
+const isAutomatic = ({ savedBy }: { savedBy: SavedBy }) => savedBy === 'automatic saving';
 /** For what may not happen; the observation then shows what is there instead. */
 const JOIN_LIMIT_MS = 4000;
 const REVERTED_FILE = 'reverted.md';
 const HELD_FILE = 'held.md';
 
-/** Another program writes files with unsaved changes. Needs no open tab and leaves none. */
-async function joinUnsaved({ page, work, settingsFile, seen }: Window, cases: typeof JOIN_CASES): Promise<void> {
+/**
+ * Another program writes files with unsaved changes. Needs no open tab and leaves none. The case "automatic
+ * saving" needs a window with `SAVES_BY_ITSELF`.
+ */
+async function joinUnsaved({ page, work, seen }: Window, cases: typeof JOIN_CASES): Promise<void> {
 	seen.joinedFiles = [];
-	const settings = readFileSync(settingsFile, 'utf8');
 	await chooseCommand(page, 'Notifications: Clear All Notifications');
 	const maybe = (waiting: Promise<unknown>) => waiting.catch(() => undefined);
 	const isSaved = () => maybe(page.locator('.editor-group-container.active .tab.active:not(.dirty)').waitFor({ timeout: JOIN_LIMIT_MS }));
@@ -650,27 +655,25 @@ async function joinUnsaved({ page, work, settingsFile, seen }: Window, cases: ty
 
 	for (const { file, savedBy, how, written } of cases) {
 		const path = join(work, file);
-		const seenFile: Omit<JoinedFile, 'after'> = { savedBy, how, written, openedText: JOIN_TEXT, unsavedText: '' };
+		const seenFile: Omit<JoinedFile, 'after'> = { savedBy, how, written, openedText: JOIN_TEXT, unsavedText: '', fileBefore: '' };
 		const isMerge = savedBy === '"Merge" and Ctrl+S';
-		if (savedBy === 'automatic saving') {
-			const automatic = { ...JSON.parse(settings), 'files.autoSave': 'afterDelay', 'files.autoSaveDelay': 1000 };
-			writeFileSync(settingsFile, JSON.stringify(automatic));
-			// The time for VS Code to notice the change.
-			await page.waitForTimeout(2000);
-		}
 		await (isMerge ? typeInPlainText(file) : typeInFormattedView(file));
 		seenFile.unsavedText = await viewText(content);
+		const writeByOther = () => {
+			seenFile.fileBefore = readFileSync(path, 'utf8');
+			writeNewerText(path, written, how);
+		};
 		if (savedBy === '"Save" at closing the tab') {
 			await page.locator('.tabs-container .tab.active').click({ button: 'middle' });
 			const save = page.locator('.monaco-dialog-box').getByRole('button', { name: 'Save', exact: true });
 			await save.waitFor();
-			writeNewerText(path, written, how);
+			writeByOther();
 			await save.click();
 			await maybe(page.locator('.tabs-container .tab').waitFor({ state: 'detached', timeout: JOIN_LIMIT_MS }));
 			await page.waitForTimeout(500);
-			seen.joinedFiles.push({ ...seenFile, after: { file: readFileSync(path, 'utf8') } });
+			seen.joinedFiles.push({ ...seenFile, after: { file: readFileSync(path, 'utf8'), messages: await shownMessages(page) } });
 		} else {
-			writeNewerText(path, written, how);
+			writeByOther();
 			if (savedBy === 'Ctrl+S later') {
 				await maybe(content.getByText('new three').waitFor({ timeout: JOIN_LIMIT_MS }));
 				seenFile.before = await crossedState(page, path);
@@ -681,11 +684,10 @@ async function joinUnsaved({ page, work, settingsFile, seen }: Window, cases: ty
 				await maybe(merge.click({ timeout: JOIN_LIMIT_MS }));
 				await maybe(content.getByText('zero').waitFor({ timeout: JOIN_LIMIT_MS }));
 			}
-			if (savedBy !== 'automatic saving') await page.keyboard.press('Control+S');
+			if (!isAutomatic({ savedBy })) await page.keyboard.press('Control+S');
 			await isSaved();
 			seen.joinedFiles.push({ ...seenFile, after: await crossedState(page, path) });
 		}
-		if (savedBy === 'automatic saving') writeFileSync(settingsFile, settings);
 		await chooseCommand(page, 'Notifications: Clear All Notifications');
 		await dropTabs(page);
 	}
@@ -1161,6 +1163,7 @@ async function hideToolbar(page: Page, settingsFile: string, seen: WindowObserva
 	const settings = readFileSync(settingsFile, 'utf8');
 	// Without its last brace the file still gives its values, but VS Code does not write into it.
 	const broken = settings.replace(/\}\s*$/, '');
+	// eslint-disable-next-line no-restricted-syntax -- needs a broken file while VS Code runs; no value changes
 	writeFileSync(settingsFile, broken);
 	try {
 		// The time for VS Code to notice the change.
@@ -1178,6 +1181,7 @@ async function hideToolbar(page: Page, settingsFile: string, seen: WindowObserva
 		};
 		seen.toolbar = { before, hidden, commandOffered, shownAgain, refused };
 	} finally {
+		// eslint-disable-next-line no-restricted-syntax -- puts the file back
 		writeFileSync(settingsFile, settings);
 	}
 }
@@ -1884,9 +1888,9 @@ interface Window {
 	seen: WindowObservations;
 }
 type Step = (window: Window) => Promise<void> | void;
-/** Set before the start: VS Code can miss a change of its settings while it starts. */
 interface WindowPlan {
 	steps: Step[];
+	/** Set before the start: VS Code can miss a change of its settings while it starts. */
 	settings?: Record<string, unknown>;
 	/** Files that only this window has. */
 	prepare?(work: string): void;
@@ -1899,6 +1903,11 @@ interface WindowPlan {
 }
 /** Shows the buttons of a tab also in a group that is not active. */
 const BUTTONS_EVERYWHERE = { 'workbench.editor.alwaysShowEditorActions': true };
+/**
+ * Long enough for another program to write before the save, also on a busy computer. Not much longer:
+ * `joinUnsaved` reads the file at most 5.5 seconds after the other program wrote it.
+ */
+const SAVES_BY_ITSELF = { 'files.autoSave': 'afterDelay', 'files.autoSaveDelay': 3000 };
 const inHalves = <T>(cases: T[]): T[][] => {
 	const half = Math.ceil(cases.length / 2);
 	return [cases.slice(0, half), cases.slice(half)];
@@ -1946,7 +1955,10 @@ const WINDOWS: WindowPlan[] = [
 			({ page, settingsFile, seen }) => hideToolbar(page, settingsFile, seen),
 		],
 	},
-	...inHalves(JOIN_CASES).map((cases) => ({ steps: [(window: Window) => joinUnsaved(window, cases)] })),
+	...inHalves(JOIN_CASES.filter((one) => !isAutomatic(one))).map((cases) => ({
+		steps: [(window: Window) => joinUnsaved(window, cases)],
+	})),
+	{ steps: [(window) => joinUnsaved(window, JOIN_CASES.filter(isAutomatic))], settings: SAVES_BY_ITSELF },
 	...inHalves(GROUP_CASES).map((cases) => ({
 		steps: [(window: Window) => switchInGroups(window, cases)],
 		settings: BUTTONS_EVERYWHERE,
