@@ -19,7 +19,7 @@ npm --prefix test run typecheck
 code --install-extension graspmark-<version>.vsix
 ```
 
-The version of the package is `0.1.<N>`: the first two numbers come from `package.json`, and `<N>` is the highest pull request number among the empty files `.version/pr-<N>`. Each pull request adds its own file.
+The version of the package is `0.<milestone>.<N>`, for example `0.2.16` for pull request 16 in Milestone 2. The first two numbers come from `package.json`, and `<N>` is the highest pull request number among the empty files `.version/pr-<N>`. Each pull request adds its own file.
 
 The editor of the formatted view is built from `src/editor/` into `dist/editor.js` and `dist/editor.css`. The build also makes `dist/diagramEngine.js`, `dist/diagramEmoji.js` and `dist/diagramEngine.LICENSE.txt` from `@plantuml/core`. None of them is in Git. `npm run webpack`, `npm run package` and `npm test` build it when needed. Do not run them at the same time: they write the same files.
 

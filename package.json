@@ -2,7 +2,7 @@
 	"name": "graspmark",
 	"displayName": "Graspmark",
 	"description": "Review Markdown together with Claude",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"publisher": "zzt108",
 	"private": true,
 	"license": "GPL-3.0-or-later",

@@ -31,10 +31,10 @@ npm ci
 npm run package
 ```
 
-The last command writes a file named `graspmark-0.1.<number>.vsix` into the folder. Install it with its real name:
+The last command writes a file named `graspmark-<version>.vsix` into the folder. Install it with its real name:
 
 ```
-code --install-extension graspmark-0.1.<number>.vsix
+code --install-extension graspmark-<version>.vsix
 ```
 
 You can also run "Extensions: Install from VSIX..." from VS Code's command palette (Ctrl+Shift+P). If VS Code was open, run "Developer: Reload Window" afterwards.

@@ -24,7 +24,7 @@ git clone https://github.com/zzt108/GraspMark.git
 cd GraspMark
 npm ci
 npm run package
-code --install-extension graspmark-0.1.<number>.vsix
+code --install-extension graspmark-<version>.vsix
 ```
 
 `npm run package` writes the `.vsix` file; use its real name in the last line. Graspmark is tested on Windows only.
