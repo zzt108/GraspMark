@@ -98,7 +98,7 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
   - [ ] 2b: Mermaid, and the rule which kind of diagram goes into which language. Results of a first trial: [facts](<26-12-27 Diagrams/facts.md>).
     - First tasks, from the DRY and SOLID analysis of 2a, without a change that the user sees: one key for each block from language, source and theme, instead of five comparisons (`src/editor/diagrams.js`); the reading of PlantUML's errors in a file of its own, apart from the wording for every language (`src/editor/diagramResult.js`); the text "did not finish in 10 seconds" made from the number in `diagramFrame.js`.
     - One frame for both languages. A second frame in the same view would most likely break the limit of 10 seconds, because VS Code runs the frames of all views in one process (concluded, not tried).
-    - The check of the installed versions in `scripts/editorBuild.ts` knows only names with `@codemirror`, `@lezer` and `@plantuml`. It would pass over the package `mermaid` without a word.
+    - The check of the installed versions in `scripts/editorBuild.ts` knows only `@codemirror`, `@lezer`, `@plantuml`, `@shikijs` and `tm-grammars`. It would pass over the package `mermaid` without a word.
     - From the DRY and SOLID analysis of PR 20 (user, 2026-12-29): `src/editor/diagrams.js` reads the word behind a fence and looks for the closing fence by itself. `languageOf` and `isClosed` in `src/editor/codeText.js` do the same. The words for PlantUML also stand twice, in `diagrams.js` and in `src/editor/codeLanguages.js`.
     - From the same analysis: `isDark` stands in `diagrams.js`, but the colours of the code use it too. A small file for the theme would be the better place.
   - [ ] 2c: SVG from PlantUML in documents for users.
@@ -130,10 +130,12 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 
 ## Ideas
 
-**Next (order of the user, 2026-12-28), in this order:**
+**Next (chosen by the user, 2026-12-29), in this order:**
 
 1. A package of three small bugs of the formatted view (user, 2026-12-28): "The mouse pointer does not become a hand over a link"; the button Struck at the start of a line, from "Toolbar and Enter in the formatted view can change how neighbouring lines read"; and the small repair of "A table in a quote shows broken Markdown with `>` signs".
-2. The rest of Milestone 2. Its icon libraries have a low priority.
+2. "A sound when a question waits", in the scripts of the `graspmark` skill.
+3. "Guided tests".
+4. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -216,7 +218,7 @@ To decide in Phase 1: for each step whether it goes into the extension or into t
 ### A sound when a question waits (2026-12-27)
 
 - Asked for by the user: Graspmark gives a sound when a question waits for the user. Today only the state line of the question file and the chat say so. One sound is not enough: the Bluetooth speaker of the user needs time to wake up, so there are two sounds, 10 to 15 seconds apart. They differ: a short one that wakes the speaker (`chimes.wav`), then the signal (`Ring01.wav`, chosen by the user). Until this is built, a rule in the user-level `CLAUDE.md` lets Claude play them.
-- Proposed place: the scripts of the `graspmark` skill (`written` or the start of `watch`), because they run for every round, also when the question file is not open in VS Code. To decide in Phase 1: the place, a setting to turn it off, which sound, macOS and Linux.
+- Decided (user, 2026-12-29): the scripts of the `graspmark` skill (`written` or the start of `watch`), because they run for every round, also when the question file is not open in VS Code. To decide in Phase 1: which of the two commands, a setting to turn it off, which sound, macOS and Linux.
 
 ### A button that leads to new text (2026-12-27)
 
@@ -268,13 +270,24 @@ Idea: the reader tries such a line once more, because the patterns are ready the
 
 ### Guided tests (2026-12-26)
 
-A long-term goal of the user (2026-12-25): Graspmark leads the user through a manual check, step by step, with "OK", "Something else" and a comment for each step. The outcome is written into the file, and Claude reads it. Design: sketch D of the [long-term goals](<26-12-25 Long-term goals/roast.md>). It has no place in the order yet.
+A long-term goal of the user (2026-12-25): Graspmark leads the user through a manual check, step by step, with "OK", "Something else" and a comment for each step. The outcome is written into the file, and Claude reads it. Design: sketch D of the [long-term goals](<26-12-25 Long-term goals/roast.md>). Its place in the order: see "Next".
 
 Open questions from its review:
 
 - Does the user want to do the manual checks, if they were easier? The last one (PR 12, 8 steps) was done with the user.
 - Claude and the user write into the same file: possible since Milestone 1d, which joins unsaved changes with the file.
 - Testing Graspmark with Graspmark can open the page in the wrong window.
+
+### The diff beside the approval of a commit (2026-12-29)
+
+A question file lists the files of a commit that waits for approval. One click there would show what changed in each file. Not checked: whether a link can open a diff today.
+
+### A panel with the state of the workflow (2026-12-29)
+
+High priority (user, 2026-12-29). A panel shows the phase, the progress, the next task and the question that waits. It only shows what another program finds out, and has no logic of its own.
+
+- The source of its data does not exist yet.
+- Graspmark is a public product, and `dev-workflow` is the user's own process. So the panel can be turned off, or is an extension of its own. To decide in Phase 1.
 
 ## Issues
 
@@ -290,7 +303,7 @@ Likely cause, not proven: a step before the save took 5 seconds, VS Code stopped
 
 ### "Copy" and "Run" can lose spaces of a code block with mixed indents (2026-12-28)
 
-Found in the QA review of the buttons "Copy" and "Run". If the fence and the code are indented in different ways, the text that is copied or run can have fewer spaces than the shown one (`textOf` in `src/editor/codeButtons.js`). Tried with a quote in which the fence has `> ` and the code only `>`, and with a list whose code is indented with tabs and the fence with spaces.
+Found in the QA review of the buttons "Copy" and "Run". If the fence and the code are indented in different ways, the text that is copied or run can have fewer spaces than the shown one (`textOf` in `src/editor/codeText.js`). Tried with a quote in which the fence has `> ` and the code only `>`, and with a list whose code is indented with tabs and the fence with spaces.
 
 Low: such a mix is rare, and it matters only where spaces count, such as Python or YAML in a heredoc. A repair would measure the extra columns once, for the fence. (User, 2026-12-28: backlog.)
 
@@ -352,7 +365,7 @@ Found in the backlog review. All low.
 
 - The switch key on a Mac, and whether Alt+Shift changes the keyboard language in Windows when V is pressed with it.
 - The key after Cmd+K on a Mac (`src/editor/shortcuts.js`).
-- The formatted view in a theme with high contrast (left out of the manual check of Milestone 0c). The diagrams were checked there on 2026-12-28; the rest of the view was not.
+- The formatted view in a theme with high contrast (left out of the manual check of Milestone 0c). The diagrams were checked there on 2026-12-28 and the colours of code on 2026-12-29; the rest of the view was not.
 - Installing the plugin of the `graspmark` skill from GitHub: its `todo.md` says done, its `manual-check.md` says open. The user does not remember such an installation (2026-12-26), so try it again.
 
 ### Smaller rough edges of images (2026-12-25)
@@ -377,11 +390,9 @@ Low.
 
 The example "A click beside a table does nothing" (`View.TableClicked`) failed twice in Milestone 1d: once in a slow run, and once in the fast tests on a reviewer's copy. After the click the view showed no table, so probably its source, as if the cursor stood in it. Not seen again in more than 5000 targeted tries, also on a busy computer. The cause is not known: a clumsy test, or a rare real fault. No text is changed. A failure now also tells where the focus was: keep the output if it happens again.
 
-### Slow tests that type can fail while the computer is in use (2026-12-25)
+### Clipboard tests fail while the screen is locked (2026-12-25)
 
-One of three runs of the same code lost the typed letter in two examples of `File.OutsideChangeKept`; the user had another VS Code open then. The next two runs, with nobody at the computer, were green. In a later run on the same day nothing was pasted in "Ctrl+Shift+V in VS Code pastes only the text" (`View.ShortcutsWork`). The cause is not proven; the window may have lost the focus.
-
-Probably out of date (2026-12-28): since 2026-12-27 the test copies of VS Code run on a hidden desktop of Windows. A paste also fails while the screen is locked. Remove this entry if it does not happen again.
+A slow test that uses the clipboard fails while the screen of Windows is locked. Last seen on 2026-12-29: 7 tests were red, and green again with an unlocked screen. Decided (user, 2026-12-29): such a result is inconclusive. It does not block a PR or anything else.
 
 ### A table in a quote shows broken Markdown with `>` signs (2026-12-26)
 
