@@ -48,6 +48,8 @@ Feature: Privacy
         | drawing a list item     | part of the text could not be drawn |
         | drawing the whole text  | the text could not be drawn      |
         | posting a typed change  | the editor failed                |
+        | reading the code of a block | the colours of the code blocks failed |
+        | loading a grammar       | the grammar json could not be loaded |
 
     # PlantUML and the browser log names of their own accord, for example of a library that is missing.
     Scenario Outline: A diagram with a mistake writes nothing of the document into a log

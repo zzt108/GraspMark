@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, vi } from 'vitest';
 import { runScript } from '../../../src/runScript.ts';
-import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
+import { closeBrowser, type EditorPage, openEditorPage, type Theme } from '../../browser/editorPage';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
 import { readWindowObservations } from '../../support/observed';
@@ -22,6 +22,9 @@ let page: EditorPage | undefined;
 /** What the host tells the page of the computer, by default nothing. */
 let shells: Parameters<EditorPage['receiveRunPlace']>[0] | undefined;
 const FOLDER = 'C:\\Git\\GraspMark';
+/** What a test does with the grammars before the page asks for one. */
+let prepareGrammars: ((page: EditorPage) => void) | undefined;
+let letGrammarsArrive: () => void;
 
 /** The shells with these names for the user. */
 const shellsNamed = (names: string): typeof shells =>
@@ -33,12 +36,14 @@ const lines = (cell: string) =>
 		.replaceAll('\\n', '\n')
 		.replaceAll('~', '`')
 		.replaceAll('·', ' ')
+		.replaceAll('¦', '|')
 		.replace(/\(U\+([\dA-F]+)\)/g, (_all, code: string) => String.fromCodePoint(parseInt(code, 16)));
 
 /** With a host that does nothing, a test can move the clock of the page. */
 async function open(text: string): Promise<void> {
 	page = await openEditorPage(builtPageHtml(), undefined, [], () => () => undefined);
 	if (shells) await page.receiveRunPlace(shells, FOLDER);
+	prepareGrammars?.(page);
 	await page.receive(`${text}\n`);
 	// PlantUML needs a clock that runs.
 	if (!text.includes('plantuml')) await page.stopClock();
@@ -82,6 +87,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		await page?.close();
 		page = undefined;
 		shells = undefined;
+		prepareGrammars = undefined;
 		rmSync(top, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 	});
 
@@ -178,6 +184,11 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		});
 		And('{string} has not run', () => {
 			expect(seen.projectChcpRan).toBe(false);
+		});
+		Given('a document in VS Code, with {string} in a {string} block', readSeen);
+		Then('the window shows {string} in the colour of a keyword, which is not the colour of the normal text', (_ctx, text: string) => {
+			expect(seen.code!.keyword).toBe(text);
+			expect(seen.code!.colour).not.toBe(seen.code!.textColour);
 		});
 		Given('a {string} script that has run once in VS Code, and its terminal is open', () => {
 			readSeen();
@@ -296,6 +307,138 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		});
 		Then('the document holds the Markdown {string}', async (_ctx, text: string) => {
 			expect(await page!.editorText()).toBe(`${lines(text)}\n`);
+		});
+
+		Given('the grammars arrive late', () => {
+			prepareGrammars = (opened) => (letGrammarsArrive = opened.holdGrammars());
+		});
+		And('the grammars arrive', async () => {
+			letGrammarsArrive();
+			await page!.waitForCode();
+		});
+		Given('the grammar {string} cannot be loaded', (_ctx, name: string) => {
+			prepareGrammars = (opened) => opened.refuseGrammar(name);
+		});
+		Given(
+			'the formatted view holds a {string} block with the lines {string}, {string} and {string}, and spaces fill the second line up to {any} signs',
+			(_ctx, language: string, first: string, second: string, third: string, signs: string) =>
+				open(lines(`~~~${language}\\n${first}\\n${second.padEnd(Number(signs))}\\n${third}\\n~~~`)),
+		);
+		const themeColours = async (_ctx: unknown, text: string, background: string) => {
+			await page!.setThemeColour('--vscode-editor-foreground', text);
+			await page!.setThemeColour('--vscode-textCodeBlock-background', background);
+		};
+		And('the theme has the text colour {string}, and the background {string} for code', themeColours);
+		When('the terminal colour {string} of the theme becomes {string}', (_ctx, name: string, colour: string) =>
+			page!.setThemeColour(`--vscode-terminal-${name}`, colour),
+		);
+		When('the colour of the theme for quiet text becomes {string}', (_ctx, colour: string) =>
+			page!.setThemeColour('--vscode-descriptionForeground', colour),
+		);
+		And('the background of the editor is {string}', (_ctx, colour: string) => page!.setThemeColour('--vscode-editor-background', colour));
+		const changeTheme = (_ctx: unknown, theme: Theme) => page!.setTheme(theme);
+		And('the theme changes to {string}', changeTheme);
+		When('the theme changes to {string}', changeTheme);
+		When('the document becomes {string}', become);
+		When('the user holds the mouse button down on {string}', async (_ctx, text: string) => {
+			await page!.mouseTo(`${text}^`);
+			await page!.mouseDown();
+		});
+		When('the user releases the mouse button', () => page!.mouseUp());
+
+		/** The scripts come over the network, and then the page reads the code in steps with timers, but its clock stands. */
+		const later = <T>(look: () => Promise<T>) =>
+			expect.poll(async () => {
+				await page!.passTime(20);
+				return look();
+			}, { timeout: 4000 });
+		const hasRoles = (_ctx: unknown, roles: string) =>
+			later(async () => (await page!.codeParts()).map(({ text, role }) => `${text}: ${role}`).join(', ')).toBe(lines(roles));
+		Then('the code has the roles {string}', hasRoles);
+		Then('the code still has the roles {string}', async (_ctx, roles: string) => {
+			await page!.waitForCode();
+			await hasRoles(undefined, roles);
+		});
+		Then('the code is plain', async () => {
+			await page!.waitForCode();
+			expect(await page!.codeParts()).toEqual([]);
+		});
+		And('the words {string} in the code are bold', async (_ctx, words: string) => {
+			const bold = (await page!.codeParts()).filter(({ isBold }) => isBold);
+			expect(bold.map(({ text }) => text)).toEqual(lines(words).split(', '));
+		});
+		/** As the browser says it: "rgb(1, 2, 3)" or, after a mix, "rgba(1, 2, 3, 0.5)". */
+		const hex = (colour: string) =>
+			`#${colour.match(/[\d.]+/g)!.map((one) => Number(one).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+		const hasColour = async (_ctx: unknown, text: string, colour: string) => {
+			const part = async () => (await page!.codeParts()).find((one) => one.text === text);
+			await later(async () => hex((await part())?.colour ?? '')).toBe(colour);
+		};
+		Then('{string} has the colour {string}', hasColour);
+		And('{string} has the colour {string}', hasColour);
+		And('the keyword style is {string}', (_ctx, style: string) => page!.receiveKeywordStyle(style));
+		/** "none" for no colour, which the browser gives as a fully transparent black. */
+		const hasColourBehind = async (_ctx: unknown, text: string, colour: string) => {
+			const part = async () => (await page!.codeParts()).find((one) => one.text === text);
+			await later(async () => hex((await part())?.background ?? '')).toBe(colour === 'none' ? '#00000000' : colour);
+		};
+		Then('{string} has the colour {string} behind it', hasColourBehind);
+		And('{string} has the colour {string} behind it', hasColourBehind);
+		And('the letters of {string} have a contrast of at least {any} to 1 with the colour behind them', async (_ctx, text: string, least: string) => {
+			const part = (await page!.codeParts()).find((one) => one.text === text)!;
+			expect(contrast(hex(part.colour), hex(part.background))).toBeGreaterThanOrEqual(Number(least));
+		});
+		const partsOf = (colour: string) => colour.match(/[0-9A-F]{2}/g)!.map((part) => parseInt(part, 16));
+		/** As the Web Content Accessibility Guidelines define it. */
+		const contrast = (one: string, other: string) => {
+			const [dark, light] = [one, other]
+				.map((colour) => {
+					const [red, green, blue] = partsOf(colour).map((part) => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
+					return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue! + 0.05;
+				})
+				.sort((a, b) => a - b);
+			return light! / dark!;
+		};
+		Then(
+			'{string} has a colour between {string} and {string}, with a contrast of {any} to {any} with {string}',
+			async (_ctx, text: string, one: string, other: string, least: string, most: string, background: string) => {
+				const shown = async () => hex((await page!.codeParts()).find((part) => part.text === text)?.colour ?? '#');
+				await later(async () => contrast(await shown(), background)).toBeGreaterThanOrEqual(Number(least));
+				const colour = await shown();
+				expect(contrast(colour, background)).toBeLessThan(Number(most));
+				// The mix has the same share of the two colours in red, green and blue, but each is a whole number.
+				const [from, to] = [partsOf(one), partsOf(other)];
+				const shares = partsOf(colour).flatMap((part, index) => (from[index] === to[index] ? [] : [(part - from[index]!) / (to[index]! - from[index]!)]));
+				expect(Math.max(...shares) - Math.min(...shares)).toBeLessThan(0.03);
+			},
+		);
+		And('the view did not change the document', async () => {
+			expect((await page!.postedMessages()).filter(({ type }) => type === 'webviewChanged')).toEqual([]);
+		});
+		And('the page has asked for the grammars {string}', async (_ctx, names: string) => {
+			expect((await page!.askedGrammars()).join(', ')).toBe(names);
+		});
+		/** `rgba(0, 0, 0, 0)` is no colour at all. */
+		const NONE = 'rgba(0, 0, 0, 0)';
+		Given('two views of one document in VS Code, with a {string} step', (_ctx, word: string) => {
+			seen = readWindowObservations();
+			expect(seen.keywordStyle!.word).toBe(word);
+			expect(seen.keywordStyle!.before).toEqual([NONE, NONE]);
+		});
+		When('the setting for the keyword style becomes {string}', (_ctx, style: string) => {
+			expect(seen.keywordStyle!.setting).toBe(style);
+		});
+		Then('both views show a colour behind the word, without a reload', () => {
+			const [first, second] = seen.keywordStyle!.after;
+			expect(first).not.toBe(NONE);
+			expect(second).toBe(first);
+			expect(seen.keywordStyle!.isSamePage).toBe(true);
+		});
+		And('a view that is opened after that shows it too', () => {
+			expect(seen.keywordStyle!.later).toBe(seen.keywordStyle!.after[0]);
+		});
+		And('the console names the grammar {string}', async (_ctx, name: string) => {
+			expect(await page!.logLines()).toContain(`Graspmark: the grammar ${name} could not be loaded`);
 		});
 	});
 

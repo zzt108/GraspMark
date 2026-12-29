@@ -11,6 +11,7 @@ This guide describes what works today. Of the work together with Claude, questio
 - [Tables](#tables)
 - [Images](#images)
 - [Diagrams](#diagrams)
+- [Code blocks: colours](#code-blocks-colours)
 - [Code blocks: copy and run](#code-blocks-copy-and-run)
 - [Question files and the Send button](#question-files-and-the-send-button)
 - [The skill for Claude Code](#the-skill-for-claude-code)
@@ -197,6 +198,30 @@ Web addresses, `<C4/...>` and the other libraries of PlantUML do not work; the m
 
 When an included file changes, the drawing stays as it is. To see the change, click the diagram and press "Check", or close the document and open it again.
 
+## Code blocks: colours
+
+The code in a code block, between two lines of three or more backticks, has colours for keywords, names, texts, numbers and comments. The word behind the first backticks names the language, for example `csharp`, `json` or `bash`. Graspmark knows more than 200 languages.
+
+- **The colours come from your theme:** they are those of its terminal. If one is hard to read, Graspmark moves it towards the colour of the text. When you change the theme, they change too.
+- **Without a word, or with one that Graspmark does not know,** it guesses the language, but only from clear signs. If it is not sure, the code stays plain. A guess gives colours only: "Run" still needs the word.
+- **To keep a block plain,** write `text` behind the backticks.
+
+Three kinds of blocks have colours of their own:
+
+| Word | What stands out |
+| --- | --- |
+| `gherkin` | `Given` is blue, `When` orange, `Then` green. `And` and `But` have the colour of the step above them. |
+| `git-commit` | A commit message: the title, labels such as `Backlog:`, the signs of lists, file names, numbers, and texts in quotation marks or brackets. |
+| `pull-request` | The same for the text of a pull request. |
+
+With the setting `graspmark.view.keywordStyle` you choose how the first word of a Gherkin step and the labels of a message stand out: `colour` colours the word, `background` puts the colour behind it. It holds for all files, and a change counts at once. You can set it only in your user settings.
+
+**What stays plain:**
+
+- a line with more than 5000 signs, or one that takes too long to read. In the first C++ block that you see, this can be the first one or two lines.
+- code that is indented by four spaces, without backticks
+- a code block inside a block with the language `markdown`
+
 ## Code blocks: copy and run
 
 A code block, between two lines of three or more backticks, has buttons at the right end of its first line. They are for the mouse: the keyboard does not reach them.
@@ -237,13 +262,16 @@ If a script has a sign that you cannot see, such as a zero-width space, or one t
 Claude, or another program, can ask you something in a Markdown file. [A skill](#the-skill-for-claude-code) teaches Claude Code how. When the file has a "done" box with a hidden sign, the formatted view has a button "Send" at the right end of the toolbar, or floating in the lower right corner when the toolbar is hidden:
 
 ```markdown
-- [ ] Done, go ahead <!-- graspmark:send -->
+- [ ] **Paused, Claude waits** / **Done, sent** <!-- graspmark:send -->
 ```
+
+The formatted view shows only one of the two bold labels: the first while the box is empty, the second while it is ticked. With the cursor in a label you see both. They can be in any language. A box with one text, such as `- [ ] Done, sent <!-- graspmark:send -->`, works too.
 
 Answer in the file, then press "Send". A bar appears below the text and counts down 5 seconds. Then Graspmark ticks the box and saves the file, and the program that waits for the ticked box can go on.
 
 - **To take it back,** press "Undo" or Escape during the countdown. Typing stops it too.
-- **When you change something after sending,** the box becomes empty again. Press "Send" once more when you are ready. This holds for the formatted view only: after a change in the plain text the box stays ticked, so empty it yourself or the change counts as sent as soon as it is saved.
+- **When you change something after sending,** the box becomes empty again, and Graspmark saves the file at once, with all that you have changed. You can also empty the box yourself, or delete its line. So the program that waits can see that you are not finished: Claude stops after the step that is running, and goes on after the next "Send". This holds for the formatted view only: after a change in the plain text the box stays ticked, so empty it yourself and save, or the change counts as sent as soon as it is saved.
+- **If you have deleted the line of the box,** the button "Send" is gone too. Ctrl+Z brings the line back, or write it again. After Ctrl+Z the box can be ticked: empty it to go on changing, or press "Save" to send.
 - **You can still tick the box yourself.** The bar then offers "Save"; Ctrl+S does the same. If VS Code saves your files by itself (the setting `files.autoSave`), a tick by hand is sent without a countdown.
 - Ctrl+Z does not change the "done" box. Click it instead.
 - Closing the view or switching to the plain text during the countdown sends nothing. You can open another file meanwhile: the tab stays, also when you had opened it with one click only.
@@ -258,6 +286,7 @@ Answer in the file, then press "Send". A bar appears below the text and counts d
 | Ticked, but not saved. Save to send your answers. | The box is ticked, but the file does not have everything yet. | Press "Save". |
 | VS Code could not save the file. Its message says why. | VS Code refused to save. | Read VS Code's message, remove the cause, then press "Save". |
 | Changed after sending | You changed the text after sending, so it has to be sent again. | Press "Send". |
+| Not saved, so Claude does not know that you paused. | You emptied or deleted the box after sending, but the file may still have the tick. | Press "Save". If that does not help, read VS Code's message and remove the cause. |
 | The file has changed. Not sent. | New text arrived before your answers were sent. It is in the view now, next to your answers, and the "done" box is empty. | Read it, then press "Send". |
 | Could not be sent. | VS Code did not accept the change. | Press "Send" again. |
 
@@ -281,7 +310,7 @@ In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plug
 
 **Where the questions are.** Each project has one question file, named after the project: `<Project>-dialogue.md`, in the folder `.doc` when the project has one, else in its main folder. Keep it open in a tab; each round of questions replaces the last one. Git does not see the file. When two sessions ask at the same time, the second one takes `<Project>-dialogue-2.md` and tells you in the chat.
 
-**Settings.** The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first three below, count from the next round of questions on. You can set them for yourself or for one project. `graspmark.view.toolbar` counts at once, and only your user settings can set it.
+**Settings.** The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first three below, count from the next round of questions on. You can set them for yourself or for one project. The `graspmark.view.*` settings, the last two, count at once, and only your user settings can set them.
 
 | Setting | Choices |
 | --- | --- |
@@ -289,12 +318,14 @@ In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plug
 | Folder | Another folder for the question file, relative to the project. Its name may hold letters, digits, spaces and `.`, `_`, `-`, `/`; with any other sign the setting does not count. |
 | Diagrams | `plantuml`, `images` or `none`. |
 | Toolbar | Shows or hides the toolbar. See [Hide the toolbar](#hide-the-toolbar). |
+| Keyword Style | `colour` or `background`. See [Code blocks: colours](#code-blocks-colours). |
 
 What you write in the chat or in a `CLAUDE.md` wins over the settings.
 
 **Limits:**
 
 - Claude notices the answer only while its session runs. After that, write "done" in the chat.
+- Claude notices a pause only between two steps. What it did before that stays done.
 - Claude does not find the settings of VS Code Insiders, of a VS Code profile, of a `.code-workspace` file, or of a VS Code on another computer (WSL, SSH). Write your wishes into the `CLAUDE.md` of the project instead.
 - The scripts are tested on Windows only.
 

@@ -1,16 +1,19 @@
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect } from 'vitest';
+import { codeGrammars } from '../../../scripts/codeGrammars.ts';
 import { buildEditor, buildEditorIfOutdated } from '../../../scripts/editorBuild.ts';
+import { LICENCE_FILE, writeLicences } from '../../../scripts/licences.ts';
 import { packageVersion, readMarkerNames } from '../../../scripts/packageVersion.ts';
 import { registerAllScenarios } from '../../support/allScenarios';
 import type { PackageVersions } from '../../support/buildPackage';
 import {
 	MARKERS_FOLDER,
 	PACKAGE_FILES_PATH,
+	PACKAGE_LICENCES_PATH,
 	PACKAGE_VERSIONS_PATH,
 	ROOT,
 	ROOT_PACKAGE_JSON,
@@ -58,14 +61,17 @@ async function bundle(): Promise<void> {
 	write('dist/diagramEngine.js', '');
 	write('dist/diagramEmoji.js', '');
 	write('dist/diagramEngine.LICENSE.txt', '');
+	write('dist/editor.LICENSE.txt', '');
+	write('dist/code/json.js', '');
+	write('dist/code/yaml.js', '');
 }
 
 /** A project with what the editor build reads, in a new temporary folder, and its first build. */
 async function createBuiltEditor(): Promise<void> {
 	folder = mkdtempSync(join(tmpdir(), 'graspmark-editor-'));
-	write('package.json', JSON.stringify({ devDependencies: { '@codemirror/view': '1.2.3', '@plantuml/core': '1.2.3' } }));
-	write('node_modules/@codemirror/view/package.json', JSON.stringify({ version: '1.2.3' }));
-	write('node_modules/@plantuml/core/package.json', JSON.stringify({ version: '1.2.3' }));
+	const libraries = ['@codemirror/view', '@plantuml/core', 'tm-grammars'];
+	write('package.json', JSON.stringify({ devDependencies: Object.fromEntries(libraries.map((name) => [name, '1.2.3'])) }));
+	for (const name of libraries) write(`node_modules/${name}/package.json`, JSON.stringify({ version: '1.2.3' }));
 	for (const file of [
 		'package-lock.json',
 		'node_modules/.package-lock.json',
@@ -74,6 +80,7 @@ async function createBuiltEditor(): Promise<void> {
 		'src/textChange.ts',
 		'src/headings.ts',
 		'src/shownAddress.ts',
+		'scripts/licences/toml.txt',
 		'scripts/buildEditor.ts',
 		'scripts/editorBuild.ts',
 	]) {
@@ -94,6 +101,15 @@ async function change(what: string): Promise<void> {
 			break;
 		case 'no diagram emoji file':
 			rmSync(join(folder!, 'dist/diagramEmoji.js'));
+			break;
+		case 'no grammar':
+			rmSync(join(folder!, 'dist/code/json.js'));
+			break;
+		case 'no licence file':
+			rmSync(join(folder!, 'dist/editor.LICENSE.txt'));
+			break;
+		case 'a file in scripts/licences/ changed':
+			add('scripts/licences/toml.txt');
 			break;
 		case 'a source file changed':
 			add('src/editor/editor.js');
@@ -123,6 +139,10 @@ async function change(what: string): Promise<void> {
 			write('node_modules/@plantuml/core/package.json', JSON.stringify({ version: '1.2.4' }));
 			add('node_modules/.package-lock.json');
 			break;
+		case 'another version of tm-grammars is installed':
+			write('node_modules/tm-grammars/package.json', JSON.stringify({ version: '1.2.4' }));
+			add('node_modules/.package-lock.json');
+			break;
 		case 'nothing changed':
 			break;
 		default:
@@ -144,6 +164,30 @@ function copyPageScript(message: string): void {
 	write(PAGE_SCRIPT, parts.join(`type: '${message}'`));
 }
 
+/** The parts that the licence file of the package names, each with its text. */
+function packagedLicences(): Map<string, string> {
+	const [, ...entries] = readFileSync(PACKAGE_LICENCES_PATH, 'utf8').split(/^={100}\n/m);
+	return new Map(
+		entries.flatMap((entry) => {
+			const end = entry.indexOf('\n\n');
+			return entry.slice(0, end).split('\n').map((part): [string, string] => [part, entry.slice(end).trim()]);
+		}),
+	);
+}
+
+/** An own word of every licence text, so that an address or a name alone does not count as one. */
+const TERMS = /\b(permi(ssion|tted)|licen[cs]e[ds]?|public domain)\b/i;
+
+/** What the licence file is made from, in a new temporary folder. */
+function createLicences(library: string, grammar: string): void {
+	folder = mkdtempSync(join(tmpdir(), 'graspmark-licences-'));
+	for (const name of [library, 'tm-grammars']) {
+		write(`node_modules/${name}/package.json`, JSON.stringify({ name, version: '1.2.3' }));
+		write(`node_modules/${name}/LICENSE`, `Terms of ${name}\n`);
+	}
+	write('node_modules/tm-grammars/NOTICE', `Notices\n\n=====\nFiles:   ${grammar}.json\nSPDX:    MIT\n-----\nTerms of ${grammar}\n`);
+}
+
 describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 	let markers: string;
 
@@ -158,7 +202,61 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			versions = JSON.parse(readFileSync(PACKAGE_VERSIONS_PATH, 'utf8')) as PackageVersions;
 		});
 		Then('it contains exactly these files', (_ctx, table: { file: string }[]) => {
-			expect([...files].sort()).toEqual(table.map((row) => row.file).sort());
+			const folders = table.map((row) => row.file).filter((file) => file.endsWith('/'));
+			const named = files.map((file) => folders.find((one) => file.startsWith(one)) ?? file);
+			expect([...new Set(named)].sort()).toEqual(table.map((row) => row.file).sort());
+		});
+		And('{string} holds exactly one script for each grammar that the build names', (_ctx, scripts: string) => {
+			const expected = codeGrammars(ROOT).map(({ name }) => `${scripts}${name}.js`);
+			expect(files.filter((file) => file.startsWith(scripts)).sort()).toEqual(expected.sort());
+		});
+		Then('it holds no grammar of these languages: {string}', (_ctx, languages: string) => {
+			const forbidden = languages.split(', ').map((name) => `extension/dist/code/${name}.js`);
+			expect(files.filter((file) => forbidden.includes(file))).toEqual([]);
+		});
+
+		Then('its licence file has a text for each of the libraries {string}', (_ctx, libraries: string) => {
+			const licences = [...packagedLicences()];
+			for (const library of libraries.split(', ')) {
+				const [, text] = licences.find(([part]) => part.startsWith(`Library: ${library} `)) ?? [];
+				expect(text, library).toMatch(TERMS);
+			}
+		});
+		And('its licence file has a text for each grammar in the package, with the address of its source', () => {
+			const licences = [...packagedLicences()];
+			const inPackage = files.flatMap((file) => /^extension\/dist\/code\/(.*)\.js$/.exec(file)?.[1] ?? []);
+			expect(inPackage).not.toHaveLength(0);
+			for (const grammar of inPackage) {
+				const [part, text] = licences.find(([name]) => name.split(', from ')[0] === `Grammar: ${grammar}`) ?? [];
+				expect(text, grammar).toMatch(TERMS);
+				// An own grammar has the address at the start of its text.
+				expect(`${part}\n${text}`, grammar).toMatch(/^Grammar: .*(, from |\nSource: )https:\/\//);
+			}
+		});
+
+		let library: string;
+		let grammar: string;
+		Given('an editor with the library {string} and the grammar {string}', (_ctx, itsLibrary: string, itsGrammar: string) => {
+			library = itsLibrary;
+			grammar = itsGrammar;
+			createLicences(library, grammar);
+		});
+		And('the licence text of {string} is missing', (_ctx, part: string) => {
+			if (part === library) rmSync(join(folder!, `node_modules/${library}/LICENSE`));
+			else write('node_modules/tm-grammars/NOTICE', 'Notices\n');
+		});
+		When('the licence file is made', () => {
+			const source = 'https://example.com/a.json';
+			const file = `node_modules/tm-grammars/grammars/${grammar}.json`;
+			try {
+				writeLicences(folder!, [`node_modules/${library}/index.js`], [{ name: grammar, aliases: [], embedded: [], file, source }]);
+			} catch (caught) {
+				error = (caught as Error).message;
+			}
+		});
+		Then('there is no licence file, and the error names {string}', (_ctx, part: string) => {
+			expect(error).toContain(part);
+			expect(existsSync(join(folder!, LICENCE_FILE))).toBe(false);
 		});
 
 		And('".version" holds at least one pull request', () => {

@@ -62,6 +62,8 @@ export class VsCodeFile {
 	/** Asked at each save and at each edit. */
 	refusesSave = () => false;
 	refusesEdit = () => false;
+	/** VS Code has refused a save, for whatever reason. */
+	onRefusal: () => void = () => undefined;
 	/** Just before VS Code writes. */
 	onWrite: (text: string, over: FileOnDisk) => void = () => undefined;
 
@@ -194,6 +196,7 @@ export class VsCodeFile {
 		}, 'write');
 		if (!written) {
 			this.isWriting = false;
+			this.onRefusal();
 			return false;
 		}
 		// The file has the text already, and VS Code tells it a moment later.

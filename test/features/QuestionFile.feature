@@ -10,7 +10,7 @@ Feature: QuestionFile
   # - First line: says whose turn it is, for example "waiting for you". Claude changes it, so a change there is no
   #   answer.
   # - Watching "ends with answered" when there are answers for Claude, and "ends with replaced" when the file holds
-  #   another round.
+  #   another round. It "ends with paused" when the user has taken the tick away.
   # - The answers "are read" when the script gives Claude the text of the file and changes the first line.
   #
   # Every example runs with both scripts of the skill, `question-file.sh` in Git's bash and
@@ -27,7 +27,7 @@ Feature: QuestionFile
       Then for every text in the list `doneBoxExamples.ts` they say the same as Graspmark: no done box, an empty one or a ticked one
 
   Rule: QuestionFile.OnlyNewAnswers
-    The script waits until the done box is ticked and something below the first line is new since Claude last wrote or read the file. If the file holds another round, the script tells Claude so and does not read its answers, because they belong to other questions.
+    The script waits until the done box is ticked and something below the first line is new since Claude last wrote or read the file, or until the user pauses (`QuestionFile.PauseNoticed`). If the file holds another round, the script tells Claude so and does not read its answers, because they belong to other questions.
 
     Scenario Outline: Before the answers are read
       Given both scripts
@@ -92,6 +92,77 @@ Feature: QuestionFile
       And "another round is written and ticked"
       When the answers are read
       Then the scripts say that the round was replaced, and the file is unchanged
+
+  Rule: QuestionFile.PauseNoticed
+    If the user empties or deletes the done box after sending, the script tells Claude so, also when Claude has not read the answers yet. Claude then stops and waits for the next "Send", so that it does not work with answers that the user is changing.
+
+    Scenario Outline: After the answers were read
+      Given both scripts
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      When the user "<does>"
+      Then watching "ends with paused"
+
+      Examples:
+        | does                              |
+        | empties the done box              |
+        | deletes the line of the done box  |
+
+    Scenario Outline: Before the answers are read
+      Given both scripts
+      And the question file was written
+      And the user "ticks the done box"
+      And the user "<does>"
+      When the answers are read
+      Then the scripts say only "paused", and the file is unchanged
+
+      Examples:
+        | does                              |
+        | empties the done box              |
+        | deletes the line of the done box  |
+
+    Scenario Outline: The user goes on after a pause
+      Given both scripts
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      And the user "empties the done box"
+      And the scripts have said "paused"
+      When the user "<does>"
+      Then watching "<result>"
+
+      Examples:
+        | does                 | result             |
+        | ticks the done box   | ends with answered |
+        | ticks an answer only | goes on            |
+
+    Scenario: The file is empty for a moment and comes back as it was
+      Given both scripts
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      When a script looks once while the file is empty, and then the file comes back as it was
+      Then watching "goes on"
+
+    Scenario Outline: New questions whose done box was never ticked
+      Given both scripts
+      And the question file was written
+      When the user "<does>"
+      Then watching "goes on"
+
+      Examples:
+        | does                              |
+        | does nothing                      |
+        | deletes the line of the done box  |
+
+    Scenario: Another round after the answers were read
+      Given both scripts
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      When "another round is written"
+      Then watching "ends with replaced"
 
   Rule: QuestionFile.TextKept
     While the script reads the answers for Claude, it replaces only the first line of the file, which says whose turn it is. Every other character stays the same, also the line ends, so nothing that the user wrote is changed.

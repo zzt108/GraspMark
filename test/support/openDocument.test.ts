@@ -160,3 +160,112 @@ it('looks for new text at once after VS Code has refused a "Save", not only afte
 	await pass(1000);
 	expect(vsCode.text).toBe(`new\n${text('ab')}`);
 });
+
+describe('a done box that is emptied after sending', () => {
+	const PAUSE = expect.objectContaining({ type: 'saveState', reason: 'pause' });
+	const lastState = (sent: MessageToPage[]) => sent.filter(({ type }) => type === 'saveState').at(-1);
+
+	/** Sent before, and open in one view. `edit` is what the user does there. */
+	async function sentDocument(vsCode: VsCodeFile, saveOnOpening = true) {
+		const opened = openedDocument(vsCode);
+		const page = opened.addPage();
+		let edits = 0;
+		await pass(1000);
+		if (saveOnOpening) expect(vsCode.file.text).toBe(vsCode.text);
+		return { ...opened, page, edit: (newText: string, outside = 0) => page.receive({ type: 'webviewChanged', text: newText, edit: ++edits, outside }) };
+	}
+
+	it.each([1000, 3000])('is empty in the file also when the save of "Send" takes %i ms', async (writingTakes) => {
+		let isSlow = false;
+		const vsCode = new VsCodeFile(text('a'), text('a'), {
+			step: async (run, what) => {
+				if (what === 'write' && isSlow) await new Promise((resolve) => setTimeout(resolve, writingTakes));
+				return run();
+			},
+			reading: async (run) => run(),
+		});
+		const { page, edit } = await sentDocument(vsCode);
+		isSlow = true;
+		page.receive({ type: 'send', edit: 0, outside: 0 });
+		await pass(500);
+		expect([vsCode.text, vsCode.file.text]).toEqual([text('a', 'x'), text('a')]);
+		edit(text('ab'), 1);
+		await pass(100);
+		expect([vsCode.text, vsCode.file.text]).toEqual([text('ab'), text('a')]);
+		isSlow = false;
+		await pass(6000);
+		expect(vsCode.file.text).toBe(text('ab'));
+		expect(page.sent).not.toContainEqual(PAUSE);
+	});
+
+	it('is saved once when VS Code begins a save at the same moment', async () => {
+		const vsCode = new VsCodeFile(text('a', 'x'));
+		const written = vi.fn();
+		vsCode.onWrite = written;
+		const { page, edit } = await sentDocument(vsCode);
+		edit(text('a'));
+		await pass(0);
+		void vsCode.save();
+		await pass(3000);
+		expect(vsCode.file.text).toBe(text('a'));
+		expect(written).toHaveBeenCalledOnce();
+		expect(page.sent).not.toContainEqual(PAUSE);
+	});
+
+	it('is noticed when another program empties the file for a moment and writes it again', async () => {
+		const vsCode = new VsCodeFile(text('a', 'x'));
+		const { edit } = await sentDocument(vsCode);
+		vsCode.file = { text: '', time: vsCode.file.time + 1 };
+		edit(text('a'));
+		await pass(300);
+		vsCode.writeOnDisk(text('read\na', 'x'));
+		await pass(5000);
+		expect(vsCode.file.text).toBe(text('read\na'));
+	});
+
+	it('is not saved while the user has to ask for "Merge"', async () => {
+		// Unsaved before the view was opened.
+		const vsCode = new VsCodeFile(text('a', 'x'), text('mine', 'x'));
+		const { page, edit } = await sentDocument(vsCode, false);
+		vsCode.writeOnDisk(text('other', 'x'));
+		await pass(2000);
+		expect(lastState(page.sent)).toMatchObject({ reason: 'other text' });
+		edit(text('mine'));
+		await pass(5000);
+		expect(vsCode.file.text).toBe(text('other', 'x'));
+		expect(lastState(page.sent)).toMatchObject({ reason: 'other text' });
+	});
+
+	it('is saved although the last view was closed at once', async () => {
+		const vsCode = new VsCodeFile(text('a', 'x'));
+		const { page, edit } = await sentDocument(vsCode);
+		edit(text('a'));
+		page.close();
+		await pass(3000);
+		expect(vsCode.file.text).toBe(text('a'));
+	});
+
+	it('is saved by the button "Save" after a refusal, also when the file has new text by then', async () => {
+		const vsCode = new VsCodeFile(text('a', 'x'));
+		const { page, edit } = await sentDocument(vsCode);
+		vsCode.refusesSave = () => true;
+		edit(text('a'));
+		await pass(3000);
+		expect(lastState(page.sent)).toEqual({ type: 'saveState', saved: false, reason: 'pause' });
+		vsCode.refusesSave = () => false;
+		// Nobody tells our code of it.
+		vsCode.file = { text: text('read\na', 'x'), time: vsCode.file.time + 1 };
+		page.receive({ type: 'save' });
+		await pass(3000);
+		expect(vsCode.file.text).toBe(text('read\na'));
+		expect(lastState(page.sent)).toEqual({ type: 'saveState', saved: false, reason: undefined });
+	});
+
+	it('is not saved when another editor has emptied it', async () => {
+		const vsCode = new VsCodeFile(text('a', 'x'));
+		await sentDocument(vsCode);
+		vsCode.change(text('a'));
+		await pass(3000);
+		expect(vsCode.file.text).toBe(text('a', 'x'));
+	});
+});

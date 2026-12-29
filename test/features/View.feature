@@ -1166,6 +1166,7 @@ Feature: View
         | Graspmark › Questions: Folder      |
         | Graspmark › Questions: Diagrams    |
         | Graspmark › View: Toolbar          |
+        | Graspmark › View: Keyword Style    |
 
   Rule: View.ToolbarHidden
     The user can hide the toolbar of the formatted view with the button "Hide toolbar" at its right end. Then a small button "Show toolbar" floats over the text in the lower right corner and brings the toolbar back. The command "Show or hide the toolbar" does the same. VS Code keeps the choice in a setting, and it holds for all files, also after a restart.

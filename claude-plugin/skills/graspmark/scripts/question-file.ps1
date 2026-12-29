@@ -107,6 +107,15 @@ function Read-Memory([string]$Path) {
 # Sign by sign. "-ceq" follows the rules of a language and skips some signs.
 function Test-Same([string]$One, [string]$Other) { return [string]::Equals($One, $Other) }
 
+# The done box of the remembered text, which lacks the first line.
+function Get-RememberedBox([string]$Path) { return Get-DoneBox ("`n" + (Read-Memory $Path)) }
+
+function Write-Paused([string]$Text, [string]$MemoryPath) {
+	# First, because the next "watch" can start at once.
+	[IO.File]::WriteAllText($MemoryPath, (Get-Body $Text), $Utf8)
+	Write-Text "paused: $given"
+}
+
 # Whether the text holds a round with another heading.
 function Test-Replaced([string]$Text) {
 	$now = Get-Heading $Text
@@ -177,16 +186,27 @@ switch -CaseSensitive ($Command) {
 		$memory = Get-MemoryPath $File
 		if (-not (Test-Path -LiteralPath $memory)) { throw 'run "written" first' }
 		$last = $null
+		$isPausing = $false
 		while ($true) {
 			# The file can be missing for a moment while a program writes it.
-			$text = try { ConvertTo-Text (Read-Bytes $File) } catch { $last }
-			if (-not (Test-Same $text $last)) {
+			$text = try { ConvertTo-Text (Read-Bytes $File) } catch { $null }
+			if ($null -eq $text) {
+				# Nothing to look at.
+			} elseif ($null -ne $last -and (Test-Same $text $last)) {
+				if ($isPausing) {
+					Write-Paused $text $memory
+					exit 0
+				}
+			} else {
 				$last = $text
+				$isPausing = $false
 				if (Test-Replaced $text) {
 					Write-Text "replaced: $given"
 					exit 0
 				}
-				if ((Get-DoneBox $text) -eq 'ticked' -and -not (Test-Same (Get-Body $text) (Read-Memory $memory))) {
+				if ((Get-DoneBox $text) -ne 'ticked') {
+					$isPausing = (Get-RememberedBox $memory) -eq 'ticked'
+				} elseif (-not (Test-Same (Get-Body $text) (Read-Memory $memory))) {
 					Write-Text "answered: $given"
 					exit 0
 				}
@@ -204,6 +224,10 @@ switch -CaseSensitive ($Command) {
 			if (Test-Replaced $text) {
 				Write-Text "replaced: $given"
 				exit 3
+			}
+			if ((Get-DoneBox $text) -ne 'ticked') {
+				Write-Paused $text (Get-MemoryPath $File)
+				exit 4
 			}
 			$end = [Array]::IndexOf($bytes, [byte]10)
 			if ($end -lt 0) { $end = $bytes.Length }

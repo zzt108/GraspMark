@@ -143,6 +143,21 @@ function inline(className, markName) {
 	};
 }
 
+const bold = inline('cm-strong', 'EmphasisMark');
+
+/** Of the two labels of the done box only the one that holds now is shown, unless the cursor touches one of them. */
+function strong(drawing, node) {
+	const box = drawing.state.field(doneBox, false);
+	if (!box?.labels) return bold(drawing, node);
+	const { empty, ticked } = box.labels;
+	const other = box.ticked ? empty : ticked;
+	if (node.from !== other.from || node.to !== other.to || drawing.touched(empty.from, ticked.to)) return bold(drawing, node);
+	// With the text between the two.
+	const [from, to] = box.ticked ? [empty.from, ticked.from] : [empty.to, ticked.to];
+	drawing.add(hidden, from, to);
+	return false;
+}
+
 function link(drawing, { from, to, node }) {
 	const { state } = drawing;
 	const [open, close] = node.getChildren('LinkMark');
@@ -291,7 +306,7 @@ function table(drawing, node) {
 
 /** One function for each kind of element, by the name of its node. Returns `false` to skip the inside. */
 const elements = {
-	StrongEmphasis: inline('cm-strong', 'EmphasisMark'),
+	StrongEmphasis: strong,
 	Emphasis: inline('cm-emphasis', 'EmphasisMark'),
 	Strikethrough: inline('cm-strike', 'StrikethroughMark'),
 	InlineCode: inline('cm-code', 'CodeMark'),

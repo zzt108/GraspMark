@@ -39,6 +39,8 @@ export class QuestionScript {
 	private readonly looks = join(this.home, 'looks');
 	/** A watching script ends when this file exists. */
 	private readonly stop = join(this.home, 'stop');
+	/** While this file exists, a watching script waits after each look that has no file `hold-<number>`. */
+	private readonly hold = join(this.home, 'hold');
 	private watching: Promise<string> | undefined;
 	private readonly running = new Set<ChildProcess>();
 
@@ -82,18 +84,46 @@ function global:New-Object {
 		rmSync(this.looks, { force: true });
 		const ended = this.startWithHook(
 			{
-				bash: 'sleep() { [ ! -e "$STOP" ] || exit 9; printf . >> "$LOOKS"; command sleep 0.2; }',
+				bash: `sleep() {
+	printf . >> "$LOOKS"
+	while [ ! -e "$STOP" ] && [ -e "$HOLD" ] && [ ! -e "$HOLD-$(wc -c < "$LOOKS" | tr -d " ")" ]; do command sleep 0.05; done
+	[ ! -e "$STOP" ] || exit 9
+	command sleep 0.2
+}`,
 				PowerShell: `function global:Start-Sleep {
-	if (Test-Path $env:STOP) { [Environment]::Exit(9) }
 	[IO.File]::AppendAllText($env:LOOKS, '.')
+	$look = (Get-Item $env:LOOKS).Length
+	while (-not (Test-Path $env:STOP) -and (Test-Path $env:HOLD) -and -not (Test-Path "$env:HOLD-$look")) {
+		Microsoft.PowerShell.Utility\\Start-Sleep -Milliseconds 50
+	}
+	if (Test-Path $env:STOP) { [Environment]::Exit(9) }
 	Microsoft.PowerShell.Utility\\Start-Sleep -Milliseconds 200
 }`,
 			},
 			['watch', file, heading],
-			{ LOOKS: this.looks, STOP: this.stop },
+			{ LOOKS: this.looks, STOP: this.stop, HOLD: this.hold },
 		);
 		this.watching = this.saidBy(ended);
 		return this.watching;
+	}
+
+	/**
+	 * Starts `watch`, and calls each of `changes` between two looks of the script. After the last one the script goes
+	 * on by itself.
+	 */
+	watchStepByStep(file: string, heading: string, changes: (() => void)[]): Promise<string> {
+		writeFileSync(this.hold, '');
+		const watching = this.watch(file, heading);
+		const change = async () => {
+			for (const [at, make] of changes.entries()) {
+				if (!(await this.hasLooked(at + 1))) return;
+				make();
+				writeFileSync(`${this.hold}-${at + 1}`, '');
+			}
+			await this.hasLooked(changes.length + 1);
+			rmSync(this.hold);
+		};
+		return Promise.all([watching, change()]).then(([said]) => said);
 	}
 
 	/**
@@ -101,15 +131,22 @@ function global:New-Object {
 	 * `false` when it has ended instead.
 	 */
 	async goesOn(): Promise<boolean> {
+		// The look that is under way can have begun before the last change.
+		return this.hasLooked(this.lookCount + 2);
+	}
+
+	private get lookCount(): number {
+		return statSync(this.looks, { throwIfNoEntry: false })?.size ?? 0;
+	}
+
+	/** Waits for so many looks. `false` when the script has ended instead. */
+	private async hasLooked(times: number): Promise<boolean> {
 		let ended = false;
 		const end = () => {
 			ended = true;
 		};
 		this.watching!.then(end, end);
-		const count = () => statSync(this.looks, { throwIfNoEntry: false })?.size ?? 0;
-		// The look that is under way can have begun before the last change.
-		const enough = count() + 2;
-		while (!ended && count() < enough) await new Promise((resolve) => setTimeout(resolve, 20));
+		while (!ended && this.lookCount < times) await new Promise((resolve) => setTimeout(resolve, 20));
 		return !ended;
 	}
 

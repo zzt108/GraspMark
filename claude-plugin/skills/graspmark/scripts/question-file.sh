@@ -3,13 +3,18 @@
 #
 #   question-file.sh check    <file>                         none, empty or ticked: the done box
 #   question-file.sh written  <file>                         after writing a round of questions
-#   question-file.sh watch    <file> <heading>               ends when the user has sent an answer
+#   question-file.sh watch    <file> <heading>               ends when the user has sent an answer or pauses
 #   question-file.sh take     <file> <heading> <state line>  prints the answers, writes the state line
 #   question-file.sh settings <project folder>               the settings that hold, and from where
 #
 # "Sent" means: the last done box is ticked, and the text differs from the one that was written or
 # taken last. The first line, the state line, does not count. A done box is a task that holds
 # `<!-- graspmark:send -->`, outside of fenced code blocks; Graspmark uses the same definition.
+#
+# "Paused" means: the text that was taken last had a ticked done box, and now the box is empty or gone.
+# `watch` says so when the file stays like that for a second, because a program can empty the file for a
+# moment while it writes. `take` says so for every box that is not ticked, prints no answers, changes
+# nothing in the file and ends with 4. Both remember the text, so the next `watch` waits for the next "Send".
 #
 # The heading is the first line that begins with "# ". It tells one round from another: when the file
 # holds another one, `watch` and `take` say "replaced", and `take` changes nothing and ends with 3.
@@ -53,6 +58,15 @@ memory_of() {
 	local folder
 	folder=$(cd -- "$(dirname -- "$1")" && pwd -P)
 	echo "${TMPDIR:-/tmp}/question-file-$(printf %s "$folder/$(basename -- "$1")" | cksum | cut -d ' ' -f 1)"
+}
+
+# The done box of the remembered text, which lacks the first line.
+remembered_box() { { echo; cat -- "$1" 2>/dev/null; } | done_box; }
+
+say_paused() {
+	# First, because the next `watch` can start at once.
+	printf %s "$1" | body > "$2"
+	echo "paused: $file"
 }
 
 # Whether the text holds a round with another heading.
@@ -150,16 +164,27 @@ watch)
 	memory=$(memory_of "$file")
 	[ -e "$memory" ] || fail 'run "written" first'
 	last=
+	is_pausing=
 	while :; do
 		# The file can be missing for a moment while a program writes it.
-		if text=$(read_file "$file" 2>/dev/null) && [ "$text" != "$last" ]; then
+		if ! text=$(read_file "$file" 2>/dev/null); then
+			:
+		elif [ "$text" = "$last" ]; then
+			if [ "$is_pausing" ]; then
+				say_paused "${text%.}" "$memory"
+				exit
+			fi
+		else
 			last=$text
+			is_pausing=
 			text=${text%.}
 			if is_replaced "$text" "$heading"; then
 				echo "replaced: $file"
 				exit
 			fi
-			if [ "$(printf %s "$text" | done_box)" = ticked ] && ! printf %s "$text" | body | cmp -s - "$memory"; then
+			if [ "$(printf %s "$text" | done_box)" != ticked ]; then
+				[ "$(remembered_box "$memory")" != ticked ] || is_pausing=1
+			elif ! printf %s "$text" | body | cmp -s - "$memory"; then
 				echo "answered: $file"
 				exit
 			fi
@@ -178,6 +203,10 @@ take)
 		if is_replaced "$text" "$heading"; then
 			echo "replaced: $file"
 			exit 3
+		fi
+		if [ "$(printf %s "$text" | done_box)" != ticked ]; then
+			say_paused "$text" "$memory"
+			exit 4
 		fi
 		first=${text%%$'\n'*}
 		new=$state

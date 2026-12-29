@@ -5,6 +5,10 @@ Feature: Package
   # - Editor file: the part of Graspmark in which the user types, built from many source files.
   # - Diagram files: the program that draws PlantUML diagrams and its emoji pictures. Both come from the library
   #   `@plantuml/core`, and are built together with the editor file.
+  # - Grammar: a file with the patterns by which Graspmark reads the code of one language. The package has one script
+  #   for each, in the folder `dist/code/`. They come from the library `tm-grammars`.
+  # - Licence text: the terms under which the author of a library or of a grammar allows its use.
+  # - Licence file: `dist/editor.LICENSE.txt`, with the licence texts of the editor file and of the grammars.
   # - Page: the formatted view, which is a web page inside VS Code. Host: the part of Graspmark that saves the text
   #   and talks to VS Code. The two send messages to each other.
   # - Page's script: `src/markdownEditorInitScript.js`, the small script that starts the page. The editor file is not
@@ -14,7 +18,8 @@ Feature: Package
   Rule: Package.OnlyNeededFiles
     The package holds exactly the files that VS Code needs to install and run Graspmark, with its licence and its readme. So no test, note or private file of the author gets to the users.
 
-    # `extension.vsixmanifest` and `[Content_Types].xml` are the two files that vsce adds.
+    # `extension.vsixmanifest` and `[Content_Types].xml` are the two files that vsce adds. The row that ends with "/"
+    # stands for all files of this folder.
     Scenario: The package built for installing holds no other file
       Given the package built by "npm run package"
       Then it contains exactly these files
@@ -22,15 +27,44 @@ Feature: Package
         | [Content_Types].xml                                    |
         | extension.vsixmanifest                                 |
         | extension/LICENSE.txt                                  |
+        | extension/dist/code/                                   |
         | extension/dist/diagramEmoji.js                         |
         | extension/dist/diagramEngine.LICENSE.txt               |
         | extension/dist/diagramEngine.js                        |
+        | extension/dist/editor.LICENSE.txt                      |
         | extension/dist/editor.css                              |
         | extension/dist/editor.js                               |
         | extension/dist/extension.js                            |
         | extension/package.json                                 |
         | extension/readme.md                                    |
         | extension/src/markdownEditorInitScript.js              |
+      And "extension/dist/code/" holds exactly one script for each grammar that the build names
+
+    # Nobody may pass on the grammars of these languages, or it is not clear. "verse" cannot be read.
+    Scenario: The package holds no grammar that has to stay out
+      Given the package built by "npm run package"
+      Then it holds no grammar of these languages: "dax, dream-maker, kusto, sparql, tcl, turtle, ts-tags, tsx-tags, v, verse"
+
+  Rule: Package.LicencesIncluded
+    The package holds the full licence text of each library and of each grammar in it. If one is missing, `npm run package` builds no package, and the error names the library or the grammar. So nobody gets a part of Graspmark without the terms of its author.
+
+    # CodeMirror and Lezer are the libraries of the editor. The diagram files have a licence file of their own.
+    @slow
+    Scenario: The licence file in the package names all parts
+      Given the package built by "npm run package"
+      Then its licence file has a text for each of the libraries "@codemirror/state, @codemirror/view, @lezer/common, @lezer/markdown, @shikijs/primitive"
+      And its licence file has a text for each grammar in the package, with the address of its source
+
+    Scenario Outline: A missing licence text stops the build
+      Given an editor with the library "some-library" and the grammar "some-grammar"
+      And the licence text of "<part>" is missing
+      When the licence file is made
+      Then there is no licence file, and the error names "<part>"
+
+      Examples:
+        | part         |
+        | some-library |
+        | some-grammar |
 
   Rule: Package.VersionFromPr
     The last number of the version of Graspmark is the highest pull request number in the folder `.version/`, so that a package with a newer pull request has a higher version. If a name in the folder or the version in `package.json` does not have the expected form, no package is built, and the error names what is wrong.
@@ -81,7 +115,7 @@ Feature: Package
       And building it did not change "package.json"
 
   Rule: Package.EditorUpToDate
-    The build for trying out Graspmark (`npm run webpack`) makes the editor file and the diagram files only if one of them is missing, if their last build was interrupted, or if anything that they are made from has changed. So the developer does not try out an old editor, and does not wait for a build that is not needed. If the files have to be made and an installed library of the editor or of the diagrams is not the version that `package.json` names, the build stops, and the error names the command `npm ci`, which installs the right one.
+    The build for trying out Graspmark (`npm run webpack`) makes the editor file, the diagram files, the grammars and the licence file only if one of them is missing, if their last build was interrupted, or if anything that they are made from has changed. So the developer does not try out an old editor, and does not wait for a build that is not needed. If the files have to be made and an installed library of the editor or of the diagrams is not the version that `package.json` names, the build stops, and the error names the command `npm ci`, which installs the right one.
 
     # `npm run package` makes these files every time.
 
@@ -96,12 +130,15 @@ Feature: Package
         | no editor file                          | yes   |
         | no diagram engine file                  | yes   |
         | no diagram emoji file                   | yes   |
+        | no grammar                              | yes   |
+        | no licence file                         | yes   |
         | a source file changed                   | yes   |
         | src/outsideChange.ts changed            | yes   |
         | src/textChange.ts changed               | yes   |
         | src/headings.ts changed                 | yes   |
         | src/shownAddress.ts changed             | yes   |
         | src/script.ts changed                   | yes   |
+        | a file in scripts/licences/ changed     | yes   |
         | package-lock.json changed               | yes   |
         | node_modules/.package-lock.json changed | yes   |
         | the last build was interrupted          | yes   |
@@ -118,6 +155,7 @@ Feature: Package
         | library           |
         | an editor library |
         | @plantuml/core    |
+        | tm-grammars       |
 
   Rule: Package.PageScriptChecked
     The commands `npm run webpack` and `npm run package` first check the messages that the page's script sends to the host. If the host does not know one of them, the build stops. So a mistyped name of a message in this script is found before the package reaches a user.

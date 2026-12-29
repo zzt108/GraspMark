@@ -25,7 +25,7 @@ const redraw = StateEffect.define();
 const check = StateEffect.define();
 
 /** VS Code marks the page with its theme, a light one with high contrast with both of these. */
-function isDark() {
+export function isDark() {
 	const { classList } = document.body;
 	if (classList.contains('vscode-high-contrast-light')) return false;
 	return classList.contains('vscode-dark') || classList.contains('vscode-high-contrast');

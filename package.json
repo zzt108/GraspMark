@@ -104,6 +104,21 @@
 					"scope": "application",
 					"order": 4,
 					"description": "Show the toolbar of the formatted view."
+				},
+				"graspmark.view.keywordStyle": {
+					"type": "string",
+					"enum": [
+						"colour",
+						"background"
+					],
+					"enumDescriptions": [
+						"The word has the colour.",
+						"The colour is behind the word."
+					],
+					"default": "colour",
+					"scope": "application",
+					"order": 5,
+					"markdownDescription": "How the first word of a Gherkin step and the labels of a commit message or pull request text stand out in the code blocks of the formatted view."
 				}
 			}
 		},
@@ -171,6 +186,9 @@
 		"@lezer/highlight": "1.2.5",
 		"@lezer/markdown": "1.8.3",
 		"@plantuml/core": "1.2026.10",
+		"@shikijs/engine-javascript": "4.8.2",
+		"@shikijs/primitive": "4.8.2",
+		"@shikijs/vscode-textmate": "10.1.0",
 		"@types/node": "^12.12.0",
 		"@types/vscode": "1.150.0",
 		"@typescript-eslint/eslint-plugin": "^4.16.0",
@@ -178,6 +196,7 @@
 		"@vscode/vsce": "4.1.1",
 		"esbuild": "0.28.2",
 		"eslint": "^7.21.0",
+		"tm-grammars": "1.34.5",
 		"ts-loader": "^7.0.5",
 		"typescript": "^4.4.3",
 		"webpack": "^5.75.0",

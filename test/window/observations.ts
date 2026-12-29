@@ -310,6 +310,21 @@ export interface WindowObservations {
 		/** After "Hide toolbar" in the left view while the settings file had a syntax error. */
 		refused: ToolbarState & { messages: string[]; fileUnchanged: boolean };
 	};
+	/** The word at the start of a Gherkin step in views of one file, around a change of the keyword style. */
+	keywordStyle?: {
+		word: string;
+		/** The new value in the settings file. */
+		setting: string;
+		/** The colour behind the word in the left and in the right view, before and after the change. */
+		before: string[];
+		after: string[];
+		/** Whether the page of the left view is still the one from before the change. */
+		isSamePage: boolean;
+		/** The colour behind the word in a view that was opened after the change. */
+		later: string;
+	};
+	/** A `csharp` block with the line `return;`. */
+	code?: { /** The text of the part with the role of a keyword. */ keyword: string | null; colour: string; textColour: string };
 	/** The names on the settings screen after a click on the gear. */
 	settingsScreen?: string[];
 	/** By the language. Each script has several lines and ends with `exit 3`. */

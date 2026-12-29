@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SEND_SIGN } from '../../src/doneBox.ts';
 import type { HostChangeResult } from '../../src/documentSync.ts';
-import { saveDocument, sendDocument } from '../../src/sending.ts';
+import { Pause, saveDocument, sendDocument } from '../../src/sending.ts';
 
 const KNOWN = { edit: 1, outside: 2 };
 
@@ -74,5 +74,117 @@ describe('sending', () => {
 		const { view: saved, file, steps, save } = view('written', 'at once');
 		await saveDocument(saved, file, save);
 		expect(steps).toEqual(['written', 'looked']);
+	});
+
+	it('saves a pause by hand also when the file has new text, because nothing is sent', async () => {
+		const { view: saved, file, steps, save } = view('written', 'at once');
+		await saveDocument(saved, file, save, () => true);
+		expect(steps).toEqual(['written', 'saved']);
+	});
+});
+
+describe('a pause', () => {
+	const TICKED = `- [x] a ${SEND_SIGN}`;
+	const EMPTY = `- [ ] a ${SEND_SIGN}`;
+	const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+	/** `save` returns the text of the file after it; without a text it was refused. */
+	function paused(inFile: string | undefined, save: () => string | undefined | Promise<string | undefined> = () => EMPTY) {
+		const now = { inFile };
+		const saves: string[] = [];
+		const reports: boolean[] = [];
+		const pause = new Pause(
+			{
+				joinFile: async () => now.inFile,
+				save: async (isWanted) => {
+					if (!isWanted()) return;
+					saves.push('saved');
+					now.inFile = (await save()) ?? now.inFile;
+				},
+			},
+			(isUnsaved) => reports.push(isUnsaved),
+		);
+		return { now, pause, saves, reports };
+	}
+
+	it.each([
+		['the ticked box', TICKED, 1],
+		['the empty box', EMPTY, 0],
+		['no done box', 'a', 0],
+	])('saves only a file with a ticked box: %s', async (_what, inFile, count) => {
+		const { pause, saves, reports } = paused(inFile);
+		pause.begins();
+		await settle();
+		expect([saves.length, reports]).toEqual([count, []]);
+	});
+
+	it('neither saves nor stays silent when the text of the file cannot be joined', async () => {
+		const { pause, saves, reports } = paused(undefined);
+		pause.begins();
+		await settle();
+		expect([saves.length, reports]).toEqual([0, [true]]);
+	});
+
+	it('reports a refused save, and does not try again when only the file changes', async () => {
+		const { now, pause, saves, reports } = paused(TICKED, () => undefined);
+		pause.begins();
+		await settle();
+		pause.fileChanged();
+		await settle();
+		expect([saves.length, reports]).toEqual([1, [true]]);
+		now.inFile = EMPTY;
+		pause.fileChanged();
+		await settle();
+		expect([saves.length, reports]).toEqual([1, [true, false]]);
+	});
+
+	it('takes the report back when the box is ticked again', async () => {
+		const { pause, reports } = paused(TICKED, () => undefined);
+		pause.begins();
+		await settle();
+		pause.ends();
+		expect(reports).toEqual([true, false]);
+	});
+
+	it('does not save when the box is ticked again before the file was read', async () => {
+		const { pause, saves, reports } = paused(TICKED);
+		pause.begins();
+		pause.ends();
+		await settle();
+		expect([saves, reports]).toEqual([[], []]);
+	});
+
+	it('looks again after a save that wrote the text from before the pause', async () => {
+		const { now, pause, saves } = paused(EMPTY);
+		pause.begins();
+		await settle();
+		now.inFile = TICKED;
+		pause.fileSaved();
+		await settle();
+		expect(saves).toHaveLength(1);
+	});
+
+	it('is looked at once more when it begins again during the save, but never twice at a time', async () => {
+		let goOn = () => undefined as void;
+		const { now, pause, saves } = paused(TICKED, () => new Promise((resolve) => (goOn = () => resolve(EMPTY))));
+		pause.begins();
+		await settle();
+		pause.ends();
+		pause.begins();
+		await settle();
+		expect(saves).toHaveLength(1);
+		goOn();
+		await settle();
+		expect([now.inFile, saves.length]).toEqual([EMPTY, 1]);
+	});
+
+	it('is over after another save', async () => {
+		const { now, pause, saves } = paused(EMPTY);
+		pause.begins();
+		pause.ends();
+		now.inFile = TICKED;
+		pause.fileSaved();
+		await settle();
+		expect(saves).toEqual([]);
 	});
 });

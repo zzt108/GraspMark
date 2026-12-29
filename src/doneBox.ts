@@ -9,10 +9,28 @@ export interface DoneBox {
 	letter: number;
 	/** Where the sign begins. */
 	sign: number;
+	/** The bold texts for the empty and for the ticked box, each with its signs. Missing if the line has any other text. */
+	labels?: { empty: Place; ticked: Place };
+}
+
+interface Place {
+	from: number;
+	to: number;
 }
 
 const TASK = /^ {0,3}[-*+] \[([ xX])\] /;
+/** What stands between the box and the sign when it is two labels: `**first** / **second**`. */
+const LABELS = /^( *)(\*\*(?!\s)[^*]+(?<!\s)\*\*) \/ (\*\*(?!\s)[^*]+(?<!\s)\*\*) *$/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/s;
+
+/** `from` is where the text begins in the document. */
+function labelsIn(text: string, from: number): DoneBox['labels'] {
+	const [, spaces, empty, ticked] = LABELS.exec(text) ?? [];
+	if (spaces === undefined || !empty || !ticked) return undefined;
+	const first = from + spaces.length;
+	const second = first + empty.length + ' / '.length;
+	return { empty: { from: first, to: first + empty.length }, ticked: { from: second, to: second + ticked.length } };
+}
 
 /**
  * The last task whose line holds the sign, outside of fenced code blocks. `text` has `\n` as line
@@ -33,7 +51,10 @@ export function findDoneBox(text: string): DoneBox | undefined {
 			const task = TASK.exec(line);
 			const sign = task ? line.indexOf(SEND_SIGN) : -1;
 			if (task && sign >= 0) {
-				found = { ticked: task[1] !== ' ', letter: from + task[0].length - 3, sign: from + sign };
+				const behindBox = task[0].length;
+				found = { ticked: task[1] !== ' ', letter: from + behindBox - 3, sign: from + sign };
+				const labels = labelsIn(line.slice(behindBox, sign), from + behindBox);
+				if (labels) found.labels = labels;
 			}
 		}
 		from += line.length + 1;

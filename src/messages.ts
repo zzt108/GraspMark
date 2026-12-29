@@ -72,13 +72,16 @@ export type SendEnd = 'done' | 'changed' | 'failed';
  */
 export type FileProblem = 'other text' | 'unreadable';
 
-/** Why a document is not saved. `refused`: VS Code refused our last save, and the reason is not known. */
-export type UnsavedReason = FileProblem | 'refused';
+/**
+ * Why a document is not saved. `refused`: VS Code refused our last save, and the reason is not known. `pause`: the user
+ * has emptied or deleted the done box, but the file may still have the tick.
+ */
+export type UnsavedReason = FileProblem | 'refused' | 'pause';
 
 export interface SaveStateSeen {
 	/** Whether the file has the whole text. Only true for a document with a ticked done box. */
 	saved: boolean;
-	/** A `FileProblem` holds in every document, also in one without a done box. */
+	/** A `FileProblem` and `pause` can come in every document, also in one without a done box. */
 	reason: UnsavedReason | undefined;
 }
 
@@ -86,6 +89,8 @@ export type MessageToPage =
 	| TextMessage
 	/** Comes before the first text and at each change of the setting. Without it the toolbar is in view. */
 	| { type: 'toolbar'; shown: boolean }
+	/** The setting `graspmark.view.keywordStyle`, as it is written. Comes like `toolbar`. */
+	| { type: 'keywordStyle'; style: unknown }
 	| ({ type: 'saveState' } & SaveStateSeen)
 	| { type: 'sendEnded'; result: SendEnd }
 	/** The answer to `needEngine`. No `code` if the file cannot be read. */

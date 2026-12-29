@@ -78,6 +78,7 @@ body {
 
 .cm-code,
 .cm-codeblock {
+	/* `readableColours.js` measures the contrast against the same background. */
 	background: var(--vscode-textCodeBlock-background, rgba(127, 127, 127, 0.15));
 }
 
@@ -211,6 +212,104 @@ body {
 	display: block;
 	max-width: 100%;
 	height: auto;
+}
+
+/* The parts of a code by their role, see `codeRoles.js`. The colours come from `readableColours.js`. */
+.cm-code-keyword {
+	color: var(--code-magenta);
+}
+
+.cm-code-deleted {
+	color: var(--code-red);
+}
+
+.cm-code-string,
+.cm-code-inserted,
+.cm-code-snippet {
+	color: var(--code-green);
+}
+
+.cm-code-number,
+.cm-code-property {
+	color: var(--code-cyan);
+}
+
+.cm-code-function,
+.cm-code-link {
+	color: var(--code-blue);
+}
+
+.cm-code-type {
+	color: var(--code-yellow);
+}
+
+.cm-code-comment,
+.cm-code-sign {
+	color: var(--code-quiet);
+}
+
+.cm-code-list {
+	color: var(--code-orange);
+}
+
+.cm-code-heading,
+.cm-code-bold {
+	font-weight: bold;
+}
+
+.cm-code-italic {
+	font-style: italic;
+}
+
+/* Gherkin: the sections, and the words that begin a step. */
+.cm-code-section {
+	color: var(--code-magenta);
+	font-weight: bold;
+}
+
+/* Messages add their title and their labels to the strong blue, and the signs of their lists to the orange. */
+.cm-code-given,
+.cm-code-title,
+.cm-code-label {
+	color: var(--code-strong-blue);
+	font-weight: bold;
+}
+
+.cm-code-when,
+.cm-code-marker {
+	color: var(--code-orange);
+	font-weight: bold;
+}
+
+.cm-code-then {
+	color: var(--code-strong-green);
+	font-weight: bold;
+}
+
+/*
+ * With the setting `graspmark.view.keywordStyle` at "background", the colour of the first word of a step and of a label
+ * stands behind it.
+ */
+.graspmark-keyword-background .cm-code-given,
+.graspmark-keyword-background .cm-code-label {
+	color: var(--code-letters);
+	background: var(--code-strong-blue-behind);
+}
+
+.graspmark-keyword-background .cm-code-when {
+	color: var(--code-letters);
+	background: var(--code-orange-behind);
+}
+
+.graspmark-keyword-background .cm-code-then {
+	color: var(--code-letters);
+	background: var(--code-strong-green-behind);
+}
+
+/* `BREAKING CHANGE:` in a message. */
+.cm-code-breaking {
+	color: var(--code-red);
+	font-weight: bold;
 }
 
 /* The buttons of a code block, see `codeButtons.js`. The line holds them also when they need several rows. */

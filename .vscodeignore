@@ -11,3 +11,5 @@
 !dist/diagramEngine.js
 !dist/diagramEmoji.js
 !dist/diagramEngine.LICENSE.txt
+!dist/code/*.js
+!dist/editor.LICENSE.txt

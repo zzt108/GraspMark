@@ -119,6 +119,37 @@ describe.each(SHELLS)('the script for %s', (shell) => {
 		expect(readFileSync(file, 'utf8')).toBe(round('x', 'later\n').replace('> waiting', '> done'));
 	}, 30_000);
 
+	it('gives no answers when the user pauses while it reads them', async () => {
+		const script = open(shell);
+		const file = join(script.project, 'a.md');
+		writeFileSync(file, round('x'));
+		const { code, out } = await script.runWithSave(file, round(' '), 'take', file, '# R', '> done');
+		expect(script.wasSaved).toBe(true);
+		expect({ code, printed: out.toString().trimEnd() }).toEqual({ code: 4, printed: `paused: ${file}` });
+		expect(readFileSync(file, 'utf8')).toBe(round(' '));
+	}, 30_000);
+
+	it('waits for the next "Send" after a pause, also when nothing but the tick comes back', async () => {
+		const script = open(shell);
+		const file = join(script.project, 'a.md');
+		writeFileSync(file, round(' '));
+		await script.say('written', file);
+		expect((await script.run('take', file, '# R', '> done')).code).toBe(4);
+		const watching = script.watch(file, '# R');
+		expect(await script.goesOn()).toBe(true);
+		writeFileSync(file, round('x'));
+		expect(await watching).toMatch(/^answered: /);
+	}, 30_000);
+
+	it('notices a pause when the whole file was emptied before it watches', async () => {
+		const script = open(shell);
+		const file = join(script.project, 'a.md');
+		writeFileSync(file, round('x'));
+		await script.say('take', file, '# R', '> done');
+		writeFileSync(file, '');
+		expect(await script.say('watch', file, '# R')).toMatch(/^paused: /);
+	}, 30_000);
+
 	it('notices the answer when the remembered text is gone', async () => {
 		const script = open(shell);
 		const file = join(script.project, 'a.md');

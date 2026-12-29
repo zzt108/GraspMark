@@ -841,6 +841,65 @@ async function showImages(page: Page, work: string, seen: WindowObservations): P
 	seen.images = { widths, asMarkdown, webBoxes, written };
 }
 
+const CODE_FILE = 'colours.md';
+
+async function showCode(page: Page, seen: WindowObservations): Promise<void> {
+	const content = await openAtEndOfText(page, CODE_FILE);
+	const part = content.locator('.cm-code-keyword');
+	const colourOf = (element: Locator) => element.evaluate((one) => getComputedStyle(one).color);
+	// Playwright waits for the part, because its grammar comes from the package first.
+	seen.code = {
+		keyword: await part.textContent({ timeout: STEP_LIMIT_MS }).catch(() => null),
+		colour: (await part.count()) ? await colourOf(part) : '',
+		textColour: await colourOf(content.locator('.cm-line').first()),
+	};
+}
+
+const KEYWORD_STYLE = 'background';
+
+/** Changes the setting for the keyword style while two views of the file with code are open, and then opens a third one. */
+async function changeKeywordStyle(page: Page, settingsFile: string, seen: WindowObservations): Promise<void> {
+	const split = () => page.getByRole('button', { name: /^Split Editor Right/ }).last().click();
+	await split();
+	const views = (await sideBySide(page)).map((view) => view.locator('.cm-content')) as [Locator, Locator];
+	const behindOf = async (content: Locator) => {
+		const word = content.locator('.cm-code-given');
+		// The grammar comes from the package first.
+		await word.waitFor({ timeout: STEP_LIMIT_MS });
+		return word.evaluate((one) => getComputedStyle(one).backgroundColor);
+	};
+	const behind = () => Promise.all(views.map(behindOf));
+	const before = await behind();
+	// A reload would forget this.
+	await views[0].evaluate((element) => element.setAttribute('data-before-change', ''));
+	const word = await views[0].locator('.cm-code-given').textContent();
+
+	const settings = readFileSync(settingsFile, 'utf8');
+	const changed = { ...(JSON.parse(settings) as Record<string, unknown>), 'graspmark.view.keywordStyle': KEYWORD_STYLE };
+	// eslint-disable-next-line no-restricted-syntax -- the change while VS Code runs is what is observed
+	writeFileSync(settingsFile, JSON.stringify(changed, undefined, '\t'));
+	try {
+		const end = Date.now() + STEP_LIMIT_MS;
+		let after = await behind();
+		while (after.some((colour, index) => colour === before[index]) && Date.now() < end) {
+			await page.waitForTimeout(100);
+			after = await behind();
+		}
+		const isSamePage = (await views[0].getAttribute('data-before-change')) !== null;
+
+		await split();
+		const third = page.locator('iframe.webview:visible');
+		await expectCount(third, 3);
+		const boxes = await Promise.all((await third.all()).map(async (view) => ({ view, x: (await view.boundingBox())!.x })));
+		const rightmost = boxes.sort((a, b) => b.x - a.x)[0]!.view;
+		const later = await behindOf(rightmost.contentFrame().frameLocator('iframe#active-frame').locator('.cm-content'));
+		seen.keywordStyle = { word: word ?? '', setting: KEYWORD_STYLE, before, after, isSamePage, later };
+	} finally {
+		// eslint-disable-next-line no-restricted-syntax -- puts the file back
+		writeFileSync(settingsFile, settings);
+	}
+}
+
 /** How every text begins that Graspmark puts on the clipboard. */
 const COPIED_START = 'PlantUML error';
 
@@ -1661,6 +1720,8 @@ async function openLinks({ app, page, work, seen }: Window, cases: LinkCase[]): 
 			await openIn(LINKED_FILE, open.as);
 			await pressKeys(page, ['Control', 'Alt', 'ArrowRight']);
 			await expectCount(page.locator('.editor-group-container'), 2);
+			// A view that has just moved can take the focus back a moment later.
+			await settledLinkState(page, work);
 			// Else the right group would have the focus already, and a host that names no group would seem to work.
 			await pressKeys(page, ['Control', '1']);
 			await page.locator('.editor-group-container.active .tab.active').filter({ hasText: LINKS_FILE }).waitFor();
@@ -1942,6 +2003,9 @@ const WINDOWS: WindowPlan[] = [
 			({ page, work, seen }) => writeByProgram(page, work, seen),
 			({ page, work, seen }) => clickTable(page, work, seen),
 			({ page, work, seen }) => showImages(page, work, seen),
+			({ page, seen }) => showCode(page, seen),
+			// Needs the view that `showCode` leaves in front.
+			({ page, settingsFile, seen }) => changeKeywordStyle(page, settingsFile, seen),
 		],
 	},
 	// The only window that uses the clipboard.
@@ -2022,6 +2086,7 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 		for (const name of QUESTION_FILES) writeFileSync(join(work, name), QUESTION_TEXT);
 		writeImagesDocument(work);
 		writeDiagramDocuments(work);
+		writeFileSync(join(work, CODE_FILE), `${OPENED_TEXT}\n\n\`\`\`csharp\nreturn;\n\`\`\`\n\n\`\`\`gherkin\nGiven a\n\`\`\`\n`);
 		const cells = [{ cell_type: 'markdown', metadata: {}, source: [OPENED_TEXT] }];
 		writeFileSync(join(work, NOTEBOOK_FILE), JSON.stringify({ cells, metadata: {}, nbformat: 4, nbformat_minor: 5 }));
 		const outside = join(temporary, 'outside');

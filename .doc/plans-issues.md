@@ -99,6 +99,8 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
     - First tasks, from the DRY and SOLID analysis of 2a, without a change that the user sees: one key for each block from language, source and theme, instead of five comparisons (`src/editor/diagrams.js`); the reading of PlantUML's errors in a file of its own, apart from the wording for every language (`src/editor/diagramResult.js`); the text "did not finish in 10 seconds" made from the number in `diagramFrame.js`.
     - One frame for both languages. A second frame in the same view would most likely break the limit of 10 seconds, because VS Code runs the frames of all views in one process (concluded, not tried).
     - The check of the installed versions in `scripts/editorBuild.ts` knows only names with `@codemirror`, `@lezer` and `@plantuml`. It would pass over the package `mermaid` without a word.
+    - From the DRY and SOLID analysis of PR 20 (user, 2026-12-29): `src/editor/diagrams.js` reads the word behind a fence and looks for the closing fence by itself. `languageOf` and `isClosed` in `src/editor/codeText.js` do the same. The words for PlantUML also stand twice, in `diagrams.js` and in `src/editor/codeLanguages.js`.
+    - From the same analysis: `isDark` stands in `diagrams.js`, but the colours of the code use it too. A small file for the theme would be the better place.
   - [ ] 2c: SVG from PlantUML in documents for users.
 - Decided 2026-12-27 (user): `!include` of local files works, from the folder of the document and from the workspace.
 - Later, after 2a: the source beside the drawing while editing (option C in the [design options](<26-12-27 Diagrams/roast.md>)), and enlarging a wide drawing.
@@ -130,9 +132,8 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 
 **Next (order of the user, 2026-12-28), in this order:**
 
-1. "Colours for code in fenced code blocks", with a PR of its own (user, 2026-12-28).
-2. A package of three small bugs of the formatted view (user, 2026-12-28): "The mouse pointer does not become a hand over a link"; the button Struck at the start of a line, from "Toolbar and Enter in the formatted view can change how neighbouring lines read"; and the small repair of "A table in a quote shows broken Markdown with `>` signs".
-3. The rest of Milestone 2. Its icon libraries have a low priority.
+1. A package of three small bugs of the formatted view (user, 2026-12-28): "The mouse pointer does not become a hand over a link"; the button Struck at the start of a line, from "Toolbar and Enter in the formatted view can change how neighbouring lines read"; and the small repair of "A table in a quote shows broken Markdown with `>` signs".
+2. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -196,6 +197,22 @@ Found in the QA review of the skill. Low.
 - A setting inside a `/* */` comment of `settings.json` counts as set. The specification says that a commented setting gives the default; only `//` works.
 - The tests of the two scripts run on Windows only. Nothing tests `question-file.sh` on macOS or Linux, for example that it drops the `\r` of Windows line ends.
 
+### Move the fixed steps of the `graspmark` skill into Graspmark (2026-12-29)
+
+The user's wish: analyse the `graspmark` skill, and move everything deterministic into the logic of Graspmark, for example the sound when the question file is updated. Deterministic means: the same input always gives the same result, so no AI is needed. Today Claude carries out these steps from the text of `SKILL.md`. That costs tokens, and a step can be forgotten.
+
+Candidates from a first look, not analysed yet:
+
+- The sound when a new round of questions waits: see "A sound when a question waits" below.
+- The state line at the top ("waiting for you", "answered, in progress"): the view could show the state by itself.
+- The place and the name of the question file, and the line in `info/exclude` that keeps it out of Git.
+- The checks of a question file before it waits: a heading, no heading twice, the done box as the last line, no forbidden signs.
+- Opening the question file in the formatted view when it is new.
+
+What stays with Claude: writing the questions, the recommendation, and understanding the answers.
+
+To decide in Phase 1: for each step whether it goes into the extension or into the scripts of the skill. The extension works only while VS Code is open with the file or its project; the scripts run without VS Code, but only when Claude starts them. Also: how Claude learns the result of a step that the extension does, and what happens when the skill is used without the extension.
+
 ### A sound when a question waits (2026-12-27)
 
 - Asked for by the user: Graspmark gives a sound when a question waits for the user. Today only the state line of the question file and the chat say so. One sound is not enough: the Bluetooth speaker of the user needs time to wake up, so there are two sounds, 10 to 15 seconds apart. They differ: a short one that wakes the speaker (`chimes.wav`), then the signal (`Ring01.wav`, chosen by the user). Until this is built, a rule in the user-level `CLAUDE.md` lets Claude play them.
@@ -215,16 +232,39 @@ The user's wish: VS Code's Outline shows the headings of the document in the for
 
 The user's wish from the same file. Decided (user, 2026-12-25): the view gives the colours by itself (headings, ticked boxes, notes), and the file does not change. Colours that the writer gives to a text are out: Markdown has no sign for them.
 
-### Colours for code in fenced code blocks (2026-12-26)
-
-The user's wish from the trial of the rules: a fenced code block shows its code in colours (syntax highlighting), for example Gherkin, JSON or TypeScript. Belongs near "More colours in the formatted view" and "A copy button on fenced code blocks".
-
 ### The output of a script for Claude (2026-12-28)
 
 Left out of the "Run" button by the user on 2026-12-28. Claude asks in a question file for a command to be run, and wants to know what came out. Today the user copies the output from the terminal. Belongs to "Guided tests".
 
 - The output can hold passwords or personal data, and could get into Git with the file.
 - The Claude Code extension in VS Code can read the terminal by itself. For the Code tab of the desktop app this is not documented. See the [facts](<26-12-28 Code block buttons/facts.md>).
+
+### Dependabot tells about new versions of the packages (2026-12-29)
+
+Wanted by the user. All packages that the editor uses are pinned, and the grammars for the colours of code (`tm-grammars`, Shiki) are too. So nothing changes by itself, but nobody hears about a new version or a security repair either. Today `npm outdated` has to be run by hand.
+
+Dependabot is a service of GitHub that opens a PR for each new version. It needs a file `.github/dependabot.yml`. To decide or check:
+
+- Which packages: the root and `test/` are two npm packages.
+- `@plantuml/core` and `@mrsf/cli` keep the versions of the starting specification, so they need an exception.
+- How often, and packages that belong together in one PR (CodeMirror with Lezer, Shiki with `tm-grammars`), so that the user does not get many small PRs.
+- The repository has no CI. The tests of such a PR have to be run by hand before the merge, or a CI comes first.
+
+### A button that draws a JSON block as a diagram (2026-12-29)
+
+The user's idea: PlantUML can draw JSON, so a `json` code block could get a button that shows it as a drawing. Today Graspmark draws JSON only in a `plantuml` block between `@startjson` and `@endjson`, so the writer has to change the block.
+
+Idea: a button beside "Copy" changes between the code and the drawing. Only the view changes, the file stays the same. YAML could work the same way (`@startyaml`).
+
+Decided (user, 2026-12-29): a feature of its own, after the colours for code. The user asks for XML and DTD too. Tried with `@plantuml/core` 1.2026.10: it draws `@startyaml`, but answers `@startxml` and `@startdtd` with "Unsupported diagram type". So XML would have to be turned into JSON first, for example, and it is open how attributes and the order of the parts are shown. A DTD describes the structure of XML files and has no data, so it would need a drawing of its own kind, for example a tree of the elements.
+
+To decide in Phase 1: whether the choice is remembered when the file is opened again; YAML too or not; what happens with very large JSON, with JSON that has mistakes or comments (`jsonc`), and while the user writes in the block.
+
+### A second try for a slow line of code (2026-12-29)
+
+To be talked about (user, 2026-12-29). A line of code that takes longer than 100 ms to read stays plain. In the first C++ block this hits the first line, for example `#include <iostream>`: it takes 150 to 320 ms, because the engine prepares its patterns then. In a block of 3 lines the second line, `int main() ...`, stayed plain too, in 6 of 6 runs in Chromium. The user accepted this for the feature "Colours for code".
+
+Idea: the reader tries such a line once more, because the patterns are ready then. Tried in Node: a second try right after the first took 101 to 136 ms in 5 runs, so it can hit the limit again. A second try after the whole block was read once took at most 17 ms for each line (1 run). So the better time is after the first reading. Price: a line that is really slow holds the view up twice, about 0.2 seconds. The other way, a limit of 500 ms, is simpler, but a bad line could hold the view up for half a second at each reading.
 
 ### Guided tests (2026-12-26)
 
@@ -237,6 +277,16 @@ Open questions from its review:
 - Testing Graspmark with Graspmark can open the page in the wrong window.
 
 ## Issues
+
+### A typed letter can get lost in a very rare order of saves (2026-12-29)
+
+Seen only in the test `test/support/sendOrder.test.ts`, which plays typing, sending and saving in random orders: in 1 of 60,000 orders (seed 7154) a typed letter is missing at the end. The code without the pause of a question file fails in the same way, so the fault is older. The usual 5000 orders of a test run are green.
+
+Likely cause, not proven: a step before the save took 5 seconds, VS Code stopped waiting for it after 1.5 seconds, and wrote its older text. The user has not reported such a loss. First step: play this order alone, and find out whether real VS Code can do the same. To repeat it: set the variable `GRASPMARK_ORDER_RUNS` to 7154 or more.
+
+### The guess of the language is slow for an odd line of Python (2026-12-29)
+
+- **Actual:** in a code block without a language, a line that begins with `def a(`, goes on with `):` up to 10,000 signs and ends with `!` takes about 350 ms, again at each typed letter and each scroll step. **Expected:** no guess is slow enough to be felt. **Cause:** the pattern `def \w+\(.*\).*:[ \t]*$` in `src/editor/guessLanguage.js` has two `.*`, so its time grows with the square of the length of the line. **Idea:** `def \w+\(.*:[ \t]*$`, and a test with such a line. No real file with such a line is known. (Found by the QA review of PR 20. Decided by the user on 2026-12-29: later.)
 
 ### "Copy" and "Run" can lose spaces of a code block with mixed indents (2026-12-28)
 
@@ -333,14 +383,6 @@ One of three runs of the same code lost the typed letter in two examples of `Fil
 
 Probably out of date (2026-12-28): since 2026-12-27 the test copies of VS Code run on a hidden desktop of Windows. A paste also fails while the screen is locked. Remove this entry if it does not happen again.
 
-### The package lacks the licence notices of the bundled libraries (2026-12-23)
-
-Found in the spec review of Milestone 0c. The editor (CodeMirror since Milestone 1a) brings libraries under the MIT licence, whose text has to go with every copy that is given to others. The bundled file keeps only the notices that stand in the code.
-
-Partly done: since Milestone 2a the package holds the licence of PlantUML (`dist/diagramEngine.LICENSE.txt`). The notices of the editor libraries (CodeMirror, Lezer) are still missing.
-
-Must be done before the `.vsix` is given to anyone. Fix idea: the editor build writes a file with the notices from the list of bundled packages. Settle it together with the licence question of Milestone 2.
-
 ### A table in a quote shows broken Markdown with `>` signs (2026-12-26)
 
 - **Actual:** with the cursor outside the quote, the first row of the table has the bar of the quote and no `>`. Every row below it shows its `>` and has no bar, so the bar of the quote breaks. The table is not drawn, only its Markdown shows. **Expected:** at least the same look on every line of the quote: the bar, and no `>`. Best: the table is drawn with rows and columns inside the quote.
@@ -430,6 +472,20 @@ Found in the test review of Milestone 1b. All low. "Not noticed" means: the fast
 - "Typing is posted again after an outside change that was taken back" rests on a check of the counter that its step does not name. "A line without line end" gets a line end from its step; the unit test has the exact case.
 - Step phrases that nearly repeat each other in `View.steps.ts` and `File.steps.ts`. "... was opened with the installed package" means another observation in each of the two files. "A number replaced on both sides" repeats the setup of an undo example. The window trial with two views waits fixed times.
 
+### Gaps in the tests of the code colours and of the pause (2026-12-29)
+
+Found by the QA review of "Colours for code" (PR 20). The code is right today, but no test turns red when one of these lines is taken out. Decided (user, 2026-12-29): later, not in PR 20.
+
+- **First, because it is about sending answers:** `src/sending.ts`, `look`: nothing is saved if the user ticks the box again while the save of the pause waits. Idea: in `test/support/sending.test.ts`, let `save` ask `isWanted` only after a wait, and call `ends()` during the wait.
+- `src/editor/codeColours.js`, `update`: no new colours while the mouse button is held, when the text or the visible part changes meanwhile. A second guard in `read` covers only results that come late.
+- `src/editor/codeColours.js`, `draw`: old colours stay until the reading is done (two places).
+- `src/editor/codeColours.js`, `update`: a block that has failed gets another try after a change.
+- `src/editor/codeColours.js` and `src/editor/readableColours.js`, `destroy`: the timer and the observer of the theme end with the editor. The user would see nothing, because VS Code throws the page away.
+
+### The build does not notice a host file that is missing in its list (2026-12-29)
+
+`hashInputs` in `scripts/editorBuild.ts` names by hand the six files that the editor takes from `src/`. The list is complete today. If the editor imports another one and nobody adds it, a change of that file does not start a new build, so `npm run webpack` and the fast tests use an old editor. `npm run package` always builds. Idea: after the bundling, compare the list with the inputs in the `metafile` of esbuild, and stop if one is missing. (Found by the DRY and SOLID analysis of PR 20. Decided by the user on 2026-12-29: later.)
+
 ### Gaps in the checks of the build (2026-12-26)
 
 Found while the rules of `Package` were reworded. Read in the code, not tried out.
@@ -440,6 +496,30 @@ Found while the rules of `Package` were reworded. Read in the code, not tried ou
 ## Done
 
 Ideas and issues that are finished. Their texts are as they were.
+
+### Colours for code in fenced code blocks (2026-12-26, done in PR 20)
+
+The user's wish from the trial of the rules: a fenced code block shows its code in colours (syntax highlighting), for example Gherkin, JSON or TypeScript. Belongs near "More colours in the formatted view" and "A copy button on fenced code blocks".
+
+Specification: [Colours for code](<26-12-29 Colours for code/spec.md>).
+
+### Taking back an answer after "Send" (2026-12-29, done in PR 20)
+
+Taken into the feature "Colours for code" (user, 2026-12-29), section 7 of its `spec.md`.
+
+The user's wish: if the user empties or deletes the done box after "Send", Claude stops, says that it waits, and goes on only after the next "Send". Today the `watch` of the `graspmark` skill reports only a ticked box with a new text, so Claude works on with the old answers and does not notice. Idea: `watch` ends with a word of its own, such as `reopened`, when the box was ticked at the last `take` and is empty or missing now, in both scripts (`question-file.sh`, `question-file.ps1`), and the skill says what Claude does then. To decide: what happens with a step that already runs, and that a deleted box takes the "Send" button away, so the user needs a way to get it back. Also the user's idea (2026-12-29): the label of the done box shows the state, for example "Paused" while it is empty and "Ready to send" when it is ticked. To decide: the exact words, in which language, and whether only the view shows them or the file changes. Until then Claude does this by hand in this project.
+
+Specification: section 7 of [Colours for code](<26-12-29 Colours for code/spec.md>).
+
+### [Fixed in PR 20] The package lacks the licence notices of the bundled libraries (2026-12-23)
+
+Found in the spec review of Milestone 0c. The editor (CodeMirror since Milestone 1a) brings libraries under the MIT licence, whose text has to go with every copy that is given to others. The bundled file keeps only the notices that stand in the code.
+
+Partly done: since Milestone 2a the package holds the licence of PlantUML (`dist/diagramEngine.LICENSE.txt`). The notices of the editor libraries (CodeMirror, Lezer) are still missing.
+
+Must be done before the `.vsix` is given to anyone. Fix idea: the editor build writes a file with the notices from the list of bundled packages. Settle it together with the licence question of Milestone 2.
+
+The build writes the licence texts of all bundled packages and grammars into the package, and stops if one is missing (`Package.LicencesIncluded`).
 
 ### [Fixed in PR 13] Shortcuts, focus, switching and sending (bug package, 2026-12-27)
 

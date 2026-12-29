@@ -22,4 +22,35 @@ describe('findDoneBox', () => {
 		expect(withDoneBoxTicked(`- [X] a ${S}`)).toBe(`- [X] a ${S}`);
 		expect(withDoneBoxTicked('a')).toBeUndefined();
 	});
+
+	it.each([
+		`- [ ] **Paused** / **Go** ${S}`,
+		`- [x] **Paused, wait** / **Go: "on"** ${S} behind it`,
+		`a\n\n * [ ]   **Paused** / **Go**${S}\nb`,
+		`- [ ] **a** / **b** ${S}\n- [x] **Paused** / **Go** ${S}`,
+	])('finds the two labels in %j', (text) => {
+		const { labels } = findDoneBox(text)!;
+		const shown = [labels!.empty, labels!.ticked].map(({ from, to }) => text.slice(from, to));
+		expect(shown).toEqual([expect.stringMatching(/^\*\*Paused[^*]*\*\*$/), expect.stringMatching(/^\*\*Go[^*]*\*\*$/)]);
+	});
+
+	it.each([
+		`**Go**`,
+		`Paused / Go`,
+		`**Paused** / Go`,
+		`**Paused**/**Go**`,
+		`**Paused**  /  **Go**`,
+		`**Paused** / **Go** my remark`,
+		`my remark **Paused** / **Go**`,
+		`**Paused** / **Go** / **Stop**`,
+		`**Paused *now*** / **Go**`,
+		`***Paused*** / **Go**`,
+		// Not bold in Markdown.
+		`** Paused** / **Go**`,
+		`**Paused ** / **Go**`,
+	])('finds no labels in %j', (labels) => {
+		const box = findDoneBox(`- [ ] ${labels} ${S}`);
+		expect(box).toBeDefined();
+		expect(box).not.toHaveProperty('labels');
+	});
 });

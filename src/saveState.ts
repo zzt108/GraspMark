@@ -21,6 +21,7 @@ export class SaveState {
 	/** VS Code refused our last save. */
 	private refused = false;
 	private problem: FileProblem | undefined;
+	private pauseIsUnsaved = false;
 
 	constructor(
 		private readonly document: SavedDocument,
@@ -48,6 +49,12 @@ export class SaveState {
 		this.set(this.known.saved);
 	}
 
+	/** Whether the file may still have the tick that the user has taken away. */
+	pauseChanged(isUnsaved: boolean): void {
+		this.pauseIsUnsaved = isUnsaved;
+		this.set(this.known.saved);
+	}
+
 	/** Runs a save of ours. `save` returns whether VS Code did it. */
 	async duringSave(save: () => Promise<boolean>): Promise<void> {
 		try {
@@ -68,7 +75,8 @@ export class SaveState {
 	}
 
 	private set(saved: boolean): void {
-		const reason = this.problem ?? (this.refused ? 'refused' : undefined);
+		const ofPause = this.pauseIsUnsaved ? 'pause' : undefined;
+		const reason = this.problem ?? (this.refused ? 'refused' : ofPause);
 		if (saved === this.known.saved && reason === this.known.reason) return;
 		this.known = { saved, reason };
 		this.report(this.known);
