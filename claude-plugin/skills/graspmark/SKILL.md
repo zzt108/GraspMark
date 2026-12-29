@@ -60,7 +60,7 @@ Today the export always uses A4. Some of your readers print on Letter paper.
 
 Remark:
 
-- [ ] **Paused, Claude waits** / **Done, go ahead** <!-- graspmark:send -->
+- [ ] **Paused, Claude waits** / **Done, sent** <!-- graspmark:send -->
 ````
 
 - **The first line is the state line.** It says whose turn it is. It must not contain quotation marks, apostrophes, `$` or backticks.
@@ -73,7 +73,7 @@ Remark:
 - **An approval shows exactly what a yes covers.** For a commit: the full message, the branch and the list of files.
 - **A commit message goes into a code block with the language `git-commit`,** and the text of a pull request into one with `pull-request`. Graspmark shows them in colours.
 - **The done box is the last line,** with the sign `<!-- graspmark:send -->`. Never tick it yourself.
-- **The done box has two labels,** and Graspmark shows only the one that holds: the first while the box is empty, the second while it is ticked. Translate both into the user's language, such as "Szünetel, Claude vár" and "Kész, mehet" in Hungarian. Keep the form exactly: both in bold, ` / ` between them, no `*` inside a label, and no other text in the line.
+- **The done box has two labels,** and Graspmark shows only the one that holds: the first while the box is empty, the second while it is ticked. Translate both into the user's language, such as "Szünetel, Claude vár" and "Kész, elküldve" in Hungarian. Keep the form exactly: both in bold, ` / ` between them, no `*` inside a label, and no other text in the line.
 - **A code block that holds another one** needs a longer fence outside, such as four backticks. Else the done box can end up inside a code block, where it does not count.
 
 ## 4. Wait for the answer

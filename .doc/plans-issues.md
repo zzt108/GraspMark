@@ -130,9 +130,8 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 
 **Next (order of the user, 2026-12-28), in this order:**
 
-1. "Colours for code in fenced code blocks", with a PR of its own (user, 2026-12-28).
-2. A package of three small bugs of the formatted view (user, 2026-12-28): "The mouse pointer does not become a hand over a link"; the button Struck at the start of a line, from "Toolbar and Enter in the formatted view can change how neighbouring lines read"; and the small repair of "A table in a quote shows broken Markdown with `>` signs".
-3. The rest of Milestone 2. Its icon libraries have a low priority.
+1. A package of three small bugs of the formatted view (user, 2026-12-28): "The mouse pointer does not become a hand over a link"; the button Struck at the start of a line, from "Toolbar and Enter in the formatted view can change how neighbouring lines read"; and the small repair of "A table in a quote shows broken Markdown with `>` signs".
+2. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -196,12 +195,6 @@ Found in the QA review of the skill. Low.
 - A setting inside a `/* */` comment of `settings.json` counts as set. The specification says that a commented setting gives the default; only `//` works.
 - The tests of the two scripts run on Windows only. Nothing tests `question-file.sh` on macOS or Linux, for example that it drops the `\r` of Windows line ends.
 
-### Taking back an answer after "Send" (2026-12-29)
-
-Taken into the feature "Colours for code" (user, 2026-12-29), section 7 of its `spec.md`.
-
-The user's wish: if the user empties or deletes the done box after "Send", Claude stops, says that it waits, and goes on only after the next "Send". Today the `watch` of the `graspmark` skill reports only a ticked box with a new text, so Claude works on with the old answers and does not notice. Idea: `watch` ends with a word of its own, such as `reopened`, when the box was ticked at the last `take` and is empty or missing now, in both scripts (`question-file.sh`, `question-file.ps1`), and the skill says what Claude does then. To decide: what happens with a step that already runs, and that a deleted box takes the "Send" button away, so the user needs a way to get it back. Also the user's idea (2026-12-29): the label of the done box shows the state, for example "Paused" while it is empty and "Ready to send" when it is ticked. To decide: the exact words, in which language, and whether only the view shows them or the file changes. Until then Claude does this by hand in this project.
-
 ### Move the fixed steps of the `graspmark` skill into Graspmark (2026-12-29)
 
 The user's wish: analyse the `graspmark` skill, and move everything deterministic into the logic of Graspmark, for example the sound when the question file is updated. Deterministic means: the same input always gives the same result, so no AI is needed. Today Claude carries out these steps from the text of `SKILL.md`. That costs tokens, and a step can be forgotten.
@@ -236,10 +229,6 @@ The user's wish: VS Code's Outline shows the headings of the document in the for
 ### More colours in the formatted view (2026-12-25)
 
 The user's wish from the same file. Decided (user, 2026-12-25): the view gives the colours by itself (headings, ticked boxes, notes), and the file does not change. Colours that the writer gives to a text are out: Markdown has no sign for them.
-
-### Colours for code in fenced code blocks (2026-12-26)
-
-The user's wish from the trial of the rules: a fenced code block shows its code in colours (syntax highlighting), for example Gherkin, JSON or TypeScript. Belongs near "More colours in the formatted view" and "A copy button on fenced code blocks".
 
 ### The output of a script for Claude (2026-12-28)
 
@@ -388,14 +377,6 @@ One of three runs of the same code lost the typed letter in two examples of `Fil
 
 Probably out of date (2026-12-28): since 2026-12-27 the test copies of VS Code run on a hidden desktop of Windows. A paste also fails while the screen is locked. Remove this entry if it does not happen again.
 
-### The package lacks the licence notices of the bundled libraries (2026-12-23)
-
-Found in the spec review of Milestone 0c. The editor (CodeMirror since Milestone 1a) brings libraries under the MIT licence, whose text has to go with every copy that is given to others. The bundled file keeps only the notices that stand in the code.
-
-Partly done: since Milestone 2a the package holds the licence of PlantUML (`dist/diagramEngine.LICENSE.txt`). The notices of the editor libraries (CodeMirror, Lezer) are still missing.
-
-Must be done before the `.vsix` is given to anyone. Fix idea: the editor build writes a file with the notices from the list of bundled packages. Settle it together with the licence question of Milestone 2.
-
 ### A table in a quote shows broken Markdown with `>` signs (2026-12-26)
 
 - **Actual:** with the cursor outside the quote, the first row of the table has the bar of the quote and no `>`. Every row below it shows its `>` and has no bar, so the bar of the quote breaks. The table is not drawn, only its Markdown shows. **Expected:** at least the same look on every line of the quote: the bar, and no `>`. Best: the table is drawn with rows and columns inside the quote.
@@ -495,6 +476,30 @@ Found while the rules of `Package` were reworded. Read in the code, not tried ou
 ## Done
 
 Ideas and issues that are finished. Their texts are as they were.
+
+### Colours for code in fenced code blocks (2026-12-26, done in PR 20)
+
+The user's wish from the trial of the rules: a fenced code block shows its code in colours (syntax highlighting), for example Gherkin, JSON or TypeScript. Belongs near "More colours in the formatted view" and "A copy button on fenced code blocks".
+
+Specification: [Colours for code](<26-12-29 Colours for code/spec.md>).
+
+### Taking back an answer after "Send" (2026-12-29, done in PR 20)
+
+Taken into the feature "Colours for code" (user, 2026-12-29), section 7 of its `spec.md`.
+
+The user's wish: if the user empties or deletes the done box after "Send", Claude stops, says that it waits, and goes on only after the next "Send". Today the `watch` of the `graspmark` skill reports only a ticked box with a new text, so Claude works on with the old answers and does not notice. Idea: `watch` ends with a word of its own, such as `reopened`, when the box was ticked at the last `take` and is empty or missing now, in both scripts (`question-file.sh`, `question-file.ps1`), and the skill says what Claude does then. To decide: what happens with a step that already runs, and that a deleted box takes the "Send" button away, so the user needs a way to get it back. Also the user's idea (2026-12-29): the label of the done box shows the state, for example "Paused" while it is empty and "Ready to send" when it is ticked. To decide: the exact words, in which language, and whether only the view shows them or the file changes. Until then Claude does this by hand in this project.
+
+Specification: section 7 of [Colours for code](<26-12-29 Colours for code/spec.md>).
+
+### [Fixed in PR 20] The package lacks the licence notices of the bundled libraries (2026-12-23)
+
+Found in the spec review of Milestone 0c. The editor (CodeMirror since Milestone 1a) brings libraries under the MIT licence, whose text has to go with every copy that is given to others. The bundled file keeps only the notices that stand in the code.
+
+Partly done: since Milestone 2a the package holds the licence of PlantUML (`dist/diagramEngine.LICENSE.txt`). The notices of the editor libraries (CodeMirror, Lezer) are still missing.
+
+Must be done before the `.vsix` is given to anyone. Fix idea: the editor build writes a file with the notices from the list of bundled packages. Settle it together with the licence question of Milestone 2.
+
+The build writes the licence texts of all bundled packages and grammars into the package, and stops if one is missing (`Package.LicencesIncluded`).
 
 ### [Fixed in PR 13] Shortcuts, focus, switching and sending (bug package, 2026-12-27)
 

@@ -2,9 +2,7 @@
 
 Specification: `spec.md` (sections 1 to 5 the colours, section 7 the pause). Facts and measurements: `facts.md`.
 
-Every task ends with a green `npm test`, `npm run lint` and `npm --prefix test run typecheck`. Its **Verification** line names what comes on top. "Fault" names what no test of today would catch. `npm run test:all` takes 2 to 3 minutes and runs where a task says so.
-
-The trial files in `trial/` are a starting point, not finished code. They are never committed.
+Every task ends with a green `npm test`, `npm run lint` and `npm --prefix test run typecheck`. Its **Verification** line names what comes on top. "Fault" names what no test of today would catch. `npm run test:all` takes 3 to 4 minutes and runs where a task says so.
 
 **Decision (user, 2026-12-29):** Shiki reads the code, with all languages of its collection. **Why:** the user puts expressive content above a small package, and small parsers lack languages such as Gherkin variants, `cmd` and Terraform. VS Code's own grammars were dropped, because Gherkin and Kotlin would need another extension.
 
@@ -124,7 +122,7 @@ The trial files in `trial/` are a starting point, not finished code. They are ne
 
 ## Part D: the pause of a question file
 
-**Decision (user, 2026-12-29):** the line of the done box holds two labels in the language of the user, "Paused, Claude waits" and "Done, go ahead" in English. **Why:** the user wants to see the state, and "Done, go ahead" is true before and after sending.
+**Decision (user, 2026-12-29):** the line of the done box holds two labels in the language of the user, "Paused, Claude waits" and "Done, go ahead" in English. **Why:** the user wants to see the state, and "Done, go ahead" is true before and after sending. Replaced after the manual check, see task 22: the second label is now "Done, sent".
 
 **Decision (user, 2026-12-29):** both labels show only while the cursor or the selection touches them, not anywhere in the line. **Why:** the signs of a bold word work like this, and the sign of the done box has a rule of its own.
 
@@ -165,11 +163,17 @@ The trial files in `trial/` are a starting point, not finished code. They are ne
 
 ## Part E: end
 
-- [ ] **20. Documents:** `docs/user-guide.md` (colours, setting, done box, bar, limits), `README.md`, `NOTES.md`, `npm --prefix test run rules:overview`, `.doc/plans-issues.md` (closes three entries, see section 2). `CLAUDE.md` names the new files. The example of the done box in the guide has two labels.
+- [x] **20. Documents:** `docs/user-guide.md` (colours, setting, done box, bar, limits), `README.md`, `NOTES.md`, `npm --prefix test run rules:overview`, `.doc/plans-issues.md` (closes three entries, see section 2). `CLAUDE.md` names the new files. The example of the done box in the guide has two labels.
   - **Verification:** no text says that code has one colour, or that an emptied box has to be saved by hand in the formatted view.
-- [ ] **21. Whole run:** `npm run test:all`, `npm run test:skill`, lint, type check.
+  - **Done:** the guide has a section "Code blocks: colours".
+- [x] **21. Whole run:** `npm run test:all`, `npm run test:skill`, lint, type check.
   - **Verification:** all green, no known failure is new. The time of the slow run stands here, next to one from before the change.
-- [ ] **22. Guided manual check** (`manual-check.md`, with the user, about 5 minutes, in the test copy of VS Code): the colours as in section 5, also accented letters, selected code and a theme with high contrast; then the pause with a generated question file.
+  - **Done:** all green, no known failure: `test:all` 6394 tests in 203 s, `test:skill` 262 tests. After the first batch, with the grammars in the package but no colours yet, the slow run took 169 s. No time from before the whole feature was written down.
+- [x] **22. Guided manual check** (`manual-check.md`, with the user, about 5 minutes, in the test copy of VS Code): the colours as in section 5, also accented letters, selected code and a theme with high contrast; then the pause with a generated question file.
   - **Verification:** each step has its result in `manual-check.md`.
-- [ ] **23. Clean up:** delete `trial/` and the throwaway files in `test/out/`.
+  - **Done:** all six steps did what was expected.
+
+**Decision (user, 2026-12-29):** the second label of the done box is "Done, sent", in Hungarian "Kész, elküldve". **Why:** the user's remark after the manual check: the label shall say that the answers are ready and sent. The label is only text in the file, so no code changes: `SKILL.md`, the guide and `spec.md` have the new words.
+
+- [x] **23. Clean up:** delete `trial/` and the throwaway files in `test/out/`.
   - **Verification:** `git status` shows neither, and no document points to them.

@@ -343,7 +343,7 @@ Moved --> Code
 @startuml
 hide empty description
 state "Box empty\nlabel: paused" as empty
-state "Box ticked and saved\nlabel: go ahead" as sent
+state "Box ticked and saved\nlabel: sent" as sent
 [*] --> empty : Claude writes the questions
 empty --> sent : Send\n""watch"" says ""answered"", Claude works
 sent --> empty : the user empties the box or types\nGraspmark saves, ""watch"" says ""paused"", Claude stops
@@ -352,11 +352,11 @@ sent --> empty : the user empties the box or types\nGraspmark saves, ""watch"" s
 
 **The label.** The line of the done box can hold two labels, both in bold, with ` / ` between them:
 
-`- [ ] **Paused, Claude waits** / **Done, go ahead** <!-- graspmark:send -->`
+`- [ ] **Paused, Claude waits** / **Done, sent** <!-- graspmark:send -->`
 
 - The formatted view shows the first one while the box is empty, and the second one while it is ticked. It hides the other one and the ` / `. While the cursor or the selection touches the labels, both are shown, as for the signs of a bold word. The sign of the done box keeps its own rule (`Send.SignHidden`).
 - Two labels count only in this form: between the box and the sign stand exactly `**first** / **second**` and spaces, and no label holds a `*`. Any other text there is shown in full, so nothing that the user types is hidden.
-- The words stand in the file, so Claude writes them in the language of the user: "Paused, Claude waits" and "Done, go ahead" for a user who writes English, "Szünetel, Claude vár" and "Kész, mehet" for one who writes Hungarian. `SKILL.md` has the English ones in its template and says that both have to be translated. Graspmark's own texts, such as the button "Send" and the bar, stay English. The file does not change when the box is ticked, apart from the tick. In any other editor both labels are readable.
+- The words stand in the file, so Claude writes them in the language of the user: "Paused, Claude waits" and "Done, sent" for a user who writes English, "Szünetel, Claude vár" and "Kész, elküldve" for one who writes Hungarian. `SKILL.md` has the English ones in its template and says that both have to be translated. Graspmark's own texts, such as the button "Send" and the bar, stay English. The file does not change when the box is ticked, apart from the tick. In any other editor both labels are readable.
 - A line with one label looks as today. So old question files keep working, and the sign stays the same.
 - `src/doneBox.ts` finds the places of the two labels, `src/editor/preview.js` hides one.
 
