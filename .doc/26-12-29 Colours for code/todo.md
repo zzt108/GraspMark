@@ -43,35 +43,42 @@ The trial files in `trial/` are a starting point, not finished code. They are ne
   - **Verification:** the two error examples are green. Each of the 11 texts was compared with its source, and the source stands in the file. `npm run package` works, and `npm run test:all` shows the `@slow` examples green.
   - **Done:** `dist/editor.LICENSE.txt` has 0.53 MB with 20 libraries and 278 grammars; the `.vsix` has 3.55 MB. All 11 texts are the same as in their sources, compared with fresh copies. `npm run test:all`: 5636 tests green. Without `scripts/licences/toml.txt` the package build stops and names `toml`. Without the new files in `hashInputs` or `OUTPUTS` the new examples were red.
   - **Differs from the spec:** the YAML grammar has a licence file of its own beside it (MIT, FichteFoll), not the short permission of the README. `hurl` and `rel` name the MIT licence without its text and without a copyright line, so their files hold the standard text of SPDX and say so.
-  - **Open, for the task that puts Shiki into `dist/editor.js` (7 or 8):** add `@shikijs/primitive` to the example "The licence file in the package names all parts". The package holds no code of Shiki yet, so the file cannot name it.
+  - **Done with task 9:** `@shikijs/primitive` stands in the example "The licence file in the package names all parts".
 
 ## Part B: reading and drawing
 
-- [ ] **6. The lines of a code block** (`src/editor/codeText.js`; `codeButtons.js` takes them from there): the language and the lines with their places, without the signs of a quote, the indent of a list and the spaces of the fence.
+- [x] **6. The lines of a code block** (`src/editor/codeText.js`; `codeButtons.js` takes them from there): the language and the lines with their places, without the signs of a quote, the indent of a list and the spaces of the fence.
   - **Rule:** `CodeBlock.Copied` stays green unchanged. New examples come with task 9.
   - **Verification:** `npm test`; no example of "Copy" or "Run" was changed.
+  - **Done:** `npm test` is green, and no example was changed. The old and the new code gave the same text for 83,589 random blocks, and each line stood at its place in the document.
 
 **Decision (Claude, 2026-12-29):** one engine object for each language, and a line counts as read only if its text and the state in front of it are the same. **Why:** the spec review showed that grammars in one object change each other, and that two quick changes left old colours for good.
 
-- [ ] **7. The reader** (`src/editor/codeReader.js`): line by line, remembered states, at most 10 ms at a time with `setTimeout`, the limits of 5000 signs and 100 ms for a line, at most 200 blocks.
+**Decision (user, 2026-12-29):** the limit of 100 ms for a line stays, also for the first line of the first C++ block, which may stay plain. A second try goes into the backlog. **Why:** the user wants to talk about the second try first. Confirmed by the user on the same day, after it was seen that a short block loses the colours of its first two lines.
+
+- [x] **7. The reader** (`src/editor/codeReader.js`): line by line, remembered states, at most 10 ms at a time with `setTimeout`, the limits of 5000 signs and 100 ms for a line, at most 200 blocks.
   - **Tests:** `test/support/codeReader.test.ts` with the cases of section 5.
   - **Fault:** old or wrong colours after a change that comes before the end of the first reading.
   - **Verification:** green; red with the old rule "stop at the first equal state".
-- [ ] **8. Languages, roles and loading** (`src/editor/codeLanguages.js`, `src/editor/codeRoles.js`): which word means which grammar, the words that stay plain, the script element with the number of the page, each script once, and one line in the console with the name of the grammar if it fails.
+  - **Done:** 20 tests are green. With the old rule both tests of a second change were red. Without the look at the state 8 were red, and with a half-read state 1. 3400 random changes in 17 languages gave the same parts as a whole reading.
+- [x] **8. Languages, roles and loading** (`src/editor/codeLanguages.js`, `src/editor/codeRoles.js`): which word means which grammar, the words that stay plain, the script element with the number of the page, each script once, and one line in the console with the name of the grammar if it fails.
   - **Verification:** the examples come with task 9.
-- [ ] **9. Colours in the view** (`src/editor/codeColours.js`, `editor.js`, `styles.css`): marks for the visible lines, results as an effect, nothing new while the mouse button is held, no front matter.
+  - **Done:** operators stay plain, but operators that are words (`and`, `new`, `-eq`) are keywords. The words of the grammars that the package leaves out stay plain too.
+- [x] **9. Colours in the view** (`src/editor/codeColours.js`, `editor.js`, `styles.css`): marks for the visible lines, results as an effect, nothing new while the mouse button is held, no front matter.
   - **Rules:** `CodeBlock.Coloured` (`CodeBlock.feature`, with the new words in its head), `Privacy.NoDocumentTextInLogs` (`Privacy.feature`). `test/browser/editorPage.ts` can refuse a script and expect the line in the console.
   - **Fault:** wrong or missing colours, changed bytes, document text in the console.
   - **Verification:** all examples are green, the one with (VS Code) in `npm run test:all`.
+  - **Done:** seen red with 13 faults, among them: the held mouse button is ignored, front matter is read, all languages share one engine, a script is loaded twice, the text of an error goes to the console. In a `csharp` block with 5000 lines a typed letter takes 3 ms (without colours 2 ms), and after a jump to the end of the block the colours come within 0.2 seconds. New step phrases, because no old one reads the parts of a code: "the code has the roles", "the code still has the roles", "the code is plain", "the words ... in the code are bold", "... has the colour ...", and those about late, refused and asked grammars. An outline of our own checks that each role has the colour of the terminal that the specification names.
 
 **Decision (user, 2026-12-29):** the colours are those of the terminal in the theme, made readable where a theme is too weak. **Why:** VS Code gives a page no colours for code, and fixed colours would not fit the theme.
 
 **Decision (Claude, 2026-12-29, told to the user):** in a theme with pale text the limit is 80 % of the contrast of the text. **Why:** else all colours disappear in Solarized Light.
 
-- [ ] **10. Readable colours** (`src/editor/readableColours.js`): the contrast with the mixed background, the mix with the colour of the text, the observer for the theme.
+- [x] **10. Readable colours** (`src/editor/readableColours.js`): the contrast with the mixed background, the mix with the colour of the text, the observer for the theme.
   - **Rule:** `CodeBlock.ColoursReadable` (`CodeBlock.feature`).
   - **Fault:** a colour that nobody can read, or old colours after a change from one dark theme to another.
   - **Verification:** all examples are green.
+  - **Done:** seen red with 8 faults, among them: no limit, no 80 %, the half-transparent background is not mixed, no observer. The mix goes in steps of 1 %. The orange of the list signs is the first of our own colours in the table of `readableColours.js`; tasks 11 and 12 add blue and green there. New step phrase, because no old one compares colours: "... has a colour between ... and ..., with a contrast of ... to ... with ...".
 
 ## Part C: our own grammars, the setting and the guess
 

@@ -310,6 +310,8 @@ export interface WindowObservations {
 		/** After "Hide toolbar" in the left view while the settings file had a syntax error. */
 		refused: ToolbarState & { messages: string[]; fileUnchanged: boolean };
 	};
+	/** A `csharp` block with the line `return;`. */
+	code?: { /** The text of the part with the role of a keyword. */ keyword: string | null; colour: string; textColour: string };
 	/** The names on the settings screen after a click on the gear. */
 	settingsScreen?: string[];
 	/** By the language. Each script has several lines and ends with `exit 3`. */

@@ -259,6 +259,20 @@ Dependabot is a service of GitHub that opens a PR for each new version. It needs
 - How often, and packages that belong together in one PR (CodeMirror with Lezer, Shiki with `tm-grammars`), so that the user does not get many small PRs.
 - The repository has no CI. The tests of such a PR have to be run by hand before the merge, or a CI comes first.
 
+### A button that draws a JSON block as a diagram (2026-12-29)
+
+The user's idea: PlantUML can draw JSON, so a `json` code block could get a button that shows it as a drawing. Today Graspmark draws JSON only in a `plantuml` block between `@startjson` and `@endjson`, so the writer has to change the block.
+
+Idea: a button beside "Copy" changes between the code and the drawing. Only the view changes, the file stays the same. YAML could work the same way (`@startyaml`).
+
+To decide in Phase 1: whether the choice is remembered when the file is opened again; YAML too or not; what happens with very large JSON, with JSON that has mistakes or comments (`jsonc`), and while the user writes in the block.
+
+### A second try for a slow line of code (2026-12-29)
+
+To be talked about (user, 2026-12-29). A line of code that takes longer than 100 ms to read stays plain. In the first C++ block this hits the first line, for example `#include <iostream>`: it takes 150 to 320 ms, because the engine prepares its patterns then. In a block of 3 lines the second line, `int main() ...`, stayed plain too, in 6 of 6 runs in Chromium. The user accepted this for the feature "Colours for code".
+
+Idea: the reader tries such a line once more, because the patterns are ready then. Tried in Node: a second try right after the first took 101 to 136 ms in 5 runs, so it can hit the limit again. A second try after the whole block was read once took at most 17 ms for each line (1 run). So the better time is after the first reading. Price: a line that is really slow holds the view up twice, about 0.2 seconds. The other way, a limit of 500 ms, is simpler, but a bad line could hold the view up for half a second at each reading.
+
 ### Guided tests (2026-12-26)
 
 A long-term goal of the user (2026-12-25): Graspmark leads the user through a manual check, step by step, with "OK", "Something else" and a comment for each step. The outcome is written into the file, and Claude reads it. Design: sketch D of the [long-term goals](<26-12-25 Long-term goals/roast.md>). It has no place in the order yet.

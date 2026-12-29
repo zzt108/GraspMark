@@ -213,6 +213,16 @@ export interface EditorPage {
 	mouseToCodeButton(name: string): Promise<void>;
 	/** The host tells the page which shells this system can have, each with its name for the user, and where scripts run. */
 	receiveRunPlace(shells: RunPlace['shells'], folder: string): Promise<void>;
+	/** All parts of the text that have a role of a code, from top to bottom. */
+	codeParts(): Promise<CodePart[]>;
+	/** Waits until nothing changes in the colours of the code. */
+	waitForCode(): Promise<void>;
+	/** The names of the grammars that the page asked for, in order. A second request for one would not reach the network. */
+	askedGrammars(): Promise<string[]>;
+	/** From now on the page cannot load this grammar. */
+	refuseGrammar(name: string): void;
+	/** From now on no grammar reaches the page, until the function that this gives is called. */
+	holdGrammars(): () => void;
 	/** The size of the first image, and the width of the room for text in its line, in pixels. */
 	imageSize(): Promise<{ width: number; height: number; room: number }>;
 	/** Gives the pictures time to arrive, then counts how often one is loaded after that. */
@@ -342,6 +352,14 @@ export interface CodeButtons {
 	message: string;
 }
 
+/** A part of a line of code. */
+export interface CodePart {
+	text: string;
+	role: string;
+	colour: string;
+	isBold: boolean;
+}
+
 type RunPlace = Extract<MessageToPage, { type: 'runPlace' }>;
 
 export type Theme = 'light' | 'dark' | 'high contrast' | 'high contrast light';
@@ -441,7 +459,9 @@ export type Part =
 	| 'drawing the table rows'
 	| 'drawing a list item'
 	| 'drawing the whole text'
-	| 'posting a typed change';
+	| 'posting a typed change'
+	| 'reading the code of a block'
+	| 'loading a grammar';
 
 /** Gets what sends a message to the page, and returns what takes the messages of the page. */
 export type ConnectHost = (send: (message: MessageToPage) => void) => (message: MessageFromPage) => void;
@@ -501,6 +521,8 @@ export async function openEditorPage(
 	};
 
 	const outside: string[] = [];
+	const refusedGrammars = new Set<string>();
+	let grammarsMayCome = Promise.resolve();
 	const named: string[] = [];
 	let picturesAsked = 0;
 	await page.route('**/*', async (route) => {
@@ -526,6 +548,11 @@ export async function openEditorPage(
 			return named[5] === 'svg'
 				? route.fulfill({ contentType: 'image/svg+xml', body: drawing(size[0]!, size[1]!) })
 				: route.fulfill({ contentType: 'image/png', body: picture(size[0]!, size[1]!) });
+		}
+		const grammar = /\/dist\/code\/(.+)\.js$/.exec(decodeURIComponent(url.pathname))?.[1];
+		if (grammar) {
+			await grammarsMayCome;
+			if (refusedGrammars.has(grammar)) return route.fulfill({ status: 404 });
 		}
 		const file = normalize(decodeURIComponent(url.pathname).slice(1));
 		return isInside(ROOT, file) && existsSync(file)
@@ -1087,7 +1114,16 @@ export async function openEditorPage(
 						document.createElement = ((tag: string) => (tag === 'table' ? fail() : create(tag))) as typeof document.createElement;
 					} else if (name === 'drawing the table rows') document.createDocumentFragment = fail;
 					else if (name === 'drawing a list item') failPattern('exec', String.raw`[ \t]*$`);
-					else if (name === 'drawing the whole text') failPattern('test', String.raw`^(---|\.\.\.)\s*$`);
+					else if (name === 'reading the code of a block') {
+						// The patterns of a grammar get each line with its line end.
+						const { exec } = RegExp.prototype;
+						RegExp.prototype.exec = function (input) {
+							return input.startsWith('{ "a": ') && input.endsWith('\n') ? fail() : exec.call(this, input);
+						};
+					} else if (name === 'loading a grammar') {
+						const create = document.createElement.bind(document);
+						document.createElement = ((tag: string) => (tag === 'script' ? fail() : create(tag))) as typeof document.createElement;
+					} else if (name === 'drawing the whole text') failPattern('test', String.raw`^(---|\.\.\.)\s*$`);
 					else (window as unknown as { vscode: { postMessage: () => void } }).vscode.postMessage = fail;
 				},
 				{ broken: part, text: message },
@@ -1169,6 +1205,39 @@ export async function openEditorPage(
 		async receiveRunPlace(shells, folder) {
 			await page.evaluate((message) => window.postMessage(message, '*'), { type: 'runPlace', shells, folder });
 			await failOnPageError();
+		},
+		async codeParts() {
+			await failOnPageError();
+			return editable.locator('span[class^="cm-code-"]:not(.cm-code-buttons)').evaluateAll((parts) =>
+				parts.map((part) => {
+					const { color, fontWeight } = getComputedStyle(part);
+					return { text: part.textContent!, role: part.className.replace('cm-code-', ''), colour: color, isBold: Number(fontWeight) > 400 };
+				}),
+			);
+		},
+		async waitForCode() {
+			let last = '';
+			for (let same = 0; same < 5; same++) {
+				// Time for a script that has just arrived, and then for the timers of the page.
+				await page.waitForTimeout(20);
+				if (connectHost) await page.clock.fastForward(20);
+				const now = JSON.stringify([await opened.codeParts(), await opened.askedGrammars()]);
+				if (now !== last) same = -1;
+				last = now;
+			}
+		},
+		askedGrammars: () =>
+			page
+				.locator('script[src*="/dist/code/"]')
+				.evaluateAll((scripts) => scripts.map((script) => /([^/]+)\.js$/.exec((script as HTMLScriptElement).src)![1]!)),
+		refuseGrammar(name) {
+			broken = true;
+			refusedGrammars.add(name);
+		},
+		holdGrammars() {
+			let release!: () => void;
+			grammarsMayCome = new Promise((resolve) => (release = resolve));
+			return release;
 		},
 		async diagramNotes() {
 			await failOnPageError();

@@ -52,7 +52,7 @@ Feature: Package
     @slow
     Scenario: The licence file in the package names all parts
       Given the package built by "npm run package"
-      Then its licence file has a text for each of the libraries "@codemirror/state, @codemirror/view, @lezer/common, @lezer/markdown"
+      Then its licence file has a text for each of the libraries "@codemirror/state, @codemirror/view, @lezer/common, @lezer/markdown, @shikijs/primitive"
       And its licence file has a text for each grammar in the package, with the address of its source
 
     Scenario Outline: A missing licence text stops the build

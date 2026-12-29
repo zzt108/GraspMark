@@ -7,6 +7,7 @@ import { placeOf } from '../headings.ts';
 import { PageText } from './pageText.ts';
 import { arrival, arrivedAt } from './arrival.js';
 import { codeButtons } from './codeButtons.js';
+import { codeColours } from './codeColours.js';
 import { backspace, enter, shiftEnter, shiftTab, tab } from './commands.js';
 import { floatingCorner } from './corner.js';
 import { DiagramFrame } from './diagramFrame.js';
@@ -20,6 +21,7 @@ import { parseWholly, preview } from './preview.js';
 import { paragraphKey, secondKey, shortcutKeymap } from './shortcuts.js';
 import { tableMouse } from './tableMouse.js';
 import { doneBox } from './doneBox.js';
+import { readableColours } from './readableColours.js';
 import { SendBar } from './sendBar.js';
 import { drawnTables } from './tables.js';
 import { toolbarPanel } from './toolbar.js';
@@ -178,6 +180,8 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		images.of(pictures),
 		preview,
 		buttonsOfCode.extension,
+		codeColours,
+		readableColours,
 		arrival,
 		EditorView.updateListener.of((update) => {
 			const byUser = update.transactions.some((t) => t.docChanged && !t.annotation(received));

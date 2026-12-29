@@ -6,6 +6,7 @@ import { syntaxTree } from '@codemirror/language';
 import { StateEffect, StateField } from '@codemirror/state';
 import { Decoration, ViewPlugin, WidgetType } from '@codemirror/view';
 import { isEmptyScript, lineOfInvisibleSign, shellOf } from '../script.ts';
+import { isClosed, languageOf, textOf } from './codeText.js';
 import { mouseHeld } from './mouse.js';
 import { frontMatterEnd } from './preview.js';
 
@@ -18,31 +19,6 @@ const DOUBLE_CLICK_MS = 500;
 
 /** Without the error object: it can hold document text. */
 const reportFailure = () => console.error('Graspmark: the buttons of the code blocks failed');
-
-const isClosed = (node) => node.getChildren('CodeMark').length > 1;
-
-/** The code as Markdown means it: without the fences, the signs of a quote and the indent of a list. */
-function textOf(state, node) {
-	const { doc } = state;
-	const parts = node.getChildren('CodeText').map(({ from, to }) => ({ from, text: state.sliceDoc(from, to) }));
-	const joined = parts.map(({ text }) => text).join('');
-	// Without a closing fence, the last line end of the file is no part of the code.
-	const code = isClosed(node) ? joined : joined.replace(/\n$/, '');
-	const first = parts.find(({ text }) => /\S/.test(text));
-	if (!first) return code;
-	// The fence can stand further to the right than the text around it. Each line loses as many spaces, as far as it
-	// has them. Where the text around it begins is to be seen only in the lines of the code.
-	const line = doc.lineAt(first.from + first.text.search(/\S/));
-	const start = Math.max(first.from, line.from) - line.from;
-	const extra = node.from - doc.lineAt(node.from).from - start;
-	return extra > 0 ? code.replace(new RegExp(`(^|\\n) {1,${extra}}`, 'g'), '$1') : code;
-}
-
-/** What stands behind the fence, up to the first space. */
-function languageOf(state, node) {
-	const info = node.getChild('CodeInfo');
-	return info ? state.sliceDoc(info.from, info.to).split(/\s/, 1)[0] : '';
-}
 
 /**
  * The block that begins in the line of this place. The parser reads a block to its end in one step, however long it is,

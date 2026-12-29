@@ -841,6 +841,20 @@ async function showImages(page: Page, work: string, seen: WindowObservations): P
 	seen.images = { widths, asMarkdown, webBoxes, written };
 }
 
+const CODE_FILE = 'colours.md';
+
+async function showCode(page: Page, seen: WindowObservations): Promise<void> {
+	const content = await openAtEndOfText(page, CODE_FILE);
+	const part = content.locator('.cm-code-keyword');
+	const colourOf = (element: Locator) => element.evaluate((one) => getComputedStyle(one).color);
+	// Playwright waits for the part, because its grammar comes from the package first.
+	seen.code = {
+		keyword: await part.textContent({ timeout: STEP_LIMIT_MS }).catch(() => null),
+		colour: (await part.count()) ? await colourOf(part) : '',
+		textColour: await colourOf(content.locator('.cm-line').first()),
+	};
+}
+
 /** How every text begins that Graspmark puts on the clipboard. */
 const COPIED_START = 'PlantUML error';
 
@@ -1942,6 +1956,7 @@ const WINDOWS: WindowPlan[] = [
 			({ page, work, seen }) => writeByProgram(page, work, seen),
 			({ page, work, seen }) => clickTable(page, work, seen),
 			({ page, work, seen }) => showImages(page, work, seen),
+			({ page, seen }) => showCode(page, seen),
 		],
 	},
 	// The only window that uses the clipboard.
@@ -2022,6 +2037,7 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 		for (const name of QUESTION_FILES) writeFileSync(join(work, name), QUESTION_TEXT);
 		writeImagesDocument(work);
 		writeDiagramDocuments(work);
+		writeFileSync(join(work, CODE_FILE), `${OPENED_TEXT}\n\n\`\`\`csharp\nreturn;\n\`\`\`\n`);
 		const cells = [{ cell_type: 'markdown', metadata: {}, source: [OPENED_TEXT] }];
 		writeFileSync(join(work, NOTEBOOK_FILE), JSON.stringify({ cells, metadata: {}, nbformat: 4, nbformat_minor: 5 }));
 		const outside = join(temporary, 'outside');

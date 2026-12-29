@@ -140,7 +140,7 @@ It counts for the words that begin a step in Gherkin, and for the labels in mess
 
 - **A failure in the colours** must not harm the text: each step is caught, the block stays plain, and the console text holds no document text (`Privacy.NoDocumentTextInLogs`).
 - **Order of events:** a grammar can arrive after the block was changed, removed or got another language. The result counts only for the same text and language. When the editor closes, waiting work is stopped and the observer is removed.
-- **C++ is slow:** 0.4 seconds for the first block, up to 65 ms for one line. The work in parts of 10 ms cannot split a line, so typing in a C++ block can jerk.
+- **C++ is slow:** 0.4 seconds for the first block, up to 65 ms for one line. The first line of the first C++ block takes 150 to 320 ms, because the engine prepares its patterns then. So it is stopped by the limit of 100 ms and stays plain (accepted by the user, 2026-12-29). Seen later in Chromium: in a short block the second line, `int main() ...`, stays plain too, in 6 of 6 runs. The work in parts of 10 ms cannot split a line, so typing in a C++ block can jerk.
 - **A block with many thousand lines:** its end gets colours only after all lines above it were read.
 - **The guess comes seldom.** In the trial 53 of 1075 blocks without a language got an answer. At least 240 of them were drawings. The others stay plain.
 - **A wrong guess** shows wrong colours. On the user's blocks 38 of 1099 answers were wrong. The rules were written with the same blocks, so on other files it can be more.

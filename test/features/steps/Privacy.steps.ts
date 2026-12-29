@@ -129,7 +129,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 
 		Given('a document with {string} in every kind of block', (_ctx, word: string) => {
 			documentText = ['---', `t: ${word}`, '---', `# ${word}`, `- ${word}`, `**${word}** [${word}](u)`, '',
-				`|${word}|b|`, '|-|-|', `|c|${word}|`].join('\n');
+				`|${word}|b|`, '|-|-|', `|c|${word}|`, '', '```json', `{ "a": "${word}" }`, '```'].join('\n');
 			hostLines = [];
 		});
 		When('the view shows it while {any} fails', async (_ctx, part: Part) => {
@@ -140,9 +140,10 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			await page.type(TYPED);
 			pageLines = await page.logLines();
 		});
-		Then('the page logged {string}', (_ctx, line: string) => {
+		Then('the page logged {string}', async (_ctx, line: string) => {
 			// Without this, a part that never failed would pass. Compared as a whole: nothing else is printed.
-			expect(pageLines.includes(line), `the line "${line}"`).toBe(true);
+			// Code is read a moment after the text is there.
+			await expect.poll(async () => (pageLines = await page!.logLines()).includes(line), { message: `the line "${line}"` }).toBe(true);
 		});
 		Given('a document with a diagram that has {any}, with the source {string}', (_ctx, _mistake: string, source: string) => {
 			documentText = `\`\`\`plantuml\n${source.replaceAll('\\n', '\n')}\n\`\`\`\n`;

@@ -213,6 +213,53 @@ body {
 	height: auto;
 }
 
+/* The parts of a code by their role, see `codeRoles.js`. The colours come from `readableColours.js`. */
+.cm-code-keyword {
+	color: var(--code-magenta);
+}
+
+.cm-code-deleted {
+	color: var(--code-red);
+}
+
+.cm-code-string,
+.cm-code-inserted,
+.cm-code-snippet {
+	color: var(--code-green);
+}
+
+.cm-code-number,
+.cm-code-property {
+	color: var(--code-cyan);
+}
+
+.cm-code-function,
+.cm-code-link {
+	color: var(--code-blue);
+}
+
+.cm-code-type {
+	color: var(--code-yellow);
+}
+
+.cm-code-comment,
+.cm-code-sign {
+	color: var(--code-quiet);
+}
+
+.cm-code-list {
+	color: var(--code-orange);
+}
+
+.cm-code-heading,
+.cm-code-bold {
+	font-weight: bold;
+}
+
+.cm-code-italic {
+	font-style: italic;
+}
+
 /* The buttons of a code block, see `codeButtons.js`. The line holds them also when they need several rows. */
 .cm-code-first {
 	display: flow-root;

@@ -6,12 +6,18 @@ Feature: CodeBlock
   # - Terminal: the part of the VS Code window in which such a program runs and shows its output.
   # - Project: the folder that is open in VS Code.
   # - Invisible sign: a character that does not show, or that looks like a normal space and is not one.
+  # - Role: what a part of the code is, for example a keyword, a text in quotation marks (string), a number or a comment.
+  #   Each role has a colour. Graspmark takes it from the colours that the VS Code theme has for the terminal.
+  # - Contrast: how much two colours differ in brightness, from 1 to 1 (not at all) to 21 to 1 (black and white). 4.5 to 1
+  #   is the usual limit for texts that are easy to read.
+  # - Plain: the whole code has the colour of the normal text.
   #
   # In the examples without `@slow` a test stands in for VS Code. There, "project" is the project. "(U+200B)" stands for
   # the invisible sign with this number.
   #
   # "\n" stands for a line end, "~" for a backtick and "·" for a space. "Copy, Run" are the buttons of one code block, from
-  # left to right.
+  # left to right. "return: keyword, 1: number" are all parts of the shown text that have a role, from top to bottom, each
+  # with its role. A part ends at the end of its line.
 
   Rule: CodeBlock.Copied
     Each code block that is not empty has the button "Copy". It puts the code on the clipboard, without the fences. In a quote or a list, it also leaves out the `>` or the indent at the start of each line. For two seconds the button then says "Copied", or "Not copied" if the clipboard did not take the text.
@@ -441,3 +447,229 @@ Feature: CodeBlock
       Given a computer that has Windows PowerShell 5 only, and the project "a [b]"
       When the user runs a "powershell" script, which writes the version of PowerShell into a file
       Then the file is in the folder "a [b]" and holds the version 5
+
+  Rule: CodeBlock.Coloured
+    If Graspmark knows the word behind the first fence as a language, it shows the code in colours by role, also while the user writes in it. Only the view has the colours, and the file stays the same.
+
+    Scenario Outline: The parts of a code have the roles that they have in its language
+      Given the formatted view holds the Markdown "~~~<language>\n<code>\n~~~"
+      Then the code has the roles "<roles>"
+
+      Examples:
+        | language   | code                         | roles                                                             |
+        | csharp     | return·"a"·+·12;·//·b        | return: keyword, "a": string, 12: number, //·b: comment           |
+        | typescript | return·"a"·+·12;·//·b        | return: keyword, "a": string, 12: number, //·b: comment           |
+        | python     | return·"a"·+·12·#·b          | return: keyword, "a": string, 12: number, #·b: comment            |
+        | kotlin     | return·"a"·+·12·//·b         | return: keyword, "a": string, 12: number, //·b: comment           |
+        | json       | {·"a":·12,·"b":·"c"·}        | "a": property, 12: number, "b": property, "c": string             |
+        | bash       | if·true;·then·echo·"a";·fi   | if: keyword, true: function, then: keyword, echo: function, "a": string, fi: keyword |
+        | powershell | if·($a·-eq·12)·{·Get-Item·}  | if: keyword, -eq: keyword, 12: number, Get-Item: function         |
+        | yaml       | a:·12·#·b                    | a: property, 12: number, #·b: comment                             |
+        | cmd        | if·exist·"a"·echo·b          | if: keyword, exist: keyword, "a": string, echo: keyword           |
+        | glsl       | float·a·=·1.0;·//·b          | float: keyword, 1.0: number, //·b: comment                        |
+        | diff       | +a\n-b\n·c                   | +a: inserted, -b: deleted                                         |
+
+    Scenario Outline: The language can have other names, in small or capital letters
+      Given the formatted view holds the Markdown "~~~<language>\nreturn·1;\n~~~"
+      Then the code has the roles "return: keyword, 1: number"
+
+      Examples:
+        | language |
+        | CSharp   |
+        | cs       |
+        | C#       |
+
+    # A role with bold letters has no colour of its own.
+    Scenario Outline: The colour of a role comes from the theme
+      Given the formatted view holds the Markdown "~~~<language>\n<code>\n~~~"
+      And the theme has the text colour "#FFFFFF", and the background "#000000" for code
+      When the terminal colour "<name>" of the theme becomes "#EBBBFF"
+      Then "<part>" has the colour "#EBBBFF"
+
+      Examples:
+        | language | code     | part   | name          |
+        | csharp   | return;  | return | ansiMagenta   |
+        | csharp   | a·=·"b"; | "b"    | ansiGreen     |
+        | csharp   | a·=·12;  | 12     | ansiCyan      |
+        | json     | {"a":1}  | "a"    | ansiCyan      |
+        | csharp   | Run();   | Run    | ansiBlue      |
+        | xml      | <a>b</a> | a      | ansiYellow    |
+        | diff     | -a       | -a     | ansiRed       |
+        | diff     | +a       | +a     | ansiGreen     |
+
+    Scenario Outline: Only the code has colours, not the signs of a quote, the indent of a list or the fences
+      Given the formatted view holds the Markdown "<markdown>"
+      And the cursor is placed at "<cursor>"
+      Then the code has the roles "/*: comment, ··a·*/: comment, 1: number"
+      And the view did not change the document
+
+      Examples:
+        | markdown                                           | cursor         |
+        | ~~~csharp\n/*\n··a·*/·1\n~~~                      | */·1^          |
+        | a\n\n~~~csharp\n/*\n··a·*/·1\n~~~                 | a^\n           |
+        | >·~~~csharp\n>·/*\n>···a·*/·1\n>·~~~              | */·1^          |
+        | -·b\n\n··~~~csharp\n··/*\n····a·*/·1\n··~~~       | */·1^          |
+        | >·-·~~~csharp\n>···/*\n>·····a·*/·1\n>···~~~      | */·1^          |
+        | ··~~~csharp\n··/*\n····a·*/·1\n··~~~              | */·1^          |
+
+    Scenario Outline: The colours follow the writing
+      Given the formatted view holds the Markdown "<markdown>"
+      And the cursor is placed at "<cursor>"
+      When "<keys>" is typed
+      Then the code has the roles "<roles>"
+
+      Examples:
+        | markdown                                   | cursor | keys | roles                                                        |
+        | ~~~csharp\nx·=·a·b";\nreturn;\n~~~         | =·^a   | "    | "a·b": string, return: keyword                               |
+        | ~~~csharp\n·a\nint·b;\n*/\nreturn;\n~~~    | ^·a    | /*   | /*·a: comment, int·b;: comment, */: comment, return: keyword |
+
+    Scenario: After a change of the language the old colours are gone
+      Given the formatted view holds the Markdown "~~~yaml\nreturn:·12\n~~~"
+      Then the code has the roles "return: property, 12: number"
+      When the document becomes "~~~text\nreturn:·12\n~~~"
+      Then the code is plain
+      When the document becomes "~~~csharp\nreturn:·12\n~~~"
+      Then the code has the roles "return: keyword, 12: number"
+
+    # The blocks must not change each other: both use the grammar of JSON.
+    Scenario Outline: A "markdown" block shows its own colours, and a code block inside of it stays plain
+      Given the formatted view holds the Markdown "<markdown>"
+      And the cursor is placed at "c^"
+      Then the code has the roles "<roles>"
+      And the words "·a, b" in the code are bold
+      When "x" is typed
+      Then the code still has the roles "<roles>"
+
+      Examples:
+        | markdown                                                                      | roles                                                                                                  |
+        | ~~~json\n[1]\n~~~\n\n~~~~markdown\n#·a\n**b**\nc\n~~~json\n[2]\n~~~\n~~~~ | 1: number, #: sign, ·a: heading, **: sign, b: bold, **: sign, ~~~json: sign, ~~~: sign                 |
+        | ~~~~markdown\n#·a\n**b**\nc\n~~~json\n[2]\n~~~\n~~~~\n\n~~~json\n[1]\n~~~ | #: sign, ·a: heading, **: sign, b: bold, **: sign, ~~~json: sign, ~~~: sign, 1: number                 |
+
+    Scenario Outline: Some words ask for plain text, or name a language that Graspmark cannot read
+      Given the formatted view holds the Markdown "~~~<word>\nreturn·12;\n~~~"
+      Then the code is plain
+      And the page has asked for the grammars ""
+
+      Examples:
+        | word      |
+        | text      |
+        | plaintext |
+        | txt       |
+        | csv       |
+        | mermaid   |
+        | puml      |
+        | kusto     |
+        | kql       |
+
+    Scenario Outline: What is no fenced code block stays plain
+      Given the formatted view holds the Markdown "<markdown>"
+      Then the code is plain
+
+      Examples:
+        | markdown                                             |
+        | a·~return·12;~                                       |
+        | a\n\n····return·12;                                  |
+        | ---\na:·1\n~~~json\n[1]\n~~~\n---\n\nb                |
+
+    # Such a line would hold up the view for too long.
+    Scenario Outline: A line with more than 5000 signs stays plain, and the lines around it do not
+      Given the formatted view holds a "csharp" block with the lines "int·a;", "int·b;" and "int·c;", and spaces fill the second line up to <signs> signs
+      Then the code has the roles "<roles>"
+
+      Examples:
+        | signs | roles                                    |
+        | 5000  | int: keyword, int: keyword, int: keyword |
+        | 5001  | int: keyword, int: keyword               |
+
+    Scenario: Two blocks with the same language need its grammar once
+      Given the formatted view holds the Markdown "~~~json\n[1]\n~~~\n\n~~~json\n[2]\n~~~"
+      Then the code has the roles "1: number, 2: number"
+      And the page has asked for the grammars "json"
+
+    # Bold letters can be wider, and the text would move under the mouse.
+    Scenario: Colours that come while the user holds the mouse button down wait for its release
+      Given the grammars arrive late
+      And the formatted view holds the Markdown "a\n\n~~~json\n[1]\n~~~"
+      When the user holds the mouse button down on "a"
+      And the grammars arrive
+      Then the code is plain
+      When the user releases the mouse button
+      Then the code has the roles "1: number"
+
+    Scenario: The grammar of a block cannot be loaded
+      Given the grammar "json" cannot be loaded
+      And the formatted view holds the Markdown "~~~json\n[1]\n~~~\n\n~~~csharp\nreturn;\n~~~"
+      Then the code has the roles "return: keyword"
+      And the console names the grammar "json"
+      When "x" is typed
+      Then the document holds the Markdown "~~~json\n[1]\n~~~\n\n~~~csharp\nreturn;\n~~~x"
+
+    @slow
+    Scenario: The installed package shows the colours
+      Given a document in VS Code, with "return;" in a "csharp" block
+      Then the window shows "return" in the colour of a keyword, which is not the colour of the normal text
+
+  Rule: CodeBlock.ColoursReadable
+    Each colour of the code has a contrast of at least 4.5 to 1 with the background of the code block, so that it is easy to read. If a colour has less, Graspmark moves it towards the colour of the normal text, only as far as needed. If the normal text of the theme has less than 4.5 to 1 itself, 80 % of the contrast of that text is enough.
+
+    Scenario Outline: A colour that is easy to read stays as it is
+      Given the formatted view holds the Markdown "~~~csharp\nreturn;\n~~~"
+      And the theme has the text colour "<text>", and the background "<background>" for code
+      When the terminal colour "ansiMagenta" of the theme becomes "<colour>"
+      Then "return" has the colour "<colour>"
+
+      # In the last row the text has only 3.8 to 1, and the colour 3.1.
+      Examples:
+        | text    | background | colour  |
+        | #FFFFFF | #002451    | #EBBBFF |
+        | #000000 | #FFFFFF    | #767676 |
+        | #828282 | #FFFFFF    | #919191 |
+
+    Scenario Outline: A colour that is hard to read moves towards the colour of the text, only as far as needed
+      Given the formatted view holds the Markdown "~~~csharp\nreturn;\n~~~"
+      And the theme has the text colour "<text>", and the background "<background>" for code
+      When the terminal colour "ansiMagenta" of the theme becomes "<colour>"
+      Then "return" has a colour between "<colour>" and "<text>", with a contrast of <least> to <most> with "<seen background>"
+
+      # In the last row the text has only 3.8 to 1, and the colour 2.7.
+      Examples:
+        | text    | background | seen background | colour  | least | most |
+        | #FFFFFF | #1E1E1E    | #1E1E1E         | #00008B | 4.5   | 4.7  |
+        | #000000 | #FFFFFF    | #FFFFFF         | #FFFFA0 | 4.5   | 4.7  |
+        | #828282 | #FFFFFF    | #FFFFFF         | #9E9E9E | 3.0   | 3.2  |
+
+    # On black, this blue would be readable. The background that the user sees is a mix with the white one of the editor.
+    Scenario: The background of the code is half transparent
+      Given the formatted view holds the Markdown "~~~csharp\nreturn;\n~~~"
+      And the background of the editor is "#FFFFFF"
+      And the theme has the text colour "#000000", and the background "#00000080" for code
+      When the terminal colour "ansiMagenta" of the theme becomes "#6060FF"
+      Then "return" has a colour between "#6060FF" and "#000000", with a contrast of 4.5 to 4.7 with "#7F7F7F"
+
+    Scenario: A theme without a colour for the terminal
+      Given the formatted view holds the Markdown "~~~csharp\nreturn;\n~~~"
+      And the theme has the text colour "#123456", and the background "#FFFFFF" for code
+      Then "return" has the colour "#123456"
+
+    Scenario: The theme changes from one dark theme to another
+      Given the formatted view holds the Markdown "~~~csharp\nreturn;\n~~~"
+      And the theme changes to "dark"
+      And the theme has the text colour "#FFFFFF", and the background "#000000" for code
+      When the terminal colour "ansiMagenta" of the theme becomes "#EBBBFF"
+      Then "return" has the colour "#EBBBFF"
+      When the terminal colour "ansiMagenta" of the theme becomes "#FFBBEB"
+      Then "return" has the colour "#FFBBEB"
+
+    # The theme has no orange for the terminal, so Graspmark has two of its own.
+    Scenario Outline: The sign of a list has an orange that is easy to read in each kind of theme
+      Given the formatted view holds the Markdown "~~~markdown\n-·a\n~~~"
+      And the theme has the text colour "<text>", and the background "<background>" for code
+      When the theme changes to "<theme>"
+      Then "-" has the colour "<colour>"
+
+      Examples:
+        | theme               | text    | background | colour  |
+        | light               | #000000 | #FFFFFF    | #A84B00 |
+        | dark                | #FFFFFF | #1E1E1E    | #FF9F1A |
+        | high contrast       | #FFFFFF | #000000    | #FF9F1A |
+        | high contrast light | #000000 | #FFFFFF    | #A84B00 |
