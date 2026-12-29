@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { build, type Plugin } from 'esbuild';
-import { CODE_FOLDER, codeGrammars, type CodeLanguage, writeCodeGrammars } from './codeGrammars.ts';
+import { CODE_FOLDER, codeGrammars, type CodeLanguage, leftOutWords, writeCodeGrammars } from './codeGrammars.ts';
 import { LICENCE_FILE, writeLicences } from './licences.ts';
 
 export interface EditorBuildOptions {
@@ -84,12 +84,15 @@ async function bundleDiagramEngine(root: string): Promise<void> {
 	copyFileSync(join(library, 'LICENSE'), join(root, 'dist/diagramEngine.LICENSE.txt'));
 }
 
-/** The languages of the grammars, for `import languages from 'graspmark:code-languages'` in the editor. */
+/** What the package has and what it leaves out, for `import { languages, leftOut } from 'graspmark:code-languages'` in the editor. */
 const languageList = (languages: CodeLanguage[]): Plugin => ({
 	name: 'code-languages',
 	setup(bundler) {
 		bundler.onResolve({ filter: /^graspmark:code-languages$/ }, ({ path }) => ({ path, namespace: 'code-languages' }));
-		bundler.onLoad({ filter: /.*/, namespace: 'code-languages' }, () => ({ contents: JSON.stringify(languages), loader: 'json' }));
+		bundler.onLoad({ filter: /.*/, namespace: 'code-languages' }, () => ({
+			contents: JSON.stringify({ languages, leftOut: leftOutWords() }),
+			loader: 'json',
+		}));
 	},
 });
 

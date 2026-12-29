@@ -177,3 +177,31 @@ Every task ends with a green `npm test`, `npm run lint` and `npm --prefix test r
 
 - [x] **23. Clean up:** delete `trial/` and the throwaway files in `test/out/`.
   - **Verification:** `git status` shows neither, and no document points to them.
+
+## Part F: follow-ups of the QA review
+
+**Decision (user, 2026-12-29):** the missing tests that the review found (finding 1) and the slow pattern for Python (finding 2) go into the backlog, not into this PR. **Why:** not recorded.
+
+**Decision (user, 2026-12-29):** the label "Done, sent" stays as it is for a box that was ticked by hand and is not saved yet (finding 5). **Why:** the bar says at the same time that the answers are not saved.
+
+- [x] **24. The specification names all changed source files** (finding 3): `src/documentSync.ts` and `src/editor/diagrams.js` in section 2.
+  - **Verification:** each changed file in `src/` stands in section 2.
+- [x] **25. The times of the tests** (finding 4): `NOTES.md`, `test/support/knownFailureReporter.ts`.
+  - **Verification:** the texts agree with a new measurement, and lint and type check are clean.
+  - **Done:** `npm test` 85 s, `npm run test:skill` 47 s. `npm run test:all` took 203 s in task 21 and 236 s in the review.
+
+**Decision (user, 2026-12-29):** the build gives the page the words of the left out languages (finding 1 of the DRY and SOLID analysis). The check of the list of host files, and the two points about the diagrams, go into the backlog (findings 2, 4 and 6). Findings 7 and 8 stay as they are. **Why:** the double list came with this feature; the others are older, or belong to the work on Mermaid, or cost more than they bring.
+
+- [x] **26. One list of the left out languages** (`scripts/codeGrammars.ts`, `scripts/editorBuild.ts`, `src/editor/codeLanguages.js`).
+  - **Rule:** `CodeBlock.Coloured` (`CodeBlock.feature`), the examples with `kusto` and `kql`; `CodeBlock.LanguageGuessed`, two new examples with `kql` and `lit`.
+  - **Fault:** the page does not get the words, so the code is guessed.
+  - **Verification:** `npm test` is green, and red without the words. The words are the same as before.
+  - **Done:** without the words the old examples stayed green, because the guess finds no language in their code. The two new ones hold a JSON text that it knows, and were red then.
+- [x] **27. Three comments** (findings 3 and 5): the head of `src/sending.ts`, and the background of the code in `styles.css` and `readableColours.js`.
+  - **Verification:** read.
+
+**Decision (user, 2026-12-29):** if the clipboard tests are red because the screen is locked, they count as inconclusive and block nothing, also not the PR. **Why:** Windows refuses the clipboard then, which says nothing about the product.
+
+- [x] **28. The slow tests once more, with an unlocked screen:** in the review, 7 steps of three clipboard examples were red, because Windows refuses the clipboard while the screen is locked.
+  - **Verification:** `npm run test:all` is green, apart from clipboard tests with a locked screen.
+  - **Done:** all 6394 tests green in 194 s, no known failure, with an unlocked screen. After it only the two examples of task 26 were added, which the fast tests cover.

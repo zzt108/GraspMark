@@ -21,6 +21,7 @@ const OWN_COLOURS = {
 	'strong-blue': { dark: '#4da3ff', light: '#0b62c4' },
 	'strong-green': { dark: '#3ddc6b', light: '#117a32' },
 };
+/** If the theme has none: the same as in `styles.css`. */
 const CODE_BACKGROUND = 'rgba(127, 127, 127, 0.15)';
 
 /** The contrast that is easy to read. */

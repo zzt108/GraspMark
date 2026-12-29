@@ -78,6 +78,7 @@ body {
 
 .cm-code,
 .cm-codeblock {
+	/* `readableColours.js` measures the contrast against the same background. */
 	background: var(--vscode-textCodeBlock-background, rgba(127, 127, 127, 0.15));
 }
 

@@ -30,6 +30,7 @@ export interface CodeGrammar {
 /** Where the scripts of the grammars are, from the main folder. */
 export const CODE_FOLDER = 'dist/code';
 
+/** The code of these languages stays plain in the view. */
 export const LEFT_OUT: readonly string[] = [
 	// Nobody may pass them on: no permission was found.
 	'dax',
@@ -44,6 +45,12 @@ export const LEFT_OUT: readonly string[] = [
 	'v',
 	// The engine cannot read its patterns.
 	'verse',
+];
+
+/** All words behind a fence that mean a language of `LEFT_OUT`. */
+export const leftOutWords = (): string[] => [
+	...LEFT_OUT,
+	...[...grammars, ...injections].filter(({ name }) => LEFT_OUT.includes(name)).flatMap(({ aliases = [] }) => aliases),
 ];
 
 /** They would need up to 3 MB with the languages that they embed. */

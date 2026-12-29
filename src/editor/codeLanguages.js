@@ -1,7 +1,7 @@
 /** Which word behind a fence means which language, and the loading of the grammars. */
 import { createJavaScriptRegexEngine } from '@shikijs/engine-javascript';
 import { createShikiPrimitive } from '@shikijs/primitive';
-import languages from 'graspmark:code-languages';
+import { languages, leftOut } from 'graspmark:code-languages';
 
 /** The code behind these words stays plain. They count before the names of the grammars. */
 const PLAIN_WORDS = new Set([
@@ -14,19 +14,7 @@ const PLAIN_WORDS = new Set([
 	'mermaid',
 	'mmd',
 	'csv',
-	// Languages that the package leaves out, see `scripts/codeGrammars.ts`.
-	'dax',
-	'dream-maker',
-	'kusto',
-	'kql',
-	'sparql',
-	'tcl',
-	'turtle',
-	'ts-tags',
-	'lit',
-	'tsx-tags',
-	'v',
-	'verse',
+	...leftOut,
 ]);
 
 const byName = new Map(languages.map((language) => [language.name, language]));

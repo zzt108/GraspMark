@@ -645,7 +645,8 @@ Feature: CodeBlock
       And the page has asked for the grammars ""
 
       # A sentence, also one that begins like a command, a list of file names, a drawing, one word, a JSON text with a
-      # missing bracket, and a C# code behind the word "text".
+      # missing bracket, a JSON text behind other names of two languages that the package leaves out, and a C# code
+      # behind the word "text".
       Examples:
         | word | code                                     |
         |      | The·view·shows·the·code.                 |
@@ -655,6 +656,8 @@ Feature: CodeBlock
         |      | ┌──────────┐\n│·Get-Item·│\n└──────────┘    |
         |      | colours                                  |
         |      | {"a":·[1,·2}                             |
+        | kql  | {"a":·1}                                 |
+        | lit  | {"a":·1}                                 |
         | text | using·System;\nnamespace·A;              |
 
     Scenario: A guessed script has colours, but no "Run"

@@ -1,4 +1,4 @@
-/** Carries out "Send" and "Save" of a view. Knows no VS Code. */
+/** Carries out "Send" and "Save" of a view, and saves the pause of a question file after "Send". Knows no VS Code. */
 import { findDoneBox, withDoneBoxTicked } from './doneBox';
 import type { HostChangeResult, KnownByPage } from './documentSync';
 import type { SendEnd } from './messages';

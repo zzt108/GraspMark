@@ -99,6 +99,8 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
     - First tasks, from the DRY and SOLID analysis of 2a, without a change that the user sees: one key for each block from language, source and theme, instead of five comparisons (`src/editor/diagrams.js`); the reading of PlantUML's errors in a file of its own, apart from the wording for every language (`src/editor/diagramResult.js`); the text "did not finish in 10 seconds" made from the number in `diagramFrame.js`.
     - One frame for both languages. A second frame in the same view would most likely break the limit of 10 seconds, because VS Code runs the frames of all views in one process (concluded, not tried).
     - The check of the installed versions in `scripts/editorBuild.ts` knows only names with `@codemirror`, `@lezer` and `@plantuml`. It would pass over the package `mermaid` without a word.
+    - From the DRY and SOLID analysis of PR 20 (user, 2026-12-29): `src/editor/diagrams.js` reads the word behind a fence and looks for the closing fence by itself. `languageOf` and `isClosed` in `src/editor/codeText.js` do the same. The words for PlantUML also stand twice, in `diagrams.js` and in `src/editor/codeLanguages.js`.
+    - From the same analysis: `isDark` stands in `diagrams.js`, but the colours of the code use it too. A small file for the theme would be the better place.
   - [ ] 2c: SVG from PlantUML in documents for users.
 - Decided 2026-12-27 (user): `!include` of local files works, from the folder of the document and from the workspace.
 - Later, after 2a: the source beside the drawing while editing (option C in the [design options](<26-12-27 Diagrams/roast.md>)), and enlarging a wide drawing.
@@ -281,6 +283,10 @@ Open questions from its review:
 Seen only in the test `test/support/sendOrder.test.ts`, which plays typing, sending and saving in random orders: in 1 of 60,000 orders (seed 7154) a typed letter is missing at the end. The code without the pause of a question file fails in the same way, so the fault is older. The usual 5000 orders of a test run are green.
 
 Likely cause, not proven: a step before the save took 5 seconds, VS Code stopped waiting for it after 1.5 seconds, and wrote its older text. The user has not reported such a loss. First step: play this order alone, and find out whether real VS Code can do the same. To repeat it: set the variable `GRASPMARK_ORDER_RUNS` to 7154 or more.
+
+### The guess of the language is slow for an odd line of Python (2026-12-29)
+
+- **Actual:** in a code block without a language, a line that begins with `def a(`, goes on with `):` up to 10,000 signs and ends with `!` takes about 350 ms, again at each typed letter and each scroll step. **Expected:** no guess is slow enough to be felt. **Cause:** the pattern `def \w+\(.*\).*:[ \t]*$` in `src/editor/guessLanguage.js` has two `.*`, so its time grows with the square of the length of the line. **Idea:** `def \w+\(.*:[ \t]*$`, and a test with such a line. No real file with such a line is known. (Found by the QA review of PR 20. Decided by the user on 2026-12-29: later.)
 
 ### "Copy" and "Run" can lose spaces of a code block with mixed indents (2026-12-28)
 
@@ -465,6 +471,20 @@ Found in the test review of Milestone 1b. All low. "Not noticed" means: the fast
 - The conflict table in `outsideChange.test.ts` does not say which part is the user's. The check of a very large text has a time limit of 3 seconds.
 - "Typing is posted again after an outside change that was taken back" rests on a check of the counter that its step does not name. "A line without line end" gets a line end from its step; the unit test has the exact case.
 - Step phrases that nearly repeat each other in `View.steps.ts` and `File.steps.ts`. "... was opened with the installed package" means another observation in each of the two files. "A number replaced on both sides" repeats the setup of an undo example. The window trial with two views waits fixed times.
+
+### Gaps in the tests of the code colours and of the pause (2026-12-29)
+
+Found by the QA review of "Colours for code" (PR 20). The code is right today, but no test turns red when one of these lines is taken out. Decided (user, 2026-12-29): later, not in PR 20.
+
+- **First, because it is about sending answers:** `src/sending.ts`, `look`: nothing is saved if the user ticks the box again while the save of the pause waits. Idea: in `test/support/sending.test.ts`, let `save` ask `isWanted` only after a wait, and call `ends()` during the wait.
+- `src/editor/codeColours.js`, `update`: no new colours while the mouse button is held, when the text or the visible part changes meanwhile. A second guard in `read` covers only results that come late.
+- `src/editor/codeColours.js`, `draw`: old colours stay until the reading is done (two places).
+- `src/editor/codeColours.js`, `update`: a block that has failed gets another try after a change.
+- `src/editor/codeColours.js` and `src/editor/readableColours.js`, `destroy`: the timer and the observer of the theme end with the editor. The user would see nothing, because VS Code throws the page away.
+
+### The build does not notice a host file that is missing in its list (2026-12-29)
+
+`hashInputs` in `scripts/editorBuild.ts` names by hand the six files that the editor takes from `src/`. The list is complete today. If the editor imports another one and nobody adds it, a change of that file does not start a new build, so `npm run webpack` and the fast tests use an old editor. `npm run package` always builds. Idea: after the bundling, compare the list with the inputs in the `metafile` of esbuild, and stop if one is missing. (Found by the DRY and SOLID analysis of PR 20. Decided by the user on 2026-12-29: later.)
 
 ### Gaps in the checks of the build (2026-12-26)
 

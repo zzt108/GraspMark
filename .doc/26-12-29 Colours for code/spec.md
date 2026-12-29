@@ -36,8 +36,9 @@ Not part of this: colours as in the text editor of VS Code, a setting for single
 - `src/editor/codeLanguages.js` (new): which word means which grammar, which words stay plain, and the loading of the scripts.
 - `src/editor/guessLanguage.js` (new): the careful rules. Pure.
 - `src/editor/readableColours.js` (new): makes the colours of the theme readable.
-- `src/editor/grammars/gherkin.js` (new), `src/editor/grammars/messages.js` (new; `git-commit` and `pull-request`), `src/editor/grammars/glsl.json` (new) with `glsl.LICENSE.txt`.
+- `src/editor/grammars/gherkin.js` (new), `src/editor/grammars/messages.js` (new; `git-commit` and `pull-request`), `src/editor/grammars/glsl.json` (new), each with its licence file (`gherkin.LICENSE.txt`, `messages.LICENSE.txt`, `glsl.LICENSE.txt`). `src/editor/grammars/package.json` (new) says that the folder holds ES modules.
 - `src/editor/editor.js`, `src/editor/styles.css`: add them.
+- `src/editor/diagrams.js`: shares its check for a dark theme (`isDark`) with the colours.
 - `scripts/codeGrammars.ts` (new): writes one script for each grammar and the list of the languages. `scripts/licences.ts` (new) with `scripts/licences/` (new, the permissions that `tm-grammars` lacks): writes the licence file.
 - `package.json`, `src/keywordStyle.ts` (new), `src/markdownEditor.ts`, `src/editor/editor.js`: the setting `graspmark.view.keywordStyle` and its way to the view, as for `graspmark.view.toolbar`.
 - `scripts/editorBuild.ts`: calls them, checks the versions of the new packages, empties `dist/code/` before a build, and counts the new outputs and the new sources for "up to date".
@@ -47,6 +48,7 @@ Not part of this: colours as in the text editor of VS Code, a setting for single
 - `docs/user-guide.md`, `README.md`, `NOTES.md`, `.doc/rules-overview.md` (generated), `.doc/plans-issues.md` (closes "Colours for code in fenced code blocks" and "The package lacks the licence notices of the bundled libraries").
 - For the pause of a question file (section 7):
   - `src/doneBox.ts` (the places of the labels), `src/editor/preview.js` (hides one).
+  - `src/documentSync.ts`: says whether a change of the document came from a view. Only such a change can start a pause.
   - `src/openDocument.ts`, `src/sending.ts`, `src/fileSync.ts` (the save, after the running one), `src/saveState.ts`, `src/messages.ts`, `src/editor/sendBar.js` (the message).
   - `claude-plugin/skills/graspmark/SKILL.md`, and both scripts `question-file.sh` and `question-file.ps1`.
   - `test/features/Send.feature`, `test/features/QuestionFile.feature` and their steps, and in `test/support/`: `doneBox.test.ts`, `sending.test.ts`, `sendOrder.test.ts`, `openDocument.test.ts`, `saveState.test.ts`, `questionScripts.test.ts`.
