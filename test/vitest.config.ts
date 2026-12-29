@@ -48,7 +48,7 @@ export default defineConfig({
 				test: {
 					...FAST,
 					name: 'page-rest',
-					include: ['features/steps/**/*.steps.ts', 'support/{ownDiagrams,pagePolicy}.check.ts'],
+					include: ['features/steps/**/*.steps.ts', 'support/{codeGrammars,ownDiagrams,pagePolicy}.check.ts'],
 					exclude: [...configDefaults.exclude, ...META_STEPS, ...BIG_STEPS, ...ONLY_SLOW_STEPS],
 				},
 			},

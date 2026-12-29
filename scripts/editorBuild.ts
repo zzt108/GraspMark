@@ -1,19 +1,22 @@
-/** Builds the editor of the formatted view and the files for diagrams, and tells whether that build is up to date. */
+/** Builds the editor of the formatted view, the files for diagrams, the grammars and the licence file, and tells whether that build is up to date. */
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { build, type Plugin } from 'esbuild';
+import { CODE_FOLDER, codeGrammars, type CodeLanguage, writeCodeGrammars } from './codeGrammars.ts';
+import { LICENCE_FILE, writeLicences } from './licences.ts';
 
 export interface EditorBuildOptions {
 	/** The folder with `package.json`, `src/editor/`, `scripts/` and `node_modules/`. */
 	root: string;
-	/** Writes the files of `OUTPUTS` in `root`; by default with esbuild. */
+	/** Writes the files of `OUTPUTS` and the grammars in `root`; by default with esbuild. */
 	bundle?: (root: string) => Promise<void>;
 }
 
 const OUTPUTS = [
 	'dist/editor.js',
 	'dist/editor.css',
+	LICENCE_FILE,
 	'dist/diagramEngine.js',
 	'dist/diagramEmoji.js',
 	'dist/diagramEngine.LICENSE.txt',
@@ -81,18 +84,33 @@ async function bundleDiagramEngine(root: string): Promise<void> {
 	copyFileSync(join(library, 'LICENSE'), join(root, 'dist/diagramEngine.LICENSE.txt'));
 }
 
+/** The languages of the grammars, for `import languages from 'graspmark:code-languages'` in the editor. */
+const languageList = (languages: CodeLanguage[]): Plugin => ({
+	name: 'code-languages',
+	setup(bundler) {
+		bundler.onResolve({ filter: /^graspmark:code-languages$/ }, ({ path }) => ({ path, namespace: 'code-languages' }));
+		bundler.onLoad({ filter: /.*/, namespace: 'code-languages' }, () => ({ contents: JSON.stringify(languages), loader: 'json' }));
+	},
+});
+
 async function bundleWithEsbuild(root: string): Promise<void> {
+	const grammars = codeGrammars(root);
+	const languages = writeCodeGrammars(root, grammars);
 	// The style sheet is written next to the script, in the order of the imports.
-	await build({
-		entryPoints: [join(root, 'src/editor/editor.js')],
-		outfile: join(root, 'dist/editor.js'),
+	const { metafile } = await build({
+		absWorkingDir: root,
+		entryPoints: ['src/editor/editor.js'],
+		outfile: 'dist/editor.js',
+		metafile: true,
 		bundle: true,
 		minify: true,
 		sourcemap: false,
 		legalComments: 'eof',
 		logLevel: 'warning',
-		plugins: [repairedView],
+		plugins: [repairedView, languageList(languages)],
 	});
+	const files = Object.entries(metafile.outputs['dist/editor.js']!.inputs).filter(([, { bytesInOutput }]) => bytesInOutput > 0);
+	writeLicences(root, files.map(([file]) => file), grammars);
 	await bundleDiagramEngine(root);
 }
 
@@ -102,7 +120,8 @@ function readInput(file: string): string {
 }
 
 function hashInputs(root: string): string {
-	const sources = readdirSync(join(root, 'src/editor'), { recursive: true, withFileTypes: true })
+	const sources = ['src/editor', 'scripts/licences']
+		.flatMap((folder) => readdirSync(join(root, folder), { recursive: true, withFileTypes: true }))
 		.filter((entry) => entry.isFile())
 		.map((entry) => relative(root, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
 		.sort();
@@ -116,6 +135,8 @@ function hashInputs(root: string): string {
 		'src/shownAddress.ts',
 		'src/script.ts',
 		'scripts/buildEditor.ts',
+		'scripts/codeGrammars.ts',
+		'scripts/licences.ts',
 		'scripts/editorBuild.ts',
 		'package-lock.json',
 		'node_modules/.package-lock.json',
@@ -130,7 +151,7 @@ function checkInstalledLibraries(root: string): void {
 	const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
 		devDependencies: Record<string, string>;
 	};
-	const libraries = Object.entries(manifest.devDependencies).filter(([name]) => /^@(codemirror|lezer|plantuml)\//.test(name));
+	const libraries = Object.entries(manifest.devDependencies).filter(([name]) => /^@(codemirror|lezer|plantuml|shikijs)\/|^tm-grammars$/.test(name));
 	for (const [name, wanted] of libraries) {
 		const installedManifest = readInput(join(root, 'node_modules', name, 'package.json'));
 		const installed = installedManifest
@@ -142,22 +163,28 @@ function checkInstalledLibraries(root: string): void {
 	}
 }
 
+/** What the last build wrote about itself: its inputs, and the names of its grammars, so that a missing one is noticed. */
+function stampOf(root: string, inputs: string): string {
+	const folder = join(root, CODE_FOLDER);
+	return [inputs, ...(existsSync(folder) ? readdirSync(folder).sort() : [])].join('\n');
+}
+
 export function editorIsCurrent({ root }: EditorBuildOptions): boolean {
 	return (
 		[...OUTPUTS, STAMP].every((file) => existsSync(join(root, file))) &&
-		readInput(join(root, STAMP)) === hashInputs(root)
+		readInput(join(root, STAMP)) === stampOf(root, hashInputs(root))
 	);
 }
 
 export async function buildEditor({ root, bundle = bundleWithEsbuild }: EditorBuildOptions): Promise<void> {
 	checkInstalledLibraries(root);
 	// Taken before the build, so that a source changed during it is built the next time.
-	const stamp = hashInputs(root);
+	const inputs = hashInputs(root);
 	// Deleted first and written last: an interrupted build never counts as current.
 	rmSync(join(root, STAMP), { force: true });
 	await bundle(root);
 	mkdirSync(join(root, 'dist'), { recursive: true });
-	writeFileSync(join(root, STAMP), stamp);
+	writeFileSync(join(root, STAMP), stampOf(root, inputs));
 }
 
 /** Returns whether it built. */

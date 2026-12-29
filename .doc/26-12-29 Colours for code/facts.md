@@ -164,3 +164,20 @@ Shiki itself is MIT. Each grammar keeps the licence of its author; the package `
 - **Round 7 (2026-12-29):** the part about colours is approved. The label of the done box goes into the same PR (user). Claude added the save and the new result of the script, because without them the label would not be true: automatic saving is off by default in VS Code, and is not set for this user.
 - **Round 8 (2026-12-29):** the pause is approved: labels "Szünetel, Claude vár" and "Kész, mehet", in the language of the user (the user asked for this check), and Graspmark saves by itself.
 - **Round 9 (2026-12-29):** the spec review of the pause is accepted. A pause is also saved when Claude has just written into the file, and when the line of the box is deleted. The message about a pause that is not saved stands in place of "Changed after sending". Both labels show only while the cursor touches them.
+
+## Trial in the page (Phase 3, task 2, 2026-12-29)
+
+Scripts built from `tm-grammars` 1.34.5 load in the built page in Chromium and in the test copy of VS Code 1.151.1, with the one-time number of the page and without a change of its rules. The names of the parts of one line per language are the same in Node, in Chromium and in VS Code. Each script puts its grammar as JSON text into a global object. GLSL is the one of `GeForceLegend/vscode-glsl`, and `markdown` has no embedded grammars.
+
+One own block per language, not the private files of the user. Milliseconds, the middle of 5 runs in Node (24.22), 5 in Chromium and 6 in VS Code. Each run in Node and Chromium was a new process; in VS Code 3 views in each of 2 processes. "First" is the first reading of the block with a new engine object, "more" is one more line after it.
+
+| Block | Node: first / more | Chromium: first / more | VS Code: first / more (range of first) |
+| --- | --- | --- | --- |
+| `json`, 5 lines | 9.4 / 0.1 | 7.0 / 0.1 | 9.3 / 0.1 (6 to 14) |
+| `csharp`, 20 lines | 58.5 / 0.1 | 37.3 / 0.1 | 37.5 / 0.1 (25 to 72) |
+| `cpp`, 27 lines | 659 / 1.2 | 394 / 0.3 | 316 / 0.4 (240 to 676) |
+| `markdown`, 12 lines | 15.0 / 1.0 | 9.2 / 0.1 | 10.8 / 0.2 (8 to 17) |
+
+- Making the engine object takes 0.4 to 4 ms. Loading a script takes 2 to 10 ms in Chromium and 7 to 12 ms in VS Code; the very first ones in a new VS Code took 135 and 327 ms.
+- **The first line of the first C++ block takes 150 to 320 ms**, because the engine prepares its patterns then. With the limit of 100 ms for a line (spec, section 3, "Reading") this line is stopped, and it would stay plain: `#include <iostream>` in the trial. A second reading of the same block with the same engine object has no line over 50 ms. Tried in Node and Chromium.
+- In VS Code the first script element of the page belongs to VS Code itself. It has no number and no address. `document.querySelector('script[nonce]')`, as in `diagramFrame.js`, finds `editor.js`.

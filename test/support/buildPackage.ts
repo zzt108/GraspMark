@@ -1,6 +1,6 @@
 /**
  * Builds the `.vsix` with `npm run package`, which is also the only webpack build of a test run,
- * and records the files and the versions in it.
+ * and records the files, the versions and the licence file in it.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import {
 	OUT,
 	PACKAGE_FILES_PATH,
+	PACKAGE_LICENCES_PATH,
 	PACKAGE_PATH,
 	PACKAGE_VERSIONS_PATH,
 	ROOT,
@@ -24,7 +25,7 @@ export interface PackageVersions {
 }
 
 function run(command: string, args: string[], shell: boolean): string {
-	const result = spawnSync(command, args, { cwd: ROOT, encoding: 'utf8', shell });
+	const result = spawnSync(command, args, { cwd: ROOT, encoding: 'utf8', shell, maxBuffer: 10_000_000 });
 	if (result.status !== 0) {
 		throw new Error(`${command} failed:\n${result.stdout}${result.stderr}`);
 	}
@@ -36,6 +37,7 @@ export function buildPackage(): void {
 	rmSync(PACKAGE_PATH, { force: true });
 	rmSync(PACKAGE_FILES_PATH, { force: true });
 	rmSync(PACKAGE_VERSIONS_PATH, { force: true });
+	rmSync(PACKAGE_LICENCES_PATH, { force: true });
 	rmSync(join(ROOT, 'dist'), { recursive: true, force: true });
 	mkdirSync(OUT, { recursive: true });
 	const sourceBefore = readFileSync(ROOT_PACKAGE_JSON);
@@ -45,6 +47,8 @@ export function buildPackage(): void {
 	const tar = join(process.env.SystemRoot!, 'System32', 'tar.exe');
 	const files = run(tar, ['-tf', PACKAGE_PATH], false).split(/\r?\n/).filter(Boolean);
 	writeFileSync(PACKAGE_FILES_PATH, `${JSON.stringify(files, null, '\t')}\n`);
+
+	writeFileSync(PACKAGE_LICENCES_PATH, run(tar, ['-xOf', PACKAGE_PATH, 'extension/dist/editor.LICENSE.txt'], false));
 
 	const packaged = run(tar, ['-xOf', PACKAGE_PATH, 'extension/package.json'], false);
 	const manifest = run(tar, ['-xOf', PACKAGE_PATH, 'extension.vsixmanifest'], false);

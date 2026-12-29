@@ -16,27 +16,34 @@ The trial files in `trial/` are a starting point, not finished code. They are ne
 
 ## Part A: the way into the page
 
-- [ ] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
+- [x] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
   - **Verification:** the file is empty, and `<N>` is the number of the PR.
+  - **Done:** `.version/pr-20`.
 
 **Decision (Claude, 2026-12-29):** the untried way comes first. **Why:** all times are from Node, and no script built from `tm-grammars` was ever loaded in the page of VS Code. If it fails, the design changes before the rest is built.
 
-- [ ] **2. Trial of the untried way** (packages pinned as in section 2; throwaway code in `test/out/`): build the scripts of `csharp`, `cpp`, `markdown` and `json` from `tm-grammars`, load them in the built page in Chromium and in the test copy of VS Code, and run the engine there. Start VS Code only through the hidden desktop.
+- [x] **2. Trial of the untried way** (packages pinned as in section 2; throwaway code in `test/out/`): build the scripts of `csharp`, `cpp`, `markdown` and `json` from `tm-grammars`, load them in the built page in Chromium and in the test copy of VS Code, and run the engine there. Start VS Code only through the hidden desktop.
   - **Verification:** the names of the parts of one short block come back in both. The times for the first block and for one more line stand in `facts.md`. If the script does not load, or a block takes more than three times as long as in Node, stop and report.
-- [ ] **3. The grammars of the package** (`scripts/codeGrammars.ts`, `src/editor/grammars/glsl.json` with its licence, `scripts/editorBuild.ts`, `package.json`, `package-lock.json`, `.vscodeignore`): one script for each grammar in `dist/code/`, the list of the languages, the ten left out, GLSL replaced by its scope name, nine markup languages without embedded grammars, and the two stops of the build (a grammar embeds one that is left out; a language needs more than 2.5 MB). `dist/code/` is emptied before a build.
+  - **Done:** the scripts load in both, and the names of the parts are the same as in Node. First block in Node / Chromium / VS Code: `json` 9 / 7 / 9 ms, `csharp` 59 / 37 / 38 ms, `cpp` 659 / 394 / 316 ms, `markdown` 15 / 9 / 11 ms; one more line at most 1.2 / 0.3 / 0.5 ms. For task 7: the first line of the first C++ block takes longer than the limit of 100 ms (`facts.md`, "Trial in the page").
+- [x] **3. The grammars of the package** (`scripts/codeGrammars.ts`, `src/editor/grammars/glsl.json` with its licence, `scripts/editorBuild.ts`, `package.json`, `package-lock.json`, `.vscodeignore`): one script for each grammar in `dist/code/`, the list of the languages, the ten left out, GLSL replaced by its scope name, nine markup languages without embedded grammars, and the two stops of the build (a grammar embeds one that is left out; a language needs more than 2.5 MB). `dist/code/` is emptied before a build.
   - **Rules:** `Package.OnlyNeededFiles`, `Package.EditorUpToDate` (`Package.feature`).
   - **Fault:** a missing, old or forbidden grammar in the package goes unnoticed.
   - **Verification:** the new examples of `Package.EditorUpToDate` are green, and red if `hashInputs` or `OUTPUTS` lacks the new files. The size of `dist/code/` and of the `.vsix` stands here.
-- [ ] **4. Every grammar can be read** (`test/support/codeGrammars.check.ts`, `test/vitest.config.ts`): loads each grammar of `dist/code/` once with those that it needs, and reads three lines.
+  - **Done:** 278 scripts, 9.47 MB in `dist/code/`; the `.vsix` has 3.46 MB (before: 1.96 MB). The largest language is `twig` with 2.37 MB of grammars. "no grammar" is red when the stamp of the build does not know the grammars, and a new example shows that another version of `tm-grammars` stops the build. The two stops of the build are tested in `codeGrammars.check.ts`. The page gets the list with `import ... from 'graspmark:code-languages'` (task 8).
+- [x] **4. Every grammar can be read** (`test/support/codeGrammars.check.ts`, `test/vitest.config.ts`): loads each grammar of `dist/code/` once with those that it needs, and reads three lines.
   - **Fault:** a language that fails after an update of the packages, and the nine markup languages without their embedded grammars.
   - **Verification:** green for all; red with `verse` put back for a trial. About 5 seconds.
+  - **Done:** all 278 are green in 6 seconds. With `verse` put back it was red ("Cannot use multiple overlapping recursions").
 
 **Decision (user, 2026-12-29):** the licence texts of all bundled libraries of the editor go into the package, also those of CodeMirror and Lezer. **Why:** they were missing, and the grammars need the same.
 
-- [ ] **5. Licences** (`scripts/licences.ts`, `scripts/licences/` with 11 texts and their sources, `dist/editor.LICENSE.txt`): the packages that esbuild names, then each grammar with its text and the address of its source.
+- [x] **5. Licences** (`scripts/licences.ts`, `scripts/licences/` with 11 texts and their sources, `dist/editor.LICENSE.txt`): the packages that esbuild names, then each grammar with its text and the address of its source.
   - **Rules:** `Package.LicencesIncluded`, `Package.OnlyNeededFiles` (`Package.feature`); `test/support/licences.test.ts`.
   - **Fault:** a new library or grammar comes in without its licence.
   - **Verification:** the two error examples are green. Each of the 11 texts was compared with its source, and the source stands in the file. `npm run package` works, and `npm run test:all` shows the `@slow` examples green.
+  - **Done:** `dist/editor.LICENSE.txt` has 0.53 MB with 20 libraries and 278 grammars; the `.vsix` has 3.55 MB. All 11 texts are the same as in their sources, compared with fresh copies. `npm run test:all`: 5636 tests green. Without `scripts/licences/toml.txt` the package build stops and names `toml`. Without the new files in `hashInputs` or `OUTPUTS` the new examples were red.
+  - **Differs from the spec:** the YAML grammar has a licence file of its own beside it (MIT, FichteFoll), not the short permission of the README. `hurl` and `rel` name the MIT licence without its text and without a copyright line, so their files hold the standard text of SPDX and say so.
+  - **Open, for the task that puts Shiki into `dist/editor.js` (7 or 8):** add `@shikijs/primitive` to the example "The licence file in the package names all parts". The package holds no code of Shiki yet, so the file cannot name it.
 
 ## Part B: reading and drawing
 
