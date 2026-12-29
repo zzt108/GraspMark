@@ -277,6 +277,16 @@ Open questions from its review:
 
 A question file lists the files of a commit that waits for approval. One click there would show what changed in each file. Not checked: whether a link can open a diff today.
 
+### A button on a `diff` code block that opens a diff program (2026-12-29)
+
+Asked for by the user: a fenced code block with the language `diff` gets a button that opens the change in an external diff program, p4merge or KDiff3. It is about the code block, not about the files of a commit.
+
+Notes from Claude for Phase 1, nothing is decided or checked:
+
+- A `diff` block holds only the changed parts. The two sides for the program can come from it: the lines with `-` and the unchanged ones give the old text, the lines with `+` and the unchanged ones the new text.
+- The program can come from the Git settings of the user (`diff.tool`).
+- The place of the button is the same as for "Copy" and "Run".
+
 ### A panel with the state of the workflow (2026-12-29)
 
 High priority (user, 2026-12-29). A panel shows the phase, the progress, the next task and the question that waits. It only shows what another program finds out, and has no logic of its own.

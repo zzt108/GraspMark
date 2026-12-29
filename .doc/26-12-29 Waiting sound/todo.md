@@ -1,0 +1,75 @@
+# Tasks: a sound when a question waits
+
+Specification: `spec.md`. Findings of the spec review: `spec-review.md`, all taken into the specification.
+
+Every task ends with a green `npm run test:skill`, `npm run lint` and `npm --prefix test run typecheck`. Its **Verification** line names what comes on top. "Fault" names what no test of today would catch. Every rule is checked with both scripts.
+
+**Decision (user, 2026-12-29):** no sounds on macOS and Linux. **Why:** the tests run on Windows only, so nobody could check them.
+
+**Decision (user, 2026-12-29):** rules with examples are written (Example Mapping). **Why:** not recorded.
+
+- [ ] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
+  - **Verification:** the file is empty, and `<N>` is the number of the PR.
+
+- [ ] **2. Silent tests** (`test/support/questionScripts.ts`): a false player in every start of a script. It refuses a missing file and a file that is no sound, and notes start and end of each sound in one list with the looks. A `watch` can be stopped and started again.
+  - **Fault:** a mistake in the scripts plays sounds on the user's computer during a test, or a test cannot see a delay or a broken file.
+  - **Verification:** a test of the support itself: a real sound file is noted, a missing one and a text file are refused, in both shells, and nothing is heard.
+
+## Part A: the settings
+
+**Decision (user, 2026-12-29):** `sound` is `once`, `twice` or `off`, and the default is `once`. **Why:** the second sound is for a Bluetooth speaker that sleeps; with `off` as the default most users would never find it.
+
+**Decision (user, 2026-12-29):** each of the four sounds can be replaced by a file, only `.wav`, only from a drive of the computer. **Why:** the simple player of Windows knows only `.wav`; a server that does not answer would hold up the signal.
+
+**Decision (user, 2026-12-29):** only the settings of the user can name a file. **Why:** a project from a stranger must not choose what the computer opens.
+
+- [ ] **3. Five settings** (`package.json`, both scripts, `settings`): `sound` is printed, the four paths are not. The two settings of the view move behind them.
+  - **Rules:** `QuestionFile.SettingsRead` (`QuestionFile.feature`), `View.SettingsButton` (`View.feature`, `@slow`).
+  - **Fault:** a wrong or a strange value of `sound` counts; the settings screen lacks a setting.
+  - **Verification:** the two new rows are red before the change. The `@slow` example runs in task 9.
+
+- [ ] **4. Choose and play a sound, with the command `handoff`** (both scripts): the folder of the project, the path, the default when the file cannot be played, silence outside of Windows.
+  - **Rules:** `QuestionFile.SoundChosen`, all examples of a handoff.
+  - **Fault:** the wrong file is played, a file of the project is opened, or a broken file means silence. The delay begins before the end of the wake-up sound.
+  - **Verification:** the examples are red without the check of the path and without the default as the second try. A question file in `.doc/` finds the settings of its project, and a relative path and a path of a network share end the search.
+
+**Decision (user, 2026-12-29):** the sound of a handoff comes into the scripts. **Why:** one setting turns off all sounds, and the long command goes away.
+
+**Decision (user, 2026-12-29):** there is always a delay after the wake-up sound, counted from its end. **Why:** not recorded.
+
+## Part B: the sound for questions
+
+**Decision (user, 2026-12-29):** the scripts give the sound, not the extension. **Why:** they run for every round, also when the question file is not open in VS Code.
+
+**Decision (user, 2026-12-29):** one sound for each new round, none after reading the answers or after a pause; an answer before the signal leaves it out. **Why:** no new question waits then.
+
+- [ ] **5. The marker and the sound in `watch`** (`written`, `watch`, `take`, both scripts).
+  - **Rules:** `QuestionFile.SoundForQuestions`, all examples; `QuestionFile.SoundChosen`, the examples of a question.
+  - **Fault:** new questions stay silent, or there is a sound when nothing waits.
+  - **Verification:** red without the marker, and the example of the other round is red if `watch` deletes the marker at its end. `question-file.sh` ends at once while a sound still plays: red if the player gets the output of the script. The existing examples stay green.
+
+## Part C: the end of the work
+
+**Decision (user, 2026-12-29):** the end of the work gives the same sound as a question, the line directly after "Send" gives none. **Why:** both sounds mean "look at the question file", and its first line says the rest; directly after "Send" the user is still there.
+
+**Decision (user, 2026-12-29):** `finish` writes the first line, although a save by the user in the same moment can get lost. **Why:** it is rare, and without the line the file would say "in progress" for ever.
+
+- [ ] **6. The command `finish`** (both scripts).
+  - **Rules:** `QuestionFile.FinishedTold`, all examples.
+  - **Fault:** a correction of the user is no longer noticed, or the file of a paused or another round is changed.
+  - **Verification:** red if `finish` remembers the text. A save between its two looks is kept, and a file that is empty for a moment is no pause. The errors for a missing heading, first line and folder.
+
+## Part D: texts and closing
+
+- [ ] **7. Skill and guide** (`SKILL.md`, `docs/user-guide.md`, `test/support/plugin.test.ts`): the settings, `finish` and `handoff` in the background, no other sound in addition, sounds on Windows only.
+  - **Fault:** the guide lacks a setting, or the skill lacks one that `settings` prints.
+  - **Verification:** `plugin.test.ts` is red without a row for each. Every command in the skill is run once as it stands there.
+
+- [ ] **8. Backlog and overview:** the finished entry and the new one for macOS and Linux in `.doc/plans-issues.md`, `npm --prefix test run rules:overview`.
+  - **Verification:** the `Meta` scenarios and `npm test` are green.
+
+- [ ] **9. Slow tests:** `npm run test:all`, 3 to 4 minutes, before the PR is marked ready.
+  - **Verification:** green, also `View.SettingsButton` with ten settings. If the settings screen draws only a part of them, `openSettings` in `test/window/realVsCode.ts` scrolls.
+
+- [ ] **10. Guided manual check (manual, with the user):** section 5 of `spec.md`. Claude starts the scripts of the branch with a generated question file and settings of its own, the user listens.
+  - **Verification:** the user hears the signal on the Bluetooth speaker, hears none after an early answer, and can tell a handoff from a question. The outcome stands in `manual-check.md`.
