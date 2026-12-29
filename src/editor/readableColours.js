@@ -27,6 +27,8 @@ const CODE_BACKGROUND = 'rgba(127, 127, 127, 0.15)';
 const READABLE = 4.5;
 /** With a text that has less itself, this part of its contrast. */
 const SHARE_OF_TEXT = 0.8;
+/** The steps in which two colours are mixed. */
+const PERCENTS = Array.from({ length: 99 }, (_, index) => index + 1);
 
 /** The letters on a colour of our own, see `styles.css`. */
 const LETTERS = { dark: [0, 0, 0], light: [255, 255, 255] };
@@ -63,17 +65,33 @@ function contrast(one, other) {
 	return (light + 0.05) / (dark + 0.05);
 }
 
-/** The colour as it is, if it can be read; else with as much of the colour of the text as it needs. */
-function readable(colour, text, background) {
+/** The least contrast that a colour of the code may have. */
+function leastContrast(text, background) {
 	const ofText = contrast(text, background);
-	const limit = ofText < READABLE ? ofText * SHARE_OF_TEXT : READABLE;
-	const shown = layered(css(background), colour);
-	if (contrast(shown, background) >= limit) return colour;
-	for (let percent = 1; percent < 100; percent++) {
-		const mixed = shown.map((part, index) => Math.round(part + ((text[index] - part) * percent) / 100));
-		if (contrast(mixed, background) >= limit) return css(mixed);
+	return ofText < READABLE ? ofText * SHARE_OF_TEXT : READABLE;
+}
+
+/** The first colour with so many percent of `other` in it that can be read. */
+function firstReadable(percents, colour, other, text, background) {
+	const least = leastContrast(text, background);
+	for (const percent of percents) {
+		const mixed = colour.map((part, index) => Math.round(part + ((other[index] - part) * percent) / 100));
+		if (contrast(mixed, background) >= least) return css(mixed);
 	}
 	return css(text);
+}
+
+/** The colour as it is, if it can be read; else with as much of the colour of the text as it needs. */
+function readable(colour, text, background) {
+	const shown = layered(css(background), colour);
+	if (contrast(shown, background) >= leastContrast(text, background)) return colour;
+	return firstReadable(PERCENTS, shown, text, text, background);
+}
+
+/** For the comments. In some themes, such as Light Modern, the quiet text looks like the text; then they get a paler one. */
+function quiet(colour, text, background) {
+	if (css(layered(css(background), colour)) !== css(text)) return readable(colour, text, background);
+	return firstReadable(PERCENTS.toReversed(), text, background, text, background);
 }
 
 function setColours(view) {
@@ -95,7 +113,8 @@ function setColours(view) {
 		];
 		for (const [name, colour] of colours) {
 			// If the theme has no such colour, the code has the colour of the text.
-			if (colour) view.dom.style.setProperty(`--code-${name}`, readable(colour, text, background));
+			const shown = name === 'quiet' ? quiet : readable;
+			if (colour) view.dom.style.setProperty(`--code-${name}`, shown(colour, text, background));
 			else view.dom.style.removeProperty(`--code-${name}`);
 		}
 		// Behind a word, a colour of our own must let the letters be read. A mix with the text of an odd theme may not.

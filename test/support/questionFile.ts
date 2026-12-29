@@ -20,6 +20,8 @@ export class QuestionFile {
 	watcherIsSilent = false;
 	/** How long each reading of the file takes, in milliseconds. */
 	readingTakes = 0;
+	/** How often VS Code has written the file. */
+	saves = 0;
 	readonly errors: string[] = [];
 	readonly host: OpenDocument;
 
@@ -43,6 +45,7 @@ export class QuestionFile {
 		if (writtenBefore !== undefined) this.vsCode.file = { text: writtenBefore, time: this.vsCode.file.time + 1 };
 		this.vsCode.refusesEdit = () => this.refusesChanges;
 		this.vsCode.refusesSave = () => this.refusesSaves;
+		this.vsCode.onWrite = () => this.saves++;
 		this.vsCode.formatter = (written) => (this.trimsSpaces ? written.replace(/ +$/gm, '') : written);
 		this.host = new OpenDocument(
 			{

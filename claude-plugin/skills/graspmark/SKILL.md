@@ -60,7 +60,7 @@ Today the export always uses A4. Some of your readers print on Letter paper.
 
 Remark:
 
-- [ ] **Done, go ahead** <!-- graspmark:send -->
+- [ ] **Paused, Claude waits** / **Done, go ahead** <!-- graspmark:send -->
 ````
 
 - **The first line is the state line.** It says whose turn it is. It must not contain quotation marks, apostrophes, `$` or backticks.
@@ -73,6 +73,7 @@ Remark:
 - **An approval shows exactly what a yes covers.** For a commit: the full message, the branch and the list of files.
 - **A commit message goes into a code block with the language `git-commit`,** and the text of a pull request into one with `pull-request`. Graspmark shows them in colours.
 - **The done box is the last line,** with the sign `<!-- graspmark:send -->`. Never tick it yourself.
+- **The done box has two labels,** and Graspmark shows only the one that holds: the first while the box is empty, the second while it is ticked. Translate both into the user's language, such as "Szünetel, Claude vár" and "Kész, mehet" in Hungarian. Keep the form exactly: both in bold, ` / ` between them, no `*` inside a label, and no other text in the line.
 - **A code block that holds another one** needs a longer fence outside, such as four backticks. Else the done box can end up inside a code block, where it does not count.
 
 ## 4. Wait for the answer
@@ -92,13 +93,19 @@ When the script ends, look at its output:
 - **`answered: <file>`**: read the answers. This also writes the new state line:
   `bash "${CLAUDE_SKILL_DIR}/scripts/question-file.sh" take "<file>" '<heading>' '> ✅ **ANSWERED, in progress.** Nothing for you to do.'`
   Do this before any other work. Then start `watch` again, so that you notice a later correction. Do not write into the file until the next round, because the user may be typing in it.
+- **`paused: <file>`**: the user has emptied or deleted the done box after sending, to change something. The answers do not count until the next Send:
+  1. Finish the command that is running, and start nothing new.
+  2. Say in the chat that you wait for the next Send.
+  3. Start `watch` again. It ends with `answered` after the next Send. Then read the answers again, and compare them with what you have already done.
+
+  Do not write into the file, because the user is typing in it. If the line of the done box is gone, there is no Send button. Say in the chat how the line comes back: with Ctrl+Z, or by writing it again. After Ctrl+Z the box can be ticked: the user empties it to go on changing, or presses "Save" to send.
 - **`replaced: <file>`**: the file has another heading than yours. Read the file, and look at the questions:
   - **They are yours,** and the user has only changed the heading: start `watch` again with the heading that stands there now. In bash, write an apostrophe in it as `'\''`, and in PowerShell double every `'`, `‘`, `’`, `‚` and `‛`.
   - **They are those of another session,** and you do not have your answers yet: ask again in a file of your own. The answers in this file are not for you.
   - **They are those of another session,** and you have already taken your answers: go on with your work, and do not ask again. You only no longer notice later corrections.
 - **Anything else** is not an answer. Do not act on it.
 
-`take` ends with code 3 and says `replaced` in the same case. When it ends with another error, the answer does not count as read: remove the cause and repeat it.
+`take` can say two of these too, and then it prints no answers and leaves the file as it is: `replaced` with code 3, and `paused` with code 4, when the user has taken the tick away before you read the answers. Do the same as after `watch`. When it ends with another error, the answer does not count as read: remove the cause and repeat it.
 
 The watching ends with your session. After that, or where neither script can run, the user writes "done" in the chat.
 

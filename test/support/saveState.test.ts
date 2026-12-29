@@ -118,6 +118,17 @@ describe('SaveState, the reason', () => {
 		expect(reports).toEqual([{ saved: false, reason: 'other text' }]);
 	});
 
+	it('is "pause" while that is not saved, also without a done box, but the problem of the file goes first', () => {
+		const { now, state, reports } = savedDocument();
+		now.needed = false;
+		state.pauseChanged(true);
+		state.problemChanged('other text');
+		state.problemChanged(undefined);
+		state.pauseChanged(false);
+		const PAUSE = { saved: false, reason: 'pause' };
+		expect(reports).toEqual([PAUSE, { saved: false, reason: 'other text' }, PAUSE, NOT_SAVED]);
+	});
+
 	it('"refused" stays during the next save, and ends with one that works or with an emptied box', async () => {
 		const { now, state, type, saved, fileHasText, reports } = savedDocument();
 		const refuse = () => state.duringSave(async () => false);

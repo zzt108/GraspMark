@@ -879,7 +879,7 @@ Feature: CodeBlock
       And a view that is opened after that shows it too
 
   Rule: CodeBlock.ColoursReadable
-    Each colour of the code has a contrast of at least 4.5 to 1 with the background of the code block, so that it is easy to read. If a colour has less, Graspmark moves it towards the colour of the normal text, only as far as needed. If the normal text of the theme has less than 4.5 to 1 itself, 80 % of the contrast of that text is enough.
+    Each colour of the code has a contrast of at least 4.5 to 1 with the background of the code block, so that it is easy to read. If a colour has less, Graspmark moves it towards the colour of the normal text, only as far as needed. If the normal text of the theme has less than 4.5 to 1 itself, 80 % of the contrast of that text is enough. If the theme has the same colour for quiet text and for normal text, Graspmark makes the comments paler, but never below this limit.
 
     Scenario Outline: A colour that is easy to read stays as it is
       Given the formatted view holds the Markdown "~~~csharp\nreturn;\n~~~"
@@ -919,6 +919,19 @@ Feature: CodeBlock
       Given the formatted view holds the Markdown "~~~csharp\nreturn;\n~~~"
       And the theme has the text colour "#123456", and the background "#FFFFFF" for code
       Then "return" has the colour "#123456"
+
+    # Light Modern, the default light theme of VS Code, has one colour for both.
+    Scenario: The quiet text of the theme has the colour of the normal text
+      Given the formatted view holds the Markdown "~~~csharp\n// note\n~~~"
+      And the theme has the text colour "#3B3B3B", and the background "#F8F8F8" for code
+      When the colour of the theme for quiet text becomes "#3B3B3B"
+      Then "// note" has a colour between "#3B3B3B" and "#F8F8F8", with a contrast of 4.5 to 4.7 with "#F8F8F8"
+
+    Scenario: The quiet text of the theme has a colour of its own
+      Given the formatted view holds the Markdown "~~~csharp\n// note\n~~~"
+      And the theme has the text colour "#CCCCCC", and the background "#1E1E1E" for code
+      When the colour of the theme for quiet text becomes "#9D9D9D"
+      Then "// note" has the colour "#9D9D9D"
 
     Scenario: The theme changes from one dark theme to another
       Given the formatted view holds the Markdown "~~~csharp\nreturn;\n~~~"

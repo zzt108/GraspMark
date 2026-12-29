@@ -6,7 +6,7 @@ import type { EnginePart, MessageFromPage, MessageToPage } from './messages';
 import type { Disk } from './fileOnDisk';
 import { FileSync } from './fileSync';
 import { SaveState } from './saveState';
-import { saveDocument, sendDocument } from './sending';
+import { Pause, saveDocument, sendDocument } from './sending';
 
 export interface HostDocument extends SyncedDocument {
 	/** VS Code's mark for unsaved changes. */
@@ -26,6 +26,9 @@ export class OpenDocument {
 	private readonly sync: DocumentSync;
 	private readonly saveState: SaveState;
 	private readonly file: FileSync;
+	private readonly pause: Pause;
+	/** At the last change of the text. */
+	private hasTickedBox: boolean;
 	private readonly pages = new Set<(message: MessageToPage) => void>();
 
 	constructor(
@@ -34,13 +37,14 @@ export class OpenDocument {
 		/** The last page is closed and none of its texts waits any more. */
 		onEnd: () => void,
 	) {
+		this.hasTickedBox = this.readTickedBox();
 		this.sync = new DocumentSync(document, onRefused, () => {
 			void this.file.close();
 			onEnd();
 		});
 		this.saveState = new SaveState(
 			{
-				isNeeded: () => findDoneBox(document.readText())?.ticked === true,
+				isNeeded: () => this.readTickedBox(),
 				isDirty: () => document.isDirty(),
 				isInFile: () => this.file.hasWholeText(),
 			},
@@ -50,8 +54,22 @@ export class OpenDocument {
 			document,
 			document.disk,
 			(change) => this.sync.changeText(change),
-			(problem) => this.saveState.problemChanged(problem),
+			(problem) => {
+				this.saveState.problemChanged(problem);
+				this.pause.fileChanged();
+			},
 		);
+		this.pause = new Pause(
+			{
+				joinFile: () => this.file.joinFile(),
+				save: (isWanted) => this.save(isWanted),
+			},
+			(isUnsaved) => this.saveState.pauseChanged(isUnsaved),
+		);
+	}
+
+	private readTickedBox(): boolean {
+		return findDoneBox(this.document.readText())?.ticked === true;
 	}
 
 	addPage(send: (message: MessageToPage) => void) {
@@ -73,12 +91,12 @@ export class OpenDocument {
 						view.pageEdited(message);
 						return;
 					case 'send':
-						void sendDocument(view, message, this.file, () => this.save(true)).then((result) =>
+						void sendDocument(view, message, this.file, () => this.saveSent()).then((result) =>
 							answer({ type: 'sendEnded', result })
 						);
 						return;
 					case 'save':
-						void saveDocument(view, this.file, () => this.save(false));
+						void saveDocument(view, this.file, () => this.save(), () => this.pause.isReported);
 						return;
 					case 'merge':
 						void this.file.merge();
@@ -108,10 +126,14 @@ export class OpenDocument {
 
 	/** To be called for every change of the text, whoever made it. */
 	textChanged(): void {
+		const hadTickedBox = this.hasTickedBox;
+		this.hasTickedBox = this.readTickedBox();
 		// First, so that no page takes its written edit for a saved one.
 		this.saveState.textChanged();
 		this.file.textChanged();
-		this.sync.documentChanged();
+		const isFromView = this.sync.documentChanged();
+		if (this.hasTickedBox) this.pause.ends();
+		else if (hadTickedBox && isFromView) this.pause.begins();
 	}
 
 	/** To be called whenever the mark for unsaved changes was set or removed. */
@@ -128,12 +150,14 @@ export class OpenDocument {
 	/** To be called when the file on the disk may have changed. */
 	fileChanged(): void {
 		void this.file.fileChanged();
+		this.pause.fileChanged();
 	}
 
 	/** To be called after every save, also one by the user or by VS Code itself. */
 	fileSaved(): void {
 		this.saveState.fileSaved();
 		this.file.fileSaved();
+		this.pause.fileSaved();
 	}
 
 	/** To be called when the extension stops. */
@@ -141,11 +165,16 @@ export class OpenDocument {
 		return this.file.close();
 	}
 
-	/** Only what was sent may be saved with the ticked box. "Save" saves all there is, like Ctrl+S. */
-	private async save(onlyThisText: boolean): Promise<void> {
+	/** Only what was sent may be saved with the ticked box. */
+	private saveSent(): Promise<void> {
 		const text = this.document.readText();
+		return this.save(() => text === this.document.readText());
+	}
+
+	/** Saves all there is, like Ctrl+S. `isWanted` is asked at the last moment. */
+	private async save(isWanted = () => true): Promise<void> {
 		await this.file.whenNoSaveWaits();
-		if (onlyThisText && text !== this.document.readText()) return;
+		if (!isWanted()) return;
 		await this.saveState.duringSave(async () => {
 			const isSaved = await this.document.save();
 			if (!isSaved) this.file.saveRefused();

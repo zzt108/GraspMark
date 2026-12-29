@@ -25,6 +25,8 @@ const CHANGES: Record<string, (text: string) => string> = {
 	'ticks an answer only': tickAnswer,
 	'changes the first line only': (text) => text.replace('> waiting', '> changed'),
 	'does nothing': (text) => text,
+	'empties the done box': (text) => text.replace('- [x] done', '- [ ] done'),
+	'deletes the line of the done box': (text) => text.replace(/^- \[.\] done.*\n/m, ''),
 	'adds an invisible sign to an answer': (text) => text.replace('yes', 'yes\u00ad'),
 };
 
@@ -49,6 +51,8 @@ class Round {
 	readonly script: QuestionScript;
 	watching: Promise<string> | undefined;
 	result: Result | undefined;
+	/** The file before the answers were read. */
+	before = '';
 
 	constructor(shell: (typeof SHELLS)[number]) {
 		this.script = new QuestionScript(shell);
@@ -69,10 +73,18 @@ class Round {
 	}
 	/** How the watching ends. */
 	watch(heading = HEADING): Promise<string> {
-		this.watching ??= this.script.watch(this.file, heading).then((said) => `ends with ${said.split(':')[0]}`);
+		return this.ends(() => this.script.watch(this.file, heading));
+	}
+	/** With `changes` between the first looks. */
+	watchStepByStep(...changes: (() => void)[]): Promise<string> {
+		return this.ends(() => this.script.watchStepByStep(this.file, HEADING, changes));
+	}
+	private ends(start: () => Promise<string>): Promise<string> {
+		this.watching ??= start().then((said) => `ends with ${said.split(':')[0]}`);
 		return this.watching;
 	}
 	async take(): Promise<Result> {
+		this.before = this.read();
 		this.result = await this.script.run('take', this.file, HEADING, STATE_LINE);
 		return this.result;
 	}
@@ -145,6 +157,30 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			await both((round) => void round.watch());
 			await expectOfBoth((round) => round.script.goesOn(), true);
 		});
+		And('the scripts have said "paused"', async () => {
+			await expectOfBoth((round) => round.watch(), 'ends with paused');
+			await both((round) => (round.watching = undefined));
+		});
+		When('a script looks once while the file is empty, and then the file comes back as it was', () =>
+			both((round) => {
+				const before = round.read();
+				void round.watchStepByStep(
+					() => round.write(''),
+					() => round.write(before),
+				);
+			}),
+		);
+		Then('the scripts say only "paused", and the file is unchanged', () =>
+			expectOfBoth(
+				(round) => ({
+					code: round.result!.code,
+					said: round.result!.out.toString().split(':')[0],
+					lines: round.result!.out.toString().trimEnd().split('\n').length,
+					isUnchanged: round.read() === round.before,
+				}),
+				{ code: 4, said: 'paused', lines: 1, isUnchanged: true },
+			),
+		);
 		for (const Step of [When, And]) {
 			Step('the user {string}', (_ctx, does: string) => both((round) => round.write(CHANGES[does]!(round.read()))));
 			Step('{string}', async (_ctx, what: string) => {

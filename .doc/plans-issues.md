@@ -287,6 +287,12 @@ Open questions from its review:
 
 ## Issues
 
+### A typed letter can get lost in a very rare order of saves (2026-12-29)
+
+Seen only in the test `test/support/sendOrder.test.ts`, which plays typing, sending and saving in random orders: in 1 of 60,000 orders (seed 7154) a typed letter is missing at the end. The code without the pause of a question file fails in the same way, so the fault is older. The usual 5000 orders of a test run are green.
+
+Likely cause, not proven: a step before the save took 5 seconds, VS Code stopped waiting for it after 1.5 seconds, and wrote its older text. The user has not reported such a loss. First step: play this order alone, and find out whether real VS Code can do the same. To repeat it: set the variable `GRASPMARK_ORDER_RUNS` to 7154 or more.
+
 ### "Copy" and "Run" can lose spaces of a code block with mixed indents (2026-12-28)
 
 Found in the QA review of the buttons "Copy" and "Run". If the fence and the code are indented in different ways, the text that is copied or run can have fewer spaces than the shown one (`textOf` in `src/editor/codeButtons.js`). Tried with a quote in which the fence has `> ` and the code only `>`, and with a list whose code is indented with tabs and the fence with spaces.

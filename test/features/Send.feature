@@ -72,7 +72,7 @@ Feature: Send
       Then the bar says "Sent" and shows no button
 
   Rule: Send.BarShown
-    The bar below the text appears only during the sending, if the user has to do something so that the answers are sent, for example save them, or if the file has newer text that Graspmark cannot join by itself. It does not cover the line of the cursor. After a successful sending it says "Sent" for 3 seconds and then disappears, so that it does not take room from the text.
+    The bar below the text appears only during the sending, if the user has to do something so that the answers are sent, for example save them, if a pause could not be saved, or if the file has newer text that Graspmark cannot join by itself. It does not cover the line of the cursor. After a successful sending it says "Sent" for 3 seconds and then disappears, so that it does not take room from the text.
 
     Scenario: The bar comes with the countdown
       Given the question file is open
@@ -212,6 +212,44 @@ Feature: Send
       Then the view does not show the sign
       When the cursor is in the sign
       Then the view shows the sign
+
+  Rule: Send.LabelShown
+    If the line of the done box has two labels, the view shows the first one while the box is empty, and the second one while it is ticked. So the user sees whether the answers count as finished.
+
+    # Only the exact form counts, "**first** / **second**", so nothing that the user types there is hidden.
+    Scenario Outline: The label belongs to the state of the box
+      Given a file with "question\n\n- [ ] <text>\n" is open
+      Then the line of the done box shows "<empty>"
+      When the done box is clicked
+      Then the line of the done box shows "<ticked>"
+      And the document holds "question\n\n- [x] <text>\n"
+
+      Examples:
+        | text                               | empty                   | ticked                  |
+        | **Paused** / **Go** SIGN           | Paused                  | Go                      |
+        | **Go** SIGN                        | Go                      | Go                      |
+        | **Paused** / **Go** my remark SIGN | Paused / Go my remark   | Paused / Go my remark   |
+
+    Scenario Outline: Both labels show while the cursor is in one of them, but the sign does not
+      Given a file with "question\n\n- <box> **Paused** / **Go** SIGN\n" is open
+      When the cursor is in "<shown>"
+      Then the line of the done box shows "<line>"
+      When the cursor is in the first line
+      Then the line of the done box shows "<shown>"
+
+      Examples:
+        | box | shown  | line            |
+        | [ ] | Paused | **Paused** / Go |
+        | [x] | Go     | Paused / **Go** |
+
+    Scenario Outline: A task without the sign of the done box shows both
+      Given a file with "- <box> **A** / **B**\n- [ ] done SIGN\n" is open
+      Then the first line shows "A / B"
+
+      Examples:
+        | box |
+        | [ ] |
+        | [x] |
 
   Rule: Send.CountdownFirst
     A click on "Send" changes nothing in the file for 5 seconds, so that the user can still stop it. The button "Undo", the Escape key or a change of the text stops the countdown, but moving the cursor or opening another file does not. In the first half second a click on "Undo" does nothing, because a double click on "Send" may have hit it. The Escape key works from the start.
@@ -619,3 +657,103 @@ Feature: Send
       Given a question file in VS Code with "CRLF" line endings
       When it was sent, another answer is typed and "Send" is pressed again
       Then the file on the disk has both answers and the ticked box
+
+  Rule: Send.PauseSaved
+    If the user empties the done box in the formatted view after sending, deletes its line, or changes the text so that Graspmark empties the box, Graspmark saves the file at once. So Claude can notice that the user is not finished. If the file cannot be saved, the bar says so.
+
+    Scenario: The done box is emptied after sending
+      Given the question file was sent
+      When the done box is clicked
+      Then the file holds "question\n\n- [ ] done SIGN\n"
+      And there is no bar
+
+    Scenario: Two letters after sending cause one save
+      Given the question file was sent
+      When "xy" is typed at the start
+      Then the done box is empty in the file
+      And VS Code has saved the file 1 times since then
+      And the bar says "Changed after sending" with the button "Send"
+
+    Scenario: A box that was ticked by hand and not saved is emptied
+      Given the question file is open
+      When the done box is clicked
+      And 1 seconds pass
+      And the done box is clicked
+      Then the file is as before
+      And VS Code has saved the file 0 times since then
+
+    Scenario: A letter while the save of "Send" runs
+      Given the question file is open
+      When VS Code stops reacting
+      And "Send" is pressed and 5 seconds pass
+      And VS Code ticks the box and starts to save
+      And "x" is typed at the start
+      And VS Code reacts again
+      Then the file holds "xquestion\n\n- [ ] done SIGN\n"
+
+    Scenario: The line of the done box is deleted
+      Given the question file was sent
+      When the line of the done box is deleted
+      Then the file holds "question\n\n"
+
+    Scenario: New questions that the view does not show yet
+      Given the question file was sent
+      And VS Code takes half a second to load a file
+      When another program writes "new\n\n- [ ] done SIGN\n"
+      And the done box is clicked
+      And 1 seconds pass
+      Then the file holds "new\n\n- [ ] done SIGN\n"
+      And VS Code has saved the file 0 times since then
+
+    Scenario: Claude changes the first line at the same moment
+      Given the question file was sent
+      And VS Code takes half a second to load a file
+      When another program writes "read\n\nquestion\n\n- [x] done SIGN\n"
+      And the done box is clicked
+      Then the file holds "read\n\nquestion\n\n- [ ] done SIGN\n"
+
+    Scenario: VS Code refuses to save the empty box
+      Given the question file was sent
+      When VS Code refuses every save
+      And the done box is clicked
+      Then the bar says "Not saved, so Claude does not know that you paused." with the button "Save"
+      When VS Code accepts saves again
+      And "Save" is pressed
+      Then the file holds "question\n\n- [ ] done SIGN\n"
+      And the button "Send" is in view, and there is no bar
+
+    Scenario: VS Code refuses to save a changed answer
+      Given the question file was sent
+      When VS Code refuses every save
+      And "x" is typed at the start
+      Then the bar says "Not saved, so Claude does not know that you paused." with the button "Save"
+      When VS Code accepts saves again
+      And "Save" is pressed
+      Then the bar says "Changed after sending" with the button "Send"
+      And the file holds "xquestion\n\n- [ ] done SIGN\n"
+
+    Scenario: VS Code refuses to save the deleted line
+      Given the question file was sent
+      When VS Code refuses every save
+      And the line of the done box is deleted
+      Then the bar says "Not saved, so Claude does not know that you paused." with the button "Save"
+      When VS Code accepts saves again
+      And "Save" is pressed
+      Then the file holds "question\n\n"
+      And there is no button "Send" and no bar
+
+    Scenario: The box is ticked again after a refused save
+      Given the question file was sent
+      When VS Code refuses every save
+      And the done box is clicked
+      Then the bar says "Not saved, so Claude does not know that you paused." with the button "Save"
+      When the done box is clicked
+      Then there is no button "Send" and no bar
+
+    Scenario: Another program empties the box in the file after a refused save
+      Given the question file was sent
+      When VS Code refuses every save
+      And the done box is clicked
+      Then the bar says "Not saved, so Claude does not know that you paused." with the button "Save"
+      When another program writes "new\n\n- [ ] done SIGN\n"
+      Then the button "Send" is in view, and there is no bar

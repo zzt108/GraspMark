@@ -19,6 +19,7 @@ const COMPARE_MS = 500;
 const SENT = 'Sent';
 const NOT_SAVED = 'Ticked, but not saved. Save to send your answers.';
 const SAVE_REFUSED = 'VS Code could not save the file. Its message says why.';
+const PAUSE_NOT_SAVED = 'Not saved, so Claude does not know that you paused.';
 /** Why newer text of the file is not in the view, as `FileProblem`. */
 const PROBLEMS = {
 	'other text': { text: 'The file has other text than this view. "Merge" keeps the lines of both.', button: 'Merge' },
@@ -125,7 +126,8 @@ export class SendBar {
 		if (button === 'Undo') {
 			if (Date.now() >= this.end - COUNTDOWN_MS + UNDO_PAUSE_MS) this.stop();
 		} else if (button === 'Save') {
-			this.asked = true;
+			// An empty box sends nothing.
+			if (this.phase() !== 'pause') this.asked = true;
 			this.host.save();
 		} else if (button === 'Merge') {
 			this.host.merge();
@@ -275,6 +277,8 @@ export class SendBar {
 		if (!this.isLoaded) return 'none';
 		// First, also without a done box: nothing can be sent before the text of the file is in the view.
 		if (this.problem) return 'problem';
+		// Also without a done box, because the user can have deleted it. A new sending ends the pause.
+		if (this.unsavedReason === 'pause' && !this.box?.ticked && this.end === undefined && !this.sending) return 'pause';
 		if (!this.box) return 'none';
 		if (this.end !== undefined) return 'countdown';
 		if (this.sending) return 'sending';
@@ -294,7 +298,7 @@ export class SendBar {
 			const wasMeant = (text === NOT_SAVED && (this.asked || !this.tickedOutside)) || (this.asked && (before === 'sending' || text === SAVE_REFUSED));
 			if (wasMeant) this.sentUntil = Date.now() + SENT_MS;
 		} else if (now === 'unsaved') {
-			const atOnce = text !== undefined && text !== SENT && before !== 'problem' && !this.tickedOutside;
+			const atOnce = text !== undefined && text !== SENT && before !== 'problem' && before !== 'pause' && !this.tickedOutside;
 			this.unsavedFrom = Date.now() + (atOnce ? 0 : COMPARE_MS);
 		} else {
 			this.sentUntil = 0;
@@ -312,6 +316,8 @@ export class SendBar {
 				return {};
 			case 'problem':
 				return this.problem;
+			case 'pause':
+				return { text: PAUSE_NOT_SAVED, button: 'Save' };
 			case 'countdown':
 				return { text: `Sending in ${Math.max(1, Math.ceil((this.end - Date.now()) / 1000))}`, button: 'Undo' };
 			case 'sending':

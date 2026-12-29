@@ -57,7 +57,17 @@ class World {
 	readonly faults = new Set<string>();
 	ended = { done: 0, changed: 0, failed: 0 };
 	/** How often a page was told each reason. */
-	readonly reasons = { 'other text': 0, unreadable: 0, refused: 0 };
+	readonly reasons = { 'other text': 0, unreadable: 0, refused: 0, pause: 0 };
+	/** The user has emptied the ticked box in a page, and nobody has ticked it since. */
+	private isPaused = false;
+	/** VS Code has refused a save since then. */
+	private isRefused = false;
+	/** By the user, with its line. */
+	isBoxDeleted = false;
+	/** At the end of this many runs a pause was still on, and saved. */
+	pausesSaved = 0;
+	/** And in this many the bar said that it is not saved. */
+	pausesTold = 0;
 
 	/** How often our code had to save, and how often it asked VS Code to do so. */
 	savesDue = 0;
@@ -66,6 +76,8 @@ class World {
 	private userSavesNow = 0;
 	/** Steps of VS Code that wait. */
 	readonly steps: (() => void)[] = [];
+	/** The writing of the file, on its own because the text can change meanwhile. */
+	readonly writes: (() => void)[] = [];
 	readonly readings: (() => void)[] = [];
 	private readonly vsCode: VsCodeFile;
 	private textBefore = START;
@@ -94,10 +106,12 @@ class World {
 		const later = <T>(waiting: (() => void)[], run: () => T) =>
 			new Promise<T>((resolve) => waiting.push(() => resolve(run())));
 		this.vsCode = new VsCodeFile(START, START, {
-			step: (run) => later(this.steps, run),
+			step: (run, what) => later(what === 'write' ? this.writes : this.steps, run),
 			reading: (run) => later(this.readings, run),
 		});
-		this.vsCode.refusesEdit = this.vsCode.refusesSave = () => this.random(15) === 0;
+		this.vsCode.refusesEdit = () => this.random(15) === 0;
+		this.vsCode.refusesSave = () => this.random(15) === 0;
+		this.vsCode.onRefusal = () => (this.isRefused = true);
 		this.vsCode.onWrite = (text, over) => this.written(text, over.text);
 		this.host = new OpenDocument(
 			{
@@ -150,6 +164,13 @@ class World {
 	}
 
 	private textChanged(): void {
+		const [wasTicked, isTicked] = [this.textBefore, this.text].map((text) => findDoneBox(text)?.ticked === true);
+		if (isTicked) this.isPaused = false;
+		// A page has the text before the document, but gets one that the host has made only later.
+		else if (wasTicked && this.vsCode.isEditing && this.pages.some((page) => page.text() === this.text)) {
+			this.isPaused = true;
+			this.isRefused = false;
+		}
 		const isTick = this.vsCode.isEditing && findDoneBox(this.text)?.ticked && !findDoneBox(this.textBefore)?.ticked;
 		// Nobody has sent this text, so our code does not save it.
 		if (this.saveIsNext) this.savesDue--;
@@ -218,6 +239,15 @@ class World {
 		if (this.disk === this.text || this.vsCode.isWriting) return;
 		for (const letter of lettersOf(this.text)) if (!this.disk.includes(letter)) this.expected.delete(letter);
 		this.vsCode.revert();
+	}
+
+	/** When everything has arrived: Claude can notice the pause, or the user is told that it is not saved. */
+	checkPauseIsSaved(): void {
+		if (!this.isPaused) return;
+		if (!findDoneBox(this.disk)?.ticked) this.pausesSaved++;
+		else if (!this.isRefused) this.faults.add('the file keeps the tick that the user has taken away');
+		else if (this.pages.some(({ bar }) => bar.phase() !== 'pause')) this.faults.add('nobody says that the pause is not saved');
+		else this.pausesTold++;
 	}
 
 	/** When everything has arrived. An edit that VS Code refused is still in its view, and the user is told. */
@@ -331,10 +361,21 @@ class Page {
 		this.dispatch({ changes: { from: box.letter, to: box.letter + 1, insert: box.ticked ? ' ' : 'x' } });
 	}
 
+	/** Empties the box or deletes its line. */
+	pause(): void {
+		const box = this.state && findDoneBox(this.text());
+		if (!box?.ticked) return;
+		if (this.world.random(5) > 0) return this.tick();
+		this.world.isBoxDeleted = true;
+		const { from, to } = this.state.doc.lineAt(box.letter);
+		this.dispatch({ changes: { from, to: Math.min(to + 1, this.text().length) } });
+	}
+
 	/** Not into the done box itself. */
 	type(): void {
 		if (!this.state) return;
-		const at = this.world.random(this.text().indexOf('- ['));
+		const box = this.text().indexOf('- [');
+		const at = this.world.random(box < 0 ? this.text().length + 1 : box);
 		this.dispatch({ changes: { from: at, insert: this.world.newLetter() } });
 	}
 
@@ -399,8 +440,8 @@ const allArrives = async (world: World) => {
 			await settle();
 			while (page.pageReceives()) moved = true;
 		}
-		while (world.steps.length + world.readings.length) {
-			(world.steps.shift() ?? world.readings.shift()!)();
+		while (world.steps.length + world.readings.length + world.writes.length) {
+			(world.steps.shift() ?? world.readings.shift() ?? world.writes.shift()!)();
 			await settle();
 			moved = true;
 		}
@@ -425,7 +466,7 @@ async function run(seed: number): Promise<World> {
 	const isQuickDisk = seed % 8 < 4;
 	const deliver = () => {
 		const page = world.pages[random(2)]!;
-		const waiting = random(3) === 0 ? world.readings : world.steps;
+		const waiting = [world.readings, world.writes, world.steps, world.steps][random(4)]!;
 		if (random(3) === 0 && waiting.length) waiting.shift()!();
 		else if (random(2) === 0) page.hostReceives();
 		else page.pageReceives();
@@ -442,6 +483,11 @@ async function run(seed: number): Promise<World> {
 		else if (kind < 10) vi.advanceTimersByTime(PAUSE_MS);
 		else if (kind < 11 && (world.othersWrite || random(3) === 0)) world.userSaves();
 		else if (kind < 12 && !countsSaves) world.pages[random(2)]!.tick();
+		else if (kind < 14 && !countsSaves && findDoneBox(world.text)?.ticked) {
+			// Claude writes the first line at the same moment.
+			if (world.othersWrite && random(2) === 0) world.writeOnDisk();
+			world.pages[random(2)]!.pause();
+		}
 		else deliver();
 		await settle();
 		for (; isQuickDisk && world.readings.length; await settle()) world.readings.shift()!();
@@ -451,6 +497,7 @@ async function run(seed: number): Promise<World> {
 	// Longer than the bar still says "Sent" while the host compares the file.
 	vi.advanceTimersByTime(PAUSE_MS);
 	world.checkNothingIsLost();
+	world.checkPauseIsSaved();
 	if (countsSaves && world.savesAsked < world.savesDue) world.faults.add('a save was left out although nobody else wrote');
 	for (const page of world.pages) {
 		const phase = page.bar.phase();
@@ -459,7 +506,7 @@ async function run(seed: number): Promise<World> {
 		if (phase === 'saved' && (world.disk !== page.text() || !findDoneBox(world.disk)?.ticked)) {
 			world.faults.add('"Sent", but the file is another one');
 		}
-		if (!findDoneBox(page.text())) world.faults.add('the done box is damaged');
+		if (!findDoneBox(page.text()) && !world.isBoxDeleted) world.faults.add('the done box is damaged');
 		if (phase === 'problem') world.faults.add('"Merge", although the common text is known');
 	}
 	return world;
@@ -487,12 +534,16 @@ it(
 		const failed: string[] = [];
 		const ended = { done: 0, changed: 0, failed: 0 };
 		let refused = 0;
+		let pausesSaved = 0;
+		let pausesTold = 0;
 		let unread = 0;
 		let lostInSlowSave = 0;
 		for (let seed = 1; seed <= RUNS; seed++) {
 			const world = await run(seed);
 			for (const how of ['done', 'changed', 'failed'] as const) ended[how] += world.ended[how];
 			refused += world.reasons.refused;
+			pausesSaved += world.pausesSaved;
+			pausesTold += world.pausesTold;
 			unread += world.unread;
 			lostInSlowSave += world.lostInSlowSave;
 			if (world.faults.size) failed.push(`run ${seed}: ${[...world.faults].join(', ')}`);
@@ -503,9 +554,11 @@ it(
 		expect(ended.changed).toBeGreaterThan(RUNS / 20);
 		expect(ended.failed).toBeGreaterThan(RUNS / 100);
 		expect(refused).toBeGreaterThan(RUNS / 100);
+		expect(pausesSaved).toBeGreaterThan(RUNS / 100);
+		expect(pausesTold).toBeGreaterThan(RUNS / 1000);
 		// Written between the last reading and the save, or during a reading of about a second.
-		// Measured: 4.4 percent.
-		expect(unread).toBeLessThan(RUNS * 0.06);
+		// Measured: 2.5 percent.
+		expect(unread).toBeLessThan(RUNS * 0.04);
 		expect(lostInSlowSave).toBeLessThan(RUNS / 1000);
 	},
 	120000,

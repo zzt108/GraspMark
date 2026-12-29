@@ -196,6 +196,34 @@ export class FileSync {
 		}
 	}
 
+	/**
+	 * To be called when the user has emptied the done box. Brings newer text of the file into the document and returns
+	 * the text of the file. `undefined` if the user has to ask for "Merge", or if the file cannot be read.
+	 */
+	async joinFile(): Promise<string | undefined> {
+		await this.opening;
+		let failures = 0;
+		for (let tries = 0; tries < TRIES; tries++) {
+			let read = '';
+			try {
+				// Without a view nothing is joined any more, but VS Code can still save.
+				if (this.isClosed) return (await this.file.read()).text;
+				const outcome = await this.bringIn(QUIET_BEFORE_SAVE_MS, { loads: true, seen: (text) => (read = text) });
+				if (outcome === 'unknown' || outcome === 'unreadable') return undefined;
+				if (outcome === 'loads') {
+					this.expectLoad(true);
+					// The document has no change of its own, so nothing is left to save.
+					return this.document.readText();
+				}
+				if (outcome === 'same' || outcome === 'joined') return read;
+			} catch {
+				if (++failures >= READ_TRIES) return undefined;
+				await wait(READ_AGAIN_MS);
+			}
+		}
+		return undefined;
+	}
+
 	/** Whether the file has the text of the document, as far as the encoding can write it. */
 	async hasWholeText(): Promise<boolean> {
 		const file = await this.file.read();

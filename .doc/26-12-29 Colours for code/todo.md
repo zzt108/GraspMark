@@ -114,39 +114,54 @@ The trial files in `trial/` are a starting point, not finished code. They are ne
   - **Verification:** all examples are green. The private blocks of the user stay out of the repository.
   - **Done:** the rules of the trial, with new ones that the trial did not have, so the rates of `facts.md` do not count for them as they are: JavaScript and TypeScript are told apart, languages with the signs of JavaScript and Java without an import get no wrong answer, and a sentence that begins like a command is no Bash. On the Markdown files of this repository all 3 answers for blocks without a word were right (Bash), and no answer was wrong; a guess took at most 0.7 ms. Seen red with 3 faults: no look for a drawing (unit test and feature examples), no look for a sentence, and no Java word that keeps C# away. The user's private blocks were not used.
 
+**Decision (user, 2026-12-29):** if the theme has the same colour for quiet and for normal text, Graspmark makes the comments in the code paler itself, but keeps them readable. **Why:** in Light Modern, the default light theme of VS Code, a comment looks like the rest of the code.
+
+- [x] **14a. Quiet comments** (`src/editor/readableColours.js`, `src/editor/styles.css`): a colour of its own for the quiet parts of the code (comments, signs). Outside of code nothing changes.
+  - **Rule:** `CodeBlock.ColoursReadable` (`CodeBlock.feature`), its text and the two new examples from `spec.md`.
+  - **Fault:** in a light theme a comment has the colour of the text; or it gets so pale that nobody can read it.
+  - **Verification:** all examples of the rule are green, the old ones unchanged.
+  - **Done:** only `readableColours.js` changed: it compares the two colours as the eye sees them, and `--code-quiet` belongs to the code alone, so `styles.css` stays as it is. Seen red with 2 faults: no colour of its own, and a mix without the limit.
+
 ## Part D: the pause of a question file
 
 **Decision (user, 2026-12-29):** the line of the done box holds two labels in the language of the user, "Paused, Claude waits" and "Done, go ahead" in English. **Why:** the user wants to see the state, and "Done, go ahead" is true before and after sending.
 
 **Decision (user, 2026-12-29):** both labels show only while the cursor or the selection touches them, not anywhere in the line. **Why:** the signs of a bold word work like this, and the sign of the done box has a rule of its own.
 
-- [ ] **15. The label** (`src/doneBox.ts`, `src/editor/preview.js`).
+- [x] **15. The label** (`src/doneBox.ts`, `src/editor/preview.js`).
   - **Rule:** `Send.LabelShown` (`Send.feature`); `test/support/doneBox.test.ts`.
   - **Fault:** the wrong label, or a hidden text of the user.
   - **Verification:** all examples are green, and those of `Send.SignHidden` unchanged.
+  - **Done:** `findDoneBox` also gives the places of the two labels, and the view hides one only where the parser sees it as bold text. Seen red with 3 faults: the wrong label, a pattern that allows more text behind the labels, and no look at the cursor. New step phrases, because no old one looks at a single line: "the line of the done box shows ...", "the first line shows ...", "the cursor is in ...".
 
 **Decision (user, 2026-12-29):** Graspmark saves by itself when the box is emptied after sending. **Why:** automatic saving is off by default, so Claude would not notice the pause.
 
 **Decision (user, 2026-12-29):** the pause is also saved when another program has just changed the file, joined as with Ctrl+S, and when the line of the box is deleted. **Why:** Claude changes the first line right after each "Send", so a pause at that moment would get lost.
 
-- [ ] **16. The save of a pause** (`src/openDocument.ts`, `src/sending.ts`, `src/fileSync.ts`): the host notices that an edit of the view emptied or removed the ticked box, waits for the edit and a running save, reads the file, and saves only if the box there is ticked.
+- [x] **16. The save of a pause** (`src/openDocument.ts`, `src/sending.ts`, `src/fileSync.ts`): the host notices that an edit of the view emptied or removed the ticked box, waits for the edit and a running save, reads the file, and saves only if the box there is ticked.
   - **Rule:** `Send.PauseSaved` (`Send.feature`); `sending.test.ts`, `openDocument.test.ts`, and the new check in `sendOrder.test.ts`.
   - **Fault:** the file keeps the ticked box while the view says "paused" (findings 14, 16 and 17 of the spec review).
   - **Verification:** all are green. `sendOrder.test.ts` is red without the wait for the running save, and red with `saveDocument` instead of the plain save.
+  - **Done:** the host sees the change in the document itself, so an edit that was replaced or came too late cannot mislead it. It reads the file only when no save writes any more, joins newer text, and looks again after every save, because one that takes longer than 2 seconds still writes the old tick. Seen red: without the look after a save (19 of 5000 random runs), without any wait (29), without the join (1 run and 2 tests), with `saveDocument` and without the join (2 runs and 3 tests). `saveDocument` alone, with the join before it, leaves the random orders green and turns only the test with the closed view red. The random orders now let the writing of a file wait on its own. New step phrases, because no old one counts saves or deletes a line: "VS Code has saved the file ... times since then", "the line of the done box is deleted".
 **Decision (user, 2026-12-29):** the message about a pause that is not saved stands in place of "Changed after sending". **Why:** the bar has room for one message, and this one is more important.
 
-- [ ] **17. The message about a pause that is not saved** (`src/saveState.ts`, `src/messages.ts`, `src/editor/sendBar.js`).
+- [x] **17. The message about a pause that is not saved** (`src/saveState.ts`, `src/messages.ts`, `src/editor/sendBar.js`).
   - **Rules:** `Send.PauseSaved`, `Send.BarShown` (`Send.feature`); `saveState.test.ts`. The example "The done box is emptied after a refused save" of `Send.UnsavedExplained` stays as it is.
   - **Fault:** the user believes that Claude waits, but the file says "go ahead".
   - **Verification:** all are green.
+  - **Done:** the host has a new reason `pause`, and the bar says it also without a done box. `sendOrder.test.ts` now also wants the message when a save was refused. Seen red: a bar that ignores the reason (47 of 5000 random runs), a bar that needs a done box, and a message that stays when another program empties the box in the file. `npm run test:all` after this task: green, no known failure, 3.5 minutes.
 **Decision (user, 2026-12-29):** `take` gives no answers when the box is empty again. **Why:** the user can take the answers back before Claude has read them.
 
-- [ ] **18. `paused` in both scripts** (`question-file.sh`, `question-file.ps1`): from `watch` with a second look after one second, and from `take` with code 4.
+- [x] **18. `paused` in both scripts** (`question-file.sh`, `question-file.ps1`): from `watch` with a second look after one second, and from `take` with code 4.
   - **Rules:** `QuestionFile.PauseNoticed`, `QuestionFile.OnlyNewAnswers` (`QuestionFile.feature`); `questionScripts.test.ts`.
   - **Fault:** Claude works with answers that the user has taken back; a file that is empty for a moment counts as a pause.
   - **Verification:** `npm run test:skill` is green (about 30 seconds). It is red without the look of `take` at the box, and red without the second look.
-- [ ] **19. The skill** (`claude-plugin/skills/graspmark/SKILL.md`): the two labels in the template, to be translated, and what Claude does at `paused`.
+  - **Done:** `watch` says `paused` when it sees the same text twice, one second apart. Seen red in both scripts: without the look of `take` (6 tests), without the second look (1), without remembering the text, and with a pause for a box that was never ticked (20). For the second look the tests can now hold a watching script after each look. New step phrases: "a script looks once while the file is empty, and then the file comes back as it was", "the scripts have said ...", "the scripts say only ..., and the file is unchanged".
+- [x] **19. The skill** (`claude-plugin/skills/graspmark/SKILL.md`): the two labels in the template, to be translated, and what Claude does at `paused`.
   - **Verification:** `written` accepts the template of the skill, and `check` says `empty` for it. The text names `paused` for `watch` and for `take`.
+  - **Done:** tried with both scripts: `written` accepts the template, and `check` says `empty`. `plugin.test.ts` also looks for the two labels in it.
+
+**Decision (Claude, 2026-12-29):** `openLinks` in `test/window/realVsCode.ts` waits until the window has settled before it presses Ctrl+1. **Why:** in the last slow run of this batch, one example of `Link.FileOpened` was red. A formatted view that has just moved to the other group sometimes takes the focus back, before the test clicks a link. A trial without the wait had the focus in the wrong group in 3 of 205 tries, the released 0.2.19 in 2 of 302, and with the wait it was 0 of 144. So the fault is in the preparation of the test and older than this feature.
 
 ## Part E: end
 

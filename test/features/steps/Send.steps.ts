@@ -22,6 +22,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 let file: QuestionFile;
 let pages: EditorPage[] = [];
 let postedBefore = 0;
+let savesBefore = 0;
 let placesBefore: ButtonPlace[] = [];
 let scrolledBefore = 0;
 
@@ -30,6 +31,7 @@ const page = () => pages[0]!;
 /** `onDisk` is given if the document has unsaved changes before the view is opened. */
 async function open(text: string, views = 1, toolbar?: boolean, onDisk = text): Promise<void> {
 	file = new QuestionFile(onDisk, text);
+	savesBefore = 0;
 	for (let i = 0; i < views; i++) {
 		const opened = await openEditorPage(builtPageHtml(), undefined, [], file.connect, toolbar);
 		pages.push(opened);
@@ -106,6 +108,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			await pressAndWait('Send', 5);
 			await barSays('Sent', '');
 			postedBefore = (await page().postedMessages()).length;
+			savesBefore = file.saves;
 		});
 		And('nothing tells Graspmark that the file has changed', () => {
 			file.watcherIsSilent = true;
@@ -115,6 +118,9 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			await settle();
 		});
 		And('VS Code does not react yet', () => file.hold());
+		And('VS Code takes half a second to load a file', () => {
+			file.loadsLate = true;
+		});
 
 		for (const Step of [When, And]) {
 			Step('{string} is pressed and {number} seconds pass', (_ctx, button: string, seconds: number) =>
@@ -161,6 +167,11 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 				await page().press('Control+z');
 			});
 			Step('the done box is clicked', () => page().clickFirstCheckbox());
+			Step('the line of the done box is deleted', async () => {
+				await page().setCursor(QUESTION.indexOf('- ['));
+				await page().press('Shift+ArrowDown');
+				await page().press('Delete');
+			});
 		}
 		And('{string} is typed', (_ctx, keys: string) => page().type(keys));
 		const sendAndWaitExactly = async (seconds: number) => {
@@ -242,6 +253,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			await settle();
 		});
 		When('the cursor is in the first line', () => page().setCursor(0));
+		When('the cursor is in {string}', async (_ctx, label: string) => page().setCursor((await page().editorText()).indexOf(label) + 2));
 		When('the cursor is in the sign', () => page().setCursor(QUESTION.indexOf(SEND_SIGN) + 6));
 		When('{string} is typed behind the sign', async (_ctx, keys: string) => {
 			await page().setCursor(QUESTION.length - 1);
@@ -287,6 +299,11 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 				await settle();
 				expect(file.onDisk).not.toContain('[x]');
 				expect(file.text).not.toContain('[x]');
+			});
+			/** Since the sending, or since the opening of a file that was not sent. */
+			Step('VS Code has saved the file {number} times since then', async (_ctx, times: number) => {
+				await settle();
+				expect(file.saves - savesBefore).toBe(times);
 			});
 			Step('the done box is empty in the document', async () => {
 				await settle();
@@ -397,6 +414,10 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			await noBar(1);
 			expect(await pages[1]!.saidByBar()).not.toContain('Sent');
 		});
+		const lineShows = (line: number, text: string) =>
+			expect.poll(async () => (await page().shownText()).split('\n').at(line)!.trim(), REACT_LIMIT).toBe(text);
+		Then('the line of the done box shows {string}', (_ctx, text: string) => lineShows(-2, text));
+		Then('the first line shows {string}', (_ctx, text: string) => lineShows(0, text));
 		Then('the view does not show the sign', async () => {
 			expect(await page().shownText()).toContain('done');
 			expect(await page().shownText()).not.toContain('graspmark');

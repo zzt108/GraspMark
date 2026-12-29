@@ -332,6 +332,9 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		When('the terminal colour {string} of the theme becomes {string}', (_ctx, name: string, colour: string) =>
 			page!.setThemeColour(`--vscode-terminal-${name}`, colour),
 		);
+		When('the colour of the theme for quiet text becomes {string}', (_ctx, colour: string) =>
+			page!.setThemeColour('--vscode-descriptionForeground', colour),
+		);
 		And('the background of the editor is {string}', (_ctx, colour: string) => page!.setThemeColour('--vscode-editor-background', colour));
 		const changeTheme = (_ctx: unknown, theme: Theme) => page!.setTheme(theme);
 		And('the theme changes to {string}', changeTheme);

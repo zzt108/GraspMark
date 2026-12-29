@@ -72,8 +72,8 @@ export class DocumentSync {
 		});
 	}
 
-	/** To be called for every change of the text, whoever made it. */
-	documentChanged(): void {
+	/** To be called for every change of the text, whoever made it. Returns whether it was made in a view. */
+	documentChanged(): boolean {
 		const { writing } = this;
 		let author: PageSync | undefined;
 		if (writing && !writing.firstChange) {
@@ -85,6 +85,7 @@ export class DocumentSync {
 			if (view === author) view.written(writing!.edit.edit);
 			else view.changedOutside();
 		}
+		return author !== undefined;
 	}
 
 	private async write(view: PageSync, edit: PageEdit): Promise<WriteResult> {

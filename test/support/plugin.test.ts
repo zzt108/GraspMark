@@ -71,9 +71,9 @@ describe('the skill', () => {
 		}
 	});
 
-	it('shows an example whose done box is found and empty', () => {
+	it('shows an example whose done box is found, is empty and has two labels', () => {
 		const [, example] = /^````markdown\n([\s\S]*?)^````$/m.exec(SKILL) ?? [];
-		expect(findDoneBox(example!)).toMatchObject({ ticked: false });
+		expect(findDoneBox(example!)).toMatchObject({ ticked: false, labels: expect.anything() });
 	});
 });
 

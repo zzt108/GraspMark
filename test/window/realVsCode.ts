@@ -1720,6 +1720,8 @@ async function openLinks({ app, page, work, seen }: Window, cases: LinkCase[]): 
 			await openIn(LINKED_FILE, open.as);
 			await pressKeys(page, ['Control', 'Alt', 'ArrowRight']);
 			await expectCount(page.locator('.editor-group-container'), 2);
+			// A view that has just moved can take the focus back a moment later.
+			await settledLinkState(page, work);
 			// Else the right group would have the focus already, and a host that names no group would seem to work.
 			await pressKeys(page, ['Control', '1']);
 			await page.locator('.editor-group-container.active .tab.active').filter({ hasText: LINKS_FILE }).waitFor();

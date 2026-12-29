@@ -130,7 +130,7 @@ It counts for the words that begin a step in Gherkin, and for the labels in mess
 
 **The guess** runs when no language stands behind the fence, or a word that neither `tm-grammars` nor our own list knows. Our own list has the words that stay plain (section 1), `puml`, and the ten languages above with their other names (`kql`, `lit`). It counts first, because `tm-grammars` knows `mermaid` and `csv`. The rules look for signs that hardly any other language has, for example a line that begins with `Feature:` or `Scenario:` together with one that begins with `Given`. They know Bash, C#, diff, Gherkin, Java, JavaScript, JSON, PowerShell, Python, SQL, TypeScript, XML and YAML. If no rule fits, or the block is a drawing made of lines and arrows, it stays plain. Only the first 10,000 signs count.
 
-**Readable colours.** `readableColours` takes the terminal colours of the theme, the colour of the text, and the background of a code block, laid over the background of the editor. A colour with a contrast of at least 4.5 to 1 stays exactly as it is. Another one is mixed with the colour of the text, just as much as needed to reach 4.5 to 1. If even the text has less, the limit is 80 % of the contrast of the text, so that the colours do not disappear in a pale theme such as Solarized Light. The result goes into CSS variables. An observer does it again when VS Code changes the theme: it watches the `style` of the root element, and `class` and `data-vscode-theme-id` of the body, so it also notices a change from one dark theme to another.
+**Readable colours.** `readableColours` takes the terminal colours of the theme, the colour of the text, and the background of a code block, laid over the background of the editor. A colour with a contrast of at least 4.5 to 1 stays exactly as it is. Another one is mixed with the colour of the text, just as much as needed to reach 4.5 to 1. If even the text has less, the limit is 80 % of the contrast of the text, so that the colours do not disappear in a pale theme such as Solarized Light. If the quiet text colour of the theme is the same as the colour of the text, as in Light Modern, Graspmark makes its own for the code: the colour of the text, mixed with the background down to the same limit (user, 2026-12-29). The rest of the view keeps the quiet colour of the theme. The result goes into CSS variables. An observer does it again when VS Code changes the theme: it watches the `style` of the root element, and `class` and `data-vscode-theme-id` of the body, so it also notices a change from one dark theme to another.
 
 **Drawing.** `codeColours` is a view plugin with marks (`Decoration.mark`) for the visible lines. A grammar that has arrived and a finished part of a reading reach the view as an effect in a transaction of their own. The plugin looks for blocks again after a change of the text, of the visible part and of the syntax tree. It leaves out the front matter, as the buttons do. While the mouse button is held it only moves the old colours with the text, and it draws what has come in the meantime when the button is released. It never changes the document and sends no message to the host.
 
@@ -250,7 +250,7 @@ New words for the head of `CodeBlock.feature`:
 | an unknown value | as without the setting |
 | two views are open, the setting changes (VS Code) | both show the new style, without a reload |
 
-**Rule: CodeBlock.ColoursReadable.** Each colour of the code has a contrast of at least 4.5 to 1 with the background of the code block, so that it is easy to read. If a colour has less, Graspmark moves it towards the colour of the normal text, only as far as needed. If the normal text of the theme has less than 4.5 to 1 itself, 80 % of the contrast of that text is enough.
+**Rule: CodeBlock.ColoursReadable.** Each colour of the code has a contrast of at least 4.5 to 1 with the background of the code block, so that it is easy to read. If a colour has less, Graspmark moves it towards the colour of the normal text, only as far as needed. If the normal text of the theme has less than 4.5 to 1 itself, 80 % of the contrast of that text is enough. If the theme has the same colour for quiet text and for normal text, Graspmark makes the comments paler, but never below this limit.
 
 | Input | Expected |
 | --- | --- |
@@ -260,6 +260,8 @@ New words for the head of `CodeBlock.feature`:
 | the text itself has only 3.8 to 1, the colour 3.1 | the colour, unchanged |
 | the text itself has only 3.8 to 1, the colour 2.7 | a colour between the two with at least 3.0 to 1 |
 | a code background that is half transparent | the contrast counts against the mixed colour |
+| quiet text and normal text are both `#3B3B3B`, the background is `#F8F8F8` | a comment is paler than the text, with at least 4.5 to 1 |
+| quiet text `#9D9D9D`, normal text `#CCCCCC`, background `#1E1E1E` | a comment is `#9D9D9D`, unchanged |
 | the theme changes from one dark theme to another | the new colours, without a reload |
 
 **Rule: Package.LicencesIncluded.** The package holds the full licence text of each library and of each grammar in it. If one is missing, `npm run package` builds no package, and the error names the library or the grammar. So nobody gets a part of Graspmark without the terms of its author.

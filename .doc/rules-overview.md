@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 80 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 83 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## CodeBlock
 
@@ -17,7 +17,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | CodeBlock.GherkinColoured | In Gherkin, the steps with `Given`, `When` and `Then` have three clearly different colours. `And` and `But` have the colour of the step above them. So the reader sees where the preparation, the action and the check begin. | ✅ | 6 | 23 |  | CodeBlock.feature |
 | CodeBlock.MessageColoured | A code block with the language `git-commit` holds a commit message, the text that describes a change in Git. One with the language `pull-request` holds the text with which somebody proposes changes on GitHub. In both, the title, the labels, the signs of the lists, file names, numbers, and the texts in quotation marks or brackets have colours, so that the reader finds the parts of a long message quickly. | ✅ | 7 | 28 |  | CodeBlock.feature |
 | CodeBlock.KeywordStyle | The setting `graspmark.view.keywordStyle` says how the most important words of Gherkin and of messages stand out: the word itself has the colour, or the background behind it. These words are the first word of a step, such as `Given`, and the labels of a message, such as `Backlog:`. A change of the setting shows at once in all open formatted views. | ✅ | 4 | 10 |  | CodeBlock.feature |
-| CodeBlock.ColoursReadable | Each colour of the code has a contrast of at least 4.5 to 1 with the background of the code block, so that it is easy to read. If a colour has less, Graspmark moves it towards the colour of the normal text, only as far as needed. If the normal text of the theme has less than 4.5 to 1 itself, 80 % of the contrast of that text is enough. | ✅ | 6 | 13 |  | CodeBlock.feature |
+| CodeBlock.ColoursReadable | Each colour of the code has a contrast of at least 4.5 to 1 with the background of the code block, so that it is easy to read. If a colour has less, Graspmark moves it towards the colour of the normal text, only as far as needed. If the normal text of the theme has less than 4.5 to 1 itself, 80 % of the contrast of that text is enough. If the theme has the same colour for quiet text and for normal text, Graspmark makes the comments paler, but never below this limit. | ✅ | 8 | 15 |  | CodeBlock.feature |
 
 ## Diagram
 
@@ -94,7 +94,8 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
 | QuestionFile.SameDoneBox | The scripts find the same done box in a file as Graspmark does, and agree with it whether the box is ticked. Otherwise Graspmark could say "Sent" while Claude still waits. | ✅ | 1 | 1 |  | QuestionFile.feature |
-| QuestionFile.OnlyNewAnswers | The script waits until the done box is ticked and something below the first line is new since Claude last wrote or read the file. If the file holds another round, the script tells Claude so and does not read its answers, because they belong to other questions. | ✅ | 5 | 16 |  | QuestionFile.feature |
+| QuestionFile.OnlyNewAnswers | The script waits until the done box is ticked and something below the first line is new since Claude last wrote or read the file, or until the user pauses (`QuestionFile.PauseNoticed`). If the file holds another round, the script tells Claude so and does not read its answers, because they belong to other questions. | ✅ | 5 | 16 |  | QuestionFile.feature |
+| QuestionFile.PauseNoticed | If the user empties or deletes the done box after sending, the script tells Claude so, also when Claude has not read the answers yet. Claude then stops and waits for the next "Send", so that it does not work with answers that the user is changing. | ✅ | 6 | 10 |  | QuestionFile.feature |
 | QuestionFile.TextKept | While the script reads the answers for Claude, it replaces only the first line of the file, which says whose turn it is. Every other character stays the same, also the line ends, so nothing that the user wrote is changed. | ✅ | 1 | 5 |  | QuestionFile.feature |
 | QuestionFile.SettingsRead | The settings of VS Code say when Claude asks in a file, in which folder and with which diagrams: the value of the project holds, else the value of the user, else the default. A wrong value in the project counts as the default, so that a project from a stranger cannot name a folder outside the project or hide a command in the name. | ✅ | 2 | 26 |  | QuestionFile.feature |
 
@@ -109,14 +110,16 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
 | Send.ButtonShown | A file with a done box has the button "Send" as long as the answers are not sent. The button is at the right end of the toolbar. If the toolbar is hidden, the button floats over the text in the lower right corner, and the last line can be scrolled above it. While the bar below the text is in view, this button is away, because the bar has the button that is needed. | ✅ | 8 | 11 |  | Send.feature |
-| Send.BarShown | The bar below the text appears only during the sending, if the user has to do something so that the answers are sent, for example save them, or if the file has newer text that Graspmark cannot join by itself. It does not cover the line of the cursor. After a successful sending it says "Sent" for 3 seconds and then disappears, so that it does not take room from the text. | ✅ | 17 | 20 |  | Send.feature |
+| Send.BarShown | The bar below the text appears only during the sending, if the user has to do something so that the answers are sent, for example save them, if a pause could not be saved, or if the file has newer text that Graspmark cannot join by itself. It does not cover the line of the cursor. After a successful sending it says "Sent" for 3 seconds and then disappears, so that it does not take room from the text. | ✅ | 17 | 20 |  | Send.feature |
 | Send.SignHidden | The sign of the done box is shown only while the cursor is in it. | ✅ | 1 | 1 |  | Send.feature |
+| Send.LabelShown | If the line of the done box has two labels, the view shows the first one while the box is empty, and the second one while it is ticked. So the user sees whether the answers count as finished. | ✅ | 3 | 7 |  | Send.feature |
 | Send.CountdownFirst | A click on "Send" changes nothing in the file for 5 seconds, so that the user can still stop it. The button "Undo", the Escape key or a change of the text stops the countdown, but moving the cursor or opening another file does not. In the first half second a click on "Undo" does nothing, because a double click on "Send" may have hit it. The Escape key works from the start. | ✅ | 9 | 11 |  | Send.feature |
 | Send.TicksAndSaves | After the 5 seconds of the countdown, Graspmark ticks the done box and saves the file with all answers. Graspmark changes nothing else in it. If the user types after the 5 seconds but before the box is ticked, nothing is sent, so that Claude does not get an unfinished answer. | ✅ | 4 | 4 |  | Send.feature |
 | Send.StateTrue | The bar says "Sent" only when the file on the disk holds the ticked done box and everything that the user sees in the text. So "Sent" means that Claude can read all answers. | ✅ | 7 | 7 |  | Send.feature |
 | Send.UnsavedExplained | If the done box is ticked but the answers are not saved, the bar says so and what the user can do. If VS Code refuses the save, the bar points to the message of VS Code, which gives the reason. | ✅ | 4 | 4 |  | Send.feature |
 | Send.UnreadNotSent | If new questions arrive from another program or another editor before the answers are sent, nothing is sent, so that the user can read the new questions first. A countdown stops, a ticked done box becomes empty, and the bar says "The file has changed. Not sent.". The answers stay, also if they were not saved yet. A click on "Undo" or "Save" at the moment of the change sends nothing either. | ✅ | 11 | 14 |  | Send.feature |
 | Send.ChangeAfterSending | If the user changes the text in the formatted view after sending, Graspmark empties the done box, so that Claude does not read a half-changed answer. The box stays empty, also after Ctrl+Z, until the user sends again or ticks it. | ✅ | 12 | 12 |  | Send.feature |
+| Send.PauseSaved | If the user empties the done box in the formatted view after sending, deletes its line, or changes the text so that Graspmark empties the box, Graspmark saves the file at once. So Claude can notice that the user is not finished. If the file cannot be saved, the bar says so. | ✅ | 12 | 12 |  | Send.feature |
 
 ## View
 
