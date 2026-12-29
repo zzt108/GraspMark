@@ -988,6 +988,62 @@ Feature: View
         | Numbered·list | -·a\n\n··¦·t·¦\n··¦·-·¦ | a^ | 1.·a\n\n···¦·t·¦\n···¦·-·¦ |
         | Bullet·list | 1.·a\n\n···```\n···x\n···``` | a^ | -·a\n\n··```\n··x\n··``` |
 
+    # In front of the signs of a line a button would end the list, the heading, the quote or the table.
+    Scenario Outline: With the cursor in front of the signs of a line, a button writes behind them
+      Given the formatted view holds the Markdown "<before>"
+      When the cursor or the selection is at "<place>"
+      And the button "<button>" is clicked
+      And "x" is typed
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | button | before | place | after |
+        | Bold | -·c\n\n··d | ^-·c\n\n··d | -·**x**c\n\n··d |
+        | Struck | -·c\n\n··d | ^-·c\n\n··d | -·~~x~~c\n\n··d |
+        | Italic | #·Title | ^#·Title | #·*x*Title |
+        | Code | >·quoted | ^>·quoted | >·`x`quoted |
+        | Bold | -·>·a | ^-·>·a | -·>·**x**a |
+        | Bold | -·[·]·a | ^-·[·]·a | -·[·]·**x**a |
+        | Link | -·c\n\n··d | ^-·c\n\n··d | -·[x]()c\n\n··d |
+        | Image | -·c\n\n··d | ^-·c\n\n··d | -·![](x)c\n\n··d |
+        | Bold | -·a\n-\n-·c | -·a\n^-\n-·c | -·a\n-·**x**\n-·c |
+        | Struck | -·a\n-\n-·c | -·a\n-^\n-·c | -·a\n-·~~x~~\n-·c |
+        | Link | # | ^# | #·[x]() |
+        | Image | # | ^# | #·![](x) |
+
+    # Such a line begins like an item of a list, but it is none.
+    Scenario Outline: In front of signs that are only text, a button writes at the cursor
+      Given the formatted view holds the Markdown "<before>"
+      When the cursor or the selection is at "<place>"
+      And the button "Bold" is clicked
+      And "x" is typed
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | before | place | after |
+        | foo\n2.·bar | foo\n^2.·bar | foo\n**x**2.·bar |
+        | born·in\n1986.·That | born·in\n^1986.·That | born·in\n**x**1986.·That |
+
+    Scenario: With the cursor in front of a table, a button writes into the first cell
+      Given the formatted view holds the Markdown "¦·a·¦·b·¦\n¦·-·¦·-·¦"
+      When the cursor or the selection is at "^¦·a·¦·b·¦\n¦·-·¦·-·¦"
+      And the button "Bold" is clicked
+      And "x" is typed
+      Then the editor holds the Markdown "¦·**x**a·¦·b·¦\n¦·-·¦·-·¦"
+
+    Scenario Outline: In front of code or HTML in an item or a quote, a button does nothing
+      Given the formatted view holds the Markdown "<text>"
+      When the cursor or the selection is at "<place>"
+      And the button "Bold" is clicked
+      Then the editor holds the Markdown "<text>"
+
+      Examples:
+        | text | place |
+        | -·```\n··x\n··``` | ^-·```\n··x\n··``` |
+        | -·```\n··x\n··``` | -·^```\n··x\n··``` |
+        | >·<div> | >·^<div> |
+        | ····x | ^····x |
+
     Scenario Outline: A button works in an empty document
       Given the formatted view holds the Markdown ""
       When the button "<button>" is clicked
@@ -1147,6 +1203,163 @@ Feature: View
       Given the formatted view holds the Markdown "a"
       When the button "Heading" is clicked
       Then each name in the heading menu has 12 pixels of room at both sides
+
+  Rule: View.QuoteLinesMarked
+    Each line that begins with the `>` of a quote has a bar at its left instead of the `>`, also if the line belongs to a table, HTML or a comment. So the user sees which lines belong to the quote. In the lines with the cursor or the selection, the `>` shows beside the bar.
+
+    # In the texts "\n" is a line end, "·" a space and "¦" the sign "|". "┃" stands for the bar.
+    Scenario Outline: Each line of a quote has one bar, whatever the line holds
+      Given the formatted view holds the Markdown "<text>"
+      When the cursor is placed at "end^"
+      Then the lines of the view are "<shown>"
+
+      Examples:
+        | text | shown |
+        | >·¦·a·¦\n>·¦·-·¦\n>·¦·1·¦\n\nend | ┃¦·a·¦\n┃¦·-·¦\n┃¦·1·¦\n\nend\n |
+        | >·<div>\n>·x\n>·</div>\n\nend | ┃<div>\n┃x\n┃</div>\n\nend\n |
+        | >·<!--·x\n>·y·-->\n\nend | ┃<!--·x\n┃y·-->\n\nend\n |
+        | >·![a\n>·b](c.png)\n\nend | ┃![a\n┃b](c.png)\n\nend\n |
+        | >·[a]:\n>·b.md\n\nend | ┃[a]:\n┃b.md\n\nend\n |
+        | >·>·¦·a·¦\n>·>·¦·-·¦\n>·>·¦·1·¦\n\nend | ┃¦·a·¦\n┃¦·-·¦\n┃¦·1·¦\n\nend\n |
+
+    Scenario Outline: The sign of the quote shows in the lines with the cursor or the selection
+      Given the formatted view holds the Markdown ">·¦·a·¦\n>·¦·-·¦\n>·¦·1·¦"
+      When the cursor or the selection is at "<place>"
+      Then the lines of the view are "<shown>"
+
+      Examples:
+        | place | shown |
+        | >·¦·a·¦\n>·¦·-^·¦\n>·¦·1·¦ | ┃¦·a·¦\n┃>·¦·-·¦\n┃¦·1·¦\n |
+        | >·¦·^a·¦\n>·¦·-^·¦\n>·¦·1·¦ | ┃>·¦·a·¦\n┃>·¦·-·¦\n┃¦·1·¦\n |
+
+  Rule: View.TableSourceFont
+    A table that shows as Markdown, also in a quote or in a list, has letters of equal width, so that columns which are aligned in the Markdown also line up in the view.
+
+    Scenario Outline: The letters of a table that shows as Markdown are equally wide
+      Given the formatted view holds the Markdown "<text>"
+      When the cursor is placed at "<at>"
+      Then the letters "i" and "W" are equally wide
+
+      Examples:
+        | text | at |
+        | ¦·i·¦·W·¦\n¦·-·¦·-·¦\n\nend | ¦·i^ |
+        | >·¦·i·¦·W·¦\n>·¦·-·¦·-·¦\n\nend | end^ |
+        | -·x\n\n··¦·i·¦·W·¦\n··¦·-·¦·-·¦\n\nend | end^ |
+
+  Rule: View.StruckAtLineStart
+    If the cursor is at the start of a line and nothing is selected, the button "Struck" writes `~~ ~~` with the space selected, and the next typed letter takes the place of the space. Markdown would read `~~~~` there as the start of a code block and show the text below as code. So if the user deletes all text between the signs, the signs go too. Elsewhere in a line the button writes no space.
+
+    # In the texts "\n" is a line end and "·" a space. One "^" is the place of the cursor. The text between two of
+    # them is selected.
+    Scenario Outline: The space keeps the text below as it is, and the first letter replaces it
+      Given the formatted view holds the Markdown "<text>"
+      When the cursor or the selection is at "<before>"
+      And the user does "<does>"
+      Then the editor holds "<after>" with the cursor or the selection there
+
+      Examples:
+        | text | before | does | after |
+        | \n\nb | ^\n\nb | Struck | ~~^·^~~\n\nb |
+        | \n\nb | ^\n\nb | Struck, a | ~~a^~~\n\nb |
+        | word | ^word | Struck, a | ~~a^~~word |
+        | >· | >·^ | Struck, a | >·~~a^~~ |
+        | -· | -·^ | Struck, a | -·~~a^~~ |
+        | a\n1.· | a\n1.·^ | Struck, a | a\n1.·~~a^~~ |
+        | a\n1.· | a\n1.·^ | Struck | a\n1.·~~^·^~~ |
+        | -·>·c | -·>·^c | Struck, a | -·>·~~a^~~c |
+        | a·b | a·^b | Struck | a·~~^~~b |
+        | ~~b~~·c | ^~~b~~·c | Struck, Struck | ^~~b~~·c |
+
+    Scenario Outline: A second click takes the signs away, and the other buttons keep the space
+      Given the formatted view holds the Markdown "\n\nb"
+      When the cursor or the selection is at "^\n\nb"
+      And the user does "<does>"
+      Then the editor holds "<after>" with the cursor or the selection there
+
+      Examples:
+        | does | after |
+        | Struck, Struck | ^\n\nb |
+        | Struck, Ctrl+z | ^\n\nb |
+        | Struck, Bold, a | ~~**a^**~~\n\nb |
+        | Struck, Bold, Bold, a | ~~a^~~\n\nb |
+        | Struck, Bold, Italic, a | ~~***a^***~~\n\nb |
+        | Struck, Bold, Struck | **^**\n\nb |
+
+    Scenario Outline: Without text between them, the signs go too
+      Given the formatted view holds the Markdown "\n\nb"
+      When the cursor or the selection is at "^\n\nb"
+      And the user does "<does>"
+      Then the editor holds "<after>" with the cursor or the selection there
+
+      Examples:
+        | does | after |
+        | Struck, Backspace | ^\n\nb |
+        | Struck, Delete | ^\n\nb |
+        | Struck, a, Backspace | ^\n\nb |
+        | Struck, Ctrl+x | ^\n\nb |
+        | Struck, ArrowRight, Backspace | ^\n\nb |
+        | Struck, ab, Ctrl+Backspace | ^\n\nb |
+        | Struck, a, Backspace, Ctrl+z | ~~a^~~\n\nb |
+
+    Scenario: The space between two struck words stays
+      Given the formatted view holds the Markdown "~~a~~·~~b~~"
+      When the cursor or the selection is at "~~a~~^·^~~b~~"
+      And the user does "Struck"
+      Then the editor holds "~~a~~^·^~~b~~" with the cursor or the selection there
+
+    Scenario Outline: The signs also go in a table without outer lines and in front of other struck text
+      Given the formatted view holds the Markdown "<text>"
+      When the cursor or the selection is at "<before>"
+      And the user does "Struck, x, Backspace"
+      Then the editor holds "<before>" with the cursor or the selection there
+
+      Examples:
+        | text | before |
+        | a·¦·b\n---·¦·---\nc·¦·d\n\nend | a·¦·b\n---·¦·---\n^c·¦·d\n\nend |
+        | ~~b~~·c\n\nend | ^~~b~~·c\n\nend |
+
+    Scenario Outline: Struck text that is dragged away takes no letter with it
+      Given the formatted view holds the Markdown "~~word~~·bcd"
+      When the cursor or the selection is at "~~^word^~~·bcd"
+      And the selected text is dragged from "wo^rd" to "<to>"
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | to | after |
+        | bc^d | ·bcwordd |
+        | ~^~ | ~word~~~·bcd |
+
+    # In a code block these signs are text, and in the middle of a line they start no code block.
+    Scenario Outline: Elsewhere a deletion takes nothing else away
+      Given the formatted view holds the Markdown "<text>"
+      When the cursor or the selection is at "<before>"
+      And the user does "Backspace"
+      Then the editor holds "<after>" with the cursor or the selection there
+
+      Examples:
+        | text | before | after |
+        | ```\n~~a~~\n``` | ```\n~~a^~~\n``` | ```\n~~^~~\n``` |
+        | c·~~a~~ | c·~~a^~~ | c·~~^~~ |
+        | <div>\n~~a~~\n</div> | <div>\n~~a^~~\n</div> | <div>\n~~^~~\n</div> |
+        | ---\n~~a~~\n--- | ---\n~~a^~~\n--- | ---\n~~^~~\n--- |
+
+    Scenario: Undo gives back signs without text
+      Given the formatted view holds the Markdown "~~~~\n\nb"
+      When the cursor or the selection is at "~~^~~\n\nb"
+      And the user does "a, Ctrl+z"
+      Then the editor holds "~~^~~\n\nb" with the cursor or the selection there
+
+    # Such as for Japanese: it writes letters, and can take them back for a moment before it writes the next ones.
+    Scenario: The signs stay while an input method composes a word
+      Given the formatted view holds the Markdown "~~~~\n\nb"
+      When the cursor or the selection is at "~~^~~\n\nb"
+      And an input method writes "か" and takes it back
+      Then the editor holds the Markdown "~~~~\n\nb"
+
+    Scenario: The signs without text stay if they come from outside
+      Given the formatted view holds the Markdown "~~a~~\n\nb"
+      When the view receives the Markdown "~~~~\n\nb"
+      Then the editor holds the Markdown "~~~~\n\nb"
 
   Rule: View.SettingsButton
     A click on the gear on the toolbar opens the settings screen of VS Code, and it shows only the settings of Graspmark. So the user does not have to search for them. The document does not change.

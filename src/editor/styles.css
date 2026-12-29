@@ -87,6 +87,10 @@ body {
 	text-decoration: underline;
 }
 
+.cm-editor[data-opens-links] [data-address] {
+	cursor: pointer;
+}
+
 .cm-heading {
 	font-weight: bold;
 }

@@ -8,7 +8,7 @@ import { PageText } from './pageText.ts';
 import { arrival, arrivedAt } from './arrival.js';
 import { codeButtons } from './codeButtons.js';
 import { codeColours } from './codeColours.js';
-import { backspace, enter, shiftEnter, shiftTab, tab } from './commands.js';
+import { backspace, enter, noEmptyStruck, shiftEnter, shiftTab, tab } from './commands.js';
 import { floatingCorner } from './corner.js';
 import { DiagramFrame } from './diagramFrame.js';
 import { diagramMouse } from './diagramMouse.js';
@@ -160,6 +160,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 	let toolbarShown = true;
 	const extensions = [
 		doneBox,
+		noEmptyStruck,
 		undoHistory.of(history()),
 		// Before all other keys.
 		secondKey,

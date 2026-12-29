@@ -243,6 +243,52 @@ Feature: Link
         | [a]()             |
         | [a](b.md)         |
 
+  Rule: Link.HandShown
+    While the user holds Ctrl (on a Mac Cmd), the mouse pointer is a hand over each link that leads somewhere, because a click then opens the link. Without the key, the pointer over a link is the one for text.
+
+    Scenario: The hand comes and goes with the key, in the text and in a table
+      Given a document with "[a](b.md)" in its text and in a table
+      Then the pointer at "^a" is "text" without a key and "hand" while "Control" is held, in the text and in the table
+      And the pointer is "text" after the key was released
+
+    Scenario Outline: Other keys and other places show no hand
+      Given the formatted view holds the Markdown "<markdown>"
+      When the mouse rests at "<at>"
+      And "<keys>" is held
+      Then the pointer is "text"
+
+      Examples:
+        | markdown       | at   | keys          |
+        | [a](b.md)      | ^a   | Control+Shift |
+        | [a](b.md)      | ^a   | Control+Alt   |
+        | [a]()          | ^a   | Control       |
+        | word [a](b.md) | wo^rd | Control      |
+
+    Scenario: The hand goes away when the window loses the focus
+      Given the formatted view holds the Markdown "[a](b.md)"
+      When the mouse rests at "^a"
+      And "Control" is held
+      Then the pointer is "hand"
+      When the window loses the focus
+      Then the pointer is "text"
+
+    Scenario: The key went down outside of the page
+      Given the formatted view holds the Markdown "[abc](b.md)"
+      When the mouse rests at "a^bc"
+      And the mouse moves a little while "Control" is held, which the page did not see
+      Then the pointer is "hand"
+
+    Scenario Outline: On a Mac the key is Cmd
+      Given the formatted view on a Mac holds the Markdown "[a](b.md)"
+      When the mouse rests at "^a"
+      And "<key>" is held
+      Then the pointer is "<pointer>"
+
+      Examples:
+        | key     | pointer |
+        | Meta    | hand    |
+        | Control | text    |
+
   Rule: Link.FileOpened
     A link to a file opens the file in VS Code, in a tab of its own in the same tab group. A Markdown file opens in the formatted view. If a tab shows the file already, that tab comes to the front. If there is no such file, a message says so, and no file is created.
 

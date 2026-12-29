@@ -78,6 +78,14 @@ export interface EditorPage {
 	clickButton(name: string): Promise<void>;
 	/** Types without giving the text the focus. */
 	typeWhereTheFocusIs(keys: string): Promise<void>;
+	/** Drags the selection as a person does: the browser takes a first long move for a new selection. */
+	dragSelection(from: string, to: string): Promise<void>;
+	/** Writes as an input method does while the word is not finished: each text replaces the one before. */
+	compose(text: string): Promise<void>;
+	/** Every line that shows: its text, and whether it has the bar of a quote. */
+	linesWithBars(): Promise<{ text: string; bar: boolean }[]>;
+	/** How wide the first of these letters is drawn in the text, in pixels. */
+	widthOfLetter(letter: string): Promise<number>;
 	/** The texts of the cells of all drawn tables. */
 	tableCells(): Promise<string[]>;
 	selectAll(): Promise<void>;
@@ -97,6 +105,12 @@ export interface EditorPage {
 	mouseTo(marked: string, inside?: string): Promise<void>;
 	/** The hint that the browser shows while the mouse rests where it is; empty without one. */
 	hint(): Promise<string>;
+	/** The mouse pointer that the browser shows where the mouse is. */
+	pointer(): Promise<'hand' | 'text'>;
+	/** Moves the mouse by one pixel while this key is held, which went down outside of the page. */
+	moveWithUnseenKey(key: 'Control' | 'Meta'): Promise<void>;
+	/** The whole window loses the focus, as when the user goes to another program. */
+	windowLosesFocus(): Promise<void>;
 	/** Scrolls until the line with only this text is in the window, and the text stands still. */
 	showText(text: string): Promise<void>;
 	/** The place of the cursor, in characters from the start. */
@@ -1064,6 +1078,22 @@ export async function openEditorPage(
 				if (!activeElement || activeElement === document.body) return undefined;
 				return activeElement.getAttribute('aria-label') ?? activeElement.textContent ?? '';
 			}),
+		async pointer() {
+			const cursor = await page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)!).cursor, mouse);
+			if (cursor === 'pointer') return 'hand';
+			// The browser chooses the pointer for text by itself.
+			if (cursor === 'auto' || cursor === 'text') return 'text';
+			throw new Error(`Unknown pointer: ${cursor}`);
+		},
+		async moveWithUnseenKey(key) {
+			mouse = { x: mouse.x + 1, y: mouse.y };
+			const session = await page.context().newCDPSession(page);
+			await session.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...mouse, modifiers: key === 'Control' ? 2 : 4 });
+			await failOnPageError();
+		},
+		async windowLosesFocus() {
+			await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+		},
 		async loseFocus() {
 			await editable.evaluate((element) => (element as HTMLElement).blur());
 			// The editor reports it a moment later, and draws its tables then.
@@ -1157,6 +1187,39 @@ export async function openEditorPage(
 			}
 			await failOnPageError();
 		},
+		async dragSelection(from, to) {
+			await opened.mouseTo(from);
+			await opened.mouseDown();
+			for (let step = 0; step < 4; step++) await opened.mouseBy(2, 0);
+			await opened.mouseTo(to);
+			await opened.mouseUp();
+		},
+		async compose(text) {
+			const session = await page.context().newCDPSession(page);
+			await session.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+			await session.detach();
+			await failOnPageError();
+		},
+		linesWithBars: () =>
+			page.locator('.cm-line').evaluateAll((all) =>
+				all.map((line) => ({
+					text: line.textContent!.trim(),
+					bar: parseFloat(getComputedStyle(line).borderLeftWidth) > 0,
+				}))
+			),
+		widthOfLetter: (letter) =>
+			editable.evaluate((content, wanted) => {
+				const texts = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+				while (texts.nextNode()) {
+					const at = texts.currentNode.textContent!.indexOf(wanted);
+					if (at < 0) continue;
+					const range = document.createRange();
+					range.setStart(texts.currentNode, at);
+					range.setEnd(texts.currentNode, at + 1);
+					return range.getBoundingClientRect().width;
+				}
+				throw new Error(`"${wanted}" does not show`);
+			}, letter),
 		async typeWhereTheFocusIs(keys) {
 			await page.keyboard.type(keys);
 			await failOnPageError();

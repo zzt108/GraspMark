@@ -1,4 +1,7 @@
-/** Ctrl+click on a link opens it, on a Mac Cmd+click. The element under the mouse says where it leads, see `links.js`. */
+/**
+ * Ctrl+click on a link opens it, on a Mac Cmd+click. The element under the mouse says where it leads, see `links.js`.
+ * While the key is held, the mouse pointer over a link is a hand.
+ */
 import { ViewPlugin } from '@codemirror/view';
 import { isMac } from './platform.js';
 import { stop } from './tableMouse.js';
@@ -9,6 +12,9 @@ const asksToOpen = (event) =>
 	!event.altKey &&
 	!event.shiftKey &&
 	!event.getModifierState('AltGraph');
+
+/** On the editor while a click would open a link, for `styles.css`. A class would not stay: CodeMirror writes those. */
+const OPENS = 'data-opens-links';
 
 /** `open` gets the address as the Markdown means it. To be added before the other parts that watch the mouse. */
 export const linkMouse = (open) =>
@@ -47,8 +53,19 @@ export const linkMouse = (open) =>
 		};
 		// Before all others, as in `tableMouse.js`.
 		for (const [type, listener] of Object.entries(listeners)) view.dom.addEventListener(type, listener, true);
+		// On the window: the keys can go down and up while the focus is elsewhere in the page. A key that went down
+		// outside of the page is known only when the mouse moves.
+		const page = view.dom.ownerDocument.defaultView;
+		const showHand = (event) => view.dom.toggleAttribute(OPENS, asksToOpen(event));
+		const hideHand = () => view.dom.removeAttribute(OPENS);
+		const watched = ['mousemove', 'keydown', 'keyup'];
+		for (const type of watched) page.addEventListener(type, showHand, true);
+		page.addEventListener('blur', hideHand);
 		return {
 			destroy() {
+				for (const type of watched) page.removeEventListener(type, showHand, true);
+				page.removeEventListener('blur', hideHand);
+				hideHand();
 				for (const [type, listener] of Object.entries(listeners)) view.dom.removeEventListener(type, listener, true);
 			},
 		};

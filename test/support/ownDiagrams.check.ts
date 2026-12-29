@@ -32,7 +32,7 @@ function diagramsOf(text: string): { line: number; block: string }[] {
 afterAll(closeBrowser);
 
 // The diagrams of the examples are small. These are real ones, with the styles and the kinds that people use.
-test('every PlantUML diagram in the Markdown files of this repository is drawn', { timeout: 60_000 }, async () => {
+test('every PlantUML diagram in the Markdown files of this repository is drawn, without a warning about old syntax', { timeout: 60_000 }, async () => {
 	const included = Object.fromEntries(filesOfGit('*.puml').map((path) => [path, read(path)]));
 	const diagrams = filesOfGit('*.md').flatMap((path) => diagramsOf(read(path)).map((diagram) => ({ path, ...diagram })));
 	expect(diagrams.length, 'diagrams found').toBeGreaterThan(20);
@@ -44,7 +44,12 @@ test('every PlantUML diagram in the Markdown files of this repository is drawn',
 		// Else the drawing before this one would count.
 		await page.receive('');
 		await page.receive(`${block}\n`);
-		const answer = async () => ((await page.diagrams()).length ? 'drawn' : (await page.diagramNotes())[0]?.message);
+		const answer = async () => {
+			const [drawing] = await page.diagrams();
+			if (!drawing) return (await page.diagramNotes())[0]?.message;
+			// PlantUML draws this warning above the diagram.
+			return /syntax\s+is\s+deprecated/i.test(drawing.text) ? drawing.text : 'drawn';
+		};
 		await expect.poll(answer, { timeout: 12_000, interval: 20, message: `${path}:${line}` }).toBeDefined();
 		const text = (await answer())!;
 		if (text !== 'drawn') notDrawn[`${path}:${line}`] = text;

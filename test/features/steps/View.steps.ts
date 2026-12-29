@@ -554,6 +554,42 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		When('the button {string} is clicked', clickButton);
 		When('the button {string} is clicked again', clickButton);
 		And('the button {string} is clicked', clickButton);
+		And('the selected text is dragged from {string} to {string}', async (_ctx, from: string, to: string) => {
+			await page!.dragSelection(lines(from), lines(to));
+		});
+		And('an input method writes {string} and takes it back', async (_ctx, letter: string) => {
+			await page!.compose(letter);
+			expect(await page!.editorText()).toContain(letter);
+			await page!.compose('');
+		});
+		// A "┃" at the start stands for the bar.
+		Then('the lines of the view are {string}', async (_ctx, wanted: string) => {
+			const shown = () => page!.linesWithBars().then((all) => all.map(({ text, bar }) => `${bar ? '┃' : ''}${text}`));
+			await expect.poll(async () => (await shown()).join('\n')).toBe(lines(wanted));
+		});
+		Then('the letters {string} and {string} are equally wide', async (_ctx, one: string, other: string) => {
+			expect(await page!.widthOfLetter(one)).toBeCloseTo(await page!.widthOfLetter(other), 1);
+		});
+		// A button by its name, a key by its name, or letters to type.
+		And('the user does {string}', async (_ctx, all: string) => {
+			const steps = all.split(', ');
+			// The editor undoes quick steps as one, so there a person takes a moment between them.
+			const slowly = steps.includes('Ctrl+z');
+			for (const step of steps) {
+				if (slowly) await new Promise((done) => setTimeout(done, 600));
+				if (/^(Bold|Italic|Struck|Code)$/.test(step)) await page!.clickButton(step);
+				else if (/^(Ctrl\+.*|Backspace|Delete|Arrow.*)$/.test(step)) await page!.press(step.replace('Ctrl', 'Control'));
+				else await page!.type(step);
+			}
+		});
+		// One "^" is the cursor. The text between two of them is selected.
+		Then('the editor holds {string} with the cursor or the selection there', async (_ctx, wanted: string) => {
+			const text = await page!.editorText();
+			const selected = await page!.selectedMarkdown();
+			const head = await page!.cursor();
+			const from = head - selected.length;
+			expect(`${text.slice(0, from)}^${selected}${selected && '^'}${text.slice(head)}`).toBe(`${lines(wanted)}\n`);
+		});
 		And('the keyboard types {string}', async (_ctx, keys: string) => {
 			await page!.typeWhereTheFocusIs(keys);
 		});

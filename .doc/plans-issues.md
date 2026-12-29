@@ -98,7 +98,7 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
   - [ ] 2b: Mermaid, and the rule which kind of diagram goes into which language. Results of a first trial: [facts](<26-12-27 Diagrams/facts.md>).
     - First tasks, from the DRY and SOLID analysis of 2a, without a change that the user sees: one key for each block from language, source and theme, instead of five comparisons (`src/editor/diagrams.js`); the reading of PlantUML's errors in a file of its own, apart from the wording for every language (`src/editor/diagramResult.js`); the text "did not finish in 10 seconds" made from the number in `diagramFrame.js`.
     - One frame for both languages. A second frame in the same view would most likely break the limit of 10 seconds, because VS Code runs the frames of all views in one process (concluded, not tried).
-    - The check of the installed versions in `scripts/editorBuild.ts` knows only names with `@codemirror`, `@lezer` and `@plantuml`. It would pass over the package `mermaid` without a word.
+    - The check of the installed versions in `scripts/editorBuild.ts` knows only `@codemirror`, `@lezer`, `@plantuml`, `@shikijs` and `tm-grammars`. It would pass over the package `mermaid` without a word.
     - From the DRY and SOLID analysis of PR 20 (user, 2026-12-29): `src/editor/diagrams.js` reads the word behind a fence and looks for the closing fence by itself. `languageOf` and `isClosed` in `src/editor/codeText.js` do the same. The words for PlantUML also stand twice, in `diagrams.js` and in `src/editor/codeLanguages.js`.
     - From the same analysis: `isDark` stands in `diagrams.js`, but the colours of the code use it too. A small file for the theme would be the better place.
   - [ ] 2c: SVG from PlantUML in documents for users.
@@ -130,10 +130,11 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 
 ## Ideas
 
-**Next (order of the user, 2026-12-28), in this order:**
+**Next (chosen by the user, 2026-12-29), in this order:**
 
-1. A package of three small bugs of the formatted view (user, 2026-12-28): "The mouse pointer does not become a hand over a link"; the button Struck at the start of a line, from "Toolbar and Enter in the formatted view can change how neighbouring lines read"; and the small repair of "A table in a quote shows broken Markdown with `>` signs".
-2. The rest of Milestone 2. Its icon libraries have a low priority.
+1. "A sound when a question waits", in the scripts of the `graspmark` skill.
+2. "Guided tests".
+3. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -143,10 +144,6 @@ Left out of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send
 
 - **Actual:** after typing a letter in the formatted view, Ctrl+Z takes it out again, but the document stays marked as unsaved, although its text is the same as in the file. **Expected:** the mark goes away when undo brings back the saved text, as in the plain-text editor. Probable cause (read, not tried): the formatted view has an undo history of its own (`src/editor/editor.js`). The undo reaches the document as one more edit (`applyEdit` in `src/markdownEditor.ts`), not as an undo of VS Code. Until it is fixed, saving takes the mark away. Neighbours: redo, and Milestone 1d, because a document with the mark counts as having unsaved changes when another program writes the file. (Reported 26-12-26 during Phase 1 of the three small bugs.)
 - **Left out by the user on 2026-12-27.** Tried: "Revert File" takes the mark away and keeps the text and the redo history. But the command takes no file and works on the active tab, so a change of the tab at that very moment can throw away the unsaved changes of another file. During a running save it takes the mark away without loading the file. VS Code's own undo took back only one of three typed letters. Wait for a way of VS Code to do this for one file. Details: `spec-review.md` (H2, M1, M2) and `facts.md` of the [bug package](<26-12-27 Shortcuts, switch and send/spec.md>).
-
-### The mouse pointer does not become a hand over a link (bug, 2026-12-28)
-
-- **Actual:** over a link that can be opened, the mouse pointer in the formatted view stays the one for text, also while Ctrl is held. **Expected:** a hand, so that the user sees that a click leads somewhere. Cause (read, not tried): no code sets it. `.cm-link` in `src/editor/styles.css` has only a colour and an underline, and `src/editor/linkMouse.js` looks at Ctrl only when the button goes down. The specification of the links does not mention the pointer. To decide: the hand always, or only while Ctrl is held (Cmd on a Mac), because a click without Ctrl puts the cursor into the link. Neighbours: links in drawn tables, the source of a link while it shows (it opens too), and images inside a link; a link that leads nowhere (no `data-address`) gets no hand. (Reported 26-12-28 during Phase 3 of the buttons on code blocks.)
 
 ### Limits of the links in the formatted view (2026-12-28)
 
@@ -163,7 +160,7 @@ Parked on 2026-12-22: Windows only for now. Take it up when the project has a re
 
 ### What the new editor of the formatted view leaves out (2026-12-23)
 
-From the design of Milestone 1a: editing a table in its cells, tables drawn inside lists and quotes (5 of 380 real tables; for quotes see "A table in a quote shows broken Markdown with `>` signs"), pasting formatted text from Word or a web page. Opening a link from the view has an entry of its own: "Limits of the links in the formatted view".
+From the design of Milestone 1a: editing a table in its cells, tables drawn inside lists and quotes (5 of 380 real tables; for quotes see "Draw a table inside a quote with rows and columns"), pasting formatted text from Word or a web page. Opening a link from the view has an entry of its own: "Limits of the links in the formatted view".
 
 ### Zoom of the formatted view (2026-12-24)
 
@@ -216,7 +213,7 @@ To decide in Phase 1: for each step whether it goes into the extension or into t
 ### A sound when a question waits (2026-12-27)
 
 - Asked for by the user: Graspmark gives a sound when a question waits for the user. Today only the state line of the question file and the chat say so. One sound is not enough: the Bluetooth speaker of the user needs time to wake up, so there are two sounds, 10 to 15 seconds apart. They differ: a short one that wakes the speaker (`chimes.wav`), then the signal (`Ring01.wav`, chosen by the user). Until this is built, a rule in the user-level `CLAUDE.md` lets Claude play them.
-- Proposed place: the scripts of the `graspmark` skill (`written` or the start of `watch`), because they run for every round, also when the question file is not open in VS Code. To decide in Phase 1: the place, a setting to turn it off, which sound, macOS and Linux.
+- Decided (user, 2026-12-29): the scripts of the `graspmark` skill (`written` or the start of `watch`), because they run for every round, also when the question file is not open in VS Code. To decide in Phase 1: which of the two commands, a setting to turn it off, which sound, macOS and Linux.
 
 ### A button that leads to new text (2026-12-27)
 
@@ -268,13 +265,24 @@ Idea: the reader tries such a line once more, because the patterns are ready the
 
 ### Guided tests (2026-12-26)
 
-A long-term goal of the user (2026-12-25): Graspmark leads the user through a manual check, step by step, with "OK", "Something else" and a comment for each step. The outcome is written into the file, and Claude reads it. Design: sketch D of the [long-term goals](<26-12-25 Long-term goals/roast.md>). It has no place in the order yet.
+A long-term goal of the user (2026-12-25): Graspmark leads the user through a manual check, step by step, with "OK", "Something else" and a comment for each step. The outcome is written into the file, and Claude reads it. Design: sketch D of the [long-term goals](<26-12-25 Long-term goals/roast.md>). Its place in the order: see "Next".
 
 Open questions from its review:
 
 - Does the user want to do the manual checks, if they were easier? The last one (PR 12, 8 steps) was done with the user.
 - Claude and the user write into the same file: possible since Milestone 1d, which joins unsaved changes with the file.
 - Testing Graspmark with Graspmark can open the page in the wrong window.
+
+### The diff beside the approval of a commit (2026-12-29)
+
+A question file lists the files of a commit that waits for approval. One click there would show what changed in each file. Not checked: whether a link can open a diff today.
+
+### A panel with the state of the workflow (2026-12-29)
+
+High priority (user, 2026-12-29). A panel shows the phase, the progress, the next task and the question that waits. It only shows what another program finds out, and has no logic of its own.
+
+- The source of its data does not exist yet.
+- Graspmark is a public product, and `dev-workflow` is the user's own process. So the panel can be turned off, or is an extension of its own. To decide in Phase 1.
 
 ## Issues
 
@@ -290,7 +298,7 @@ Likely cause, not proven: a step before the save took 5 seconds, VS Code stopped
 
 ### "Copy" and "Run" can lose spaces of a code block with mixed indents (2026-12-28)
 
-Found in the QA review of the buttons "Copy" and "Run". If the fence and the code are indented in different ways, the text that is copied or run can have fewer spaces than the shown one (`textOf` in `src/editor/codeButtons.js`). Tried with a quote in which the fence has `> ` and the code only `>`, and with a list whose code is indented with tabs and the fence with spaces.
+Found in the QA review of the buttons "Copy" and "Run". If the fence and the code are indented in different ways, the text that is copied or run can have fewer spaces than the shown one (`textOf` in `src/editor/codeText.js`). Tried with a quote in which the fence has `> ` and the code only `>`, and with a list whose code is indented with tabs and the fence with spaces.
 
 Low: such a mix is rare, and it matters only where spaces count, such as Python or YAML in a heredoc. A repair would measure the extra columns once, for the fence. (User, 2026-12-28: backlog.)
 
@@ -352,7 +360,7 @@ Found in the backlog review. All low.
 
 - The switch key on a Mac, and whether Alt+Shift changes the keyboard language in Windows when V is pressed with it.
 - The key after Cmd+K on a Mac (`src/editor/shortcuts.js`).
-- The formatted view in a theme with high contrast (left out of the manual check of Milestone 0c). The diagrams were checked there on 2026-12-28; the rest of the view was not.
+- The formatted view in a theme with high contrast (left out of the manual check of Milestone 0c). The diagrams were checked there on 2026-12-28 and the colours of code on 2026-12-29; the rest of the view was not.
 - Installing the plugin of the `graspmark` skill from GitHub: its `todo.md` says done, its `manual-check.md` says open. The user does not remember such an installation (2026-12-26), so try it again.
 
 ### Smaller rough edges of images (2026-12-25)
@@ -377,32 +385,26 @@ Low.
 
 The example "A click beside a table does nothing" (`View.TableClicked`) failed twice in Milestone 1d: once in a slow run, and once in the fast tests on a reviewer's copy. After the click the view showed no table, so probably its source, as if the cursor stood in it. Not seen again in more than 5000 targeted tries, also on a busy computer. The cause is not known: a clumsy test, or a rare real fault. No text is changed. A failure now also tells where the focus was: keep the output if it happens again.
 
-### Slow tests that type can fail while the computer is in use (2026-12-25)
+### Clipboard tests fail while the screen is locked (2026-12-25)
 
-One of three runs of the same code lost the typed letter in two examples of `File.OutsideChangeKept`; the user had another VS Code open then. The next two runs, with nobody at the computer, were green. In a later run on the same day nothing was pasted in "Ctrl+Shift+V in VS Code pastes only the text" (`View.ShortcutsWork`). The cause is not proven; the window may have lost the focus.
+A slow test that uses the clipboard fails while the screen of Windows is locked. Last seen on 2026-12-29: 7 tests were red, and green again with an unlocked screen. Decided (user, 2026-12-29): such a result is inconclusive. It does not block a PR or anything else.
 
-Probably out of date (2026-12-28): since 2026-12-27 the test copies of VS Code run on a hidden desktop of Windows. A paste also fails while the screen is locked. Remove this entry if it does not happen again.
+### Draw a table inside a quote with rows and columns (2026-12-26)
 
-### A table in a quote shows broken Markdown with `>` signs (2026-12-26)
-
-- **Actual:** with the cursor outside the quote, the first row of the table has the bar of the quote and no `>`. Every row below it shows its `>` and has no bar, so the bar of the quote breaks. The table is not drawn, only its Markdown shows. **Expected:** at least the same look on every line of the quote: the bar, and no `>`. Best: the table is drawn with rows and columns inside the quote.
-- **Cause** (code and syntax tree read, not yet tried in the view): the `>` of the first row stands in front of the `Table` node, but those of the other rows are inside it. For a table in a quote, `table` in `src/editor/preview.js` makes the text grey and returns `false`, so the drawing skips these `QuoteMark` nodes.
+- A table in a quote shows as Markdown. Since PR 21 each of its lines has the bar of the quote, its `>` is hidden, and its letters have equal width.
 - **Not drawn:** a known limit, a decision of Milestone 1a, also named in "What the new editor of the formatted view leaves out". `draw` in `src/editor/tables.js` takes only tables at the top level, and a comment in the rule `View.TableDrawn` says so. Drawing it changes that rule.
-- **Neighbours:** other elements over several lines that `quiet` skips have the same cause by the code: an HTML block and a comment block in a quote.
-- **Example:** a quote with a bold line, an empty quote line, a table of four columns and three rows, an empty quote line and a paragraph (`> **Where to put them**`, `>`, `> | City | Best gain | ...`, `> |---|---|---|---|`, ...).
-- **Repair, small:** every line of the table gets the bar and hides its `>`; the table stays Markdown.
-- **Repair, full (Claude's proposal, not decided):** the table is drawn inside the quote too. The rule `View.TableDrawn` and its comment change. The small repair is still needed for the time when the cursor is in the table and its Markdown shows.
-- Branch `bug/table-in-quote`, to be created when picked up.
-- (Reported 26-12-26 during the rule wording work, PR 10, with a screenshot.)
+- **Repair (Claude's proposal, not decided):** the table is drawn inside the quote too. The rule `View.TableDrawn` and its comment change.
+- (Reported 26-12-26 during the rule wording work, PR 10, as "A table in a quote shows broken Markdown with `>` signs".)
 
 ### Toolbar and Enter in the formatted view can change how neighbouring lines read (2026-12-24)
 
 Found by the button and key sweep of the test review of Milestone 1a. No letter is lost, and one undo takes each back. Repeated on 2026-12-26 by running the commands in Node, all cases.
 
-- Struck at the start of a line writes `~~~~`, which opens a code block: the rest of the document shows as code until a word is typed. `test/support/sweep.ts` leaves this one case out; take the exception out with the fix. Since PR 11 it also happens with the cursor in front of inline code at the start of a line.
 - Enter at the start of an item directly under a paragraph or under the text of its parent item (on 2026-12-26 only with a numbered parent, not with a bullet): the new empty `- ` is read as an underline, so that text shows as a heading until a word is typed.
 - Bullet list on an empty line under text or a table does the same to the text above.
-- Table or Line inside a list item that goes on: the lines below leave the item.
+- Table or Line inside a list item that goes on: the lines below leave the item. Also seen on 2026-12-29 in an item with an indented paragraph below an empty line: Quote, Code block and Enter at the end of the line of the item. `withOwnParagraph` in `test/support/sweep.ts` lets them pass; take it out with the fix.
+- The heading buttons do not know a quote in a list item: "Heading 1" on `- > a` gives `- # > a`, and the quote is gone (found on 2026-12-29 by the QA review).
+- Shift+Tab in the code block of a list item takes away the indent that the item needs, so the code leaves the item and the closing fence opens a new code block (found on 2026-12-29 by the sweep; `known` in `damageOf` lets it pass). Table and Line on the first line of such a code block split it in the same way, and the lines below turn into code.
 - A formatting button in the line of dashes of a table: it is no table any more.
 - Bold, italic and struck on a selection that begins or ends with a sign and touches a letter there: `(ab)` in `x(ab)`, and since PR 11 also `` `todo` `` in `` `todo`s ``. The signs stay visible as text, and every further click adds more. Ctrl+Z takes them back. To be solved for all texts at once (user, 2026-12-26).
 
@@ -496,6 +498,12 @@ Found while the rules of `Package` were reworded. Read in the code, not tried ou
 ## Done
 
 Ideas and issues that are finished. Their texts are as they were.
+
+### The mouse pointer does not become a hand over a link (bug, 2026-12-28, done in PR 21)
+
+- **Actual:** over a link that can be opened, the mouse pointer in the formatted view stays the one for text, also while Ctrl is held. **Expected:** a hand, so that the user sees that a click leads somewhere. Cause (read, not tried): no code sets it. `.cm-link` in `src/editor/styles.css` has only a colour and an underline, and `src/editor/linkMouse.js` looks at Ctrl only when the button goes down. The specification of the links does not mention the pointer. To decide: the hand always, or only while Ctrl is held (Cmd on a Mac), because a click without Ctrl puts the cursor into the link. Neighbours: links in drawn tables, the source of a link while it shows (it opens too), and images inside a link; a link that leads nowhere (no `data-address`) gets no hand. (Reported 26-12-28 during Phase 3 of the buttons on code blocks.)
+
+Specification: [Hand, struck and quoted table](<26-12-29 Hand, struck and quoted table/spec.md>). The same PR repaired Struck at the start of a line and the look of a table in a quote.
 
 ### Colours for code in fenced code blocks (2026-12-26, done in PR 20)
 
