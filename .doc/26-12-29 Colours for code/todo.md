@@ -1,0 +1,142 @@
+# Tasks: colours for code, and the pause of a question file
+
+Specification: `spec.md` (sections 1 to 5 the colours, section 7 the pause). Facts and measurements: `facts.md`.
+
+Every task ends with a green `npm test`, `npm run lint` and `npm --prefix test run typecheck`. Its **Verification** line names what comes on top. "Fault" names what no test of today would catch. `npm run test:all` takes 2 to 3 minutes and runs where a task says so.
+
+The trial files in `trial/` are a starting point, not finished code. They are never committed.
+
+**Decision (user, 2026-12-29):** Shiki reads the code, with all languages of its collection. **Why:** the user puts expressive content above a small package, and small parsers lack languages such as Gherkin variants, `cmd` and Terraform. VS Code's own grammars were dropped, because Gherkin and Kotlin would need another extension.
+
+**Decision (user, 2026-12-29):** languages without a permission to pass them on stay out. **Why:** nobody may pass on their files. `verse` stays out because it fails in the engine (Claude).
+
+**Decision (user, 2026-12-29):** the pause of a question file goes into this PR too. **Why:** the user wants the label of the done box to show its state, and without the save and the new result of the script the label would not be true.
+
+**Decision (Claude, 2026-12-29):** no setting for single colours, no colours in indented blocks, and Gherkin keywords in English only. **Why:** nobody asked for them, and each makes the feature bigger.
+
+## Part A: the way into the page
+
+- [ ] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
+  - **Verification:** the file is empty, and `<N>` is the number of the PR.
+
+**Decision (Claude, 2026-12-29):** the untried way comes first. **Why:** all times are from Node, and no script built from `tm-grammars` was ever loaded in the page of VS Code. If it fails, the design changes before the rest is built.
+
+- [ ] **2. Trial of the untried way** (packages pinned as in section 2; throwaway code in `test/out/`): build the scripts of `csharp`, `cpp`, `markdown` and `json` from `tm-grammars`, load them in the built page in Chromium and in the test copy of VS Code, and run the engine there. Start VS Code only through the hidden desktop.
+  - **Verification:** the names of the parts of one short block come back in both. The times for the first block and for one more line stand in `facts.md`. If the script does not load, or a block takes more than three times as long as in Node, stop and report.
+- [ ] **3. The grammars of the package** (`scripts/codeGrammars.ts`, `src/editor/grammars/glsl.json` with its licence, `scripts/editorBuild.ts`, `package.json`, `package-lock.json`, `.vscodeignore`): one script for each grammar in `dist/code/`, the list of the languages, the ten left out, GLSL replaced by its scope name, nine markup languages without embedded grammars, and the two stops of the build (a grammar embeds one that is left out; a language needs more than 2.5 MB). `dist/code/` is emptied before a build.
+  - **Rules:** `Package.OnlyNeededFiles`, `Package.EditorUpToDate` (`Package.feature`).
+  - **Fault:** a missing, old or forbidden grammar in the package goes unnoticed.
+  - **Verification:** the new examples of `Package.EditorUpToDate` are green, and red if `hashInputs` or `OUTPUTS` lacks the new files. The size of `dist/code/` and of the `.vsix` stands here.
+- [ ] **4. Every grammar can be read** (`test/support/codeGrammars.check.ts`, `test/vitest.config.ts`): loads each grammar of `dist/code/` once with those that it needs, and reads three lines.
+  - **Fault:** a language that fails after an update of the packages, and the nine markup languages without their embedded grammars.
+  - **Verification:** green for all; red with `verse` put back for a trial. About 5 seconds.
+
+**Decision (user, 2026-12-29):** the licence texts of all bundled libraries of the editor go into the package, also those of CodeMirror and Lezer. **Why:** they were missing, and the grammars need the same.
+
+- [ ] **5. Licences** (`scripts/licences.ts`, `scripts/licences/` with 11 texts and their sources, `dist/editor.LICENSE.txt`): the packages that esbuild names, then each grammar with its text and the address of its source.
+  - **Rules:** `Package.LicencesIncluded`, `Package.OnlyNeededFiles` (`Package.feature`); `test/support/licences.test.ts`.
+  - **Fault:** a new library or grammar comes in without its licence.
+  - **Verification:** the two error examples are green. Each of the 11 texts was compared with its source, and the source stands in the file. `npm run package` works, and `npm run test:all` shows the `@slow` examples green.
+
+## Part B: reading and drawing
+
+- [ ] **6. The lines of a code block** (`src/editor/codeText.js`; `codeButtons.js` takes them from there): the language and the lines with their places, without the signs of a quote, the indent of a list and the spaces of the fence.
+  - **Rule:** `CodeBlock.Copied` stays green unchanged. New examples come with task 9.
+  - **Verification:** `npm test`; no example of "Copy" or "Run" was changed.
+
+**Decision (Claude, 2026-12-29):** one engine object for each language, and a line counts as read only if its text and the state in front of it are the same. **Why:** the spec review showed that grammars in one object change each other, and that two quick changes left old colours for good.
+
+- [ ] **7. The reader** (`src/editor/codeReader.js`): line by line, remembered states, at most 10 ms at a time with `setTimeout`, the limits of 5000 signs and 100 ms for a line, at most 200 blocks.
+  - **Tests:** `test/support/codeReader.test.ts` with the cases of section 5.
+  - **Fault:** old or wrong colours after a change that comes before the end of the first reading.
+  - **Verification:** green; red with the old rule "stop at the first equal state".
+- [ ] **8. Languages, roles and loading** (`src/editor/codeLanguages.js`, `src/editor/codeRoles.js`): which word means which grammar, the words that stay plain, the script element with the number of the page, each script once, and one line in the console with the name of the grammar if it fails.
+  - **Verification:** the examples come with task 9.
+- [ ] **9. Colours in the view** (`src/editor/codeColours.js`, `editor.js`, `styles.css`): marks for the visible lines, results as an effect, nothing new while the mouse button is held, no front matter.
+  - **Rules:** `CodeBlock.Coloured` (`CodeBlock.feature`, with the new words in its head), `Privacy.NoDocumentTextInLogs` (`Privacy.feature`). `test/browser/editorPage.ts` can refuse a script and expect the line in the console.
+  - **Fault:** wrong or missing colours, changed bytes, document text in the console.
+  - **Verification:** all examples are green, the one with (VS Code) in `npm run test:all`.
+
+**Decision (user, 2026-12-29):** the colours are those of the terminal in the theme, made readable where a theme is too weak. **Why:** VS Code gives a page no colours for code, and fixed colours would not fit the theme.
+
+**Decision (Claude, 2026-12-29, told to the user):** in a theme with pale text the limit is 80 % of the contrast of the text. **Why:** else all colours disappear in Solarized Light.
+
+- [ ] **10. Readable colours** (`src/editor/readableColours.js`): the contrast with the mixed background, the mix with the colour of the text, the observer for the theme.
+  - **Rule:** `CodeBlock.ColoursReadable` (`CodeBlock.feature`).
+  - **Fault:** a colour that nobody can read, or old colours after a change from one dark theme to another.
+  - **Verification:** all examples are green.
+
+## Part C: our own grammars, the setting and the guess
+
+**Decision (user, 2026-12-29):** Gherkin gets a grammar of our own, with clearly different colours for `Given`, `When` and `Then`. **Why:** the ready-made colours are bland, and in "Tomorrow Night Blue" `Given` and `Then` look almost white.
+
+- [ ] **11. Gherkin** (`src/editor/grammars/gherkin.js`).
+  - **Rule:** `CodeBlock.GherkinColoured` (`CodeBlock.feature`).
+  - **Fault:** steps that look alike; `And` without the colour of the step above.
+  - **Verification:** all examples are green.
+
+**Decision (user, 2026-12-29):** commit messages and pull request texts get colours too, also texts in quotation marks and brackets. **Why:** the user reads many of them.
+
+- [ ] **12. Messages** (`src/editor/grammars/messages.js`; `claude-plugin/skills/graspmark/SKILL.md` names the two languages).
+  - **Rule:** `CodeBlock.MessageColoured` (`CodeBlock.feature`).
+  - **Fault:** a colour that runs on after a missing bracket; "don't" as a quotation.
+  - **Verification:** all examples are green, and all commit messages of this repository are read in less than 100 ms in a trial.
+
+**Decision (user, 2026-12-29):** a setting chooses between coloured words and a coloured background, with `colour` as the default. **Why:** the user likes both.
+
+- [ ] **13. The setting `graspmark.view.keywordStyle`** (`package.json`, `src/keywordStyle.ts`, `src/markdownEditor.ts`, `src/messages.ts`, `editor.js`, `styles.css`), on the way of `graspmark.view.toolbar`.
+  - **Rule:** `CodeBlock.KeywordStyle` (`CodeBlock.feature`).
+  - **Fault:** a change that shows only after a reload; letters that cannot be read on their background.
+  - **Verification:** all examples are green, the one with two views in `npm run test:all`.
+
+**Decision (user, 2026-12-29):** careful rules of our own guess a missing language, not a library. **Why:** the library was right in 36 to 76 % of its answers, our rules in 96.5 % on the same files.
+
+- [ ] **14. The guess** (`src/editor/guessLanguage.js`).
+  - **Rule:** `CodeBlock.LanguageGuessed` (`CodeBlock.feature`); `test/support/guessLanguage.test.ts` for the mixed-up pairs.
+  - **Fault:** a drawing or a sentence gets colours; Java is taken for C#.
+  - **Verification:** all examples are green. The private blocks of the user stay out of the repository.
+
+## Part D: the pause of a question file
+
+**Decision (user, 2026-12-29):** the line of the done box holds two labels in the language of the user, "Paused, Claude waits" and "Done, go ahead" in English. **Why:** the user wants to see the state, and "Done, go ahead" is true before and after sending.
+
+**Decision (user, 2026-12-29):** both labels show only while the cursor or the selection touches them, not anywhere in the line. **Why:** the signs of a bold word work like this, and the sign of the done box has a rule of its own.
+
+- [ ] **15. The label** (`src/doneBox.ts`, `src/editor/preview.js`).
+  - **Rule:** `Send.LabelShown` (`Send.feature`); `test/support/doneBox.test.ts`.
+  - **Fault:** the wrong label, or a hidden text of the user.
+  - **Verification:** all examples are green, and those of `Send.SignHidden` unchanged.
+
+**Decision (user, 2026-12-29):** Graspmark saves by itself when the box is emptied after sending. **Why:** automatic saving is off by default, so Claude would not notice the pause.
+
+**Decision (user, 2026-12-29):** the pause is also saved when another program has just changed the file, joined as with Ctrl+S, and when the line of the box is deleted. **Why:** Claude changes the first line right after each "Send", so a pause at that moment would get lost.
+
+- [ ] **16. The save of a pause** (`src/openDocument.ts`, `src/sending.ts`, `src/fileSync.ts`): the host notices that an edit of the view emptied or removed the ticked box, waits for the edit and a running save, reads the file, and saves only if the box there is ticked.
+  - **Rule:** `Send.PauseSaved` (`Send.feature`); `sending.test.ts`, `openDocument.test.ts`, and the new check in `sendOrder.test.ts`.
+  - **Fault:** the file keeps the ticked box while the view says "paused" (findings 14, 16 and 17 of the spec review).
+  - **Verification:** all are green. `sendOrder.test.ts` is red without the wait for the running save, and red with `saveDocument` instead of the plain save.
+**Decision (user, 2026-12-29):** the message about a pause that is not saved stands in place of "Changed after sending". **Why:** the bar has room for one message, and this one is more important.
+
+- [ ] **17. The message about a pause that is not saved** (`src/saveState.ts`, `src/messages.ts`, `src/editor/sendBar.js`).
+  - **Rules:** `Send.PauseSaved`, `Send.BarShown` (`Send.feature`); `saveState.test.ts`. The example "The done box is emptied after a refused save" of `Send.UnsavedExplained` stays as it is.
+  - **Fault:** the user believes that Claude waits, but the file says "go ahead".
+  - **Verification:** all are green.
+**Decision (user, 2026-12-29):** `take` gives no answers when the box is empty again. **Why:** the user can take the answers back before Claude has read them.
+
+- [ ] **18. `paused` in both scripts** (`question-file.sh`, `question-file.ps1`): from `watch` with a second look after one second, and from `take` with code 4.
+  - **Rules:** `QuestionFile.PauseNoticed`, `QuestionFile.OnlyNewAnswers` (`QuestionFile.feature`); `questionScripts.test.ts`.
+  - **Fault:** Claude works with answers that the user has taken back; a file that is empty for a moment counts as a pause.
+  - **Verification:** `npm run test:skill` is green (about 30 seconds). It is red without the look of `take` at the box, and red without the second look.
+- [ ] **19. The skill** (`claude-plugin/skills/graspmark/SKILL.md`): the two labels in the template, to be translated, and what Claude does at `paused`.
+  - **Verification:** `written` accepts the template of the skill, and `check` says `empty` for it. The text names `paused` for `watch` and for `take`.
+
+## Part E: end
+
+- [ ] **20. Documents:** `docs/user-guide.md` (colours, setting, done box, bar, limits), `README.md`, `NOTES.md`, `npm --prefix test run rules:overview`, `.doc/plans-issues.md` (closes three entries, see section 2). `CLAUDE.md` names the new files. The example of the done box in the guide has two labels.
+  - **Verification:** no text says that code has one colour, or that an emptied box has to be saved by hand in the formatted view.
+- [ ] **21. Whole run:** `npm run test:all`, `npm run test:skill`, lint, type check.
+  - **Verification:** all green, no known failure is new. The time of the slow run stands here, next to one from before the change.
+- [ ] **22. Guided manual check** (`manual-check.md`, with the user, about 5 minutes, in the test copy of VS Code): the colours as in section 5, also accented letters, selected code and a theme with high contrast; then the pause with a generated question file.
+  - **Verification:** each step has its result in `manual-check.md`.
+- [ ] **23. Clean up:** delete `trial/` and the throwaway files in `test/out/`.
+  - **Verification:** `git status` shows neither, and no document points to them.

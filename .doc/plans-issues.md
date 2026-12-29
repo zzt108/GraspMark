@@ -196,6 +196,12 @@ Found in the QA review of the skill. Low.
 - A setting inside a `/* */` comment of `settings.json` counts as set. The specification says that a commented setting gives the default; only `//` works.
 - The tests of the two scripts run on Windows only. Nothing tests `question-file.sh` on macOS or Linux, for example that it drops the `\r` of Windows line ends.
 
+### Taking back an answer after "Send" (2026-12-29)
+
+Taken into the feature "Colours for code" (user, 2026-12-29), section 7 of its `spec.md`.
+
+The user's wish: if the user empties or deletes the done box after "Send", Claude stops, says that it waits, and goes on only after the next "Send". Today the `watch` of the `graspmark` skill reports only a ticked box with a new text, so Claude works on with the old answers and does not notice. Idea: `watch` ends with a word of its own, such as `reopened`, when the box was ticked at the last `take` and is empty or missing now, in both scripts (`question-file.sh`, `question-file.ps1`), and the skill says what Claude does then. To decide: what happens with a step that already runs, and that a deleted box takes the "Send" button away, so the user needs a way to get it back. Also the user's idea (2026-12-29): the label of the done box shows the state, for example "Paused" while it is empty and "Ready to send" when it is ticked. To decide: the exact words, in which language, and whether only the view shows them or the file changes. Until then Claude does this by hand in this project.
+
 ### A sound when a question waits (2026-12-27)
 
 - Asked for by the user: Graspmark gives a sound when a question waits for the user. Today only the state line of the question file and the chat say so. One sound is not enough: the Bluetooth speaker of the user needs time to wake up, so there are two sounds, 10 to 15 seconds apart. They differ: a short one that wakes the speaker (`chimes.wav`), then the signal (`Ring01.wav`, chosen by the user). Until this is built, a rule in the user-level `CLAUDE.md` lets Claude play them.
