@@ -101,6 +101,8 @@ class Drawing {
 		this.itemLines = new Map();
 		/** The end of the last link: an address in its text belongs to it. */
 		this.linkEnd = 0;
+		/** The part of the text that is being drawn. */
+		this.visible = undefined;
 	}
 	touched(from, to) {
 		return this.focused && this.state.selection.ranges.some((range) => range.from <= to && range.to >= from);
@@ -267,8 +269,17 @@ function itemLines(drawing) {
 	}
 }
 
+/** An element that shows as Markdown. Skips its inside, except the signs of a quote on its further lines. */
 const quiet = (drawing, node) => {
-	drawing.add(marked('cm-quiet'), node.from, node.to);
+	const { from, to } = node;
+	drawing.add(marked('cm-quiet'), from, to);
+	drawing.tree.iterate({
+		from: Math.max(from, drawing.visible.from),
+		to: Math.min(to, drawing.visible.to),
+		enter: (inner) => {
+			if (inner.name === 'QuoteMark' && inner.from >= from) quoteMark(drawing, inner);
+		},
+	});
 	return false;
 };
 
@@ -299,9 +310,8 @@ function table(drawing, node) {
 	const { doc } = drawing.state;
 	const from = doc.lineAt(node.from).from;
 	const to = doc.lineAt(node.to).to;
-	if (node.node.parent.name !== 'Document') return quiet(drawing, node);
 	drawing.lines(from, to, onLine('cm-table-source'));
-	return false;
+	return node.node.parent.name === 'Document' ? false : quiet(drawing, node);
 }
 
 /** One function for each kind of element, by the name of its node. Returns `false` to skip the inside. */
@@ -354,6 +364,7 @@ function draw(view) {
 		const frontMatter = frontMatterEnd(doc);
 		if (frontMatter > 0) drawing.lines(0, frontMatter, onLine('cm-quiet'));
 		for (const { from, to } of view.visibleRanges) {
+			drawing.visible = { from, to };
 			drawing.tree.iterate({
 				from,
 				to,

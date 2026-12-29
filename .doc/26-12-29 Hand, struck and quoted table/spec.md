@@ -49,6 +49,10 @@ No new file, no message to the host, no setting.
 
 **No empty signs at the start of a line.** A transaction filter looks at each deletion by the user. If it removes everything between `~~` and `~~` at the start of the text of a line and puts nothing there, the four signs go too, in the same step of the undo history. This covers all keys, cut and drag in one place. It leaves these alone: code, HTML, front matter, undo, redo, changes from outside, and an input method that is still composing. So Backspace needs no branch of its own, and Delete no command.
 
+If Struck is taken away from the placeholder while Bold or Italic is still there, the space goes too, because `* *` would read as a list. (Decision of Claude, approved by the user, 2026-12-29.)
+
+**Decision (user, 2026-12-29):** Link and Image also write behind the signs of the line. **Why:** the wider sweep showed the same fault there, and the function exists. Table, Line, Quote, Code block and Enter in an item with a second paragraph stay in the backlog.
+
 **Quote.** `quiet` makes an element grey and skips its inside. Before it returns, it now draws the `QuoteMark` nodes inside the element, at any depth, with the existing `quoteMark`: the bar on each line, and `>` hidden unless the cursor is in this line. It looks only at the visible part. `table` gives the lines of a table that is not drawn the existing class `cm-table-source`, which has the font.
 
 **Decision (user, 2026-12-29):** the font also applies to a table in a list. **Why:** it shows as source for the same reason, and the code does not tell the two apart today.
@@ -163,6 +167,8 @@ The text of the rule stays. The cursor stands in front of the signs of the line,
 | --- | --- | --- |
 | `^-·c\n\n··d` | Bold | `-·**x**c\n\n··d` |
 | `^-·c\n\n··d` | Struck | `-·~~x~~c\n\n··d` |
+| `^-·c\n\n··d` | Link | `-·[x]()c\n\n··d` |
+| `^-·c\n\n··d` | Image | `-·![](x)c\n\n··d` |
 | `^#·Title` | Italic | `#·*x*Title` |
 | `^>·quoted` | Code | `` >·`x`quoted `` |
 | `^\|·a·\|·b·\|` as the first line of a table | Bold | `\|·**x**a·\|·b·\|` |

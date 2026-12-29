@@ -132,10 +132,9 @@ Finished on 2026-12-27: [feature folder](<26-12-27 Unsaved changes/spec.md>). Wh
 
 **Next (chosen by the user, 2026-12-29), in this order:**
 
-1. A package of three small bugs of the formatted view (user, 2026-12-28): "The mouse pointer does not become a hand over a link"; the button Struck at the start of a line, from "Toolbar and Enter in the formatted view can change how neighbouring lines read"; and the small repair of "A table in a quote shows broken Markdown with `>` signs".
-2. "A sound when a question waits", in the scripts of the `graspmark` skill.
-3. "Guided tests".
-4. The rest of Milestone 2. Its icon libraries have a low priority.
+1. "A sound when a question waits", in the scripts of the `graspmark` skill.
+2. "Guided tests".
+3. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -145,10 +144,6 @@ Left out of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send
 
 - **Actual:** after typing a letter in the formatted view, Ctrl+Z takes it out again, but the document stays marked as unsaved, although its text is the same as in the file. **Expected:** the mark goes away when undo brings back the saved text, as in the plain-text editor. Probable cause (read, not tried): the formatted view has an undo history of its own (`src/editor/editor.js`). The undo reaches the document as one more edit (`applyEdit` in `src/markdownEditor.ts`), not as an undo of VS Code. Until it is fixed, saving takes the mark away. Neighbours: redo, and Milestone 1d, because a document with the mark counts as having unsaved changes when another program writes the file. (Reported 26-12-26 during Phase 1 of the three small bugs.)
 - **Left out by the user on 2026-12-27.** Tried: "Revert File" takes the mark away and keeps the text and the redo history. But the command takes no file and works on the active tab, so a change of the tab at that very moment can throw away the unsaved changes of another file. During a running save it takes the mark away without loading the file. VS Code's own undo took back only one of three typed letters. Wait for a way of VS Code to do this for one file. Details: `spec-review.md` (H2, M1, M2) and `facts.md` of the [bug package](<26-12-27 Shortcuts, switch and send/spec.md>).
-
-### The mouse pointer does not become a hand over a link (bug, 2026-12-28)
-
-- **Actual:** over a link that can be opened, the mouse pointer in the formatted view stays the one for text, also while Ctrl is held. **Expected:** a hand, so that the user sees that a click leads somewhere. Cause (read, not tried): no code sets it. `.cm-link` in `src/editor/styles.css` has only a colour and an underline, and `src/editor/linkMouse.js` looks at Ctrl only when the button goes down. The specification of the links does not mention the pointer. To decide: the hand always, or only while Ctrl is held (Cmd on a Mac), because a click without Ctrl puts the cursor into the link. Neighbours: links in drawn tables, the source of a link while it shows (it opens too), and images inside a link; a link that leads nowhere (no `data-address`) gets no hand. (Reported 26-12-28 during Phase 3 of the buttons on code blocks.)
 
 ### Limits of the links in the formatted view (2026-12-28)
 
@@ -165,7 +160,7 @@ Parked on 2026-12-22: Windows only for now. Take it up when the project has a re
 
 ### What the new editor of the formatted view leaves out (2026-12-23)
 
-From the design of Milestone 1a: editing a table in its cells, tables drawn inside lists and quotes (5 of 380 real tables; for quotes see "A table in a quote shows broken Markdown with `>` signs"), pasting formatted text from Word or a web page. Opening a link from the view has an entry of its own: "Limits of the links in the formatted view".
+From the design of Milestone 1a: editing a table in its cells, tables drawn inside lists and quotes (5 of 380 real tables; for quotes see "Draw a table inside a quote with rows and columns"), pasting formatted text from Word or a web page. Opening a link from the view has an entry of its own: "Limits of the links in the formatted view".
 
 ### Zoom of the formatted view (2026-12-24)
 
@@ -394,26 +389,20 @@ The example "A click beside a table does nothing" (`View.TableClicked`) failed t
 
 A slow test that uses the clipboard fails while the screen of Windows is locked. Last seen on 2026-12-29: 7 tests were red, and green again with an unlocked screen. Decided (user, 2026-12-29): such a result is inconclusive. It does not block a PR or anything else.
 
-### A table in a quote shows broken Markdown with `>` signs (2026-12-26)
+### Draw a table inside a quote with rows and columns (2026-12-26)
 
-- **Actual:** with the cursor outside the quote, the first row of the table has the bar of the quote and no `>`. Every row below it shows its `>` and has no bar, so the bar of the quote breaks. The table is not drawn, only its Markdown shows. **Expected:** at least the same look on every line of the quote: the bar, and no `>`. Best: the table is drawn with rows and columns inside the quote.
-- **Cause** (code and syntax tree read, not yet tried in the view): the `>` of the first row stands in front of the `Table` node, but those of the other rows are inside it. For a table in a quote, `table` in `src/editor/preview.js` makes the text grey and returns `false`, so the drawing skips these `QuoteMark` nodes.
+- A table in a quote shows as Markdown. Since PR 21 each of its lines has the bar of the quote, its `>` is hidden, and its letters have equal width.
 - **Not drawn:** a known limit, a decision of Milestone 1a, also named in "What the new editor of the formatted view leaves out". `draw` in `src/editor/tables.js` takes only tables at the top level, and a comment in the rule `View.TableDrawn` says so. Drawing it changes that rule.
-- **Neighbours:** other elements over several lines that `quiet` skips have the same cause by the code: an HTML block and a comment block in a quote.
-- **Example:** a quote with a bold line, an empty quote line, a table of four columns and three rows, an empty quote line and a paragraph (`> **Where to put them**`, `>`, `> | City | Best gain | ...`, `> |---|---|---|---|`, ...).
-- **Repair, small:** every line of the table gets the bar and hides its `>`; the table stays Markdown.
-- **Repair, full (Claude's proposal, not decided):** the table is drawn inside the quote too. The rule `View.TableDrawn` and its comment change. The small repair is still needed for the time when the cursor is in the table and its Markdown shows.
-- Branch `bug/table-in-quote`, to be created when picked up.
-- (Reported 26-12-26 during the rule wording work, PR 10, with a screenshot.)
+- **Repair (Claude's proposal, not decided):** the table is drawn inside the quote too. The rule `View.TableDrawn` and its comment change.
+- (Reported 26-12-26 during the rule wording work, PR 10, as "A table in a quote shows broken Markdown with `>` signs".)
 
 ### Toolbar and Enter in the formatted view can change how neighbouring lines read (2026-12-24)
 
 Found by the button and key sweep of the test review of Milestone 1a. No letter is lost, and one undo takes each back. Repeated on 2026-12-26 by running the commands in Node, all cases.
 
-- Struck at the start of a line writes `~~~~`, which opens a code block: the rest of the document shows as code until a word is typed. `test/support/sweep.ts` leaves this one case out; take the exception out with the fix. Since PR 11 it also happens with the cursor in front of inline code at the start of a line.
 - Enter at the start of an item directly under a paragraph or under the text of its parent item (on 2026-12-26 only with a numbered parent, not with a bullet): the new empty `- ` is read as an underline, so that text shows as a heading until a word is typed.
 - Bullet list on an empty line under text or a table does the same to the text above.
-- Table or Line inside a list item that goes on: the lines below leave the item.
+- Table or Line inside a list item that goes on: the lines below leave the item. Also seen on 2026-12-29 in an item with an indented paragraph below an empty line: Quote, Code block and Enter at the end of the line of the item. `withOwnParagraph` in `test/support/sweep.ts` lets them pass; take it out with the fix.
 - A formatting button in the line of dashes of a table: it is no table any more.
 - Bold, italic and struck on a selection that begins or ends with a sign and touches a letter there: `(ab)` in `x(ab)`, and since PR 11 also `` `todo` `` in `` `todo`s ``. The signs stay visible as text, and every further click adds more. Ctrl+Z takes them back. To be solved for all texts at once (user, 2026-12-26).
 
@@ -507,6 +496,12 @@ Found while the rules of `Package` were reworded. Read in the code, not tried ou
 ## Done
 
 Ideas and issues that are finished. Their texts are as they were.
+
+### The mouse pointer does not become a hand over a link (bug, 2026-12-28, done in PR 21)
+
+- **Actual:** over a link that can be opened, the mouse pointer in the formatted view stays the one for text, also while Ctrl is held. **Expected:** a hand, so that the user sees that a click leads somewhere. Cause (read, not tried): no code sets it. `.cm-link` in `src/editor/styles.css` has only a colour and an underline, and `src/editor/linkMouse.js` looks at Ctrl only when the button goes down. The specification of the links does not mention the pointer. To decide: the hand always, or only while Ctrl is held (Cmd on a Mac), because a click without Ctrl puts the cursor into the link. Neighbours: links in drawn tables, the source of a link while it shows (it opens too), and images inside a link; a link that leads nowhere (no `data-address`) gets no hand. (Reported 26-12-28 during Phase 3 of the buttons on code blocks.)
+
+Specification: [Hand, struck and quoted table](<26-12-29 Hand, struck and quoted table/spec.md>). The same PR repaired Struck at the start of a line and the look of a table in a quote.
 
 ### Colours for code in fenced code blocks (2026-12-26, done in PR 20)
 

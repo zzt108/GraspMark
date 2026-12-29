@@ -1,5 +1,6 @@
 /** What the keys and the toolbar do to the text. */
 import { syntaxTree } from '@codemirror/language';
+import { EditorState } from '@codemirror/state';
 import { tickOutsideHistory } from './doneBox.js';
 import { frontMatterEnd } from './preview.js';
 
@@ -425,10 +426,33 @@ const FORMATS = {
 
 const HEADING = /^#{1,6}(?:[ \t]+|$)/;
 
+/** The signs of quotes and lists in any order, then a checkbox and the sign of a heading. */
+const SIGNS =
+	/^(?:[ \t]{0,3}>[ \t]?|[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$))*(?:(?<=[-*+.)][ \t]+)\[[ xX]\](?:[ \t]+|$))?(?: {0,3}#{1,6}(?:[ \t]+|$))?/;
+
 /** Where the text of a line starts, behind the signs of quotes, lists and headings. */
-function startOfText(text) {
-	const start = itemOf(text)?.prefix ?? QUOTE.exec(text)[0].length;
-	return start + (HEADING.exec(text.slice(start))?.[0].length ?? 0);
+const startOfText = (text) => SIGNS.exec(text)[0].length;
+
+/** Whether nothing but signs and spaces stands before this place in its line. */
+function atStartOfText(doc, at) {
+	const line = doc.lineAt(at);
+	return !line.text.slice(startOfText(line.text), at - line.from).trim();
+}
+
+/**
+ * Where a formatting button writes for a cursor at `at`: never in front of the signs of the line, because there it
+ * would end the list, the quote, the heading or the table. `undefined` if the line then holds code or HTML.
+ */
+function behindSigns(state, at) {
+	const line = state.doc.lineAt(at);
+	const block = blockAt(state, line.to);
+	const start = startOfText(line.text);
+	const row = line.text.slice(start);
+	// The line of dashes in a table has no text.
+	const firstCell = block?.name === 'Table' && /[^ \t|:-]/.test(row) ? /^[ \t]*\|[ \t]*/.exec(row) : undefined;
+	if (firstCell && at <= line.from + start + row.indexOf('|')) return line.from + start + firstCell[0].length;
+	if (at >= line.from + start) return at;
+	return isKept(block) && block.name !== 'Table' ? undefined : line.from + start;
 }
 
 /** The selected text, one range for each block, without spaces at its edges. */
@@ -490,6 +514,45 @@ const endsInCode = (state) => {
 	});
 };
 
+const FORMAT_NODES = Object.values(FORMATS).map(([, node]) => node);
+
+/**
+ * "Struck" at the start of a line writes a selected space between its signs, because Markdown reads `~~~~` there as
+ * the start of a code block. This finds such a space, also if other buttons have put their signs around it since:
+ * `signs` are those in front of the space, and the same stand behind it in reverse.
+ */
+function placeholder(state) {
+	const { from, to } = state.selection.main;
+	if (state.sliceDoc(from, to) !== ' ') return undefined;
+	const line = state.doc.lineAt(from);
+	const before = /[~*`]*$/.exec(state.sliceDoc(line.from, from))[0];
+	const behind = /^[~*`]*/.exec(state.sliceDoc(to, line.to))[0];
+	if (!before.includes('~~') || before !== [...behind].reverse().join('')) return undefined;
+	// A sign of a formatting that ends in front of the space or begins behind it, as in `~~a~~ ~~b~~`.
+	for (const [at, side] of [[from, -1], [to, 1]]) {
+		for (let node = syntaxTree(state).resolveInner(at, side); node; node = node.parent) {
+			if (FORMAT_NODES.includes(node.name) && (side < 0 ? node.to : node.from) === at) return undefined;
+		}
+	}
+	return { from: from - before.length, to: to + before.length, signs: before };
+}
+
+/** The signs with this one taken away, or put next to the space. Three `*` are bold and italic. */
+function toggled(signs, sign) {
+	const stars = /\*+/.exec(signs)?.[0].length ?? 0;
+	const has = sign === '*' ? stars % 2 === 1 : signs.includes(sign);
+	if (!has) return signs + sign;
+	const at = signs.lastIndexOf(sign);
+	return signs.slice(0, at) + signs.slice(at + sign.length);
+}
+
+/** The selection, or the place behind the signs of the line if nothing is selected; see `behindSigns`. */
+function textSelection(state) {
+	const { from, to, empty } = state.selection.main;
+	const at = empty ? behindSigns(state, from) : from;
+	return at === undefined ? undefined : { from: at, to: empty ? at : to };
+}
+
 /** Puts the signs around the selection, or takes them away if it has them. */
 export const format = (name) => (view) => {
 	const { state } = view;
@@ -499,11 +562,26 @@ export const format = (name) => (view) => {
 	// The button for code takes the code away again.
 	if (name !== 'code' && endsInCode(state)) return true;
 	if (empty) {
-		const between =
-			state.sliceDoc(from - sign.length, from) === sign && state.sliceDoc(from, from + sign.length) === sign;
+		const at = behindSigns(state, from);
+		if (at === undefined) return true;
+		const between = state.sliceDoc(at - sign.length, at) === sign && state.sliceDoc(at, at + sign.length) === sign;
+		const space = !between && name === 'strike' && atStartOfText(state.doc, at) ? ' ' : '';
+		const inside = at + sign.length;
 		run(view, {
-			changes: between ? { from: from - sign.length, to: from + sign.length } : { from, insert: sign + sign },
-			selection: { anchor: between ? from - sign.length : from + sign.length },
+			changes: between ? { from: at - sign.length, to: inside } : { from: at, insert: sign + space + sign },
+			selection: between ? { anchor: at - sign.length } : { anchor: inside, head: inside + space.length },
+		});
+		return true;
+	}
+	const waiting = placeholder(state);
+	if (waiting) {
+		const signs = toggled(waiting.signs, sign);
+		// Only the signs of "Struck" need the space.
+		const space = signs.includes('~~') ? ' ' : '';
+		const inside = waiting.from + signs.length;
+		run(view, {
+			changes: { from: waiting.from, to: waiting.to, insert: signs + space + [...signs].reverse().join('') },
+			selection: { anchor: inside, head: inside + space.length },
 		});
 		return true;
 	}
@@ -524,10 +602,29 @@ export const format = (name) => (view) => {
 	return true;
 };
 
+/**
+ * If the user deletes all text between the signs of "Struck" at the start of a line, in whatever way, the signs go
+ * too: `~~~~` would start a code block there, and the text below would show as code.
+ */
+export const noEmptyStruck = EditorState.transactionFilter.of((transaction) => {
+	if (!transaction.docChanged || !['delete', 'move'].some((event) => transaction.isUserEvent(event))) return transaction;
+	const { startState: state } = transaction;
+	const signs = [];
+	transaction.changes.iterChanges((from, to, newFrom, _newTo, inserted) => {
+		const around = `${state.sliceDoc(Math.max(0, from - 3), from)}|${state.sliceDoc(to, to + 3)}`;
+		if (inserted.length || !/(?:^|[^~])~~\|~~(?:[^~]|$)/.test(around)) return;
+		if (isKept(blockAt(state, from)) || !atStartOfText(state.doc, from - 2)) return;
+		signs.push({ from: newFrom - 2, to: newFrom + 2 });
+	});
+	return signs.length ? [transaction, { changes: signs, sequential: true }] : transaction;
+});
+
 export function link(view) {
 	const { state } = view;
 	if (noFormatting(state) || crossesKept(state)) return true;
-	const { from, to } = state.selection.main;
+	const place = textSelection(state);
+	if (!place) return true;
+	const { from, to } = place;
 	const existing = around(state, 'Link', from, to);
 	const marks = existing?.getChildren('LinkMark');
 	if (marks?.length > 2) {
@@ -545,7 +642,9 @@ export function link(view) {
 export function image(view) {
 	const { state } = view;
 	if (noFormatting(state) || crossesKept(state) || endsInCode(state)) return true;
-	const { from, to } = state.selection.main;
+	const place = textSelection(state);
+	if (!place) return true;
+	const { from, to } = place;
 	const insert = `![${state.sliceDoc(from, to)}]()`;
 	run(view, { changes: { from, to, insert }, selection: { anchor: from + insert.length - 1 } });
 	return true;

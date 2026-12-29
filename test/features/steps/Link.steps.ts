@@ -95,6 +95,31 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			expect(await page.hint()).toBe('');
 		});
 
+		And('{string} is held', async (_ctx, keys: string) => {
+			for (const key of keys.split('+')) await page.holdKey(key);
+		});
+		When('the window loses the focus', () => page.windowLosesFocus());
+		And('the mouse moves a little while {string} is held, which the page did not see', (_ctx, key: string) =>
+			page.moveWithUnseenKey(key as 'Control' | 'Meta'),
+		);
+		const seesPointer = async (_ctx: unknown, pointer: string) => {
+			expect(await page.pointer()).toBe(pointer);
+		};
+		Then('the pointer is {string}', seesPointer);
+		And('the pointer is {string} after the key was released', seesPointer);
+		Then(
+			'the pointer at {string} is {string} without a key and {string} while {string} is held, in the text and in the table',
+			async (_ctx, at: string, without: string, held: string, key: string) => {
+				for (const place of [LINE, TABLE]) {
+					await page.mouseTo(at, place);
+					expect(await page.pointer(), place).toBe(without);
+					await page.holdKey(key);
+					expect(await page.pointer(), place).toBe(held);
+					await page.releaseKey(key);
+				}
+			},
+		);
+
 		const click = async (at: string, keys: string, button: 'left' | 'right' | 'middle' = 'left', inside?: string) => {
 			await page.mouseTo(lines(at), inside);
 			const held = keys ? keys.split('+') : [];

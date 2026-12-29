@@ -97,6 +97,16 @@ function blockAround(lines: string[], row: number): [number, number] {
 	return [first, last];
 }
 
+/**
+ * An item can own an indented paragraph below an empty line. What works on the whole item, such as the buttons for
+ * lists, may change that paragraph too; those for formatted text, links and images may not.
+ */
+const TEXT_ONLY = /^(Bold|Italic|Struck|Code|Link|Image|Ctrl\+(B|I|Shift\+X|Shift\+C))$/;
+function withOwnParagraph(lines: string[], first: number, last: number): number {
+	const ownsNext = /^(?:[-*+]|\d+[.)]) /.test(lines[first]!) && /^ +\S/.test(lines[last + 2] ?? '');
+	return ownsNext ? last + 2 : last;
+}
+
 export function damageOf(text: string, tried: Tried[]): Damage {
 	const damage: Damage = { lost: [], changedElsewhere: [], notUndone: [] };
 	const lines = text.split('\n');
@@ -111,11 +121,10 @@ export function damageOf(text: string, tried: Tried[]): Damage {
 		const afterLines = after.split('\n');
 		const same = sameLines(lines, afterLines);
 		const written = afterLines.filter((_, i) => !same.some(([, is]) => is === i));
-		const [first, last] = blockAround(lines, text.slice(0, place).split('\n').length - 1);
+		const [first, end] = blockAround(lines, text.slice(0, place).split('\n').length - 1);
+		const last = TEXT_ONLY.test(action) ? end : withOwnParagraph(lines, first, end);
 		// Removing one character is what these two do, also when it joins blocks.
-		// Known defect, see .doc/plans-issues.md: "~~~~" at the start of a line opens a code block.
-		const fence = /Struck|Ctrl\+Shift\+X/.test(action) && written.some((line) => line.startsWith('~~~~'));
-		const checked = action !== 'Backspace' && action !== 'Delete' && !fence;
+		const checked = action !== 'Backspace' && action !== 'Delete';
 		// A changed line of another block is as much damage as a changed kind. Numbered list
 		// also numbers the list below anew when the two join into one, so its numbers don't count.
 		const numbers = /Numbered|Ctrl\+Shift\+N/.test(action);

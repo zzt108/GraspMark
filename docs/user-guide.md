@@ -139,7 +139,7 @@ A table shows as a table. Click into it, and it shows as Markdown source that yo
 
 ## Links
 
-Hold Ctrl and click a link to open it; on a Mac, hold Cmd. A click without the key puts the cursor into the link, so that you can edit it. When the mouse rests on a link, a hint shows the address and the key.
+Hold Ctrl and click a link to open it; on a Mac, hold Cmd. While you hold the key, the mouse pointer is a hand over a link that leads somewhere. A click without the key puts the cursor into the link, so that you can edit it. When the mouse rests on a link, a hint shows the address and the key.
 
 | Link | Opens |
 | --- | --- |
