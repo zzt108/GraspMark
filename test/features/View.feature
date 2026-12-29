@@ -1006,6 +1006,23 @@ Feature: View
         | Bold | -·[·]·a | ^-·[·]·a | -·[·]·**x**a |
         | Link | -·c\n\n··d | ^-·c\n\n··d | -·[x]()c\n\n··d |
         | Image | -·c\n\n··d | ^-·c\n\n··d | -·![](x)c\n\n··d |
+        | Bold | -·a\n-\n-·c | -·a\n^-\n-·c | -·a\n-·**x**\n-·c |
+        | Struck | -·a\n-\n-·c | -·a\n-^\n-·c | -·a\n-·~~x~~\n-·c |
+        | Link | # | ^# | #·[x]() |
+        | Image | # | ^# | #·![](x) |
+
+    # Such a line begins like an item of a list, but it is none.
+    Scenario Outline: In front of signs that are only text, a button writes at the cursor
+      Given the formatted view holds the Markdown "<before>"
+      When the cursor or the selection is at "<place>"
+      And the button "Bold" is clicked
+      And "x" is typed
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | before | place | after |
+        | foo\n2.·bar | foo\n^2.·bar | foo\n**x**2.·bar |
+        | born·in\n1986.·That | born·in\n^1986.·That | born·in\n**x**1986.·That |
 
     Scenario: With the cursor in front of a table, a button writes into the first cell
       Given the formatted view holds the Markdown "¦·a·¦·b·¦\n¦·-·¦·-·¦"
@@ -1014,11 +1031,18 @@ Feature: View
       And "x" is typed
       Then the editor holds the Markdown "¦·**x**a·¦·b·¦\n¦·-·¦·-·¦"
 
-    Scenario: With the cursor in front of a list sign, a button does nothing if the line begins a code block
-      Given the formatted view holds the Markdown "-·```\n··x\n··```"
-      When the cursor or the selection is at "^-·```\n··x\n··```"
+    Scenario Outline: In front of code or HTML in an item or a quote, a button does nothing
+      Given the formatted view holds the Markdown "<text>"
+      When the cursor or the selection is at "<place>"
       And the button "Bold" is clicked
-      Then the editor holds the Markdown "-·```\n··x\n··```"
+      Then the editor holds the Markdown "<text>"
+
+      Examples:
+        | text | place |
+        | -·```\n··x\n··``` | ^-·```\n··x\n··``` |
+        | -·```\n··x\n··``` | -·^```\n··x\n··``` |
+        | >·<div> | >·^<div> |
+        | ····x | ^····x |
 
     Scenario Outline: A button works in an empty document
       Given the formatted view holds the Markdown ""
@@ -1240,8 +1264,11 @@ Feature: View
         | word | ^word | Struck, a | ~~a^~~word |
         | >· | >·^ | Struck, a | >·~~a^~~ |
         | -· | -·^ | Struck, a | -·~~a^~~ |
+        | a\n1.· | a\n1.·^ | Struck, a | a\n1.·~~a^~~ |
+        | a\n1.· | a\n1.·^ | Struck | a\n1.·~~^·^~~ |
         | -·>·c | -·>·^c | Struck, a | -·>·~~a^~~c |
         | a·b | a·^b | Struck | a·~~^~~b |
+        | ~~b~~·c | ^~~b~~·c | Struck, Struck | ^~~b~~·c |
 
     Scenario Outline: A second click takes the signs away, and the other buttons keep the space
       Given the formatted view holds the Markdown "\n\nb"
@@ -1279,6 +1306,28 @@ Feature: View
       When the cursor or the selection is at "~~a~~^·^~~b~~"
       And the user does "Struck"
       Then the editor holds "~~a~~^·^~~b~~" with the cursor or the selection there
+
+    Scenario Outline: The signs also go in a table without outer lines and in front of other struck text
+      Given the formatted view holds the Markdown "<text>"
+      When the cursor or the selection is at "<before>"
+      And the user does "Struck, x, Backspace"
+      Then the editor holds "<before>" with the cursor or the selection there
+
+      Examples:
+        | text | before |
+        | a·¦·b\n---·¦·---\nc·¦·d\n\nend | a·¦·b\n---·¦·---\n^c·¦·d\n\nend |
+        | ~~b~~·c\n\nend | ^~~b~~·c\n\nend |
+
+    Scenario Outline: Struck text that is dragged away takes no letter with it
+      Given the formatted view holds the Markdown "~~word~~·bcd"
+      When the cursor or the selection is at "~~^word^~~·bcd"
+      And the selected text is dragged from "wo^rd" to "<to>"
+      Then the editor holds the Markdown "<after>"
+
+      Examples:
+        | to | after |
+        | bc^d | ·bcwordd |
+        | ~^~ | ~word~~~·bcd |
 
     # In a code block these signs are text, and in the middle of a line they start no code block.
     Scenario Outline: Elsewhere a deletion takes nothing else away

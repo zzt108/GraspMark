@@ -78,6 +78,8 @@ export interface EditorPage {
 	clickButton(name: string): Promise<void>;
 	/** Types without giving the text the focus. */
 	typeWhereTheFocusIs(keys: string): Promise<void>;
+	/** Drags the selection as a person does: the browser takes a first long move for a new selection. */
+	dragSelection(from: string, to: string): Promise<void>;
 	/** Writes as an input method does while the word is not finished: each text replaces the one before. */
 	compose(text: string): Promise<void>;
 	/** Every line that shows: its text, and whether it has the bar of a quote. */
@@ -1184,6 +1186,13 @@ export async function openEditorPage(
 				await button(name).click();
 			}
 			await failOnPageError();
+		},
+		async dragSelection(from, to) {
+			await opened.mouseTo(from);
+			await opened.mouseDown();
+			for (let step = 0; step < 4; step++) await opened.mouseBy(2, 0);
+			await opened.mouseTo(to);
+			await opened.mouseUp();
 		},
 		async compose(text) {
 			const session = await page.context().newCDPSession(page);

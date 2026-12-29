@@ -51,6 +51,8 @@ No new file, no message to the host, no setting.
 
 If Struck is taken away from the placeholder while Bold or Italic is still there, the space goes too, because `* *` would read as a list. (Decision of Claude, approved by the user, 2026-12-29.)
 
+After the QA review: only signs that the parser takes for signs count, so a wrapped line that begins with `1986. ` keeps its text together. A sign of a list or a heading without a space behind it gets one. In front of code and HTML the buttons do nothing, also directly behind the signs. The filter also works in tables, and only if the four signs still stand together in the new text.
+
 **Decision (user, 2026-12-29):** Link and Image also write behind the signs of the line. **Why:** the wider sweep showed the same fault there, and the function exists. Table, Line, Quote, Code block and Enter in an item with a second paragraph stay in the backlog.
 
 **Quote.** `quiet` makes an element grey and skips its inside. Before it returns, it now draws the `QuoteMark` nodes inside the element, at any depth, with the existing `quoteMark`: the bar on each line, and `>` hidden unless the cursor is in this line. It looks only at the visible part. `table` gives the lines of a table that is not drawn the existing class `cm-table-source`, which has the font.

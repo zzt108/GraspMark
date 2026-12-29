@@ -89,3 +89,24 @@ Every task ends with a green `npm test`, `npm run lint` and `npm --prefix test r
 - [x] **10. Guided manual check with the user** (`manual-check.md`, spec section 5): four steps in the test copy of VS Code, with one generated file.
   - **Verification:** the user has done each step, and the result stands in `manual-check.md`.
   - **Done:** all four steps as expected (user, 2026-12-29), see `manual-check.md`. Link and Image changed after it; the check does not cover them.
+
+## Part E: follow-ups of the QA review
+
+**Decision (user, 2026-12-29):** all eight findings of the QA review (F1 to F8) are repaired now. No test review and no DRY and SOLID analysis. **Why:** the change is small.
+
+- [x] **11. F1, F2, F3, F7: the filter and the placeholder** (`noEmptyStruck`, `placeholder` in `src/editor/commands.js`): the filter also works in tables and in front of other struck text, and takes away only four signs that still stand together. The search for the placeholder reads at most seven characters.
+  - **Rules:** `View.StruckAtLineStart`.
+  - **Fault:** the code block comes back, or dragged text loses letters.
+  - **Verification:** the new examples are red without each repair. F7 has no test: a limit of time in a test depends on the computer.
+- [x] **12. F4, F5, F6: the place behind the signs** (`startBehindSigns`, `behindSigns`): only signs that the parser takes for signs count, code and HTML are checked first, and a sign without a space behind it gets one.
+  - **Rules:** `View.ToolbarWorks`; the sweep has an item that begins with a code block.
+  - **Fault:** a button writes behind "1986. " in a sentence, breaks a code block in an item, or ends an empty item.
+  - **Verification:** the new examples are red without each repair.
+  - **Found:** Shift+Tab in the code block of an item takes the code out of the item. It is older than this work and stands in the backlog. The sweep names it as a known defect, together with Table and Line.
+- [x] **13. F8: the two missing tests:** a drag in `View.StruckAtLineStart`, and `test/support/linkMouse.test.ts` for the listeners of the hand.
+  - **Fault:** a drag is not covered by the filter, or listeners stay on the window.
+  - **Verification:** red without `move` in the filter, and red without the clean-up in `destroy`.
+- [x] **14. F9 and F10 of the re-review:** Struck writes the space again in an empty item directly below a paragraph, which task 12 had broken. The exception of the sweep only covers the kind of the lines, and the backlog names Table and Line too.
+  - **Rules:** `View.StruckAtLineStart`.
+  - **Fault:** `~~~~` opens a code block in the empty item.
+  - **Verification:** the new example is red with the code of task 12.

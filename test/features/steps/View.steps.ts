@@ -554,6 +554,9 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		When('the button {string} is clicked', clickButton);
 		When('the button {string} is clicked again', clickButton);
 		And('the button {string} is clicked', clickButton);
+		And('the selected text is dragged from {string} to {string}', async (_ctx, from: string, to: string) => {
+			await page!.dragSelection(lines(from), lines(to));
+		});
 		And('an input method writes {string} and takes it back', async (_ctx, letter: string) => {
 			await page!.compose(letter);
 			expect(await page!.editorText()).toContain(letter);

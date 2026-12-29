@@ -403,6 +403,8 @@ Found by the button and key sweep of the test review of Milestone 1a. No letter 
 - Enter at the start of an item directly under a paragraph or under the text of its parent item (on 2026-12-26 only with a numbered parent, not with a bullet): the new empty `- ` is read as an underline, so that text shows as a heading until a word is typed.
 - Bullet list on an empty line under text or a table does the same to the text above.
 - Table or Line inside a list item that goes on: the lines below leave the item. Also seen on 2026-12-29 in an item with an indented paragraph below an empty line: Quote, Code block and Enter at the end of the line of the item. `withOwnParagraph` in `test/support/sweep.ts` lets them pass; take it out with the fix.
+- The heading buttons do not know a quote in a list item: "Heading 1" on `- > a` gives `- # > a`, and the quote is gone (found on 2026-12-29 by the QA review).
+- Shift+Tab in the code block of a list item takes away the indent that the item needs, so the code leaves the item and the closing fence opens a new code block (found on 2026-12-29 by the sweep; `known` in `damageOf` lets it pass). Table and Line on the first line of such a code block split it in the same way, and the lines below turn into code.
 - A formatting button in the line of dashes of a table: it is no table any more.
 - Bold, italic and struck on a selection that begins or ends with a sign and touches a letter there: `(ab)` in `x(ab)`, and since PR 11 also `` `todo` `` in `` `todo`s ``. The signs stay visible as text, and every further click adds more. Ctrl+Z takes them back. To be solved for all texts at once (user, 2026-12-26).
 

@@ -14,3 +14,11 @@ Setup (2026-12-29): the test copy of VS Code 1.151.1 in portable mode, the packa
 ## Result
 
 Done by the user on 2026-12-29: all four steps did what was expected, without remarks. After the check only the buttons Link and Image changed (they write behind the signs of a line), which no step covers.
+
+## Step 3 again, after the repairs of the QA review
+
+Done by the user on 2026-12-29 with a new package of the uncommitted code: all three parts did what was expected, without remarks.
+
+1. "Struck" in the empty line, a letter, Backspace: the signs go too, and the text below stays text.
+2. "Struck" on the first of two words: it is struck and stays selected.
+3. That word dragged behind the second one: no letter is lost, and no `~` stays in front.

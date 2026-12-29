@@ -433,26 +433,58 @@ const SIGNS =
 /** Where the text of a line starts, behind the signs of quotes, lists and headings. */
 const startOfText = (text) => SIGNS.exec(text)[0].length;
 
-/** Whether nothing but signs and spaces stands before this place in its line. */
+/**
+ * As `startOfText`, but only with signs that the parser takes for signs: a wrapped line can begin with "1986. ".
+ * Counted from the start of the line.
+ */
+function startBehindSigns(state, line) {
+	const end = startOfText(line.text);
+	let behind = 0;
+	let isList = false;
+	syntaxTree(state).iterate({
+		from: line.from,
+		to: line.from + end,
+		enter: ({ name, from, to, node }) => {
+			const isSign = /^(QuoteMark|ListMark)$/.test(name) || (name === 'HeaderMark' && node.parent.name.startsWith('ATX'));
+			if (!isSign || from < line.from || to > line.from + end) return;
+			behind = to - line.from;
+			isList = name === 'ListMark';
+		},
+	});
+	if (!behind) return 0;
+	const box = isList ? /^[ \t]+\[[ xX]\](?=[ \t]|$)/.exec(line.text.slice(behind)) : undefined;
+	behind += box?.[0].length ?? 0;
+	return behind + /^[ \t]*/.exec(line.text.slice(behind, Math.max(end, behind)))[0].length;
+}
+
+/**
+ * Whether nothing but signs and spaces stands before this place in its line. The parser does not count here: below a
+ * paragraph it takes "1. " for a sign only when text follows.
+ */
 function atStartOfText(doc, at) {
 	const line = doc.lineAt(at);
 	return !line.text.slice(startOfText(line.text), at - line.from).trim();
 }
 
+/** Code, HTML and front matter: what is written there is no Markdown. */
+const isNoMarkdown = (block) => isKept(block) && block.name !== 'Table';
+
 /**
  * Where a formatting button writes for a cursor at `at`: never in front of the signs of the line, because there it
- * would end the list, the quote, the heading or the table. `undefined` if the line then holds code or HTML.
+ * would end the list, the quote, the heading or the table. `gap` is the space that a sign needs behind it, if it has
+ * none yet. `undefined` if the line holds code or HTML.
  */
 function behindSigns(state, at) {
 	const line = state.doc.lineAt(at);
 	const block = blockAt(state, line.to);
-	const start = startOfText(line.text);
+	if (isNoMarkdown(block)) return undefined;
+	const start = startBehindSigns(state, line);
 	const row = line.text.slice(start);
 	// The line of dashes in a table has no text.
 	const firstCell = block?.name === 'Table' && /[^ \t|:-]/.test(row) ? /^[ \t]*\|[ \t]*/.exec(row) : undefined;
-	if (firstCell && at <= line.from + start + row.indexOf('|')) return line.from + start + firstCell[0].length;
-	if (at >= line.from + start) return at;
-	return isKept(block) && block.name !== 'Table' ? undefined : line.from + start;
+	if (firstCell && at <= line.from + start + row.indexOf('|')) return { at: line.from + start + firstCell[0].length, gap: '' };
+	if (at > line.from + start) return { at, gap: '' };
+	return { at: line.from + start, gap: /[^ \t>]$/.test(line.text.slice(0, start)) ? ' ' : '' };
 }
 
 /** The selected text, one range for each block, without spaces at its edges. */
@@ -502,7 +534,7 @@ function around(state, name, from, to) {
 
 const noFormatting = (state) => {
 	const block = blockAt(state, state.selection.main.from);
-	return state.readOnly || (isKept(block) && block.name !== 'Table');
+	return state.readOnly || isNoMarkdown(block);
 };
 
 /** Whether the cursor or an end of the selection is inside inline code, where a sign would only be text. */
@@ -525,9 +557,11 @@ function placeholder(state) {
 	const { from, to } = state.selection.main;
 	if (state.sliceDoc(from, to) !== ' ') return undefined;
 	const line = state.doc.lineAt(from);
-	const before = /[~*`]*$/.exec(state.sliceDoc(line.from, from))[0];
-	const behind = /^[~*`]*/.exec(state.sliceDoc(to, line.to))[0];
-	if (!before.includes('~~') || before !== [...behind].reverse().join('')) return undefined;
+	// All four signs together have six characters.
+	const before = /[~*`]*$/.exec(state.sliceDoc(Math.max(line.from, from - 7), from))[0];
+	// Behind them the text can go on with a sign of its own.
+	const behind = state.sliceDoc(to, to + before.length);
+	if (before.length > 6 || !before.includes('~~') || before !== [...behind].reverse().join('')) return undefined;
 	// A sign of a formatting that ends in front of the space or begins behind it, as in `~~a~~ ~~b~~`.
 	for (const [at, side] of [[from, -1], [to, 1]]) {
 		for (let node = syntaxTree(state).resolveInner(at, side); node; node = node.parent) {
@@ -549,8 +583,9 @@ function toggled(signs, sign) {
 /** The selection, or the place behind the signs of the line if nothing is selected; see `behindSigns`. */
 function textSelection(state) {
 	const { from, to, empty } = state.selection.main;
-	const at = empty ? behindSigns(state, from) : from;
-	return at === undefined ? undefined : { from: at, to: empty ? at : to };
+	if (!empty) return { from, to, gap: '' };
+	const place = behindSigns(state, from);
+	return place && { from: place.at, to: place.at, gap: place.gap };
 }
 
 /** Puts the signs around the selection, or takes them away if it has them. */
@@ -562,13 +597,14 @@ export const format = (name) => (view) => {
 	// The button for code takes the code away again.
 	if (name !== 'code' && endsInCode(state)) return true;
 	if (empty) {
-		const at = behindSigns(state, from);
-		if (at === undefined) return true;
+		const place = behindSigns(state, from);
+		if (!place) return true;
+		const { at, gap } = place;
 		const between = state.sliceDoc(at - sign.length, at) === sign && state.sliceDoc(at, at + sign.length) === sign;
 		const space = !between && name === 'strike' && atStartOfText(state.doc, at) ? ' ' : '';
-		const inside = at + sign.length;
+		const inside = at + gap.length + sign.length;
 		run(view, {
-			changes: between ? { from: at - sign.length, to: inside } : { from: at, insert: sign + space + sign },
+			changes: between ? { from: at - sign.length, to: inside } : { from: at, insert: gap + sign + space + sign },
 			selection: between ? { anchor: at - sign.length } : { anchor: inside, head: inside + space.length },
 		});
 		return true;
@@ -612,8 +648,10 @@ export const noEmptyStruck = EditorState.transactionFilter.of((transaction) => {
 	const signs = [];
 	transaction.changes.iterChanges((from, to, newFrom, _newTo, inserted) => {
 		const around = `${state.sliceDoc(Math.max(0, from - 3), from)}|${state.sliceDoc(to, to + 3)}`;
-		if (inserted.length || !/(?:^|[^~])~~\|~~(?:[^~]|$)/.test(around)) return;
-		if (isKept(blockAt(state, from)) || !atStartOfText(state.doc, from - 2)) return;
+		if (inserted.length || !/(?:^|[^~])~~\|~~/.test(around)) return;
+		if (isNoMarkdown(blockAt(state, from)) || !atStartOfText(state.doc, from - 2)) return;
+		// Dragged text can land between the signs.
+		if (transaction.newDoc.sliceString(newFrom - 2, newFrom + 2) !== '~~~~') return;
 		signs.push({ from: newFrom - 2, to: newFrom + 2 });
 	});
 	return signs.length ? [transaction, { changes: signs, sequential: true }] : transaction;
@@ -624,7 +662,7 @@ export function link(view) {
 	if (noFormatting(state) || crossesKept(state)) return true;
 	const place = textSelection(state);
 	if (!place) return true;
-	const { from, to } = place;
+	const { from, to, gap } = place;
 	const existing = around(state, 'Link', from, to);
 	const marks = existing?.getChildren('LinkMark');
 	if (marks?.length > 2) {
@@ -634,8 +672,9 @@ export function link(view) {
 	}
 	if (endsInCode(state)) return true;
 	const text = state.sliceDoc(from, to);
-	const insert = `[${text}]()`;
-	run(view, { changes: { from, to, insert }, selection: { anchor: from + (text ? insert.length - 1 : 1) } });
+	const insert = `${gap}[${text}]()`;
+	const inside = text ? insert.length - 1 : gap.length + 1;
+	run(view, { changes: { from, to, insert }, selection: { anchor: from + inside } });
 	return true;
 }
 
@@ -644,8 +683,8 @@ export function image(view) {
 	if (noFormatting(state) || crossesKept(state) || endsInCode(state)) return true;
 	const place = textSelection(state);
 	if (!place) return true;
-	const { from, to } = place;
-	const insert = `![${state.sliceDoc(from, to)}]()`;
+	const { from, to, gap } = place;
+	const insert = `${gap}![${state.sliceDoc(from, to)}]()`;
 	run(view, { changes: { from, to, insert }, selection: { anchor: from + insert.length - 1 } });
 	return true;
 }
