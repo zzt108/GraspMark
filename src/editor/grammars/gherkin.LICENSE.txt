@@ -1,0 +1,4 @@
+Source: https://github.com/zzt108/GraspMark/blob/main/src/editor/grammars/gherkin.js
+
+A grammar of Graspmark itself, under the GNU General Public License, version 3 or later. The full text of this
+licence is in LICENSE.txt of the package.

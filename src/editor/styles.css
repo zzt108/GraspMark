@@ -260,6 +260,57 @@ body {
 	font-style: italic;
 }
 
+/* Gherkin: the sections, and the words that begin a step. */
+.cm-code-section {
+	color: var(--code-magenta);
+	font-weight: bold;
+}
+
+/* Messages add their title and their labels to the strong blue, and the signs of their lists to the orange. */
+.cm-code-given,
+.cm-code-title,
+.cm-code-label {
+	color: var(--code-strong-blue);
+	font-weight: bold;
+}
+
+.cm-code-when,
+.cm-code-marker {
+	color: var(--code-orange);
+	font-weight: bold;
+}
+
+.cm-code-then {
+	color: var(--code-strong-green);
+	font-weight: bold;
+}
+
+/*
+ * With the setting `graspmark.view.keywordStyle` at "background", the colour of the first word of a step and of a label
+ * stands behind it.
+ */
+.graspmark-keyword-background .cm-code-given,
+.graspmark-keyword-background .cm-code-label {
+	color: var(--code-letters);
+	background: var(--code-strong-blue-behind);
+}
+
+.graspmark-keyword-background .cm-code-when {
+	color: var(--code-letters);
+	background: var(--code-orange-behind);
+}
+
+.graspmark-keyword-background .cm-code-then {
+	color: var(--code-letters);
+	background: var(--code-strong-green-behind);
+}
+
+/* `BREAKING CHANGE:` in a message. */
+.cm-code-breaking {
+	color: var(--code-red);
+	font-weight: bold;
+}
+
 /* The buttons of a code block, see `codeButtons.js`. The line holds them also when they need several rows. */
 .cm-code-first {
 	display: flow-root;

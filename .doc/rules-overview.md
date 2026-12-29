@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 76 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 80 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## CodeBlock
 
@@ -13,6 +13,10 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | CodeBlock.RunAsksBack | The first click on "Run" runs nothing. The button then asks "Run now?", or "Run 48 lines?" if the script has more than one line. Only a second click runs the script, and only from half a second to three seconds after the first one. So a click or a double click by mistake runs nothing. | ✅ | 13 | 19 |  | CodeBlock.feature |
 | CodeBlock.ScriptRuns | Graspmark opens a new terminal for each run, in the project folder, and runs the whole script there. If the document is not in the project, the script runs in the folder of the document. The terminal stays open, so that the user can read the output. What runs is the text in the formatted view, also if it is not saved, and Graspmark does not save the document for it. | ✅ | 13 | 23 |  | CodeBlock.feature |
 | CodeBlock.Coloured | If Graspmark knows the word behind the first fence as a language, it shows the code in colours by role, also while the user writes in it. Only the view has the colours, and the file stays the same. | ✅ | 14 | 50 |  | CodeBlock.feature |
+| CodeBlock.LanguageGuessed | If no word stands behind the first fence, or one that Graspmark does not know, it guesses the language from the code. It does so only if the code has signs that hardly any other language has. Else the code stays plain. It never guesses behind a word that asks for plain text, such as `text`. A guessed script does not get the button "Run", because its writer did not say that it is a script. | ✅ | 4 | 23 |  | CodeBlock.feature |
+| CodeBlock.GherkinColoured | In Gherkin, the steps with `Given`, `When` and `Then` have three clearly different colours. `And` and `But` have the colour of the step above them. So the reader sees where the preparation, the action and the check begin. | ✅ | 6 | 23 |  | CodeBlock.feature |
+| CodeBlock.MessageColoured | A code block with the language `git-commit` holds a commit message, the text that describes a change in Git. One with the language `pull-request` holds the text with which somebody proposes changes on GitHub. In both, the title, the labels, the signs of the lists, file names, numbers, and the texts in quotation marks or brackets have colours, so that the reader finds the parts of a long message quickly. | ✅ | 7 | 28 |  | CodeBlock.feature |
+| CodeBlock.KeywordStyle | The setting `graspmark.view.keywordStyle` says how the most important words of Gherkin and of messages stand out: the word itself has the colour, or the background behind it. These words are the first word of a step, such as `Given`, and the labels of a message, such as `Backlog:`. A change of the setting shows at once in all open formatted views. | ✅ | 4 | 10 |  | CodeBlock.feature |
 | CodeBlock.ColoursReadable | Each colour of the code has a contrast of at least 4.5 to 1 with the background of the code block, so that it is easy to read. If a colour has less, Graspmark moves it towards the colour of the normal text, only as far as needed. If the normal text of the theme has less than 4.5 to 1 itself, 80 % of the contrast of that text is enough. | ✅ | 6 | 13 |  | CodeBlock.feature |
 
 ## Diagram

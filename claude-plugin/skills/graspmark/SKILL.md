@@ -71,6 +71,7 @@ Remark:
 - **Leave room for a remark** under each question.
 - **Tick your recommendation in advance,** and mark it as recommended. Leave the boxes of what cannot be undone empty, such as a deletion or a merge.
 - **An approval shows exactly what a yes covers.** For a commit: the full message, the branch and the list of files.
+- **A commit message goes into a code block with the language `git-commit`,** and the text of a pull request into one with `pull-request`. Graspmark shows them in colours.
 - **The done box is the last line,** with the sign `<!-- graspmark:send -->`. Never tick it yourself.
 - **A code block that holds another one** needs a longer fence outside, such as four backticks. Else the done box can end up inside a code block, where it does not count.
 

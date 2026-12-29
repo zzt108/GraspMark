@@ -86,6 +86,8 @@ export type MessageToPage =
 	| TextMessage
 	/** Comes before the first text and at each change of the setting. Without it the toolbar is in view. */
 	| { type: 'toolbar'; shown: boolean }
+	/** The setting `graspmark.view.keywordStyle`, as it is written. Comes like `toolbar`. */
+	| { type: 'keywordStyle'; style: unknown }
 	| ({ type: 'saveState' } & SaveStateSeen)
 	| { type: 'sendEnded'; result: SendEnd }
 	/** The answer to `needEngine`. No `code` if the file cannot be read. */

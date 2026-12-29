@@ -15,7 +15,7 @@ Feature: CodeBlock
   # In the examples without `@slow` a test stands in for VS Code. There, "project" is the project. "(U+200B)" stands for
   # the invisible sign with this number.
   #
-  # "\n" stands for a line end, "~" for a backtick and "·" for a space. "Copy, Run" are the buttons of one code block, from
+  # "\n" stands for a line end, "~" for a backtick, "·" for a space and "¦" for the sign "|". "Copy, Run" are the buttons of one code block, from
   # left to right. "return: keyword, 1: number" are all parts of the shown text that have a role, from top to bottom, each
   # with its role. A part ends at the end of its line.
 
@@ -608,6 +608,275 @@ Feature: CodeBlock
     Scenario: The installed package shows the colours
       Given a document in VS Code, with "return;" in a "csharp" block
       Then the window shows "return" in the colour of a keyword, which is not the colour of the normal text
+
+  Rule: CodeBlock.LanguageGuessed
+    If no word stands behind the first fence, or one that Graspmark does not know, it guesses the language from the code. It does so only if the code has signs that hardly any other language has. Else the code stays plain. It never guesses behind a word that asks for plain text, such as `text`. A guessed script does not get the button "Run", because its writer did not say that it is a script.
+
+    Scenario Outline: A code without a word behind the fence gets the colours of its language
+      Given the formatted view holds the Markdown "~~~\n<code>\n~~~"
+      Then the code has the roles "<roles>"
+      And the page has asked for the grammars "<grammars>"
+
+      # One row for each language that the guess knows. "shellscript" is the grammar of Bash, and that of XML needs the
+      # one of Java.
+      Examples:
+        | code | roles | grammars |
+        | cd·a\nnpm·ci\ngit·status | cd: function, a: string, npm: function, ci: string, git: function, status: string | shellscript |
+        | using·System;\nnamespace·A;\nclass·B·{} | using: keyword, System: type, namespace: keyword, A: type, class: keyword, B: type | csharp |
+        | @@·-1·+1·@@\n-a\n+b | -a: deleted, +b: inserted | diff |
+        | Feature:·a\nScenario:·b\nGiven·c | Feature:: section, a: heading, Scenario:: section, b: bold, Given: given | gherkin |
+        | import·java.util.List;\nclass·A·{} | import: keyword, java.util.List: type, class: keyword, A: type | java |
+        | const·a·=·require("b");\nconsole.log(a); | const: keyword, require: function, "b": string, log: function | javascript |
+        | {"a":·1} | "a": property, 1: number | json |
+        | Get-ChildItem·-Path·$a | Get-ChildItem: function | powershell |
+        | import·os\ndef·f():\n····return·1 | import: keyword, def: keyword, f: function, return: keyword, 1: number | python |
+        | SELECT·a·FROM·b; | SELECT: keyword, FROM: keyword | sql |
+        | interface·A·{\n··b:·string;\n}\nconst·c·=·1; | interface: keyword, A: type, string: type, const: keyword, 1: number | typescript |
+        | <a>\n··<b/>\n</a> | a: type, b: type, a: type | java, xml |
+        | name:·a\nversion:·1\nsteps:\n··-·run:·b | name: property, a: string, version: property, 1: number, steps: property, run: property, b: string | yaml |
+
+    Scenario: A code behind a word that nobody knows gets the colours of its language
+      Given the formatted view holds the Markdown "~~~feature\nFeature:·a\nScenario:·b\nGiven·c\n~~~"
+      Then the code has the roles "Feature:: section, a: heading, Scenario:: section, b: bold, Given: given"
+
+    Scenario Outline: Without a clear sign of a language the code stays plain
+      Given the formatted view holds the Markdown "~~~<word>\n<code>\n~~~"
+      Then the code is plain
+      And the page has asked for the grammars ""
+
+      # A sentence, also one that begins like a command, a list of file names, a drawing, one word, a JSON text with a
+      # missing bracket, and a C# code behind the word "text".
+      Examples:
+        | word | code                                     |
+        |      | The·view·shows·the·code.                 |
+        |      | git·is·a·tool.                           |
+        |      | a.ts\nb.md\nc.json                       |
+        |      | +---+\n¦·a·¦-->·b\n+---+                 |
+        |      | ┌──────────┐\n│·Get-Item·│\n└──────────┘    |
+        |      | colours                                  |
+        |      | {"a":·[1,·2}                             |
+        | text | using·System;\nnamespace·A;              |
+
+    Scenario: A guessed script has colours, but no "Run"
+      Given a computer with "PowerShell"
+      And the formatted view holds the Markdown "~~~\nGet-ChildItem\n~~~\n\n~~~powershell\nGet-Item\n~~~"
+      Then the code has the roles "Get-ChildItem: function, Get-Item: function"
+      And the view shows the buttons "Copy / Copy, Run"
+
+  Rule: CodeBlock.GherkinColoured
+    In Gherkin, the steps with `Given`, `When` and `Then` have three clearly different colours. `And` and `But` have the colour of the step above them. So the reader sees where the preparation, the action and the check begin.
+
+    Scenario Outline: A step with "And", "But" or "*" has the role of the step above it
+      Given the formatted view holds the Markdown "~~~gherkin\n<code>\n~~~"
+      Then the code has the roles "<roles>"
+
+      # In the last row a new scenario begins with "And": it has no step above it, and counts as "Given".
+      Examples:
+        | code                                                     | roles                                                                             |
+        | Given·a\nAnd·b\nWhen·c\nAnd·d\nThen·e\nBut·f              | Given: given, And: given, When: when, And: when, Then: then, But: then            |
+        | ··When·a\n··*·b\n\n··#·c\n··And·d                         | When: when, *: when, ··#·c: comment, And: when                                    |
+        | Then·a\n\nScenario:·b\nAnd·c                              | Then: then, Scenario:: section, b: bold, And: given                               |
+        | Then·a\n@b\nAnd·c                                         | Then: then, @b: type, And: given                                                  |
+
+    Scenario Outline: Each word that begins a step has its colour in each kind of theme
+      Given the formatted view holds the Markdown "~~~gherkin\nGiven·a\nWhen·b\nThen·c\n~~~"
+      And the theme has the text colour "<text>", and the background "<background>" for code
+      When the theme changes to "<theme>"
+      Then "Given" has the colour "<given>"
+      And "When" has the colour "<when>"
+      And "Then" has the colour "<then>"
+      And the words "Given, When, Then" in the code are bold
+
+      Examples:
+        | theme | text    | background | given   | when    | then    |
+        | dark  | #FFFFFF | #1E1E1E    | #4DA3FF | #FF9F1A | #3DDC6B |
+        | light | #000000 | #FFFFFF    | #0B62C4 | #A84B00 | #117A32 |
+
+    Scenario: The keyword of a scenario and its title stand out
+      Given the formatted view holds the Markdown "~~~gherkin\nScenario:·The·copy·ends\n~~~"
+      And the theme has the text colour "#FFFFFF", and the background "#000000" for code
+      When the terminal colour "ansiMagenta" of the theme becomes "#EBBBFF"
+      Then "Scenario:" has the colour "#EBBBFF"
+      And the words "Scenario:, The copy ends" in the code are bold
+
+    Scenario Outline: Each English name of a section is a keyword
+      Given the formatted view holds the Markdown "~~~gherkin\n<word>:·a\n~~~"
+      Then the code has the roles "<word>:: section, a: <title>"
+
+      Examples:
+        | word              | title   |
+        | Feature           | heading |
+        | Business Need     | heading |
+        | Ability           | heading |
+        | Rule              | heading |
+        | Background        | bold    |
+        | Scenario          | bold    |
+        | Example           | bold    |
+        | Scenario Outline  | bold    |
+        | Scenario Template | bold    |
+        | Examples          | bold    |
+        | Scenarios         | bold    |
+
+    Scenario Outline: Values, tags, comments and tables have their roles
+      Given the formatted view holds the Markdown "~~~~gherkin\n<code>\n~~~~"
+      Then the code has the roles "<roles>"
+
+      Examples:
+        | code                                        | roles                                                                                            |
+        | Given·<language>·5·"Copy"                   | Given: given, <language>: number, 5: number, "Copy": string                                      |
+        | @slow\n#·note                               | @slow: type, #·note: comment                                                                     |
+        | ¦·a·¦\n¦·1·¦                                | ¦: sign, ·a·: bold, ¦: sign, ¦: sign, 1: number, ¦: sign                                         |
+        | Given·a\n"""\nThen·"b"\n"""\nThen·c         | Given: given, """: string, Then·"b": string, """: string, Then: then                             |
+
+    Scenario: A word of a step in the middle of a line is plain
+      Given the formatted view holds the Markdown "~~~gherkin\nthe·word·given·and·When\n~~~"
+      Then the code is plain
+
+  Rule: CodeBlock.MessageColoured
+    A code block with the language `git-commit` holds a commit message, the text that describes a change in Git. One with the language `pull-request` holds the text with which somebody proposes changes on GitHub. In both, the title, the labels, the signs of the lists, file names, numbers, and the texts in quotation marks or brackets have colours, so that the reader finds the parts of a long message quickly.
+
+    Scenario Outline: The title, the labels and the sign of a list of a commit message stand out
+      Given the formatted view holds the Markdown "~~~git-commit\n<code>\n~~~"
+      And the theme has the text colour "#FFFFFF", and the background "#1E1E1E" for code
+      When the theme changes to "dark"
+      Then the code has the roles "<roles>"
+      And "Keep the text" has the colour "#4DA3FF"
+      And "Backlog:" has the colour "#4DA3FF"
+      And "-" has the colour "#FF9F1A"
+      And the words "Keep the text, -, Backlog:" in the code are bold
+
+      Examples:
+        | code                                                              | roles                                                                                               |
+        | Keep·the·text\n\n-·Backlog:·remove·"Save"·from·src/a.ts,·see·PR·19 | Keep the text: title, -: marker, Backlog:: label, "Save": string, src/a.ts: number, PR 19: number |
+
+    Scenario Outline: The title is the first line with text of a commit message
+      Given the formatted view holds the Markdown "~~~git-commit\n<code>\n~~~"
+      Then the code has the roles "<roles>"
+
+      Examples:
+        | code                                       | roles                                                            |
+        | \n\nKeep·the·text\nand·more                 | Keep the text: title                                             |
+        | fix(editor):·keep·the·text                 | fix(editor):: label, keep the text: title                        |
+        | #·On·branch·main\nAdd·a\n\nReviewed-by:·A     | # On branch main: comment, Add a: title, Reviewed-by: A: comment |
+
+    Scenario Outline: The parts below the title of a commit message
+      Given the formatted view holds the Markdown "~~~~git-commit\nTitle\n\n<code>\n~~~~"
+      Then the code has the roles "Title: title<roles>"
+
+      Examples:
+        | code                                              | roles                                                                              |
+        | Repairs·from·the·reviews:                         | , Repairs from the reviews:: label                                                 |
+        | **Bug·class:**·none                               | , **Bug class:**: label                                                            |
+        | (see·"Save"·and·[a])                              | , (see : keyword, "Save": string, ·and [a]): keyword                               |
+        | a·{b}·<c>·[d]                                     | , {b}: keyword, <c>: keyword, [d]: keyword                                         |
+        | a·~x()~·'b'·„c”·“d”                               | , `x()`: string, 'b': string, „c”: string, “d”: string                             |
+        | the·user's·text,·don't·ask·the·users'·text        |                                                                                    |
+        | a·<·b·and·c<d                                     |                                                                                    |
+        | see·https://a.example/b.                          | , https://a.example/b: function                                                    |
+        | a/b.ts·and·a.md·and·src/·end.                     | , a/b.ts: number, a.md: number, src/: number                                       |
+        | see·#19,·ABC-12,·7cbc58b,·--slow,·File.TextKept   | , #19: number, ABC-12: number, 7cbc58b: number, --slow: number, File.TextKept: number |
+        | 2·MB,·0.2.0,·at·10·ms                             | , 2 MB: number, 0.2.0: number, 10 ms: number                                       |
+        | a·->·b·=>·c                                       | , ->: marker, =>: marker                                                           |
+        | BREAKING·CHANGE:·a                                | , BREAKING CHANGE:: breaking                                                       |
+        | 1.·[·]·a\n*·[x]·Note:·b                           | , 1.: marker, [ ]: marker, *: marker, [x]: marker, Note:: label                    |
+
+    Scenario Outline: A text in quotation marks or brackets can go on in the next line, and ends with its paragraph or point
+      Given the formatted view holds the Markdown "~~~git-commit\nTitle\n\n<code>\n~~~"
+      Then the code has the roles "Title: title, <roles>"
+
+      Examples:
+        | code                                            | roles                                                        |
+        | -·"Joined,·press·Undo·to\n··go·back"·now        | -: marker, "Joined, press Undo to: string, ··go back": string |
+        | (a\nb\n\nc·12                                   | (a: keyword, b: keyword, 12: number                          |
+        | -·(a\n-·b·12                                    | -: marker, (a: keyword, -: marker, 12: number                |
+        | "a\n#·b                                         | "a: string, # b: comment                                     |
+
+    Scenario: The text of a pull request has a title, labels and boxes
+      Given the formatted view holds the Markdown "~~~pull-request\n##·What·changed\n\n**Bug·class:**·none\n-·[x]·done\n**All·bold**\n**some**·words\nA·list:\n~~~"
+      And the theme has the text colour "#FFFFFF", and the background "#1E1E1E" for code
+      When the theme changes to "dark"
+      Then the code has the roles "## What changed: title, **Bug class:**: label, -: marker, [x]: marker, **All bold**: title, **some**: bold, A list:: label"
+      And "## What changed" has the colour "#4DA3FF"
+      And "[x]" has the colour "#FF9F1A"
+
+    Scenario Outline: A code block inside the text of a pull request stays plain
+      Given the formatted view holds the Markdown "~~~~pull-request\n<code>\n~~~~"
+      Then the code has the roles "<roles>"
+
+      Examples:
+        | code                             | roles       |
+        | ~~~\n"a"·12\n~~~\n"b"            | "b": string |
+
+    Scenario Outline: The short names mean the same, and a message in a "text" block stays plain
+      Given the formatted view holds the Markdown "~~~<language>\n<code>\n~~~"
+      Then the code has the roles "<roles>"
+
+      # In a commit message, a line that begins with "#" is a comment.
+      Examples:
+        | language  | code          | roles                               |
+        | commit    | ##·A\n-·"b"     | ## A: comment, - "b": title         |
+        | gitcommit | ##·A\n-·"b"     | ## A: comment, - "b": title         |
+        | pr        | ##·A\n-·"b"     | ## A: title, -: marker, "b": string |
+        | text      | ##·A\n-·"b"     |                                     |
+
+  Rule: CodeBlock.KeywordStyle
+    The setting `graspmark.view.keywordStyle` says how the most important words of Gherkin and of messages stand out: the word itself has the colour, or the background behind it. These words are the first word of a step, such as `Given`, and the labels of a message, such as `Backlog:`. A change of the setting shows at once in all open formatted views.
+
+    Scenario Outline: The colour is in the letters, or behind the word
+      Given the formatted view holds the Markdown "~~~gherkin\nGiven·a\n~~~\n\n~~~git-commit\nT\n\n-·Backlog:·b\n~~~"
+      And the theme has the text colour "<text>", and the background "<background>" for code
+      And the theme changes to "<theme>"
+      And the keyword style is "<style>"
+      Then "Given" has the colour "<letters>"
+      And "Given" has the colour "<behind>" behind it
+      And "Backlog:" has the colour "<letters>"
+      And "Backlog:" has the colour "<behind>" behind it
+      And the letters of "Given" have a contrast of at least <contrast> to 1 with the colour behind them
+
+      # Without a colour behind them, the letters are compared with no background at all, which counts as black.
+      Examples:
+        | theme | text    | background | style      | letters | behind  | contrast |
+        | dark  | #FFFFFF | #1E1E1E    | colour     | #4DA3FF | none    | 1        |
+        | dark  | #FFFFFF | #1E1E1E    | background | #000000 | #4DA3FF | 4.5      |
+        | light | #000000 | #FFFFFF    | background | #FFFFFF | #0B62C4 | 4.5      |
+        | dark  | #FFFFFF | #1E1E1E    | sparkles   | #4DA3FF | none    | 1        |
+
+    Scenario Outline: With "background", each word that begins a step has its own colour behind it
+      Given the formatted view holds the Markdown "~~~gherkin\nGiven·a\nWhen·b\nThen·c\n~~~"
+      And the theme has the text colour "<text>", and the background "<background>" for code
+      And the theme changes to "<theme>"
+      And the keyword style is "background"
+      Then "Given" has the colour "<given>" behind it
+      And "When" has the colour "<when>" behind it
+      And "Then" has the colour "<then>" behind it
+      And the letters of "When" have a contrast of at least 4.5 to 1 with the colour behind them
+      And the letters of "Then" have a contrast of at least 4.5 to 1 with the colour behind them
+
+      Examples:
+        | theme | text    | background | given   | when    | then    |
+        | dark  | #FFFFFF | #1E1E1E    | #4DA3FF | #FF9F1A | #3DDC6B |
+        | light | #000000 | #FFFFFF    | #0B62C4 | #A84B00 | #117A32 |
+
+    Scenario Outline: With "background", the other parts and other languages look as without the setting
+      Given the formatted view holds the Markdown "~~~<language>\n<code>\n~~~"
+      And the theme has the text colour "#FFFFFF", and the background "#000000" for code
+      When the terminal colour "<name>" of the theme becomes "#EBBBFF"
+      And the keyword style is "background"
+      Then "<part>" has the colour "#EBBBFF"
+      And "<part>" has the colour "none" behind it
+
+      Examples:
+        | language   | code        | part      | name        |
+        | csharp     | return;     | return    | ansiMagenta |
+        | gherkin    | Scenario:·a | Scenario: | ansiMagenta |
+        | git-commit | T\n\n"b"     | "b"       | ansiGreen   |
+
+    @slow
+    Scenario: A change of the setting shows at once in all open views
+      Given two views of one document in VS Code, with a "Given" step
+      When the setting for the keyword style becomes "background"
+      Then both views show a colour behind the word, without a reload
+      And a view that is opened after that shows it too
 
   Rule: CodeBlock.ColoursReadable
     Each colour of the code has a contrast of at least 4.5 to 1 with the background of the code block, so that it is easy to read. If a colour has less, Graspmark moves it towards the colour of the normal text, only as far as needed. If the normal text of the theme has less than 4.5 to 1 itself, 80 % of the contrast of that text is enough.

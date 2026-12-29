@@ -18,6 +18,8 @@ const THEME_COLOURS = {
 /** Colours of our own, for what the theme has no clear colour. */
 const OWN_COLOURS = {
 	orange: { dark: '#ff9f1a', light: '#a84b00' },
+	'strong-blue': { dark: '#4da3ff', light: '#0b62c4' },
+	'strong-green': { dark: '#3ddc6b', light: '#117a32' },
 };
 const CODE_BACKGROUND = 'rgba(127, 127, 127, 0.15)';
 
@@ -25,6 +27,9 @@ const CODE_BACKGROUND = 'rgba(127, 127, 127, 0.15)';
 const READABLE = 4.5;
 /** With a text that has less itself, this part of its contrast. */
 const SHARE_OF_TEXT = 0.8;
+
+/** The letters on a colour of our own, see `styles.css`. */
+const LETTERS = { dark: [0, 0, 0], light: [255, 255, 255] };
 
 /** Without the error object, as for every part of the view. */
 const reportFailure = () => console.error('Graspmark: the colours of the theme could not be read');
@@ -83,14 +88,22 @@ function setColours(view) {
 			ofTheme('--vscode-textCodeBlock-background', CODE_BACKGROUND),
 		);
 		const text = layered(css(background), getComputedStyle(view.contentDOM).color);
+		const kind = isDark() ? 'dark' : 'light';
 		const colours = [
 			...Object.entries(THEME_COLOURS).map(([name, variable]) => [name, ofTheme(variable)]),
-			...Object.entries(OWN_COLOURS).map(([name, { dark, light }]) => [name, isDark() ? dark : light]),
+			...Object.entries(OWN_COLOURS).map(([name, own]) => [name, own[kind]]),
 		];
 		for (const [name, colour] of colours) {
 			// If the theme has no such colour, the code has the colour of the text.
 			if (colour) view.dom.style.setProperty(`--code-${name}`, readable(colour, text, background));
 			else view.dom.style.removeProperty(`--code-${name}`);
+		}
+		// Behind a word, a colour of our own must let the letters be read. A mix with the text of an odd theme may not.
+		view.dom.style.setProperty('--code-letters', css(LETTERS[kind]));
+		for (const [name, own] of Object.entries(OWN_COLOURS)) {
+			const mixed = readable(own[kind], text, background);
+			const isReadable = contrast(LETTERS[kind], layered(css(background), mixed)) >= READABLE;
+			view.dom.style.setProperty(`--code-${name}-behind`, isReadable ? mixed : own[kind]);
 		}
 	} catch {
 		reportFailure();

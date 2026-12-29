@@ -4,6 +4,7 @@ import { viewLeft, viewStateChanged } from './activeView';
 import { copyText } from './clipboard';
 import { type DocumentFolders, foldersOf, watchImages } from './documentImages';
 import { FormattedViews } from './formattedViews';
+import { keywordStyle, onKeywordStyleChanged } from './keywordStyle';
 import type { EnginePart, MessageFromPage, MessageToPage } from './messages';
 import { OpenDocument } from './openDocument';
 import { openLink, warnNoHeading } from './openLink';
@@ -125,6 +126,8 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 
 		const sendToolbar = () => send({ type: 'toolbar', shown: isToolbarShown() });
 		const toolbarSetting = onToolbarSettingChanged(sendToolbar);
+		const sendKeywordStyle = () => send({ type: 'keywordStyle', style: keywordStyle() });
+		const keywordStyleSetting = onKeywordStyleChanged(sendKeywordStyle);
 
 		// Not in a document that is saved under another name: VS Code closes this view then.
 		const sendRunPlace = () => send(runPlace(runWindow, thisSystem(), pathOf(document)));
@@ -134,6 +137,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 			page.close();
 			view.closed();
 			toolbarSetting.dispose();
+			keywordStyleSetting.dispose();
 			workspaceFolders.dispose();
 			images?.dispose();
 			viewLeft(webviewPanel);
@@ -163,6 +167,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				console.log(PAGE_READY_LINE);
 				// Before the first text, so that nothing jumps while the page opens.
 				sendToolbar();
+				sendKeywordStyle();
 				sendRunPlace();
 				// What was sent before had no listener.
 				isShown = true;

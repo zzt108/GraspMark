@@ -84,31 +84,35 @@ The trial files in `trial/` are a starting point, not finished code. They are ne
 
 **Decision (user, 2026-12-29):** Gherkin gets a grammar of our own, with clearly different colours for `Given`, `When` and `Then`. **Why:** the ready-made colours are bland, and in "Tomorrow Night Blue" `Given` and `Then` look almost white.
 
-- [ ] **11. Gherkin** (`src/editor/grammars/gherkin.js`).
+- [x] **11. Gherkin** (`src/editor/grammars/gherkin.js`).
   - **Rule:** `CodeBlock.GherkinColoured` (`CodeBlock.feature`).
   - **Fault:** steps that look alike; `And` without the colour of the step above.
   - **Verification:** all examples are green.
+  - **Done:** the grammar goes through the build of the other grammars, which now also reads a script with `grammars`; it has a licence file beside it. New roles `section`, `given`, `when`, `then`, and our own strong blue and green. Seen red with 2 faults: `And` always like `Given`, and `Then` without its class. In the feature file, "¦" stands for "|".
 
 **Decision (user, 2026-12-29):** commit messages and pull request texts get colours too, also texts in quotation marks and brackets. **Why:** the user reads many of them.
 
-- [ ] **12. Messages** (`src/editor/grammars/messages.js`; `claude-plugin/skills/graspmark/SKILL.md` names the two languages).
+- [x] **12. Messages** (`src/editor/grammars/messages.js`; `claude-plugin/skills/graspmark/SKILL.md` names the two languages).
   - **Rule:** `CodeBlock.MessageColoured` (`CodeBlock.feature`).
   - **Fault:** a colour that runs on after a missing bracket; "don't" as a quotation.
   - **Verification:** all examples are green, and all commit messages of this repository are read in less than 100 ms in a trial.
+  - **Done:** all 204 commit messages (1528 lines) took 39 ms in Node, the first time with the preparing of the patterns, then 6 ms. New roles `title`, `label`, `marker`, `breaking`. `pull-request` is the only own grammar that replaces none. `src/editor/grammars/package.json` says that the folder holds ES modules, else Node warns at each build. Seen red with 2 faults: a pair without its stop at the end of a paragraph, and every `'` as a quotation mark. `npm run test:skill` is green.
 
 **Decision (user, 2026-12-29):** a setting chooses between coloured words and a coloured background, with `colour` as the default. **Why:** the user likes both.
 
-- [ ] **13. The setting `graspmark.view.keywordStyle`** (`package.json`, `src/keywordStyle.ts`, `src/markdownEditor.ts`, `src/messages.ts`, `editor.js`, `styles.css`), on the way of `graspmark.view.toolbar`.
+- [x] **13. The setting `graspmark.view.keywordStyle`** (`package.json`, `src/keywordStyle.ts`, `src/markdownEditor.ts`, `src/messages.ts`, `editor.js`, `styles.css`), on the way of `graspmark.view.toolbar`.
   - **Rule:** `CodeBlock.KeywordStyle` (`CodeBlock.feature`).
   - **Fault:** a change that shows only after a reload; letters that cannot be read on their background.
   - **Verification:** all examples are green, the one with two views in `npm run test:all`.
+  - **Done:** the host sends the value as it is written, and only "background" changes the view: one class on the element around the editor. The letters are black in a dark theme and white in a light one. `npm run test:all`: 6083 tests green. Without the look at a change of the setting, the two checks of the new slow example were red; with black letters changed to white, and with the setting read only at the first text, fast examples were red. The list of the settings screen in `View.SettingsButton` has the new entry. New step phrases: "the keyword style is", "... has the colour ... behind it", and those of the two views.
 
 **Decision (user, 2026-12-29):** careful rules of our own guess a missing language, not a library. **Why:** the library was right in 36 to 76 % of its answers, our rules in 96.5 % on the same files.
 
-- [ ] **14. The guess** (`src/editor/guessLanguage.js`).
+- [x] **14. The guess** (`src/editor/guessLanguage.js`).
   - **Rule:** `CodeBlock.LanguageGuessed` (`CodeBlock.feature`); `test/support/guessLanguage.test.ts` for the mixed-up pairs.
   - **Fault:** a drawing or a sentence gets colours; Java is taken for C#.
   - **Verification:** all examples are green. The private blocks of the user stay out of the repository.
+  - **Done:** the rules of the trial, with new ones that the trial did not have, so the rates of `facts.md` do not count for them as they are: JavaScript and TypeScript are told apart, languages with the signs of JavaScript and Java without an import get no wrong answer, and a sentence that begins like a command is no Bash. On the Markdown files of this repository all 3 answers for blocks without a word were right (Bash), and no answer was wrong; a guess took at most 0.7 ms. Seen red with 3 faults: no look for a drawing (unit test and feature examples), no look for a sentence, and no Java word that keeps C# away. The user's private blocks were not used.
 
 ## Part D: the pause of a question file
 

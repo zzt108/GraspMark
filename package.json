@@ -104,6 +104,21 @@
 					"scope": "application",
 					"order": 4,
 					"description": "Show the toolbar of the formatted view."
+				},
+				"graspmark.view.keywordStyle": {
+					"type": "string",
+					"enum": [
+						"colour",
+						"background"
+					],
+					"enumDescriptions": [
+						"The word has the colour.",
+						"The colour is behind the word."
+					],
+					"default": "colour",
+					"scope": "application",
+					"order": 5,
+					"markdownDescription": "How the first word of a Gherkin step and the labels of a commit message or pull request text stand out in the code blocks of the formatted view."
 				}
 			}
 		},

@@ -265,6 +265,8 @@ The user's idea: PlantUML can draw JSON, so a `json` code block could get a butt
 
 Idea: a button beside "Copy" changes between the code and the drawing. Only the view changes, the file stays the same. YAML could work the same way (`@startyaml`).
 
+Decided (user, 2026-12-29): a feature of its own, after the colours for code. The user asks for XML and DTD too. Tried with `@plantuml/core` 1.2026.10: it draws `@startyaml`, but answers `@startxml` and `@startdtd` with "Unsupported diagram type". So XML would have to be turned into JSON first, for example, and it is open how attributes and the order of the parts are shown. A DTD describes the structure of XML files and has no data, so it would need a drawing of its own kind, for example a tree of the elements.
+
 To decide in Phase 1: whether the choice is remembered when the file is opened again; YAML too or not; what happens with very large JSON, with JSON that has mistakes or comments (`jsonc`), and while the user writes in the block.
 
 ### A second try for a slow line of code (2026-12-29)

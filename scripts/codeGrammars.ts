@@ -3,6 +3,7 @@
  * from `tm-grammars`. The build writes one script for each, so that the page loads only those that it needs.
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { type GrammarInfo, grammars, injections } from 'tm-grammars';
 
@@ -48,26 +49,45 @@ export const LEFT_OUT: readonly string[] = [
 /** They would need up to 3 MB with the languages that they embed. */
 const WITHOUT_EMBEDDED = ['markdown', 'asciidoc', 'org', 'rst', 'wikitext', 'typst', 'latex', 'mdx', 'mdc'];
 
-/** Each takes the place of the grammar with the same scope name. */
-const OWN_GRAMMARS = ['src/editor/grammars/glsl.json'];
+/**
+ * The files of our own grammars. A JSON file holds one grammar, a script holds them in `grammars`. Each takes the
+ * place of the grammar with the same scope name, but those of `ADDED`.
+ */
+const OWN_FILES = ['src/editor/grammars/glsl.json', 'src/editor/grammars/gherkin.js', 'src/editor/grammars/messages.js'];
+
+/** Own grammars of languages that `tm-grammars` does not have. */
+const ADDED = ['pull-request'];
 
 const SIZE_LIMIT = 2_500_000;
 
 interface GrammarFile {
 	name: string;
 	scopeName: string;
+	/** Of an own grammar: further words for it behind a fence. */
+	aliases?: string[];
 }
 
-const readGrammar = (root: string, file: string) => JSON.parse(readFileSync(join(root, file), 'utf8')) as GrammarFile;
+const load = createRequire(import.meta.url);
+
+/** The grammars of a file. */
+const readGrammars = (root: string, file: string): GrammarFile[] =>
+	file.endsWith('.js')
+		? (load(join(root, file)) as { grammars: GrammarFile[] }).grammars
+		: [JSON.parse(readFileSync(join(root, file), 'utf8')) as GrammarFile];
 
 /** The grammars that go into the package. */
 export function codeGrammars(root: string): CodeGrammar[] {
-	const own = new Map(OWN_GRAMMARS.map((file) => [readGrammar(root, file).scopeName, file]));
+	const own = new Map(
+		OWN_FILES.flatMap((file) => readGrammars(root, file).map((grammar) => [grammar.scopeName, { file, grammar }] as const))
+	);
 	const toCodeGrammar = ({ name, scopeName, aliases = [], embedded = [], source }: GrammarInfo): CodeGrammar => {
-		const file = own.get(scopeName);
+		const replacement = own.get(scopeName);
 		own.delete(scopeName);
-		// What the replaced one embeds says nothing about the own one.
-		if (file) return { name, aliases, embedded: [], file };
+		if (replacement) {
+			const { file, grammar } = replacement;
+			// What the replaced one embeds says nothing about the own one.
+			return { name, aliases: [...new Set([...aliases, ...(grammar.aliases ?? [])])], embedded: [], file };
+		}
 		return {
 			name,
 			aliases,
@@ -77,8 +97,12 @@ export function codeGrammars(root: string): CodeGrammar[] {
 		};
 	};
 	const all = [...grammars, ...injections].filter(({ name }) => !LEFT_OUT.includes(name)).map(toCodeGrammar);
-	if (own.size) throw new Error(`There is no grammar that ${[...own.values()].join(', ')} can replace.`);
-	return all;
+	const added = [...own.values()].filter(({ grammar }) => ADDED.includes(grammar.name));
+	if (own.size > added.length) {
+		const files = [...own.values()].filter((one) => !added.includes(one)).map(({ file }) => file);
+		throw new Error(`There is no grammar that ${files.join(', ')} can replace.`);
+	}
+	return [...all, ...added.map(({ file, grammar }) => ({ name: grammar.name, aliases: grammar.aliases ?? [], embedded: [], file }))];
 }
 
 /** Stops if a grammar embeds one that is not in the package. */
@@ -109,7 +133,10 @@ export function checkSizes(languages: readonly CodeLanguage[], sizes: ReadonlyMa
 
 /** Puts the grammar into `graspmarkGrammars` of the page. The browser reads JSON faster than the same as code. */
 function scriptOf(root: string, { name, file }: CodeGrammar): string {
-	const text = JSON.stringify({ ...readGrammar(root, file), name });
+	const all = readGrammars(root, file);
+	// A file of one grammar can name it otherwise than `tm-grammars` does.
+	const grammar = all.find((one) => one.name === name) ?? all[0]!;
+	const text = JSON.stringify({ ...grammar, name });
 	return `(globalThis.graspmarkGrammars??={})[${JSON.stringify(name)}]=JSON.parse(${JSON.stringify(text)});\n`;
 }
 

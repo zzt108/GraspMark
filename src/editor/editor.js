@@ -268,6 +268,9 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 			toolbarShown = message.shown;
 			// Without effect before the first text, which brings the compartment.
 			changeLayout(view, () => view.dispatch({ effects: toolbarPlace.reconfigure(toolbarShown ? toolbar : corner) }));
+		} else if (message.type === 'keywordStyle') {
+			// Only the style sheet changes, so nothing is read again. CodeMirror writes the classes of its own elements.
+			parent.classList.toggle('graspmark-keyword-background', message.style === 'background');
 		} else if (message.type === 'saveState') {
 			sendBar.saveStateChanged(message);
 		} else if (message.type === 'sendEnded') {

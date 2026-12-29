@@ -36,6 +36,7 @@ const lines = (cell: string) =>
 		.replaceAll('\\n', '\n')
 		.replaceAll('~', '`')
 		.replaceAll('·', ' ')
+		.replaceAll('¦', '|')
 		.replace(/\(U\+([\dA-F]+)\)/g, (_all, code: string) => String.fromCodePoint(parseInt(code, 16)));
 
 /** With a host that does nothing, a test can move the clock of the page. */
@@ -366,9 +367,23 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		/** As the browser says it: "rgb(1, 2, 3)" or, after a mix, "rgba(1, 2, 3, 0.5)". */
 		const hex = (colour: string) =>
 			`#${colour.match(/[\d.]+/g)!.map((one) => Number(one).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
-		Then('{string} has the colour {string}', async (_ctx, text: string, colour: string) => {
+		const hasColour = async (_ctx: unknown, text: string, colour: string) => {
 			const part = async () => (await page!.codeParts()).find((one) => one.text === text);
 			await later(async () => hex((await part())?.colour ?? '')).toBe(colour);
+		};
+		Then('{string} has the colour {string}', hasColour);
+		And('{string} has the colour {string}', hasColour);
+		And('the keyword style is {string}', (_ctx, style: string) => page!.receiveKeywordStyle(style));
+		/** "none" for no colour, which the browser gives as a fully transparent black. */
+		const hasColourBehind = async (_ctx: unknown, text: string, colour: string) => {
+			const part = async () => (await page!.codeParts()).find((one) => one.text === text);
+			await later(async () => hex((await part())?.background ?? '')).toBe(colour === 'none' ? '#00000000' : colour);
+		};
+		Then('{string} has the colour {string} behind it', hasColourBehind);
+		And('{string} has the colour {string} behind it', hasColourBehind);
+		And('the letters of {string} have a contrast of at least {any} to 1 with the colour behind them', async (_ctx, text: string, least: string) => {
+			const part = (await page!.codeParts()).find((one) => one.text === text)!;
+			expect(contrast(hex(part.colour), hex(part.background))).toBeGreaterThanOrEqual(Number(least));
 		});
 		const partsOf = (colour: string) => colour.match(/[0-9A-F]{2}/g)!.map((part) => parseInt(part, 16));
 		/** As the Web Content Accessibility Guidelines define it. */
@@ -399,6 +414,25 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		});
 		And('the page has asked for the grammars {string}', async (_ctx, names: string) => {
 			expect((await page!.askedGrammars()).join(', ')).toBe(names);
+		});
+		/** `rgba(0, 0, 0, 0)` is no colour at all. */
+		const NONE = 'rgba(0, 0, 0, 0)';
+		Given('two views of one document in VS Code, with a {string} step', (_ctx, word: string) => {
+			seen = readWindowObservations();
+			expect(seen.keywordStyle!.word).toBe(word);
+			expect(seen.keywordStyle!.before).toEqual([NONE, NONE]);
+		});
+		When('the setting for the keyword style becomes {string}', (_ctx, style: string) => {
+			expect(seen.keywordStyle!.setting).toBe(style);
+		});
+		Then('both views show a colour behind the word, without a reload', () => {
+			const [first, second] = seen.keywordStyle!.after;
+			expect(first).not.toBe(NONE);
+			expect(second).toBe(first);
+			expect(seen.keywordStyle!.isSamePage).toBe(true);
+		});
+		And('a view that is opened after that shows it too', () => {
+			expect(seen.keywordStyle!.later).toBe(seen.keywordStyle!.after[0]);
 		});
 		And('the console names the grammar {string}', async (_ctx, name: string) => {
 			expect(await page!.logLines()).toContain(`Graspmark: the grammar ${name} could not be loaded`);

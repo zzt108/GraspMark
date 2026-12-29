@@ -9,6 +9,7 @@ import { grammarOf, languageNamed } from './codeLanguages.js';
 import { CodeReader } from './codeReader.js';
 import { roleOf } from './codeRoles.js';
 import { languageOf, linesOf } from './codeText.js';
+import { guessLanguage } from './guessLanguage.js';
 import { mouseHeld } from './mouse.js';
 import { frontMatterEnd } from './preview.js';
 
@@ -28,6 +29,20 @@ const marks = new Map();
 function markOf(role) {
 	if (!marks.has(role)) marks.set(role, Decoration.mark({ class: `cm-code-${role}` }));
 	return marks.get(role);
+}
+
+/**
+ * The language of a block whose fence has no word that says it, guessed from its code. Only the colours use it: "Run"
+ * still needs the word.
+ */
+function guessed(lines) {
+	try {
+		const word = guessLanguage(lines.map(({ text }) => text).join('\n'));
+		return word && languageNamed(word);
+	} catch {
+		reportFailure();
+		return undefined;
+	}
 }
 
 class Colours {
@@ -91,8 +106,12 @@ class Colours {
 				to,
 				enter: ({ name, node }) => {
 					if (name !== 'FencedCode' || node.from < frontMatter || found.has(node.from)) return;
-					const language = languageNamed(languageOf(state, node));
-					if (language) found.set(node.from, this.seen(node.from, language, linesOf(state, node)));
+					let language = languageNamed(languageOf(state, node));
+					// The code of such a word stays plain on purpose.
+					if (language === null) return;
+					const lines = linesOf(state, node);
+					language ??= guessed(lines);
+					if (language) found.set(node.from, this.seen(node.from, language, lines));
 				},
 			});
 		}

@@ -127,6 +127,8 @@ export interface EditorPage {
 	receiveShown(shown: boolean): Promise<void>;
 	/** The host tells the page whether the toolbar is shown, for example after the command. */
 	receiveToolbar(shown: boolean): Promise<void>;
+	/** The host tells the page the setting for the keyword style, also one that it does not know. */
+	receiveKeywordStyle(style: string): Promise<void>;
 	/** Turns the wheel down until this text is shown. */
 	wheelTo(text: string): Promise<void>;
 	mouseDown(button?: 'left' | 'right' | 'middle', clicks?: number): Promise<void>;
@@ -357,6 +359,8 @@ export interface CodePart {
 	text: string;
 	role: string;
 	colour: string;
+	/** The colour behind it, not of the whole block. */
+	background: string;
 	isBold: boolean;
 }
 
@@ -968,6 +972,10 @@ export async function openEditorPage(
 			await page.evaluate((value) => window.postMessage({ type: 'toolbar', shown: value }, '*'), shown);
 			await failOnPageError();
 		},
+		async receiveKeywordStyle(style) {
+			await page.evaluate((value) => window.postMessage({ type: 'keywordStyle', style: value }, '*'), style);
+			await failOnPageError();
+		},
 		async wheelTo(text) {
 			const wanted = editable.getByText(text, { exact: true });
 			// The editor draws more than the window shows.
@@ -1210,8 +1218,9 @@ export async function openEditorPage(
 			await failOnPageError();
 			return editable.locator('span[class^="cm-code-"]:not(.cm-code-buttons)').evaluateAll((parts) =>
 				parts.map((part) => {
-					const { color, fontWeight } = getComputedStyle(part);
-					return { text: part.textContent!, role: part.className.replace('cm-code-', ''), colour: color, isBold: Number(fontWeight) > 400 };
+					const { color, backgroundColor, fontWeight } = getComputedStyle(part);
+					const role = part.className.replace('cm-code-', '');
+					return { text: part.textContent!, role, colour: color, background: backgroundColor, isBold: Number(fontWeight) > 400 };
 				}),
 			);
 		},

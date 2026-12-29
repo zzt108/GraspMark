@@ -66,6 +66,19 @@ const ROLES = new Map(
 		'fenced_code.block.language': 'sign',
 		'meta.separator.markdown': 'sign',
 
+		// Of our own grammar for Gherkin.
+		'keyword.section.gherkin': 'section',
+		'keyword.step.given.gherkin': 'given',
+		'keyword.step.when.gherkin': 'when',
+		'keyword.step.then.gherkin': 'then',
+		'punctuation.table.gherkin': 'sign',
+
+		// Of our own grammars for commit messages and pull requests.
+		'markup.heading.message': 'title',
+		'keyword.label.message': 'label',
+		'keyword.list.message': 'marker',
+		'markup.deleted.message': 'breaking',
+
 		interpolated: null,
 		'keyword.operator': null,
 		'markup.fenced_code': null,
