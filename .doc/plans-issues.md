@@ -68,7 +68,7 @@ Finished:
 **Next (chosen by the user, 2026-12-30), in this order:**
 
 1. "Guided tests".
-2. "A panel with the state of the workflow". First find the source of its data.
+2. "A panel with the state of the workflow". Its data can come from `dwf status --json`.
 3. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
@@ -222,7 +222,7 @@ Notes from Claude for Phase 1, nothing is decided or checked:
 
 High priority (user, 2026-12-29). A panel shows the phase, the progress, the next task and the question that waits. It only shows what another program finds out, and has no logic of its own.
 
-- The source of its data does not exist yet.
+- Source of the data (checked 2026-12-30): `dwf status --json` gives the feature, the phase, the tasks with the next one, the open findings and the PR. It does not give the question that waits. That could come from the first line of the question file.
 - Graspmark is a public product, and `dev-workflow` is the user's own process. So the panel can be turned off, or is an extension of its own. To decide in Phase 1.
 
 ## Issues
@@ -231,7 +231,9 @@ High priority (user, 2026-12-29). A panel shows the phase, the progress, the nex
 
 Seen only in the test `test/support/sendOrder.test.ts`, which plays typing, sending and saving in random orders: in 1 of 60,000 orders (seed 7154) a typed letter is missing at the end. The code without the pause of a question file fails in the same way, so the fault is older. The usual 5000 orders of a test run are green.
 
-Likely cause, not proven: a step before the save took 5 seconds, VS Code stopped waiting for it after 1.5 seconds, and wrote its older text. The user has not reported such a loss. First step: play this order alone, and find out whether real VS Code can do the same. To repeat it: set the variable `GRASPMARK_ORDER_RUNS` to 7154 or more.
+Played alone on 2026-12-30 with a log of each step: the order still loses the letter. Before the loss, the user reverts the file, and then types into a second view that does not show the reverted text yet. Later the host joins the file with the document (`DocumentSync.changeText`, asked by `src/fileSync.ts`), and that change takes the new letter out. So the earlier guess, a step before the save that VS Code stopped waiting for, does not fit this trace. Not proven: why the join drops the letter, and whether real VS Code can do the same. The window is very small: a key stroke between the revert and the update of the other view.
+
+Next step: find the common text that the join uses in this order (`src/fileJoin.ts`). A repair touches saving, so it takes the full phases with the spec review. To repeat it: set the variable `GRASPMARK_ORDER_RUNS` to 7154 or more.
 
 ### The guess of the language is slow for an odd line of Python (2026-12-29)
 
@@ -415,7 +417,6 @@ Found in the test review of Milestone 1b. All low. "Not noticed" means: the fast
 
 Found by the QA review of "Colours for code" (PR 20). The code is right today, but no test turns red when one of these lines is taken out. Decided (user, 2026-12-29): later, not in PR 20.
 
-- **First, because it is about sending answers:** `src/sending.ts`, `look`: nothing is saved if the user ticks the box again while the save of the pause waits. Idea: in `test/support/sending.test.ts`, let `save` ask `isWanted` only after a wait, and call `ends()` during the wait.
 - `src/editor/codeColours.js`, `update`: no new colours while the mouse button is held, when the text or the visible part changes meanwhile. A second guard in `read` covers only results that come late.
 - `src/editor/codeColours.js`, `draw`: old colours stay until the reading is done (two places).
 - `src/editor/codeColours.js`, `update`: a block that has failed gets another try after a change.
