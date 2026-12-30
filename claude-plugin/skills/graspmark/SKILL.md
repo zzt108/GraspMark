@@ -71,8 +71,8 @@ Remark:
 - **Keep the context:** what you have found or done since the last round, and what comes next.
 - **Leave room for a remark** under each question.
 - **Tick your recommendation in advance,** and mark it as recommended. Leave the boxes of what cannot be undone empty, such as a deletion or a merge.
-- **An approval shows exactly what a yes covers.** For a commit: the full message, the branch and the list of files. Put a commit message into a code block with the language `git-commit`, and the description of a pull request into one with `markdown`, so that Graspmark colours them.
-- **A commit message goes into a code block with the language `git-commit`,** and the text of a pull request into one with `pull-request`. Graspmark shows them in colours.
+- **An approval shows exactly what a yes covers.** For a commit: the full message, the branch and the list of files.
+- **Give a quoted text the language that Graspmark colours,** never `text`: a commit message `git-commit`, the text of a pull request `pull-request`, a BDD rule `gherkin`.
 - **The done box is the last line,** with the sign `<!-- graspmark:send -->`. Never tick it yourself.
 - **The done box has two labels,** and Graspmark shows only the one that holds: the first while the box is empty, the second while it is ticked. Translate both into the user's language, such as "Szünetel, Claude vár" and "Kész, elküldve" in Hungarian. Keep the form exactly: both in bold, ` / ` between them, no `*` inside a label, and no other text in the line.
 - **A code block that holds another one** needs a longer fence outside, such as four backticks. Else the done box can end up inside a code block, where it does not count.

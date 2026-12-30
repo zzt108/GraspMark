@@ -65,11 +65,12 @@ Finished:
 
 ## Ideas
 
-**Next (chosen by the user, 2026-12-29), in this order:**
+**Next (chosen by the user, 2026-12-30), in this order:**
 
-1. The button "Go to top".
+1. The button "Go to top" and the issue "Light boxes of a diagram are unreadable in a dark theme", both in one PR.
 2. "Guided tests".
-3. The rest of Milestone 2. Its icon libraries have a low priority.
+3. "A panel with the state of the workflow". First find the source of its data.
+4. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -163,9 +164,8 @@ Notes from Claude for Phase 1, nothing is decided:
 
 - "Show toolbar" floats over the text only while the toolbar is hidden (`src/editor/corner.js`); "Hide toolbar" is a button of the toolbar. So the new button needs a place in both.
 - To decide: whether the cursor goes to the top too, or only the view; whether the button hides while the first line is in view; a shortcut key (Ctrl+Home already moves the cursor there); whether it is in every document or only in question files.
-- The next idea, "A button that leads to new text", overlaps: it shows only when new text has come. Decide in Phase 1 whether both are one feature.
 
-### A button that leads to new text (2026-12-27)
+**A button that leads to new text (2026-12-27), joined with this entry on 2026-12-30:**
 
 The user's wish: "move to top/change button when something new appears in the editor". When another program changes the document, for example when Claude writes the next round of questions, the formatted view keeps its place, so the user may not notice the new text or has to look for it. A small button that shows only then leads to the top of the text or to the change. It could float beside "Show toolbar" and "Send" (`src/editor/corner.js`).
 
@@ -302,7 +302,7 @@ The scripts of the `graspmark` skill play them only when Claude runs `finish` or
 
 ### Light boxes of a diagram are unreadable in a dark theme (2026-12-28)
 
-- A PlantUML element with a light background of its own, such as `rectangle "Import" as a #FFD9D9`, has white text in a dark theme. **Actual:** white on `#FFD9D9` has a contrast of about 1.3 to 1, on `#D9F2D9` about 1.2 to 1. **Expected:** the text is readable in both themes, at least 4.5 to 1. **Cause:** for a dark theme Graspmark draws with PlantUML's option `dark` (`src/editor/diagramWorker.js:61`). It makes the text white, and a colour in the source changes only the background. Not caused by a missing file: the diagram includes no `style.puml`, and its project has none. With this project's `.doc/style.puml` it would not happen, because each status there sets the text colour too. **Neighbours:** a dark background in a light theme (not tried), and the `plantuml` skill, whose rules for colours apply only when the project has a `style.puml`. **Ideas:** let Graspmark choose dark or light text by the background when the source sets no text colour, and tell Claude in the `graspmark` and `plantuml` skills to set the text colour with every background. (Reported by the user 26-12-28 during Phase 1b of "Open links", seen in a question file of another project.) **Tried on 2026-12-30 with the PlantUML program:** for a dark theme it also turns pure black text (`#000000`) white, but `#111111` stays. The `plantuml` skill has the rule since then. (Reported by the user again 26-12-30, in a question file of this project.)
+- A PlantUML element with a light background of its own, such as `rectangle "Import" as a #FFD9D9`, has white text in a dark theme. **Actual:** white on `#FFD9D9` has a contrast of about 1.3 to 1, on `#D9F2D9` about 1.2 to 1. **Expected:** the text is readable in both themes, at least 4.5 to 1. **Cause:** for a dark theme Graspmark draws with PlantUML's option `dark` (`src/editor/diagramWorker.js:61`). It makes the text white, and a colour in the source changes only the background. Not caused by a missing file: the diagram includes no `style.puml`, and its project has none. With this project's `.doc/style.puml` it would not happen, because each status there sets the text colour too. **Neighbours:** a dark background in a light theme (not tried), and the `plantuml` skill, whose rules for colours apply only when the project has a `style.puml`. **Ideas:** let Graspmark choose dark or light text by the background when the source sets no text colour, and tell Claude in the `graspmark` and `plantuml` skills to set the text colour with every background. (Reported by the user 26-12-28 during Phase 1b of "Open links", seen in a question file of another project.) **Tried on 2026-12-30 with the PlantUML program:** for a dark theme it also turns pure black text (`#000000`) white, but `#111111` stays. The `plantuml` skill has the rule since then. (Reported by the user again 26-12-30, in a question file of this project.) **Left (2026-12-30):** the rule in the `plantuml` skill is done; the drawing in Graspmark and the rule in the `graspmark` skill are missing.
 
 ### An included file that is a link can lead to a request to a server (2026-12-28)
 
@@ -348,10 +348,6 @@ Low.
 ### A click beside a table: the table was gone twice (2026-12-27)
 
 The example "A click beside a table does nothing" (`View.TableClicked`) failed twice in Milestone 1d: once in a slow run, and once in the fast tests on a reviewer's copy. After the click the view showed no table, so probably its source, as if the cursor stood in it. Not seen again in more than 5000 targeted tries, also on a busy computer. The cause is not known: a clumsy test, or a rare real fault. No text is changed. A failure now also tells where the focus was: keep the output if it happens again.
-
-### Clipboard tests fail while the screen is locked (2026-12-25)
-
-A slow test that uses the clipboard fails while the screen of Windows is locked. Last seen on 2026-12-29: 7 tests were red, and green again with an unlocked screen. Decided (user, 2026-12-29): such a result is inconclusive. It does not block a PR or anything else.
 
 ### Draw a table inside a quote with rows and columns (2026-12-26)
 
