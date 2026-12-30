@@ -176,5 +176,6 @@ Tasks 5, 12, 14 and 17 built this sound into the scripts. Task 22 takes it out a
 - [x] **25. Slow tests:** `npm run test:all`, 4 to 5 minutes.
   - **Verification:** all green, 0 known failures.
   - **Done:** 7137 passed, 0 known failures. The run before it had 7 red examples of the clipboard ("Windows refused the clipboard"); they passed here.
-- [ ] **26. Guided manual check (manual, with the user):** the three steps in section 5 of `spec.md`, in the test copy of VS Code. No script of the skill runs, and the question file is not open.
+- [x] **26. Guided manual check (manual, with the user):** the three steps in section 5 of `spec.md`, in the test copy of VS Code. No script of the skill runs, and the question file is not open.
   - **Verification:** the user hears what the chat announced. The outcome stands in `manual-check.md`.
+  - **Done:** passed on 2026-12-30, all three steps. See `manual-check.md`.

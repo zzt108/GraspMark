@@ -22,3 +22,22 @@ Passed on 2026-12-30, on commit `f09a359`, with both scripts.
 - **`question-file.ps1`:** the user heard what the table says in all five steps. The speaker was awake.
 - **The first run of steps 1 to 3 gave no result:** all five steps ran one after the other, and the user could not tell which sound belonged to which step. In the second run Claude wrote in the chat before each step what comes. Do it like this from the start.
 - The log of the scripts agrees: the marker stayed only in step 2, and `finish` had written the first line.
+
+# Second check: the extension gives the sound for new questions
+
+**What and why:** no test can show that the sound comes from VS Code, without a script of the skill, and reaches the user.
+
+**Setup:** the package `graspmark-0.2.22.vsix` in the test copy of VS Code, in portable mode, with a generated project in a temporary folder and `sound` set to `twice`. The question file was not open. A plain command wrote it. The user's own VS Code was not touched.
+
+| Step | What Claude did | What the user should hear |
+| --- | --- | --- |
+| 1 | a new round, the speaker asleep | the signal about 13 seconds after the write |
+| 2 | a new round, the done box ticked after 7 seconds | the wake-up sound only |
+| 3 | a new round while VS Code was closed, then the start of VS Code | the signal after the start |
+
+## Outcome of the second check
+
+Passed on 2026-12-30, on commit `12a1d2a`. The user heard what the table says in all three steps.
+
+- The memory of the extension held one round after steps 1, 2 and 3.
+- **A mistake of the preparation:** the script installed the first `.vsix` in the folder, an old 0.1.10. It was noticed in the output of the installation, before step 1, and 0.2.22 took its place.
