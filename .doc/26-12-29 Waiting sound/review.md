@@ -144,7 +144,9 @@ The specification says that the command `settings` still ends with an error then
 
 Re-review, 2026-12-30: resolved. Two new examples hold the settings file of the user and of the project, and expect code 1, no output and an error from both scripts.
 
-### F9 (low, backlog): `take` ends with an error when the marker cannot be deleted
+### F9 (low, rejected): `take` ends with an error when the marker cannot be deleted
+
+Rejected by Claude: obsolete, the extension gives the question sound now, and the scripts have no marker any more.
 
 `question-file.sh:345` (`rm -f` under `set -e`) and `question-file.ps1:355` (`[IO.File]::Delete`) delete the marker after `write_state` / `Write-State` has written the state line, and before the answers are printed. The repair of F7 covers `watch` only. The lines are older than this repair.
 
