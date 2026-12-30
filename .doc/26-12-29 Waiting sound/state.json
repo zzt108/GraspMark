@@ -2,6 +2,6 @@
   "format": 1,
   "specApproved": "2026-12-30",
   "specReview": "yes",
-  "testReview": "no",
-  "drySolid": "no"
+  "testReview": "undecided",
+  "drySolid": "undecided"
 }

@@ -4,7 +4,7 @@ Input for Phase 1, from the backlog (`.doc/plans-issues.md`, "A sound when a que
 
 - The user's wish (2026-12-27): Graspmark gives a sound when a question waits for the user.
 - One sound is not enough for the user: their Bluetooth speaker needs time to wake up. So there are two different sounds, 10 to 15 seconds apart: a short one that wakes the speaker (`chimes.wav`), then the signal (`Ring01.wav`).
-- Decided (user, 2026-12-29): the scripts of the `graspmark` skill play the sound, because they run for every round, also when the question file is not open in VS Code.
+- Decided (user, 2026-12-29): the scripts of the `graspmark` skill play the sound, because they run for every round, also when the question file is not open in VS Code. Replaced on 2026-12-30: the extension gives the sound for new questions, see `spec.md`.
 - To decide in Phase 1: `written` or `watch`, a setting to turn it off, which sound, macOS and Linux.
 
 ## Facts (checked on 2026-12-29)

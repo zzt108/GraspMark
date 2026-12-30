@@ -125,3 +125,47 @@ Every task ends with a green `npm run test:skill`, `npm run lint` and `npm --pre
   - **Verification:** the new examples are red when both scripts hide the error.
 - [x] **16. Slow tests again:** `npm run test:all`, because task 15 changed the window tests. After the re-review, before the PR is marked ready.
   - **Verification:** 2026-12-30, with tasks 17 and 18: 7050 passed in 89 files, 260 seconds, 0 known failures.
+
+## Part F: the extension gives the sound for new questions
+
+Tasks 5, 12, 14 and 17 built this sound into the scripts. Task 22 takes it out again. The numbers F10 to F20 are findings of `spec-review.md`; all are in the specification.
+
+**Decision (user, 2026-12-30):** the Graspmark extension gives the sound for new questions, not the scripts of the skill. It watches the question file on the disk, and the file does not have to be open. This replaces the decision of 2026-12-29 that the scripts give the sound (`spec.md`, section 1). **Why:** a script runs only when Claude follows the skill and starts it. The sound must not depend on the AI.
+
+**Decision (user, 2026-12-30):** the sounds of `finish` and `handoff` stay in the scripts. A hook of Claude Code for them goes to the backlog. **Why:** the extension sees only files, so it cannot notice that Claude has finished.
+
+**Decision (user, 2026-12-30):** the new design goes into the same PR, and the feature goes back to Phase 1. **Why:** not recorded.
+
+**Decision (user, 2026-12-30):** the extension watches only files whose name ends with `-dialogue.md` or `-dialogue-<number>.md`. **Why:** other Markdown files, such as examples with a done box, must not ring.
+
+**Decision (user, 2026-12-30):** when VS Code starts, a waiting round that had no sound yet gets it then, once. **Why:** a question can arrive while VS Code is closed.
+
+**Decision (user, 2026-12-30):** if the user changes the heading of a waiting round, it rings once more. **Why:** it is rare, and finding out who saved the file needs more code.
+
+**Decision (user, 2026-12-30):** without the extension, the skill gives no sound for new questions. **Why:** else the scripts and the extension would have to agree on who rings.
+
+**Decision (user, 2026-12-30):** Claude still names the question file in the chat, with a link. **Why:** the user opens the file from there, and it stays open.
+
+**Decision (user, 2026-12-30):** for the extension, the heading may also be the first line of the file. **Why:** the sound shall work with another AI too, which may begin the file with the heading.
+
+- [ ] **19. Choose and play a sound in the extension** (`src/questionSound.ts`, `test/features/Sound.feature`, rule `Sound.Chosen`): the setting, the path, both files in one start of PowerShell, no window, silence on other systems and in remote windows. The examples run the real command with a false `New-Object`.
+  - **Fault:** a file that cannot be played ends in silence, a path becomes a command, or a window opens for a moment.
+  - **Verification:** the examples of `Sound.Chosen`, red without the default as the second try and with the path inside the command.
+- [ ] **20. The bell** (`src/questionBell.ts`, rule `Sound.NewQuestions`): one bell for each file, with the reading, the memory, the clock and the player from outside.
+  - **Fault:** a round stays silent for good, or rings twice. No test of today knows this code.
+  - **Verification:** the fast examples of `Sound.NewQuestions`, with a false clock. Red, each tried once: a ticked box always goes into the memory (F10), a report starts the round again (F11), a held file drops the round (F12), no memory of its own (F15).
+- [ ] **21. The bell in VS Code** (`src/vsCodeQuestions.ts`, `src/extension.ts`, `package.json`, `test/support/portableVsCode.ts`, `test/window/`, `test/probe/index.ts`): the watcher, the search at the start, the memory on the disk, `onStartupFinished`, the scopes. All test copies of VS Code get `off` first.
+  - **Fault:** the extension does not start without a formatted view, or misses a file that Git ignores or `files.exclude` hides.
+  - **Verification:** the two slow examples, a test of the scopes in `package.json`, a test of the memory on the real disk with two writers at the same time.
+- [ ] **22. The scripts without the marker** (`question-file.sh`, `question-file.ps1`, `QuestionFile.feature`, its steps, `questionScripts.ts`, `questionScripts.test.ts`): the rule `QuestionFile.SoundForQuestions` goes away. `QuestionFile.SoundChosen` keeps its examples for finished work and for a handoff.
+  - **Fault:** `watch` still gives a sound, so the user hears each question twice.
+  - **Verification:** `npm run test:skill`. The new test "`watch` starts no player" is red with the old scripts.
+- [ ] **23. Texts** (`SKILL.md`, `docs/user-guide.md`, `package.json`, `NOTES.md`, `plugin.test.ts`): who gives which sound, what works without the skill, where there is no sound. The skill still tells Claude to name the file in the chat, with a link.
+  - **Fault:** none that a test can find, apart from the settings that `plugin.test.ts` compares.
+  - **Verification:** a search for "sound" in these files finds no sentence that says something else than `spec.md`.
+- [ ] **24. Backlog and overview** (`.doc/plans-issues.md`, `.doc/rules-overview.md`, `CLAUDE.md`): the entry about the held marker goes away, the entry for macOS and Linux names the extension too, the new files stand in the layout.
+  - **Verification:** `npm --prefix test run rules:overview` changes nothing more.
+- [ ] **25. Slow tests:** `npm run test:all`, 4 to 5 minutes.
+  - **Verification:** all green, 0 known failures.
+- [ ] **26. Guided manual check (manual, with the user):** the three steps in section 5 of `spec.md`, in the test copy of VS Code. No script of the skill runs, and the question file is not open.
+  - **Verification:** the user hears what the chat announced. The outcome stands in `manual-check.md`.
