@@ -129,6 +129,7 @@ The watching ends with your session. After that, or where neither script can run
 - Tables only with short cells. Long text belongs below the table.
 - No HTML and no formulas: Graspmark shows their source.
 - Diagrams as the setting `diagrams` says. PlantUML goes into a code block with the language `plantuml`, not inside a list or a quote; Graspmark draws it. PlantUML draws more than UML, for example JSON, mind maps, schedules and sketches of screens: use the kind that fits. For an image, prefer SVG; PNG is for screenshots and photos. Do not draw diagrams with text characters.
+- A background colour in a diagram gets a text colour with it, such as `#FFD9D9;text:111111`: other viewers do not repair a text that cannot be read.
 - The user can run a code block from the file with a "Run" button if the word behind its fence is `powershell`, `pwsh`, `ps1`, `bash`, `sh`, or on Windows `cmd`, `bat`. It runs in the folder of the project that is open in VS Code, for a file outside of it in the folder of the file, and you do not see the output. Make such a block a complete script that needs nothing from an earlier run, without invisible signs and without prompt signs such as `$ ` or `PS>`. A block that shall not be run gets another language: the one of its content, because Graspmark colours it, and `text` only if there is none.
 - Links let the user open a file from the question file with Ctrl+click. Use them for every file that a question names:
   - a file: `[the plan](notes/plan.md)`

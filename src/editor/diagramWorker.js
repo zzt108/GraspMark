@@ -1,8 +1,9 @@
 /**
  * The script inside the closed frame: runs PlantUML and gives back what it draws. `diagramFrame.js` puts its
- * text into the frame, so it can use nothing from outside of the function.
+ * text into the frame, so it can use nothing from outside of the function. `readable` is that of
+ * `readableDrawing.js`, put into the frame in the same way.
  */
-export function worker() {
+export function worker(readable) {
 	// PlantUML writes names of files there, and the browser the text of an error that nobody caught.
 	for (const name of Object.keys(console)) {
 		if (typeof console[name] === 'function') console[name] = () => undefined;
@@ -55,7 +56,7 @@ export function worker() {
 		try {
 			window.diagramEngine.renderToString(
 				message.source.split('\n'),
-				(svg) => answer({ svg }),
+				(svg) => answer({ svg: readable(svg, message.dark) }),
 				(reason) => answer({ reason: String(reason) }),
 				// The default of 8192 refuses a long sequence.
 				{ dark: message.dark, maxSvgSize: 32768 }

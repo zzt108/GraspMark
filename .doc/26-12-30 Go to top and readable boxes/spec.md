@@ -83,7 +83,7 @@ Rule: View.GoToTop
   While the first line is out of view, the button "Go to top" shows. One click shows the first line and puts the cursor at its start.
 
 Rule: View.TopChangeFlashes
-  When another program changes the first line or the first `# ` heading while the first line is out of view, "Go to top" flashes three times and stays marked until the user sees the first line.
+  If another program changes the first line or the first `# ` heading while the first line is out of view, "Go to top" flashes three times and stays marked until the user sees the first line.
 
 Rule: View.NewTextReached
   After the text was changed outside this view, the button "Go to new text" shows. Each click goes to the next changed place and marks it for 2 seconds. After the last place it starts again. A new round removes the button. The tick of "Send" is no new text.

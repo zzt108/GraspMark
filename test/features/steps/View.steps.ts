@@ -492,6 +492,68 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			await page!.type(keys);
 		};
 		When('{string} is typed', typeKeys);
+		/** The heading "# Round 1", or `start`, and 100 short lines. */
+		let longText: string;
+		const openLong = async (start: string) => {
+			longText = `${lines(start)}\n\n${Array.from({ length: 100 }, (_line, index) => `line ${index + 1}`).join('\n\n')}\n`;
+			page = await openEditorPage(builtPageHtml());
+			await page.receive(longText);
+		};
+		Given('the formatted view holds a long text', () => openLong('# Round 1'));
+		Given('the formatted view holds a long text, begun with {string}', (_ctx, start: string) => openLong(start));
+		const changes = async (_ctx: unknown, before: string, after: string) => {
+			const changed = longText.replace(lines(before), lines(after));
+			// An example may change nothing that counts, but it has to find its place.
+			expect(longText).toContain(lines(before));
+			longText = changed;
+			await page!.receive(longText);
+		};
+		When('another program changes {string} to {string}', changes);
+		And('another program changes {string} to {string}', changes);
+		const buttonShows = async (_ctx: unknown, name: string) => {
+			await expect.poll(async () => (await page!.jumpButtons()).shown).toContain(name);
+		};
+		Then('the button {string} shows', buttonShows);
+		const buttonHides = async (_ctx: unknown, name: string) => {
+			// It shows and hides after the editor has measured.
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			await expect.poll(async () => (await page!.jumpButtons()).shown).not.toContain(name);
+		};
+		Then('the button {string} does not show', buttonHides);
+		And('the button {string} does not show', buttonHides);
+		Then('the button {string} asks to be pressed', async (_ctx, name: string) => {
+			await expect.poll(async () => (await page!.jumpButtons()).asking).toContain(name);
+		});
+		const asksNot = async (_ctx: unknown, name: string) => {
+			await buttonShows(_ctx, name);
+			expect((await page!.jumpButtons()).asking).not.toContain(name);
+		};
+		Then('the button {string} does not ask to be pressed', asksNot);
+		And('the button {string} does not ask to be pressed', asksNot);
+		Then('the line {string} is in view', async (_ctx, line: string) => {
+			await expect.poll(() => page!.sees(line)).toBe(true);
+		});
+		const seenAndMarked = async (_ctx: unknown, line: string) => {
+			await expect.poll(() => page!.sees(line)).toBe(true);
+			await expect.poll(async () => (await page!.jumpButtons()).marked).toBe(line);
+		};
+		Then('the line {string} is in view and marked', seenAndMarked);
+		Then('the line {string} is in view and marked once more', seenAndMarked);
+		When('the view is scrolled to its end again', () => page!.scrollToEnd());
+		And('the view is scrolled to its end', () => page!.scrollToEnd());
+		Then('the first line is {string}', async (_ctx, line: string) => {
+			await expect.poll(async () => (await page!.editorText()).split('\n')[0]).toBe(line);
+		});
+		When('the button {string} is pressed with the Enter key, and {string} is typed', async (_ctx, name: string, keys: string) => {
+			await page!.pressOnButton(name, 'Enter');
+			await expect.poll(async () => (await page!.jumpButtons()).shown).not.toContain(name);
+			await page!.typeWhereTheFocusIs(keys);
+		});
+		And('only {string} and {string} float over the text, {number} pixels from the lower right corner', async (_ctx, one: string, other: string, gap: number) => {
+			await expect.poll(async () => (await page!.floatingButtons()).map(({ name }) => name)).toEqual([one, other]);
+			const last = (await page!.floatingButtons()).at(-1)!;
+			expect({ right: last.fromRight, bottom: last.fromBottom }).toEqual({ right: gap, bottom: gap });
+		});
 		And('{string} is typed', typeKeys);
 		When('{string} is pressed twice', async (_ctx, key: string) => {
 			await page!.press(key);
@@ -554,6 +616,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		When('the button {string} is clicked', clickButton);
 		When('the button {string} is clicked again', clickButton);
 		And('the button {string} is clicked', clickButton);
+		When('the button {string} is clicked a third time', clickButton);
 		And('the selected text is dragged from {string} to {string}', async (_ctx, from: string, to: string) => {
 			await page!.dragSelection(lines(from), lines(to));
 		});

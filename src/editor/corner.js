@@ -8,14 +8,14 @@ import { button, icon } from './toolbar.js';
 /** A line, and below it an arrow that points down. */
 const SHOW_ICON = 'M3 3.5h10M4.5 7.5L8 11l3.5-3.5';
 
-const corner = (showToolbar, sendButton) =>
+const corner = (showToolbar, jumps, sendButton) =>
 	ViewPlugin.define(
 		(view) => {
 			const dom = document.createElement('div');
 			dom.className = 'graspmark-corner';
 			const show = button('Show toolbar', showToolbar);
 			show.append(icon(SHOW_ICON));
-			dom.append(sendButton, show);
+			dom.append(jumps, sendButton, show);
 			view.scrollDOM.after(dom);
 
 			/** The corner is that of the text, without the scroll bars. */
@@ -52,9 +52,9 @@ const corner = (showToolbar, sendButton) =>
 		},
 	);
 
-/** `showToolbar` is called by the button "Show toolbar"; `sendButton` is that of `sendBar.js`. */
-export const floatingCorner = (showToolbar, sendButton) => [
-	corner(showToolbar, sendButton),
+/** `showToolbar` is called by the button "Show toolbar"; `jumps` are those of `jumps.js`, `sendButton` that of `sendBar.js`. */
+export const floatingCorner = (showToolbar, jumps, sendButton) => [
+	corner(showToolbar, jumps, sendButton),
 	// Gives the end of the text its room.
 	EditorView.editorAttributes.of({ class: 'graspmark-with-corner' }),
 ];

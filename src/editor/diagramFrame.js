@@ -4,6 +4,7 @@
  */
 import { failed, NO_ENGINE, NOT_SHOWN, readAnswer, TOO_LONG } from './diagramResult.js';
 import { worker } from './diagramWorker.js';
+import { readableDrawing } from './readableDrawing.js';
 
 /** How long PlantUML may take for one drawing: a source can be a program that never ends. */
 const LIMIT_MS = 10_000;
@@ -20,7 +21,7 @@ const frameHtml = (nonce) => `<!DOCTYPE html>
 		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src data:" />
 	</head>
 	<body>
-		<script nonce="${nonce}">(${worker})();</script>
+		<script nonce="${nonce}">(${worker})(${readableDrawing});</script>
 	</body>
 </html>`;
 

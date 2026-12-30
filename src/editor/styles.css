@@ -458,8 +458,45 @@ body {
 	background: var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.25));
 }
 
-.graspmark-toolbar .graspmark-at-end {
+/* "Go to top" and "Go to new text", see `jumps.js`. The row is at the right end of the toolbar, also while empty. */
+.graspmark-jumps {
+	display: flex;
+	gap: 8px;
+}
+
+.graspmark-toolbar .graspmark-jumps {
 	margin-left: auto;
+}
+
+.graspmark-jumps .graspmark-jump {
+	width: auto;
+	padding: 4px 8px;
+	font: 13px var(--vscode-font-family, sans-serif);
+	white-space: nowrap;
+}
+
+.graspmark-jumps [hidden] {
+	display: none;
+}
+
+/* Three flashes, then the mark stays until the first line was in view. */
+.graspmark-jumps .graspmark-jump.graspmark-marked {
+	outline: 2px solid var(--vscode-focusBorder, #0078d4);
+	background-color: var(--vscode-editor-findMatchHighlightBackground, rgba(234, 92, 0, 0.33));
+	animation: graspmark-flash 0.5s 3;
+}
+
+@keyframes graspmark-flash {
+	50% {
+		outline-color: transparent;
+		background-color: transparent;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.graspmark-jumps .graspmark-jump.graspmark-marked {
+		animation: none;
+	}
 }
 
 .graspmark-toolbar svg,

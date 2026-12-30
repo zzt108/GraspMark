@@ -64,7 +64,7 @@ export function button(name, onClick) {
 	return element;
 }
 
-function toolbar(view, { openSettings, hide, sendButton }) {
+function toolbar(view, { openSettings, hide, jumps, sendButton }) {
 	const dom = document.createElement('div');
 	dom.className = 'graspmark-toolbar';
 	dom.setAttribute('role', 'toolbar');
@@ -103,9 +103,8 @@ function toolbar(view, { openSettings, hide, sendButton }) {
 	const settings = button('Settings', openSettings);
 	settings.append(icon(SETTINGS_ICON));
 	const hideButton = button('Hide toolbar', hide);
-	hideButton.classList.add('graspmark-at-end');
 	hideButton.append(icon(HIDE_ICON));
-	dom.append(settings, hideButton, sendButton);
+	dom.append(settings, jumps, hideButton, sendButton);
 	return {
 		dom,
 		top: true,
@@ -117,7 +116,7 @@ function toolbar(view, { openSettings, hide, sendButton }) {
 }
 
 /**
- * `parts` are the actions `openSettings` for the gear and `hide` for "Hide toolbar", and behind these two
- * buttons the `sendButton` of `sendBar.js`.
+ * `parts` are the actions `openSettings` for the gear and `hide` for "Hide toolbar", the `jumps` of `jumps.js`
+ * before the latter, and behind it the `sendButton` of `sendBar.js`.
  */
 export const toolbarPanel = (parts) => showPanel.of((view) => toolbar(view, parts));

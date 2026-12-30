@@ -1,6 +1,8 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { afterAll, expect } from 'vitest';
-import { closeBrowser, type EditorPage, openEditorPage, type ShownDiagram, type Theme } from '../../browser/editorPage';
+// @ts-expect-error The editor is plain JavaScript without types.
+import { readableDrawing } from '../../../src/editor/readableDrawing.js';
+import { checkedDrawing, closeBrowser, type EditorPage, openEditorPage, type ShownDiagram, type Theme } from '../../browser/editorPage';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
 import { readWindowObservations } from '../../support/observed';
@@ -65,6 +67,30 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			await page.setTheme(theme);
 			await page.receive(block('Alice -> Bob: Hi'));
 			await expect.poll(drawnTexts, PATIENCE).toHaveLength(1);
+		});
+		Given('the theme is {string}, and the formatted view holds a diagram with the source {string}', async (_ctx, theme: Theme, source: string) => {
+			page = await openEditorPage(builtPageHtml());
+			await page.setTheme(theme);
+			await page.receive(block(lines(source)));
+		});
+		Then('the text {string} of the drawing has the colour {string}', async (_ctx, text: string, colour: string) => {
+			const colourOfText = async () => (await page.diagrams())[0]?.colours.find((found) => found.text === text)?.colour;
+			await expect.poll(colourOfText, PATIENCE).toBe(colour);
+		});
+		let hostile: string;
+		let checked: Awaited<ReturnType<typeof checkedDrawing>>;
+		Given('a drawing with a style sheet, a reload, a script and an image from the web', () => {
+			hostile =
+				'<svg xmlns="http://www.w3.org/2000/svg" onload="x()"><style>text{display:none}</style>' +
+				'<foreignObject><meta xmlns="http://www.w3.org/1999/xhtml" http-equiv="refresh" content="0"/></foreignObject>' +
+				'<script>x()</script><image href="https://example.com/a.png"/>' +
+				'<a href="javascript:x()"><rect width="50" height="20" fill="#FFD9D9"/><text x="2" y="14" fill="#FFFFFF">Hi</text></a></svg>';
+		});
+		When('its colours are checked', async () => {
+			checked = await checkedDrawing(readableDrawing, hostile);
+		});
+		Then('only shapes and texts were put into the page, and they are gone again', () => {
+			expect(checked).toEqual({ added: ['g', 'rect', 'svg', 'text'], left: 0 });
 		});
 		When('the theme changes to {string}', (_ctx, theme: Theme) => page.setTheme(theme));
 		When('another program changes {string} to {string}', (_ctx, before: string, after: string) =>
