@@ -330,3 +330,221 @@ On 2026-12-30. Reviewed: the uncommitted changes on top of `abb3e0b`.
 - **`off` with a held marker:** the marker stays without `-given`, so a later `watch` after a change of the setting can give a late signal. It needs both rare events.
 
 **Not checked:** the new examples against the old scripts (the main session did that), real sounds, PowerShell 7, the slow tests.
+
+## Second review: summary and verdict
+
+On 2026-12-30, by a fresh reviewer, on commit `ad04a66`. The design has changed since the first review: the Graspmark extension gives the sound for new questions, and the scripts keep only `finish` and `handoff`. Reviewed: `7cb2b02..HEAD` line by line, and the whole feature against `spec.md` and the decisions in `todo.md`.
+
+**Verdict: the code does what the specification and the decisions say. Five findings, all of low severity.** Two are missing tests for code that is correct today (F21, F22), two are small faults with rare input (F23, F24), and one is about texts (F25).
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` | no problem |
+| `npm --prefix test run typecheck` | no problem |
+| `npm test` | 5935 passed, 678 skipped (the slow ones), 0 known failures, 85 seconds |
+| `npm run test:skill` | 517 passed, 70 seconds |
+| `npm run test:all` | not run by this review. `todo.md`, task 25, says 7137 passed, 0 known failures. A run before it had 7 red clipboard examples |
+
+**Guided manual check:** it ran twice, see `manual-check.md`. The second check is the one for this design, on commit `12a1d2a`, with the package `0.2.22` in the test copy of VS Code. All three steps passed: the signal for a new round with a sleeping speaker, no signal after an answer during the delay, and the signal after the start of VS Code. No source file has changed since that commit. The file does not say whether Git ignored the question file in step 3, see F21.
+
+## Second review: spec compliance checklist
+
+| Point of `spec.md` | Result |
+| --- | --- |
+| The extension starts with VS Code, and no file has to be open | yes |
+| Only names that end with `-dialogue.md` or `-dialogue-<number>.md`, not in `node_modules` | yes, apart from capital letters at the start (F23) |
+| The watcher begins first, then the search without any excludes | yes |
+| The text stays the same for one second; a held file is tried again each second | yes |
+| Steps 1 to 5 for a round, and "to give the signal" | yes |
+| A changed heading rings; the same heading does not | yes |
+| `off` puts the round into the memory | yes |
+| The memory: one empty file for each question file, two hashes, made so that only one window succeeds | yes |
+| Older rounds are deleted, so a heading may come back | yes |
+| The memory cannot be written: the signal comes anyway | yes |
+| `once`, `twice`, `off`, a wrong value; the folder of the question file counts | yes |
+| The own file only as an absolute `.wav` path on a drive, else the usual sound | yes, apart from F24 |
+| PowerShell with its full path, without a window; the path of the sound in a variable | yes |
+| Silence on other systems and in a remote window | yes |
+| Restricted Mode: the extension does not start | yes, by reading: `package.json` declares no support for untrusted folders |
+| `written`, `watch` and `take` leave no marker and give no sound | yes, in both scripts |
+| `finish` and `handoff` as before | yes |
+| The decisions of part F in `todo.md` | yes. The limit of 60 seconds is not in `spec.md` (F25) |
+| Nothing is left of the first design | yes: no marker, no `-given`, no sound in the background, no rule `QuestionFile.SoundForQuestions`, in scripts, texts and tests |
+| The tests are silent | yes: every test copy of VS Code gets `off`, and the fast tests use a false player |
+
+## Findings of the second review
+
+### F21 (low, open): no test notices when some steps of the bell are missing
+
+`src/questionBell.ts`. Each row is one fault in the source, tried with `Sound.steps.ts` and `questionBell.test.ts`. All stayed green (172 passed).
+
+| Fault | What the user would notice |
+| --- | --- |
+| Line 164: a ticked done box at the last look is ignored | The user answers in the last second before the signal, and it still comes. The report of the watcher needs one second, so only this line helps |
+| Line 162: another round at the last look is dropped, but not started | A new round in the last second before the signal depends on the report of the watcher alone |
+| Line 93: a file that is held at the first look is given up | No sound for a round if a program holds the file for a moment after writing |
+| Line 155: no second look when the done box is missing at the moment of the signal | A program empties the file for a moment, and the user hears both sounds again |
+| Line 120: a round that is answered at the start does not go into the memory | The user empties the done box to pause, and it rings |
+| The loop in `questionMemory.ts:43-45`: older rounds are not deleted | A heading that comes back stays silent |
+| Line 47: spaces behind the heading count | A space at the end of the heading rings again |
+
+The code is correct: in a probe with a false clock all of these cases, apart from the last row, gave the result that the specification asks for. The last row I only read.
+
+One more gap, by reading: no slow example starts VS Code while a question file waits that Git ignores. The waiting file of the example is only hidden by `files.exclude`. The skill keeps its question files out of Git, so this is the usual case. In the bundle of VS Code 1.151.1, `findFiles` with `null` as the second argument switches the ignore files off, so it works today.
+
+### F22 (low, open): no test guards the promises about privacy and safety
+
+Three faults that also stayed green:
+
+- **`src/questionMemory.ts:10`:** the name of the memory file holds the path and the heading as text instead of two hashes. `spec.md` says "no text of a document is stored".
+- **`src/questionSound.ts:49`:** PowerShell is started by its name only. `spec.md` says that it is named by its full path, "so that no program in a project can take its place".
+- **`src/questionSound.ts:64`:** the limit of 60 seconds is missing (decision in `todo.md`).
+
+The first two need one short check each: the names in the folder of the memory match `^[0-9a-f]{32}-[0-9a-f]{32}$`, and the program that `playSound` gives to `run` is the full path.
+
+### F23 (low, open): a question file with capital letters rings while VS Code runs, but not at its start
+
+- **Input:** `Shop-Dialogue.md` with a new round, written while VS Code is closed.
+- **Expected:** the sound at the start. `spec.md` says that the same check of the path serves the watcher and the search. `isQuestionFile` (`src/questionBell.ts:36`) accepts any letter case.
+- **Actual:** no sound. The search (`src/vsCodeQuestions.ts:58`) uses the pattern `**/*-dialogue*.md`, and VS Code gives it to its search program with `--case-sensitive`. The watcher (line 54) ignores the letter case on Windows, so the same file rings while VS Code runs.
+- **Proof:** the search program of VS Code 1.151.1, with the arguments that VS Code builds, listed `Shop-dialogue-2.md` but not `Shop-Dialogue.md`. The two rules of VS Code I read in its bundle. I did not start VS Code.
+- **Idea:** a pattern without letters that matter, such as `**/*-[dD][iI][aA][lL][oO][gG][uU][eE]*.md`, or the decision that only small letters count, without the `i` in `isQuestionFile`.
+
+### F24 (low, open): when PowerShell cannot even be started, the bell gets stuck with this round
+
+- **Where:** `src/questionSound.ts:63-67`. The comment in line 20 says that `run` never fails. Some errors of `spawn` are thrown at once and do not arrive at `on('error')`, so the promise fails.
+- **Input:** a sound file whose path holds the sign `\u0000`, for example `"C:\\a\u0000.wav"`. The check of the path accepts it.
+- **Expected:** the usual sound.
+- **Actual:** silence. With `twice`, the error of the wake-up sound ends `ring` before `job` is cleared (`src/questionBell.ts:138`). Every later report of the same round then counts as "already worked on", so this window never gives the signal. `report` in `vsCodeQuestions.ts` hides the error.
+- **Proof:** `run` with such a variable and a program that does not exist fails with `ERR_INVALID_ARG_VALUE`. A bell whose player fails was asked twice for the same round: one try to play, nothing in the memory.
+- **How rare:** very. I know no other input of a user that leads here. If Windows itself forbids PowerShell, there is no sound in any case.
+- **Idea:** `spawn` inside a `try` that resolves, so that `run` keeps its promise.
+
+### F25 (low, open): some texts do not have the last state
+
+- **The limit of 60 seconds** is only in `todo.md`. `spec.md` (section 3, "Playing") does not have it, and `docs/user-guide.md` and the settings `soundFile` and `wakeSoundFile` do not tell the user that a longer file is cut off. The scripts have no such limit, so the same file is played to its end for finished work, but not for a question.
+- **`spec.md:105`** says "Three parts" and does not name `questionMemory.ts`. Section 2 lists it.
+- **`spec.md:55`** says that `NOTES.md` gets "the three new files". There are four.
+- **The rule text of `Sound.NewQuestions`** in section 5 begins with "When a new round". The feature file says it in other words, because the test library reads "When" as a step (`todo.md`, task 20).
+
+## Second review: do the new tests turn red?
+
+One fault at a time in the source, then the tests of the rules `Sound.*` and `questionBell.test.ts`. Every file was restored, and `git status` was clean afterwards.
+
+| Fault | Result |
+| --- | --- |
+| Task 20, F10: a ticked box always goes into the memory | red (1) |
+| Task 20, F11: a report starts the round again | red (2) |
+| Task 20, F12: a held file drops the round at the signal | red (2) |
+| Task 20, F15: no memory of its own | red (1) |
+| No second in which the text stays the same | red (1) |
+| `off` does not go into the memory | red (1) |
+| Every window gives the signal | red (2) |
+| A memory that cannot be written silences the round | red (1) |
+| A file in the place of the memory folder counts as "there" | red (1) |
+| The letters of the path count in the memory | red (1) |
+| A delay of 5 seconds | red (2) |
+| Task 19: no usual sound after a broken file | red (2) |
+| A remote window plays | red (1) |
+| Ten faults of F21 and F22 | **green** |
+| A byte order mark is kept | green. No harm: the heading is found in a later line. It matters only when the heading is the first line |
+| `stop` does nothing | green. The program of the window ends then anyway |
+
+Only read, not tried: the path inside the command (task 19), the slow examples and the scopes (task 21), and the old scripts against "`watch` starts no player" (task 22).
+
+**Bug class** of the fault found in task 20 (`EEXIST`): the example "The memory cannot be written" turns red without the repair.
+
+## Second review: checked and found fine
+
+Orders of events, tried with the real `questionBell.ts` and `questionMemory.ts`, a false clock and a false player:
+
+| What happened | Heard |
+| --- | --- |
+| The round A, then B, then A again | three signals, one file in the memory |
+| A tick 0.4 seconds before the signal | wake-up sound only |
+| Another round 0.4 seconds before the signal | both sounds for the new round, no signal for the old one |
+| The file is empty for half a second at the signal | one signal, one second later |
+| The file is held for 5 seconds at the first look | both sounds afterwards |
+| A new heading with the old tick during the delay, emptied 3 seconds later | nothing more for the old round, both sounds for the new one |
+| Ticked and emptied during a long wake-up sound | wake-up sound only |
+
+Not findings, but good to know:
+
+- **Two windows with different settings for the same file** (for example one opened through a `.code-workspace` file): the faster one decides. With `off` in one window, the other stays silent. With `once` in one, the other leaves out the wake-up sound. This follows from "one signal" and "`off` goes into the memory".
+- **A heading that the user types while VS Code saves by itself** can ring more than once, once for each state that stays for a second. The decision says that a changed heading rings.
+- **A file that stays unreadable** is read once a second until the window closes, as `spec.md` says.
+- **PowerShell 7:** Windows PowerShell also finds `New-Object` when it inherits the module folders of PowerShell 7.
+
+## Second review: recommended follow-ups
+
+1. F21 and F22: about seven rows and two short checks in the existing tests. The steps for them exist already in `Sound.steps.ts`.
+2. F24: one `try` around `spawn`, together with F22.
+3. F23: decide whether capital letters count, then change one line.
+4. F25: `spec.md`, and one sentence about 60 seconds in the user guide.
+
+If follow-up 2 or 3 changes `src/`, the slow tests have to run once more before the PR is marked ready.
+
+## Second review: the design as built
+
+One round with `twice`. It is the same as in the specification; the notes show where a finding applies.
+
+```plantuml
+@startuml
+!include ../style.puml
+actor User
+participant "Claude or another AI" as AI
+database "Question file" as File
+participant "Bell of the extension" as Bell
+database "Memory" as Memory
+participant PowerShell
+
+AI -> File : new round
+File -> Bell : watcher, or search at the start
+note right of Bell : F23: the search at the start\nmisses capital letters
+loop until the text stays the same for a second
+  Bell -> File : read
+end
+Bell -> Memory : is the round there?
+Bell -> PowerShell : wake-up sound, to its end
+note right of PowerShell : F24: an error here\nstops this round
+Bell -> Bell : wait 12 seconds
+Bell -> File : read once more
+note right of File : F21: no test for a tick or\na new round in the last second
+alt still waiting
+  Bell -> Memory : add the round
+  Bell -> PowerShell : signal, if no other window\nhas added it
+else answered
+  Bell -> Memory : add the round
+end
+User -> File : Send
+note right of File : the script "watch" tells Claude,\nwithout a sound
+@enduml
+```
+
+The states of a round in one window:
+
+```plantuml
+@startuml
+!include ../style.puml
+state "Unknown" as Unknown
+state "In work: sounds are due" as Work
+state "Finished: silent, also after a pause" as Done
+
+[*] --> Unknown
+Unknown --> Work : waits, "once" or "twice"
+Unknown --> Done : in the memory, or "off",\nor ticked at the start (F21: no test)
+Unknown --> Unknown : ticked, but not at the start
+Work --> Done : signal given,\nor another window was faster
+Work --> Done : ticked before the signal
+Work --> Unknown : another round, file gone,\nor no done box twice
+Done --> Unknown : another round has finished
+@enduml
+```
+
+## Second review: not checked
+
+- Real sounds, and the extension in a real VS Code: no VS Code was started. For this the review relies on `manual-check.md` and on the slow tests of the author.
+- The slow tests (`npm run test:all`) and their two examples for the bell.
+- macOS, Linux, WSL and SSH.
+- A question file that VS Code reaches over two paths, for example through a link to a folder. By reading, each path has a bell and a memory file of its own, so both would ring.
+- The time that the search at the start takes in a very large project.
