@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "checks": [
+    { "name": "lint", "command": "npm run lint" },
+    { "name": "fast tests", "command": "npm test" },
+    { "name": "all tests", "command": "npm run test:all", "slow": true, "minutes": 15 }
+  ]
+}

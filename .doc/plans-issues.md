@@ -67,10 +67,9 @@ Finished:
 
 **Next (chosen by the user, 2026-12-30), in this order:**
 
-1. The button "Go to top" and the issue "Light boxes of a diagram are unreadable in a dark theme", both in one PR.
-2. "Guided tests".
-3. "A panel with the state of the workflow". First find the source of its data.
-4. The rest of Milestone 2. Its icon libraries have a low priority.
+1. "Guided tests".
+2. "A panel with the state of the workflow". First find the source of its data.
+3. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -152,24 +151,6 @@ Left out of [the sound for waiting questions](<26-12-29 Waiting sound/spec.md>):
 - To decide in Phase 1: the program that plays the sound (macOS has `afplay`; Linux has no program that is always there), and the default sounds.
 - The four settings for sound files accept only a path on a drive of Windows that ends with `.wav`.
 - The tests of the scripts run on Windows only, so somebody has to try it on these systems.
-
-### A button "Go to top" (2026-12-29)
-
-Asked for by the user: a button beside "Show toolbar" / "Hide toolbar" that jumps to the first line of the document, above all in a question file.
-
-- **Today:** after "Send" the user is at the last line of the question file, because the done box is there. The next round of questions, or the answer of Claude, has to be read from the first line, so the user scrolls up by hand every time.
-- **Expected:** one click shows the first line.
-
-Notes from Claude for Phase 1, nothing is decided:
-
-- "Show toolbar" floats over the text only while the toolbar is hidden (`src/editor/corner.js`); "Hide toolbar" is a button of the toolbar. So the new button needs a place in both.
-- To decide: whether the cursor goes to the top too, or only the view; whether the button hides while the first line is in view; a shortcut key (Ctrl+Home already moves the cursor there); whether it is in every document or only in question files.
-
-**A button that leads to new text (2026-12-27), joined with this entry on 2026-12-30:**
-
-The user's wish: "move to top/change button when something new appears in the editor". When another program changes the document, for example when Claude writes the next round of questions, the formatted view keeps its place, so the user may not notice the new text or has to look for it. A small button that shows only then leads to the top of the text or to the change. It could float beside "Show toolbar" and "Send" (`src/editor/corner.js`).
-
-To be decided in its Phase 1: one button or two (top, change); where it leads when several places changed or the whole text was replaced; when it goes away; whether the new text is marked too.
 
 ### The outline of a document in VS Code while the formatted view is open (2026-12-25)
 
@@ -299,10 +280,6 @@ Found in Milestone 2a and its QA review. All low.
 ### The sounds for finished work and for a new session depend on Claude (2026-12-30)
 
 The scripts of the `graspmark` skill play them only when Claude runs `finish` or `handoff`. If Claude forgets it, there is silence. Idea: a hook of Claude Code, a command that Claude Code itself runs, for example when Claude ends its answer. It works with Claude Code only and has to be installed. (Decided by the user on 2026-12-30: later.)
-
-### Light boxes of a diagram are unreadable in a dark theme (2026-12-28)
-
-- A PlantUML element with a light background of its own, such as `rectangle "Import" as a #FFD9D9`, has white text in a dark theme. **Actual:** white on `#FFD9D9` has a contrast of about 1.3 to 1, on `#D9F2D9` about 1.2 to 1. **Expected:** the text is readable in both themes, at least 4.5 to 1. **Cause:** for a dark theme Graspmark draws with PlantUML's option `dark` (`src/editor/diagramWorker.js:61`). It makes the text white, and a colour in the source changes only the background. Not caused by a missing file: the diagram includes no `style.puml`, and its project has none. With this project's `.doc/style.puml` it would not happen, because each status there sets the text colour too. **Neighbours:** a dark background in a light theme (not tried), and the `plantuml` skill, whose rules for colours apply only when the project has a `style.puml`. **Ideas:** let Graspmark choose dark or light text by the background when the source sets no text colour, and tell Claude in the `graspmark` and `plantuml` skills to set the text colour with every background. (Reported by the user 26-12-28 during Phase 1b of "Open links", seen in a question file of another project.) **Tried on 2026-12-30 with the PlantUML program:** for a dark theme it also turns pure black text (`#000000`) white, but `#111111` stays. The `plantuml` skill has the rule since then. (Reported by the user again 26-12-30, in a question file of this project.) **Left (2026-12-30):** the rule in the `plantuml` skill is done; the drawing in Graspmark and the rule in the `graspmark` skill are missing.
 
 ### An included file that is a link can lead to a request to a server (2026-12-28)
 
