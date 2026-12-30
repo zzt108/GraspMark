@@ -468,13 +468,6 @@ body {
 	margin-left: auto;
 }
 
-.graspmark-jumps .graspmark-jump {
-	width: auto;
-	padding: 4px 8px;
-	font: 13px var(--vscode-font-family, sans-serif);
-	white-space: nowrap;
-}
-
 .graspmark-jumps [hidden] {
 	display: none;
 }

@@ -6,7 +6,12 @@ import { Annotation, StateEffect, StateField } from '@codemirror/state';
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import { SEND_SIGN } from '../doneBox';
 import { arrivedAt } from './arrival.js';
-import { button } from './toolbar.js';
+import { button, icon } from './toolbar.js';
+
+/** A line, and below it an arrow that points up to it. */
+const TOP_ICON = 'M3 3h10M8 13.5V6.5M4.5 10L8 6.5l3.5 3.5';
+/** Lines of text, and an arrow that goes down beside them. */
+const NEXT_ICON = 'M2.5 4h5.5M2.5 8h5.5M2.5 12h5.5M12 3v10M9.5 10.5L12 13l2.5-2.5';
 
 /** On a change that brings the text from outside, not on the one that puts the user's lines back. */
 export const fromOutside = Annotation.define();
@@ -118,8 +123,8 @@ export function jumpButtons({ view, change }) {
 		});
 		editor.focus();
 	});
-	for (const [element, name] of [[top, 'Go to top'], [next, 'Go to new text']]) {
-		element.textContent = name;
+	for (const [element, path] of [[top, TOP_ICON], [next, NEXT_ICON]]) {
+		element.append(icon(path));
 		element.classList.add('graspmark-jump');
 		element.hidden = true;
 	}

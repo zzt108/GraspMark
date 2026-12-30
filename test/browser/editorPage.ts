@@ -1427,8 +1427,8 @@ export async function openEditorPage(
 				const buttons = Array.from(document.querySelectorAll<HTMLElement>('.graspmark-jump'));
 				const shown = buttons.filter((one) => one.checkVisibility());
 				return {
-					shown: shown.map((one) => one.textContent!),
-					asking: shown.filter((one) => one.classList.contains('graspmark-marked')).map((one) => one.textContent!),
+					shown: shown.map((one) => one.title),
+					asking: shown.filter((one) => one.classList.contains('graspmark-marked')).map((one) => one.title),
 					marked: document.querySelector('.cm-arrived')?.textContent ?? undefined,
 				};
 			});

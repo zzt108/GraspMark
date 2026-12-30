@@ -67,5 +67,7 @@ Every task ends with a green `npm test`, `npm run lint` and `npm --prefix test r
 
 - [x] **8. Rules overview:** `npm --prefix test run rules:overview`.
   - **Verification:** `npm test` is green.
-- [ ] **9. Guided manual check** (`manual-check.md`), the user's task: the `.vsix` in the test copy of VS Code, a script that writes a next round into a question file, a file with diagrams, light and dark theme.
+**Decision (user, 2026-12-30):** "Go to top" and "Go to new text" show an icon, as "Show toolbar" does; the name is the tooltip. **Why:** asked in the manual check.
+
+- [x] **9. Guided manual check** (`manual-check.md`), the user's task: the `.vsix` in the test copy of VS Code, a script that writes a next round into a question file, a file with diagrams, light and dark theme.
   - **Verification:** every step has an outcome in `manual-check.md`.
