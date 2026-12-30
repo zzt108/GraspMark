@@ -310,13 +310,18 @@ In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plug
 
 **Where the questions are.** Each project has one question file, named after the project: `<Project>-dialogue.md`, in the folder `.doc` when the project has one, else in its main folder. Keep it open in a tab; each round of questions replaces the last one. Git does not see the file. When two sessions ask at the same time, the second one takes `<Project>-dialogue-2.md` and tells you in the chat.
 
-**Settings.** The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first three below, count from the next round of questions on. You can set them for yourself or for one project. The `graspmark.view.*` settings, the last two, count at once, and only your user settings can set them.
+**Settings.** The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first eight below, count from the next round of questions on. You can set the first four for yourself or for one project, and the four files of the sounds only for yourself. The `graspmark.view.*` settings, the last two, count at once, and only your user settings can set them.
 
 | Setting | Choices |
 | --- | --- |
 | Ask In File | `whenUseful`: several questions, or one that needs an explanation. `always`: every question. `onlyWhenAsked`: only when you ask for a file. |
 | Folder | Another folder for the question file, relative to the project. Its name may hold letters, digits, spaces and `.`, `_`, `-`, `/`; with any other sign the setting does not count. |
 | Diagrams | `plantuml`, `images` or `none`. |
+| Sound | `once`: one sound, the signal. `twice`: a short wake-up sound, and about 12 seconds after it the signal, for a Bluetooth speaker that sleeps. `off`: no sound. On Windows only. |
+| Sound File | Your own signal for a question: the absolute path of a `.wav` file on a drive of your computer. If the file cannot be played, you hear the usual sound. The same holds for the next three. |
+| Wake Sound File | Your own wake-up sound for a question. Take a short one, because the signal waits for its end. |
+| Handoff Sound File | Your own signal when the work goes on in a new session. |
+| Handoff Wake Sound File | Your own wake-up sound when the work goes on in a new session. |
 | Toolbar | Shows or hides the toolbar. See [Hide the toolbar](#hide-the-toolbar). |
 | Keyword Style | `colour` or `background`. See [Code blocks: colours](#code-blocks-colours). |
 

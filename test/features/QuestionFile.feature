@@ -11,6 +11,11 @@ Feature: QuestionFile
   #   answer.
   # - Watching "ends with answered" when there are answers for Claude, and "ends with replaced" when the file holds
   #   another round. It "ends with paused" when the user has taken the tick away.
+  # - Signal: the sound that says "look here".
+  # - Wake-up sound: a short sound before the signal, for a Bluetooth speaker that sleeps and would miss the first
+  #   sound. After its end comes a delay of about 12 seconds, then the signal.
+  # - Handoff: the work goes on in a new session of Claude, and the user has to start it. It has a signal and a
+  #   wake-up sound of its own.
   # - The answers "are read" when the script gives Claude the text of the file and changes the first line.
   #
   # Every example runs with both scripts of the skill, `question-file.sh` in Git's bash and
@@ -18,6 +23,9 @@ Feature: QuestionFile
   # texts "\n" stands for a line end and "SIGN" for `<!-- graspmark:send -->`. "The question file" holds
   # "> waiting\n\n# Round 1\n\n- [ ] yes\n\n- [ ] done SIGN\n". Watching "goes on"
   # when a script has looked at the file as it is now, and has not ended.
+  #
+  # No example plays a sound: a false player notes what the user would hear. It refuses the same files as the player
+  # of Windows. A sound without a folder is one of Windows, such as "Ring01.wav".
 
   Rule: QuestionFile.SameDoneBox
     The scripts find the same done box in a file as Graspmark does, and agree with it whether the box is ticked. Otherwise Graspmark could say "Sent" while Claude still waits.
@@ -182,7 +190,7 @@ Feature: QuestionFile
         | three line ends at the end      |
 
   Rule: QuestionFile.SettingsRead
-    The settings of VS Code say when Claude asks in a file, in which folder and with which diagrams: the value of the project holds, else the value of the user, else the default. A wrong value in the project counts as the default, so that a project from a stranger cannot name a folder outside the project or hide a command in the name.
+    The settings of VS Code say when Claude asks in a file, in which folder, with which diagrams and with how many sounds: the value of the project holds, else the value of the user, else the default. A wrong value in the project counts as the default, so that a project from a stranger cannot name a folder outside the project or hide a command in the name.
 
     # The folder goes into a command of a shell, so a sign that a shell reads makes it wrong.
     # A value without quotation marks stands for the line `"graspmark.questions.<name>": "<value>",`; "-" for
@@ -198,6 +206,8 @@ Feature: QuestionFile
         | askInFile | -      | onlyWhenAsked   | (project): onlyWhenAsked     |
         | diagrams  | none   | images          | (project): images            |
         | diagrams  | none   | pictures        | (default): plantuml          |
+        | sound     | twice  | off             | (project): off               |
+        | sound     | twice  | loud            | (default): once              |
         | folder    | -      | docs/kérdések   | (project): docs/kérdések     |
         | folder    | -      | docs\\questions | (project): docs/questions    |
         | folder    | -      | my docs/a_b-c.d | (project): my docs/a_b-c.d   |
@@ -221,10 +231,60 @@ Feature: QuestionFile
     Scenario Outline: Without a setting the defaults hold
       Given both scripts
       And there are "<files>"
-      Then the scripts say the three defaults
+      Then the scripts say the four defaults
 
       Examples:
         | files                                  |
         | no settings files                      |
         | settings files with other settings     |
         | settings files with commented settings |
+
+  Rule: QuestionFile.SoundChosen
+    The settings say whether the user hears one sound, two sounds or none, and which files are played. Only the user can name a file, so that a project from a stranger cannot choose what the computer opens. If a file cannot be used, the usual sound is played, so that no question is missed.
+
+    Scenario Outline: The setting says how many sounds a handoff has
+      Given both scripts
+      And "sound" is set to "<sound>" by the user and to "-" by the project
+      When Claude hands the work over to a new session
+      Then the user hears "<heard>"
+
+      Examples:
+        | sound | heard                                          |
+        | once  | Alarm01.wav                                    |
+        | twice | chord.wav, a delay after its end, Alarm01.wav  |
+        | off   | nothing                                        |
+        | -     | Alarm01.wav                                    |
+        | loud  | Alarm01.wav                                    |
+
+    Scenario Outline: A file in the place of the signal
+      Given both scripts
+      And "handoffSoundFile" is set to the file "<file>" by the "user"
+      When Claude hands the work over to a new session
+      Then the user hears "<heard>"
+
+      Examples:
+        | file                       | heard         |
+        | csengő ő.wav               | csengő ő.wav  |
+        | a file that does not exist | Alarm01.wav   |
+        | a file that is no sound    | Alarm01.wav   |
+
+    # Each of these files exists and could be played, apart from the one of the server.
+    Scenario Outline: A file that must not be used is not even opened
+      Given both scripts
+      And "handoffSoundFile" is set to the file "<file>" by the "<who>"
+      When Claude hands the work over to a new session
+      Then the user hears "Alarm01.wav"
+      And the scripts have opened no other sound
+
+      Examples:
+        | who     | file              |
+        | project | csengő ő.wav      |
+        | user    | ring.mp3          |
+        | user    | sounds/ring.wav   |
+        | user    | //server/ring.wav |
+
+    Scenario: Every sound has a file of its own
+      Given both scripts
+      And "sound" is set to "twice", and each of the four sounds to a file of its own
+      When Claude hands the work over to a new session
+      Then the user hears "handoff wake.WAV, a delay after its end, handoff.wav"

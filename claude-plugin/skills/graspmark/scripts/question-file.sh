@@ -6,6 +6,7 @@
 #   question-file.sh watch    <file> <heading>               ends when the user has sent an answer or pauses
 #   question-file.sh take     <file> <heading> <state line>  prints the answers, writes the state line
 #   question-file.sh settings <project folder>               the settings that hold, and from where
+#   question-file.sh handoff  <main folder>                  the sound for "go on in a new session"
 #
 # "Sent" means: the last done box is ticked, and the text differs from the one that was written or
 # taken last. The first line, the state line, does not count. A done box is a task that holds
@@ -18,6 +19,9 @@
 #
 # The heading is the first line that begins with "# ". It tells one round from another: when the file
 # holds another one, `watch` and `take` say "replaced", and `take` changes nothing and ends with 3.
+#
+# The sounds: the "signal" says "look here", and with the setting "twice" a "wake-up sound" comes before it, for a
+# Bluetooth speaker that sleeps. They are played on Windows only. Without a sound everything else works as usual.
 set -euo pipefail
 # Bytes, not letters: the text can hold anything.
 export LC_ALL=C
@@ -74,6 +78,26 @@ is_replaced() {
 	local now
 	now=$(printf %s "$1" | heading_of)
 	[ -n "$now" ] && [ "$now" != "$2" ]
+}
+
+is_windows() {
+	case $(uname -s) in
+	MINGW* | MSYS* | CYGWIN*) ;;
+	*) return 1 ;;
+	esac
+}
+
+# The folder of the project that holds a file: the first one above it with settings of VS Code or with Git. If there
+# is none, the topmost folder, which has no settings then.
+project_of() {
+	local folder parent
+	folder=$(cd -- "$(dirname -- "$1")" && pwd -P)
+	while [ ! -e "$folder/.vscode/settings.json" ] && [ ! -e "$folder/.git" ]; do
+		parent=$(dirname -- "$folder")
+		[ "$parent" != "$folder" ] || break
+		folder=$parent
+	done
+	echo "$folder"
 }
 
 settings_file_of_user() {
@@ -140,6 +164,50 @@ setting() {
 		fi
 	fi
 	echo "graspmark.questions.$name (default): $default"
+}
+
+# sounds_of <project folder>: once, twice or off
+sounds_of() {
+	local said=off
+	! is_windows || said=$(setting "$1" sound once twice off)
+	echo "${said##* }"
+}
+
+# play <setting>: plays the file that the user has set, else the sound of Windows, to its end. The settings of the
+# project do not count here, so that a project from a stranger cannot choose what the computer opens.
+play() {
+	local own usual
+	case $1 in
+	soundFile) usual=Ring01.wav ;;
+	wakeSoundFile) usual=chimes.wav ;;
+	handoffSoundFile) usual=Alarm01.wav ;;
+	handoffWakeSoundFile) usual=chord.wav ;;
+	esac
+	own=$(setting_in "$(settings_file_of_user)" "$1")
+	own=${own#=}
+	own=${own//\\\\/\\}
+	case $own in
+	[A-Za-z]:[\\/]*.[Ww][Aa][Vv]) ;;
+	*) own= ;;
+	esac
+	# The path is never a part of the command. The output of this script must not stay open as long as a sound.
+	OWN_SOUND=$own USUAL_SOUND=$usual powershell.exe -NoProfile -NonInteractive -Command '
+		foreach ($path in $env:OWN_SOUND, "$env:SystemRoot\Media\$env:USUAL_SOUND") {
+			if (-not $path) { continue }
+			try { (New-Object Media.SoundPlayer $path).PlaySync(); break } catch { }
+		}' >/dev/null 2>&1 || true
+}
+
+# play_all <project folder> <setting of the wake-up sound> <setting of the signal>
+play_all() {
+	case $(sounds_of "$1") in
+	off) return ;;
+	twice)
+		play "$2"
+		sleep 12
+		;;
+	esac
+	play "$3"
 }
 
 [ $# -ge 2 ] || fail 'a command and a file are needed'
@@ -227,6 +295,11 @@ settings)
 	setting "$file" askInFile whenUseful always onlyWhenAsked
 	setting "$file" folder ''
 	setting "$file" diagrams plantuml images none
+	setting "$file" sound once twice off
+	;;
+handoff)
+	[ -d "$file" ] || fail 'the project folder does not exist'
+	play_all "$file" handoffWakeSoundFile handoffSoundFile
 	;;
 *)
 	fail "unknown command: $command"

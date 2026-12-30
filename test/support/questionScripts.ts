@@ -1,6 +1,6 @@
-/** Runs the scripts of the skill, each with folders of its own, never with those of the user. */
+/** Runs the scripts of the skill, each with folders of its own, never with those of the user, and without a sound. */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { ROOT } from './paths.ts';
@@ -10,18 +10,102 @@ export const SHELLS: Shell[] = ['bash', 'PowerShell'];
 
 const SCRIPTS = join(ROOT, 'claude-plugin', 'skills', 'graspmark', 'scripts');
 
+const SCRIPT: Record<Shell, string> = {
+	bash: join(SCRIPTS, 'question-file.sh'),
+	PowerShell: join(SCRIPTS, 'question-file.ps1'),
+};
+
 /** By their paths: `bash` alone could be that of WSL, and the skill promises Windows PowerShell 5.1. */
 const START: Record<Shell, [program: string, ...args: string[]]> = {
-	bash: [
-		join(process.env.ProgramFiles ?? '', 'Git', 'bin', 'bash.exe'),
-		join(SCRIPTS, 'question-file.sh'),
-	],
+	bash: [join(process.env.ProgramFiles ?? '', 'Git', 'bin', 'bash.exe')],
 	PowerShell: [
 		join(process.env.SystemRoot ?? '', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
 		...['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'],
-		join(SCRIPTS, 'question-file.ps1'),
 	],
 };
+
+// The false player takes the place of `New-Object` and, in bash, of `powershell.exe`. The user would hear any other way.
+for (const script of Object.values(SCRIPT)) {
+	const text = readFileSync(script, 'utf8');
+	const isSilent =
+		!/(?<!New-Object Media\.)SoundPlayer|SystemSounds|Beep/i.test(text) &&
+		!/(?:[\\/]|command |exec |env )powershell(?:\.exe)?|powershell(?!\.exe| )/.test(text);
+	if (!isSilent) throw new Error(`${script}: a test could play a sound`);
+}
+
+/**
+ * Takes the place of the player of Windows. It refuses what the real one refuses, with the check of the real one, and
+ * notes the start and the end of a sound instead of playing it. The real one plays a sound of Windows without a path.
+ */
+const FALSE_PLAYER = `function global:Add-Note([string]$Text) {
+	$bytes = [Text.Encoding]::UTF8.GetBytes($Text + "\`n")
+	# Several programs can write at the same time.
+	$append = [Security.AccessControl.FileSystemRights]::AppendData
+	$file = Microsoft.PowerShell.Utility\\New-Object IO.FileStream $env:HAPPENED, Append, $append, ReadWrite, 4096, None
+	$file.Write($bytes, 0, $bytes.Length)
+	$file.Dispose()
+}
+function global:New-TestObject {
+	if ("$($args[0])" -notmatch 'SoundPlayer$') { return Microsoft.PowerShell.Utility\\New-Object @args }
+	$player = Microsoft.PowerShell.Utility\\New-Object PSObject -Property @{ Path = "$($args[1])" }
+	$player | Add-Member ScriptMethod PlaySync {
+		if (-not $this.Path) { Add-Note 'beep'; return }
+		$real = Microsoft.PowerShell.Utility\\New-Object Media.SoundPlayer $this.Path
+		$check = $real.GetType().GetMethod('ValidateSoundFile', [Reflection.BindingFlags]'NonPublic, Instance, Static')
+		try {
+			if ($env:NO_PLAYER) { throw 'no player' }
+			[void]$check.Invoke($real, @([string]$this.Path))
+		} catch {
+			Add-Note "refused $($this.Path)"
+			throw
+		}
+		Add-Note "start $($this.Path)"
+		Add-Note "end $($this.Path)"
+	}
+	return $player
+}
+function global:New-Object { New-TestObject @args }
+`;
+
+/**
+ * Runs before every script: no sound is heard, and waiting is noted and takes 0.2 seconds. That is also how a watching
+ * script is stopped, or held after a look.
+ */
+const HOOK: Record<Shell, string> = {
+	bash: `powershell.exe() {
+	[ "\${*: -2:1}" = -Command ] || return 97
+	command powershell.exe "\${@:1:$#-1}" 'Invoke-Expression ([IO.File]::ReadAllText($env:FALSE_PLAYER)); '"\${!#}"
+}
+uname() { [ "\${SYSTEM:-}" ] && echo "$SYSTEM" || command uname "$@"; }
+WAITS=0
+sleep() {
+	printf 'wait %s\\n' "$1" >> "$HAPPENED"
+	WAITS=$((WAITS + 1))
+	while [ ! -e "$STOP" ] && [ -e "$HOLD" ] && [ ! -e "$HOLD-$WAITS" ]; do command sleep 0.05; done
+	[ ! -e "$STOP" ] || exit 9
+	command sleep 0.2
+}
+`,
+	PowerShell: `${FALSE_PLAYER}
+$global:Waits = 0
+function global:Start-Sleep {
+	Add-Note "wait $($args[-1])"
+	$global:Waits++
+	while (-not (Test-Path $env:STOP) -and (Test-Path $env:HOLD) -and -not (Test-Path "$env:HOLD-$global:Waits")) {
+		Microsoft.PowerShell.Utility\\Start-Sleep -Milliseconds 50
+	}
+	if (Test-Path $env:STOP) { [Environment]::Exit(9) }
+	Microsoft.PowerShell.Utility\\Start-Sleep -Milliseconds 200
+}
+`,
+};
+const END: Record<Shell, string> = { bash: '', PowerShell: '& $env:SCRIPT @args\nexit $LASTEXITCODE\n' };
+
+/** A short, silent `.wav` file: 8000 values of 8 bits in a second, one channel. */
+export const SOUND = Buffer.concat([
+	Buffer.from('RIFF\x2c\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x08\0\0\0', 'latin1'),
+	Buffer.alloc(8, 0x80),
+]);
 
 export interface Result {
 	code: number | null;
@@ -35,22 +119,46 @@ export class QuestionScript {
 	readonly project = join(this.home, 'project');
 	private readonly temp = join(this.home, 'temp');
 	private readonly appData = join(this.home, 'appdata');
-	/** One letter for each look of a watching script. */
-	private readonly looks = join(this.home, 'looks');
+	/** One line for each wait of a script, and for the start and the end of each sound. */
+	private readonly happenedFile = join(this.home, 'happened');
 	/** A watching script ends when this file exists. */
 	private readonly stop = join(this.home, 'stop');
-	/** While this file exists, a watching script waits after each look that has no file `hold-<number>`. */
+	/** While this file exists, a watching script stays after each of its looks that has no file `hold-<number>`. */
 	private readonly hold = join(this.home, 'hold');
+	private readonly player = join(this.home, 'player.ps1');
+	private readonly hook = join(this.home, 'hook.ps1');
 	private watching: Promise<string> | undefined;
 	private readonly running = new Set<ChildProcess>();
 
 	constructor(readonly shell: Shell) {
 		for (const folder of [this.project, this.appData, this.temp]) mkdirSync(folder);
+		writeFileSync(this.happenedFile, '');
+		writeFileSync(this.player, FALSE_PLAYER);
+		// Once: several scripts can start at the same time.
+		writeFileSync(this.hook, HOOK[shell] + END[shell]);
 	}
 
 	/** Starts it; the promise ends with it. */
 	run(...args: string[]): Promise<Result> {
-		return this.start(START[this.shell], args);
+		return this.start(args);
+	}
+
+	/** Starts it where no sound can be played: on another system than Windows, or without a file that the player takes. */
+	runWithoutSound(why: 'another system' | 'nothing can be played', ...args: string[]): Promise<Result> {
+		// Bash asks `uname`, PowerShell the variable OS.
+		return this.start(args, why === 'another system' ? { SYSTEM: 'Linux', OS: '', HOME: this.home } : { NO_PLAYER: '1' });
+	}
+
+	/** Starts a script of the test in the place of the script of the skill. */
+	runInstead(text: string): Promise<Result> {
+		const script = join(this.home, 'instead.ps1');
+		writeFileSync(script, text);
+		return this.start([], { SCRIPT: script });
+	}
+
+	/** What the scripts have done, in this order: "wait 12", "start <path>", "end <path>", "refused <path>". */
+	get happened(): string[] {
+		return readFileSync(this.happenedFile, 'utf8').split('\n').slice(0, -1);
 	}
 
 	/**
@@ -60,51 +168,35 @@ export class QuestionScript {
 	runWithSave(file: string, text: string, ...args: string[]): Promise<Result> {
 		const saved = join(this.home, 'saved.md');
 		writeFileSync(saved, text);
-		return this.startWithHook(
-			{
-				bash: 'cat() { command cat "$@"; [ -e "$ONCE" ] || { : > "$ONCE"; command cat "$SAVED" > "$QUESTIONS"; }; }',
-				// The first stream in memory belongs to the reading, the second one to the new text.
-				PowerShell: `$global:Streams = 0
+		const hook = join(this.home, 'hook-save.ps1');
+		const replaced: Record<Shell, string> = {
+			bash: 'cat() { command cat "$@"; [ -e "$ONCE" ] || { : > "$ONCE"; command cat "$SAVED" > "$QUESTIONS"; }; }',
+			// The first stream in memory belongs to the reading, the second one to the new text.
+			PowerShell: `$global:Streams = 0
 function global:New-Object {
 	if ($args[0] -eq 'IO.MemoryStream') { $global:Streams++ }
 	if ($global:Streams -eq 2 -and -not (Test-Path $env:ONCE)) {
 		[IO.File]::Copy($env:SAVED, $env:QUESTIONS, $true)
 		Set-Content $env:ONCE ''
 	}
-	Microsoft.PowerShell.Utility\\New-Object @args
+	New-TestObject @args
 }`,
-			},
-			args,
-			{ SAVED: saved, QUESTIONS: file, ONCE: join(this.home, 'once') },
-		);
+		};
+		writeFileSync(hook, `${HOOK[this.shell]}${replaced[this.shell]}\n${END[this.shell]}`);
+		return this.start(args, { SAVED: saved, QUESTIONS: file, ONCE: join(this.home, 'once') }, hook);
 	}
 
-	/** Starts `watch`, which counts its looks at the file, five in a second instead of one. */
+	/** Starts `watch`, which looks at the file five times in a second instead of once. */
 	watch(file: string, heading: string): Promise<string> {
-		rmSync(this.looks, { force: true });
-		const ended = this.startWithHook(
-			{
-				bash: `sleep() {
-	printf . >> "$LOOKS"
-	while [ ! -e "$STOP" ] && [ -e "$HOLD" ] && [ ! -e "$HOLD-$(wc -c < "$LOOKS" | tr -d " ")" ]; do command sleep 0.05; done
-	[ ! -e "$STOP" ] || exit 9
-	command sleep 0.2
-}`,
-				PowerShell: `function global:Start-Sleep {
-	[IO.File]::AppendAllText($env:LOOKS, '.')
-	$look = (Get-Item $env:LOOKS).Length
-	while (-not (Test-Path $env:STOP) -and (Test-Path $env:HOLD) -and -not (Test-Path "$env:HOLD-$look")) {
-		Microsoft.PowerShell.Utility\\Start-Sleep -Milliseconds 50
-	}
-	if (Test-Path $env:STOP) { [Environment]::Exit(9) }
-	Microsoft.PowerShell.Utility\\Start-Sleep -Milliseconds 200
-}`,
-			},
-			['watch', file, heading],
-			{ LOOKS: this.looks, STOP: this.stop, HOLD: this.hold },
-		);
-		this.watching = this.saidBy(ended);
+		this.watching = this.say('watch', file, heading);
 		return this.watching;
+	}
+
+	/** Stops the script that watches, as Claude Code can do it. Then `watch` can start again. */
+	async stopWatching(): Promise<void> {
+		writeFileSync(this.stop, '');
+		await this.watching!.catch(() => undefined);
+		rmSync(this.stop);
 	}
 
 	/**
@@ -113,14 +205,15 @@ function global:New-Object {
 	 */
 	watchStepByStep(file: string, heading: string, changes: (() => void)[]): Promise<string> {
 		writeFileSync(this.hold, '');
+		const before = this.lookCount;
 		const watching = this.watch(file, heading);
 		const change = async () => {
 			for (const [at, make] of changes.entries()) {
-				if (!(await this.hasLooked(at + 1))) return;
+				if (!(await this.hasLooked(before + at + 1))) return;
 				make();
 				writeFileSync(`${this.hold}-${at + 1}`, '');
 			}
-			await this.hasLooked(changes.length + 1);
+			await this.hasLooked(before + changes.length + 1);
 			rmSync(this.hold);
 		};
 		return Promise.all([watching, change()]).then(([said]) => said);
@@ -136,7 +229,7 @@ function global:New-Object {
 	}
 
 	private get lookCount(): number {
-		return statSync(this.looks, { throwIfNoEntry: false })?.size ?? 0;
+		return this.happened.filter((line) => line.startsWith('wait ')).length;
 	}
 
 	/** Waits for so many looks. `false` when the script has ended instead. */
@@ -163,23 +256,19 @@ function global:New-Object {
 	}
 
 	/** Starts it after `hook`, which puts functions in the place of commands that the script uses. */
-	private startWithHook(hook: Record<Shell, string>, args: string[], env: Record<string, string>): Promise<Result> {
-		const file = join(this.home, this.shell === 'bash' ? 'hook.sh' : 'hook.ps1');
-		if (this.shell === 'bash') {
-			writeFileSync(file, `${hook.bash}\n`);
-			return this.start(START.bash, args, { ...env, BASH_ENV: file });
-		}
-		const [program, ...options] = START.PowerShell;
-		writeFileSync(file, `${hook.PowerShell}\n& '${options.at(-1)}' @args\nexit $LASTEXITCODE\n`);
-		return this.start([program, ...options.slice(0, -1), file], args, env);
-	}
-
-	private start([program, ...first]: string[], args: string[], env: Record<string, string> = {}): Promise<Result> {
+	private start(args: string[], env: Record<string, string> = {}, hook = this.hook): Promise<Result> {
 		const { temp } = this;
-		const child = spawn(program!, [...first, ...args], {
-			env: { ...process.env, APPDATA: this.appData, TEMP: temp, TMP: temp, TMPDIR: temp, ...env },
-			windowsHide: true,
-		});
+		const [program, ...options] = START[this.shell];
+		const all: NodeJS.ProcessEnv = {
+			...process.env,
+			...{ APPDATA: this.appData, TEMP: temp, TMP: temp, TMPDIR: temp },
+			...{ HAPPENED: this.happenedFile, FALSE_PLAYER: this.player, STOP: this.stop, HOLD: this.hold },
+			...{ SCRIPT: SCRIPT[this.shell], BASH_ENV: hook },
+			...env,
+		};
+		const file = this.shell === 'bash' ? all.SCRIPT! : hook;
+		// A path that is not absolute starts in the project, as when Claude Code runs the script.
+		const child = spawn(program, [...options, file, ...args], { cwd: this.project, env: all, windowsHide: true });
 		this.running.add(child);
 		const out: Buffer[] = [];
 		const errors: Buffer[] = [];

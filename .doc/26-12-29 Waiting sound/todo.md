@@ -8,12 +8,14 @@ Every task ends with a green `npm run test:skill`, `npm run lint` and `npm --pre
 
 **Decision (user, 2026-12-29):** rules with examples are written (Example Mapping). **Why:** not recorded.
 
-- [ ] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
+- [x] **1. Version marker:** `.version/pr-<N>` with the number of the draft PR. Goes in with the next commit.
   - **Verification:** the file is empty, and `<N>` is the number of the PR.
+  - **Done:** `.version/pr-22`, empty.
 
-- [ ] **2. Silent tests** (`test/support/questionScripts.ts`): a false player in every start of a script. It refuses a missing file and a file that is no sound, and notes start and end of each sound in one list with the looks. A `watch` can be stopped and started again.
+- [x] **2. Silent tests** (`test/support/questionScripts.ts`): a false player in every start of a script. It refuses a missing file and a file that is no sound, and notes start and end of each sound in one list with the looks. A `watch` can be stopped and started again.
   - **Fault:** a mistake in the scripts plays sounds on the user's computer during a test, or a test cannot see a delay or a broken file.
   - **Verification:** a test of the support itself: a real sound file is noted, a missing one and a text file are refused, in both shells, and nothing is heard.
+  - **Done:** the test of the false player is red without the check of the real player: the missing file and the text file were noted as played. The second watching is red if the sign to stop stays. The support refuses to start at all when a script reaches a player in another way.
 
 ## Part A: the settings
 
@@ -23,15 +25,19 @@ Every task ends with a green `npm run test:skill`, `npm run lint` and `npm --pre
 
 **Decision (user, 2026-12-29):** only the settings of the user can name a file. **Why:** a project from a stranger must not choose what the computer opens.
 
-- [ ] **3. Five settings** (`package.json`, both scripts, `settings`): `sound` is printed, the four paths are not. The two settings of the view move behind them.
+- [x] **3. Five settings** (`package.json`, both scripts, `settings`): `sound` is printed, the four paths are not. The two settings of the view move behind them.
   - **Rules:** `QuestionFile.SettingsRead` (`QuestionFile.feature`), `View.SettingsButton` (`View.feature`, `@slow`).
   - **Fault:** a wrong or a strange value of `sound` counts; the settings screen lacks a setting.
   - **Verification:** the two new rows are red before the change. The `@slow` example runs in task 9.
+  - **Done:** the two new rows and "the four defaults" were red without `sound` in the scripts. `plugin.test.ts` is red without the row of a setting in the guide or in the skill. `View.SettingsButton` is changed but has not run.
 
-- [ ] **4. Choose and play a sound, with the command `handoff`** (both scripts): the folder of the project, the path, the default when the file cannot be played, silence outside of Windows.
+**Decision (Claude, approved by the user, 2026-12-30):** a path with forward slashes on a drive (`C:/...`) counts too. **Why:** otherwise the usual sound would be played without a word.
+
+- [x] **4. Choose and play a sound, with the command `handoff`** (both scripts): the folder of the project, the path, the default when the file cannot be played, silence outside of Windows.
   - **Rules:** `QuestionFile.SoundChosen`, all examples of a handoff.
   - **Fault:** the wrong file is played, a file of the project is opened, or a broken file means silence. The delay begins before the end of the wake-up sound.
   - **Verification:** the examples are red without the check of the path and without the default as the second try. A question file in `.doc/` finds the settings of its project, and a relative path and a path of a network share end the search.
+  - **Done:** red without the check of the path: `ring.mp3` and the relative path were played, the server was asked. Red without the default as the second try: silence for the missing and the broken file. Red with the files of the project, and with the delay before or during the wake-up sound. The search for the project was only tried by hand in both scripts (a file in `.doc/`, a relative path, a network share). No command uses it yet, so its test comes with task 5.
 
 **Decision (user, 2026-12-29):** the sound of a handoff comes into the scripts. **Why:** one setting turns off all sounds, and the long command goes away.
 

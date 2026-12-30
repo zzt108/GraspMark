@@ -51,23 +51,26 @@ describe('the skill', () => {
 		);
 	});
 
-	it('explains each of its settings and their values, and so does the user guide', () => {
+	// The files of the sounds are for the user only: the command `settings` does not print them.
+	it('explains each setting that its script prints, and the user guide explains them all', () => {
 		const { contributes } = readJson('package.json') as {
-			contributes: { configuration: { properties: Record<string, { enum?: string[] }> } };
+			contributes: { configuration: { properties: Record<string, { enum?: string[]; scope?: string }> } };
 		};
 		const guide = readFileSync(join(ROOT, 'docs', 'user-guide.md'), 'utf8');
 		const settings = Object.entries(contributes.configuration.properties);
-		for (const [name, { enum: values = [] }] of settings.filter(([one]) => one.startsWith('graspmark.questions.'))) {
+		for (const [name, { enum: values = [], scope }] of settings.filter(([one]) => one.startsWith('graspmark.questions.'))) {
+			const isPrinted = scope !== 'application';
 			const short = name.split('.').at(-1)!;
 			// The guide names a setting as VS Code's settings screen does: "askInFile" is "Ask In File" there.
 			const title = short.replaceAll(/([A-Z])/g, ' $1').replace(/^./, (first) => first.toUpperCase());
 			const inSkill = SKILL.split('\n').find((line) => line.startsWith(`| \`${short}\` |`));
 			const inGuide = guide.split('\n').find((line) => line.startsWith(`| ${title} |`));
 			for (const value of values) {
-				expect(inSkill, `${name} in the skill`).toContain(`\`${value}\``);
+				if (isPrinted) expect(inSkill, `${name} in the skill`).toContain(`\`${value}\``);
 				expect(inGuide, `${name} in the guide`).toContain(`\`${value}\``);
 			}
-			expect([inSkill, inGuide], name).not.toContain(undefined);
+			expect(inGuide, `${name} in the guide`).toBeDefined();
+			expect(inSkill !== undefined, `${name} in the skill`).toBe(isPrinted);
 		}
 	});
 

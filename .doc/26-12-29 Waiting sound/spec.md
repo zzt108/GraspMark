@@ -60,7 +60,7 @@ Outside the repository, only after a separate yes when the feature is closed: `t
 - The default files lie in `%SystemRoot%\Media`. In `package.json` the default of the four paths is an empty text, and the description names the file.
 - `once` plays the signal. `twice` plays the wake-up sound to its end, waits about 12 seconds, and plays the signal.
 - The four paths have the scope `application`, so VS Code offers them only in the user settings. The scripts do not read them from the project either.
-- A path counts only when it is an absolute path on a drive (`C:\...`) and ends with `.wav`, in any letter case.
+- A path counts only when it is an absolute path on a drive (`C:\...` or `C:/...`) and ends with `.wav`, in any letter case.
 - The command `settings` prints `sound` too, but not the four paths: Claude does not need them.
 
 ### Commands
@@ -173,10 +173,7 @@ Rule: QuestionFile.FinishedTold
 | another round is in the file | the script says `replaced`, file unchanged, no sound |
 
 ### Rule: QuestionFile.SoundChosen
-    The settings say what the user hears: only the signal, a wake-up sound and then the signal, or nothing. Each sound
-    can be replaced by a file. Only the settings of the user can name this file, not those of the project, so that a
-    project from a stranger cannot choose what the computer opens. If the file cannot be played, the default sound is
-    played, so that no question is missed.
+
 ```gherkin
 Rule: QuestionFile.SoundChosen
     The settings say whether the user hears one sound, two sounds or none, and which files are played. Only the user can

@@ -6,6 +6,7 @@
 #   question-file.ps1 watch    <file> <heading>
 #   question-file.ps1 take     <file> <heading> <state line>
 #   question-file.ps1 settings <project folder>
+#   question-file.ps1 handoff  <main folder>
 #
 # For Windows PowerShell 5.1 and PowerShell 7. This file is ASCII, because 5.1 reads a script without a
 # byte order mark in the code page of the computer.
@@ -122,6 +123,18 @@ function Test-Replaced([string]$Text) {
 	return $now -and -not (Test-Same $now $Heading)
 }
 
+# The folder of the project that holds a file: the first one above it with settings of VS Code or with Git. If there
+# is none, the topmost folder, which has no settings then.
+function Get-Project([string]$Path) {
+	$folder = [IO.Path]::GetDirectoryName($Path)
+	while (-not ((Test-Path -LiteralPath "$folder/.vscode/settings.json") -or (Test-Path -LiteralPath "$folder/.git"))) {
+		$parent = [IO.Path]::GetDirectoryName($folder)
+		if (-not $parent) { break }
+		$folder = $parent
+	}
+	return $folder
+}
+
 function Get-UserSettingsFile {
 	if ($env:APPDATA) { return "$env:APPDATA/Code/User/settings.json" }
 	if (Test-Path "$HOME/Library") { return "$HOME/Library/Application Support/Code/User/settings.json" }
@@ -148,9 +161,9 @@ function Test-FolderInside([string]$Folder) {
 }
 
 # The folder has no list of values.
-function Get-Setting([string]$Name, [string]$Default, [string[]]$Others) {
+function Get-Setting([string]$Project, [string]$Name, [string]$Default, [string[]]$Others) {
 	$from = 'project'
-	$found = Get-SettingIn (Join-Path $File '.vscode/settings.json') $Name
+	$found = Get-SettingIn (Join-Path $Project '.vscode/settings.json') $Name
 	if (-not $found) {
 		$from = 'user'
 		$found = Get-SettingIn (Get-UserSettingsFile) $Name
@@ -166,6 +179,45 @@ function Get-Setting([string]$Name, [string]$Default, [string[]]$Others) {
 		if ($valid) { return "graspmark.questions.$Name ($from): $value" }
 	}
 	return "graspmark.questions.$Name (default): $Default"
+}
+
+# once, twice or off
+function Get-Sounds([string]$Project) {
+	if ($env:OS -ne 'Windows_NT') { return 'off' }
+	return (Get-Setting $Project 'sound' 'once' @('twice', 'off')).Split(' ')[-1]
+}
+
+$UsualSounds = @{
+	soundFile = 'Ring01.wav'
+	wakeSoundFile = 'chimes.wav'
+	handoffSoundFile = 'Alarm01.wav'
+	handoffWakeSoundFile = 'chord.wav'
+}
+
+# Plays the file that the user has set, else the sound of Windows, to its end. The settings of the project do not count
+# here, so that a project from a stranger cannot choose what the computer opens.
+function Invoke-Sound([string]$Name) {
+	$paths = @("$env:SystemRoot\Media\$($UsualSounds[$Name])")
+	$own = (Get-SettingIn (Get-UserSettingsFile) $Name).Replace('\\', '\')
+	if ($own -match '\A=[a-z]:[\\/].*\.wav\z') { $paths = @($own.Substring(1)) + $paths }
+	foreach ($path in $paths) {
+		try {
+			(New-Object Media.SoundPlayer $path).PlaySync()
+			return
+		} catch {
+			# The next one, or silence.
+		}
+	}
+}
+
+function Invoke-Sounds([string]$Project, [string]$WakeSound, [string]$Signal) {
+	$sounds = Get-Sounds $Project
+	if ($sounds -eq 'off') { return }
+	if ($sounds -eq 'twice') {
+		Invoke-Sound $WakeSound
+		Start-Sleep -Seconds 12
+	}
+	Invoke-Sound $Signal
 }
 
 if (-not $Command -or -not $File) { throw 'a command and a file are needed' }
@@ -248,9 +300,14 @@ switch -CaseSensitive ($Command) {
 	}
 	'settings' {
 		if (-not (Test-Path -LiteralPath $File -PathType Container)) { throw 'the project folder does not exist' }
-		Write-Text (Get-Setting 'askInFile' 'whenUseful' @('always', 'onlyWhenAsked'))
-		Write-Text (Get-Setting 'folder' '' @())
-		Write-Text (Get-Setting 'diagrams' 'plantuml' @('images', 'none'))
+		Write-Text (Get-Setting $File 'askInFile' 'whenUseful' @('always', 'onlyWhenAsked'))
+		Write-Text (Get-Setting $File 'folder' '' @())
+		Write-Text (Get-Setting $File 'diagrams' 'plantuml' @('images', 'none'))
+		Write-Text (Get-Setting $File 'sound' 'once' @('twice', 'off'))
+	}
+	'handoff' {
+		if (-not (Test-Path -LiteralPath $File -PathType Container)) { throw 'the project folder does not exist' }
+		Invoke-Sounds $File 'handoffWakeSoundFile' 'handoffSoundFile'
 	}
 	default { throw "unknown command: $Command" }
 }

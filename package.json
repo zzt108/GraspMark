@@ -98,11 +98,55 @@
 					"order": 3,
 					"markdownDescription": "How Claude draws diagrams in a question file."
 				},
+				"graspmark.questions.sound": {
+					"type": "string",
+					"enum": [
+						"once",
+						"twice",
+						"off"
+					],
+					"enumDescriptions": [
+						"One sound, the signal.",
+						"A short wake-up sound, about 12 seconds later the signal. For a Bluetooth speaker that sleeps.",
+						"No sound."
+					],
+					"default": "once",
+					"order": 4,
+					"markdownDescription": "The sound when Claude waits for you: for new questions, when the work for an answer is finished, and when the work goes on in a new session. On Windows only."
+				},
+				"graspmark.questions.soundFile": {
+					"type": "string",
+					"default": "",
+					"scope": "application",
+					"order": 5,
+					"markdownDescription": "The signal for a question, and for finished work. The absolute path of a `.wav` file on a drive of this computer, for example `C:\\Sounds\\ring.wav`. Empty, or when the file cannot be played: `Ring01.wav` of Windows."
+				},
+				"graspmark.questions.wakeSoundFile": {
+					"type": "string",
+					"default": "",
+					"scope": "application",
+					"order": 6,
+					"markdownDescription": "The wake-up sound before the signal for a question, when `#graspmark.questions.sound#` is `twice`. Take a short one: the signal waits for its end. The absolute path of a `.wav` file on a drive of this computer, for example `C:\\Sounds\\ring.wav`. Empty, or when the file cannot be played: `chimes.wav` of Windows."
+				},
+				"graspmark.questions.handoffSoundFile": {
+					"type": "string",
+					"default": "",
+					"scope": "application",
+					"order": 7,
+					"markdownDescription": "The signal when the work goes on in a new session. The absolute path of a `.wav` file on a drive of this computer, for example `C:\\Sounds\\ring.wav`. Empty, or when the file cannot be played: `Alarm01.wav` of Windows."
+				},
+				"graspmark.questions.handoffWakeSoundFile": {
+					"type": "string",
+					"default": "",
+					"scope": "application",
+					"order": 8,
+					"markdownDescription": "The wake-up sound before the signal for a new session, when `#graspmark.questions.sound#` is `twice`. Take a short one: the signal waits for its end. The absolute path of a `.wav` file on a drive of this computer, for example `C:\\Sounds\\ring.wav`. Empty, or when the file cannot be played: `chord.wav` of Windows."
+				},
 				"graspmark.view.toolbar": {
 					"type": "boolean",
 					"default": true,
 					"scope": "application",
-					"order": 4,
+					"order": 9,
 					"description": "Show the toolbar of the formatted view."
 				},
 				"graspmark.view.keywordStyle": {
@@ -117,7 +161,7 @@
 					],
 					"default": "colour",
 					"scope": "application",
-					"order": 5,
+					"order": 10,
 					"markdownDescription": "How the first word of a Gherkin step and the labels of a commit message or pull request text stand out in the code blocks of the formatted view."
 				}
 			}
