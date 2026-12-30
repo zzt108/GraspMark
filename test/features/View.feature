@@ -1727,6 +1727,15 @@ Feature: View
         | waiting\n\n# Round 1    | # Round 1 | # Round 2 |
         | waiting\n\n# Round 1    | waiting   | answered  |
 
+    Scenario: A second change flashes again
+      Given the formatted view holds a long text
+      When the view is scrolled to its end
+      And another program changes "# Round 1" to "# Round 2"
+      Then the button "Go to top" flashes
+      And the flashes have ended
+      When another program changes "# Round 2" to "# Round 3"
+      Then the button "Go to top" flashes again
+
     Scenario: The user's own words at the top
       Given the formatted view holds a long text
       When "x" is typed
@@ -1759,7 +1768,22 @@ Feature: View
         | # Round 1                                      | line 30                                  | line 30                                  |
         | waiting\n\n# Round 1                            | waiting                                  | answered                                 |
         | # Round 1                                      | # Round 1                                | # Round 2                                |
+        | # Round 1                                      | line 30                                  | \n\nline 30                               |
         | # Round 1                                      | \nline 30\n                               | \n                                       |
+
+    Scenario: A changed line that was joined with the line before it
+      Given the formatted view holds a long text
+      When another program changes "line 30" to "news"
+      And the button "Go to new text" is clicked
+      And the Backspace key is pressed twice
+      And the button "Go to new text" is clicked again
+      Then the line "line 29news" is in view and marked
+
+    Scenario: New text that begins with an empty line
+      Given the formatted view holds a long text
+      When another program changes "line 30" to "\n\n\nfresh words"
+      And the button "Go to new text" is clicked
+      Then the line "fresh words" is in view and marked
 
     Scenario: A new round that is written in two steps
       Given the formatted view holds a long text

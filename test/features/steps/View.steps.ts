@@ -521,6 +521,18 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		};
 		Then('the button {string} does not show', buttonHides);
 		And('the button {string} does not show', buttonHides);
+		And('the flashes have ended', async () => {
+			await expect.poll(async () => (await page!.jumpButtons()).flashing, { timeout: 4000 }).toEqual([]);
+		});
+		const flashes = async (_ctx: unknown, name: string) => {
+			await expect.poll(async () => (await page!.jumpButtons()).flashing).toContain(name);
+		};
+		Then('the button {string} flashes', flashes);
+		Then('the button {string} flashes again', flashes);
+		And('the Backspace key is pressed twice', async () => {
+			await page!.press('Backspace');
+			await page!.press('Backspace');
+		});
 		Then('the button {string} asks to be pressed', async (_ctx, name: string) => {
 			await expect.poll(async () => (await page!.jumpButtons()).asking).toContain(name);
 		});
@@ -617,6 +629,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		When('the button {string} is clicked again', clickButton);
 		And('the button {string} is clicked', clickButton);
 		When('the button {string} is clicked a third time', clickButton);
+		And('the button {string} is clicked again', clickButton);
 		And('the selected text is dragged from {string} to {string}', async (_ctx, from: string, to: string) => {
 			await page!.dragSelection(lines(from), lines(to));
 		});
@@ -900,7 +913,9 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			expect((await onlyOneFloats(name)).aboveBar).toBeCloseTo(pixels, 0);
 		});
 		Then('the last line is above the button {string}', async (_ctx, name: string) => {
-			const { top } = await onlyOneFloats(name);
+			const named = async () => (await page!.floatingButtons()).find((button) => button.name === name);
+			await expect.poll(named).toBeDefined();
+			const { top } = (await named())!;
 			await expect.poll(() => page!.bottomOfLastLine()).toBeLessThanOrEqual(top);
 		});
 		let toolbar: NonNullable<ReturnType<typeof readWindowObservations>['toolbar']>;

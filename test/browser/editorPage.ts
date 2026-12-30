@@ -258,7 +258,7 @@ export interface EditorPage {
 	 */
 	floatingButtons(): Promise<FloatingButton[]>;
 	/** The buttons of `jumps.js` that show, the ones that ask to be pressed, and the line with the mark. */
-	jumpButtons(): Promise<{ shown: string[]; asking: string[]; marked: string | undefined }>;
+	jumpButtons(): Promise<{ shown: string[]; asking: string[]; flashing: string[]; marked: string | undefined }>;
 	/** Whether the line with exactly this text is in the window. */
 	sees(line: string): Promise<boolean>;
 	/** Whether an element with this class was in the page at any moment since it was opened. */
@@ -449,7 +449,6 @@ const WORKSPACE = '/workspace';
 
 let browser: Promise<Browser> | undefined;
 
-/** To be called once after the last page, with Vitest's `afterAll`: `AfterAllScenarios` also runs after each rule. */
 /** What `readableDrawing` puts into a page of its own while it checks `svg`, and what stays there. */
 export async function checkedDrawing(rule: (svg: string, dark: boolean) => string, svg: string) {
 	const page = await (await (browser ??= chromium.launch())).newPage();
@@ -476,6 +475,7 @@ export async function checkedDrawing(rule: (svg: string, dark: boolean) => strin
 	}
 }
 
+/** To be called once after the last page, with Vitest's `afterAll`: `AfterAllScenarios` also runs after each rule. */
 export async function closeBrowser(): Promise<void> {
 	await (await browser)?.close();
 	browser = undefined;
@@ -1429,6 +1429,7 @@ export async function openEditorPage(
 				return {
 					shown: shown.map((one) => one.title),
 					asking: shown.filter((one) => one.classList.contains('graspmark-marked')).map((one) => one.title),
+					flashing: shown.filter((one) => one.getAnimations().some((a) => a.playState === 'running')).map((one) => one.title),
 					marked: document.querySelector('.cm-arrived')?.textContent ?? undefined,
 				};
 			});

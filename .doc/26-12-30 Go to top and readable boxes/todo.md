@@ -71,3 +71,12 @@ Every task ends with a green `npm test`, `npm run lint` and `npm --prefix test r
 
 - [x] **9. Guided manual check** (`manual-check.md`), the user's task: the `.vsix` in the test copy of VS Code, a script that writes a next round into a question file, a file with diagrams, light and dark theme.
   - **Verification:** every step has an outcome in `manual-check.md`.
+
+## Follow-ups of the QA review
+
+**Decision (user, 2026-12-30):** all five findings are repaired. **Why:** all are small.
+
+- [x] **10. Repair the findings (review.md F1, F2, F3, F4, F5):** flash again with a new class; the step of the last line looks for its button by name; the mark takes the start of its line; empty lines are no new text; the comment of `closeBrowser` is back.
+  - **Verification:** the new examples of F1, F3 and F4 are red without their repair.
+  - **Done:** F6, found by the re-review, got an example that is red without the lines it covers.
+  - **Done:** each of the three is red without its repair. A first run of `npm test` after the repair had 21 failures, nearly all time limits, across unrelated files; the next run was green (6073 passed). The cause is not proven, most likely a busy computer.

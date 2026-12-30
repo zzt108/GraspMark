@@ -24,13 +24,13 @@ const wentTo = StateEffect.define();
 const HEADING = /^# .*$/m;
 const headingOf = (text) => HEADING.exec(text)?.[0].trimEnd();
 
-/** What counts as text: not the tick of "Send", and not spaces at the end of a line. */
+/** What counts as text: not the tick of "Send", not spaces at the end of a line, and not empty lines. */
 const worded = (text) =>
 	text
 		.split('\n')
 		.map((line) => (line.includes(SEND_SIGN) ? line.replace(/\[[xX]\]/, '[ ]') : line).trimEnd())
-		.join('\n')
-		.trimEnd();
+		.filter(Boolean)
+		.join('\n');
 
 /** The lines, as places of `doc`, that hold `from` to `to`. */
 const linesOf = (doc, from, to) => ({ from: doc.lineAt(from).from, to: doc.lineAt(to).to });
@@ -51,6 +51,8 @@ function newPlaces({ startState, state, changes }) {
 		const before = linesOf(startState.doc, fromA, toA);
 		if (worded(state.sliceDoc(now.from, now.to)) === worded(startState.sliceDoc(before.from, before.to))) return;
 		if (now.from <= first) now.from = first + 1;
+		// The mark is on the first line of a place, so that is one with words.
+		while (now.from <= now.to && !state.doc.lineAt(now.from).text.trim()) now.from = state.doc.lineAt(now.from).to + 1;
 		if (now.from <= now.to) found.push(now);
 	});
 	return found;
@@ -118,7 +120,7 @@ export function jumpButtons({ view, change }) {
 		if (!place) return;
 		editor.dispatch({
 			selection: { anchor: place.from },
-			effects: [EditorView.scrollIntoView(place.from, { y: 'center' }), arrivedAt.of(place.from), wentTo.of(place.from)],
+			effects: [EditorView.scrollIntoView(place.from, { y: 'center' }), arrivedAt.of(editor.state.doc.lineAt(place.from).from), wentTo.of(place.from)],
 			userEvent: 'select',
 		});
 		editor.focus();
@@ -159,9 +161,11 @@ export function jumpButtons({ view, change }) {
 		return {
 			update(update) {
 				const { flashes } = update.state.field(jumps);
-				// A button that still has the mark would only go on with the old flashes.
+				// A button that still has the mark would not flash again. `look` gives the class back.
 				if (flashes !== update.startState.field(jumps).flashes) {
-					for (const animation of top.getAnimations()) animation.currentTime = 0;
+					top.classList.remove('graspmark-marked');
+					// Without this the browser does not see that the class was gone.
+					void top.offsetWidth;
 				}
 				look();
 			},
