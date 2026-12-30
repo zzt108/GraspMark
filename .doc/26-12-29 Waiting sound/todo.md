@@ -81,8 +81,13 @@ Every task ends with a green `npm run test:skill`, `npm run lint` and `npm --pre
 - [x] **8. Backlog and overview:** the finished entry and the new one for macOS and Linux in `.doc/plans-issues.md`, `npm --prefix test run rules:overview`.
   - **Verification:** the `Meta` scenarios and `npm test` are green.
 
-- [ ] **9. Slow tests:** `npm run test:all`, 3 to 4 minutes, before the PR is marked ready.
+- [x] **9. Slow tests:** `npm run test:all`, 3 to 4 minutes, before the PR is marked ready.
   - **Verification:** green, also `View.SettingsButton` with ten settings. If the settings screen draws only a part of them, `openSettings` in `test/window/realVsCode.ts` scrolls.
+  - **Done:** 6969 passed on 2026-12-30, after two repairs in `test/window/realVsCode.ts`. No expected value changed.
+    - The first run was red (347 failed, nearly all from one window). Cause: a script writes a file at the moment of a click in the Explorer, the rows move, and the click opens the neighbour. Repeated in 3 of 14 windows. `openFromExplorer` now clicks again when another file has opened; after that 28 of 28 windows were good, and 3 of them had needed the second click.
+    - The second run had one failure, `View.SettingsButton`: the settings screen holds only the settings in view, so 5 of 10 were found. `openSettings` now scrolls; 10 of 10 windows found all ten.
+    - **Bug class:** no check of its own. Both faults are in the test's own way of operating VS Code, and the slow tests turn red if they come back.
 
-- [ ] **10. Guided manual check (manual, with the user):** section 5 of `spec.md`. Claude starts the scripts of the branch with a generated question file and settings of its own, the user listens.
+- [x] **10. Guided manual check (manual, with the user):** section 5 of `spec.md`. Claude starts the scripts of the branch with a generated question file and settings of its own, the user listens.
   - **Verification:** the user hears the signal on the Bluetooth speaker, hears none after an early answer, and can tell a handoff from a question. The outcome stands in `manual-check.md`.
+  - **Done:** passed with both scripts, also with the speaker asleep. See `manual-check.md`.

@@ -178,8 +178,25 @@ async function explorerItem(page: Page, name: string): Promise<Locator> {
 	return item;
 }
 
+/**
+ * Clicks a file in the Explorer. A file that a script writes at this moment moves the rows, and the click then opens
+ * the neighbour. So it clicks again when another file than this one has opened.
+ */
 async function openFromExplorer(page: Page, name: string): Promise<void> {
-	await (await explorerItem(page, name)).click();
+	const active = page.locator('.tabs-container .tab.active .label-name');
+	const activeNames = async () => (await active.allInnerTexts()).join();
+	const end = Date.now() + STEP_LIMIT_MS;
+	for (;;) {
+		const before = await activeNames();
+		await (await explorerItem(page, name)).click();
+		let now = before;
+		while (now === before && now !== name && Date.now() < end) {
+			await page.waitForTimeout(20);
+			now = await activeNames();
+		}
+		if (now === name) return;
+		if (Date.now() > end) throw new Error(`"${name}" did not open, but "${now}".`);
+	}
 }
 
 async function switchOtherLanguage(page: Page, seen: WindowObservations): Promise<void> {
@@ -808,7 +825,7 @@ function writeImagesDocument(work: string): void {
 }
 
 async function showImages(page: Page, work: string, seen: WindowObservations): Promise<void> {
-	await openFromExplorer(page, 'docs');
+	await (await explorerItem(page, 'docs')).click();
 	const content = await openAtEndOfText(page, IMAGES_FILE);
 	/** The description of each image is its address. */
 	const widthOf = (address: string) =>
@@ -1167,13 +1184,25 @@ async function openSettings(page: Page, seen: WindowObservations): Promise<void>
 		await page.waitForTimeout(1500);
 		[before, now] = [now, await names.count()];
 	}
-	seen.settingsScreen = await names.evaluateAll((titles) =>
-		titles.map((title) =>
-			['.setting-item-category', '.setting-item-label']
-				.map((part) => title.querySelector(part)?.textContent?.trim())
-				.join(' '),
-		),
-	);
+	// It has only the elements of the settings in view, so it is scrolled until it stands still.
+	const inView = () =>
+		names.evaluateAll((titles) =>
+			titles.map((title) => ({
+				name: ['.setting-item-category', '.setting-item-label']
+					.map((part) => title.querySelector(part)?.textContent?.trim())
+					.join(' '),
+				top: title.getBoundingClientRect().top,
+			})),
+		);
+	const found = new Set<string>();
+	await names.first().hover();
+	for (let before = '', now = await inView(); JSON.stringify(now) !== before; now = await inView()) {
+		for (const { name } of now) found.add(name);
+		before = JSON.stringify(now);
+		await page.mouse.wheel(0, 200);
+		await page.waitForTimeout(500);
+	}
+	seen.settingsScreen = [...found];
 	// VS Code shows the screen in a window of its own above everything else.
 	await page.keyboard.press('Escape');
 	await names.first().waitFor({ state: 'hidden' });
