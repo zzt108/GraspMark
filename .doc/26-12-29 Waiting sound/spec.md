@@ -45,6 +45,7 @@ Words used here:
 | --- | --- |
 | `src/questionBell.ts` | new: decides when a round gets its sound. Knows no VS Code |
 | `src/questionSound.ts` | new: chooses the files and plays them. Knows no VS Code |
+| `src/questionMemory.ts` | new: the memory of the bells on the disk. Knows no VS Code |
 | `src/vsCodeQuestions.ts` | new: the question files, the settings and the memory, through VS Code |
 | `src/extension.ts` | starts and stops the bell |
 | `package.json` | the extension starts with VS Code (`onStartupFinished`); the setting `sound` gets the scope `resource` and a new text; the text of `askInFile` no longer says that all settings do nothing without the skill |
@@ -180,7 +181,9 @@ This change is risky in the sense of the workflow: the sound depends on the orde
 No open questions. The rules of `QuestionFile` run with both scripts. The rules of `Sound` run with the fast tests, except the examples marked as slow.
 
 ### Rule: Sound.NewQuestions
-
+    Graspmark gives a sound once for each new round of questions that waits in a question file, so that the user does
+    not have to look whether an AI waits for them. The AI only writes the file. If the user answers before the signal,
+    the signal is left out.
 ```gherkin
 Rule: Sound.NewQuestions
     When a new round of questions waits in a question file, Graspmark gives a sound once, so that the user does not have

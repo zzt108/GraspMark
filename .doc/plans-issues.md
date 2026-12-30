@@ -146,7 +146,7 @@ To decide in Phase 1: for each step whether it goes into the extension or into t
 
 ### The sounds of the question files on macOS and Linux (2026-12-30)
 
-Left out of [the sound for waiting questions](<26-12-29 Waiting sound/spec.md>): the scripts of the `graspmark` skill play sounds on Windows only. Elsewhere they are silent, and do the rest of their work.
+Left out of [the sound for waiting questions](<26-12-29 Waiting sound/spec.md>): the extension and the scripts of the `graspmark` skill play sounds on Windows only. Elsewhere they are silent, and do the rest of their work.
 
 - To decide in Phase 1: the program that plays the sound (macOS has `afplay`; Linux has no program that is always there), and the default sounds.
 - The four settings for sound files accept only a path on a drive of Windows that ends with `.wav`.
@@ -295,14 +295,6 @@ Found in Milestone 2a and its QA review. All low.
 ### Typing is slower with thousands of links in tables (2026-12-28)
 
 - **Actual:** in a document with 100 tables and 6000 links in them, one letter takes about 35 ms, before the links feature 15 ms. **Expected:** as before. Cause: `src/editor/tables.js` draws all tables again after each letter, and now each link in them also gets its address and hint. Other documents show no difference worth a repair. Low. (Found in the QA review of the links; the user put it here.)
-
-### Reading the answers fails when another program holds the marker (2026-12-30)
-
-Found in the last re-review of [the sound for waiting questions](<26-12-29 Waiting sound/spec.md>). Low, and very rare.
-
-- **What goes wrong:** the command `take` of the `graspmark` skill deletes the marker for a new round. If another program holds it at this moment, `take` ends with an error and prints no answers, although the first line of the file already says "in progress". It is so in both scripts.
-- **Today:** the skill tells Claude to repeat `take` after an error.
-- **Idea:** a marker that cannot be deleted does not stop `take`. One more example for `QuestionFile.SoundForQuestions`; the step that holds the marker exists.
 
 ### The sounds for finished work and for a new session depend on Claude (2026-12-30)
 

@@ -187,18 +187,19 @@ describe.each(shells)('the script for %s', (shell) => {
 		expect(script.happened.filter((line) => line.startsWith('start '))).toHaveLength(2);
 	}, 30_000);
 
-	it('ends at once when the answer comes while a sound still plays', async () => {
+	// The extension gives the sound for new questions, so the user would hear each of them twice.
+	it.each(['once', 'twice', 'not set'])('`watch` starts no player, with "sound" %s', async (sound) => {
 		const script = open(shell);
+		if (sound !== 'not set') script.writeSettings('user', `{\n\t"graspmark.questions.sound": "${sound}"\n}\n`);
 		const file = join(script.project, 'a.md');
 		writeFileSync(file, round(' '));
 		await script.say('written', file);
-		const watching = script.watchWithLongSounds(file, '# R');
-		if (shell === 'bash') await expect.poll(() => script.happened.some((line) => line.startsWith('start ')), { timeout: 10_000 }).toBe(true);
-		else expect(await script.goesOn()).toBe(true);
+		const watching = script.watch(file, '# R');
+		for (let look = 0; look < 3; look++) expect(await script.goesOn()).toBe(true);
 		writeFileSync(file, round('x'));
 		expect(await watching).toMatch(/^answered: /);
-		expect(script.happened.some((line) => line.startsWith('end '))).toBe(false);
-	}, 20_000);
+		expect(script.happened.filter((line) => !line.startsWith('wait '))).toEqual([]);
+	}, 30_000);
 
 	it('keeps two files of the same name apart', async () => {
 		const script = open(shell);

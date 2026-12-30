@@ -37,7 +37,7 @@ for (const script of Object.values(SCRIPT)) {
  * Takes the place of the player of Windows. It refuses what the real one refuses, with the check of the real one, and
  * notes the start and the end of a sound instead of playing it. The real one plays a sound of Windows without a path.
  */
-const FALSE_PLAYER = `function global:Add-Note([string]$Text) {
+export const FALSE_PLAYER = `function global:Add-Note([string]$Text) {
 	$bytes = [Text.Encoding]::UTF8.GetBytes($Text + "\`n")
 	# Several programs can write at the same time.
 	$append = [Security.AccessControl.FileSystemRights]::AppendData
@@ -47,8 +47,9 @@ const FALSE_PLAYER = `function global:Add-Note([string]$Text) {
 }
 function global:New-TestObject {
 	if ("$($args[0])" -notmatch 'SoundPlayer$') { return Microsoft.PowerShell.Utility\\New-Object @args }
-	$player = Microsoft.PowerShell.Utility\\New-Object PSObject -Property @{ Path = "$($args[1])"; InBackground = $false }
-	$player | Add-Member ScriptMethod Play { $this.InBackground = $true; $this.PlaySync() }
+	$player = Microsoft.PowerShell.Utility\\New-Object PSObject -Property @{ Path = "$($args[1])" }
+	# Also the way that does not wait, so that no test is blind to it.
+	$player | Add-Member ScriptMethod Play { $this.PlaySync() }
 	$player | Add-Member ScriptMethod PlaySync {
 		if (-not $this.Path) { Add-Note 'beep'; return }
 		$real = Microsoft.PowerShell.Utility\\New-Object Media.SoundPlayer $this.Path
@@ -61,8 +62,6 @@ function global:New-TestObject {
 			throw
 		}
 		Add-Note "start $($this.Path)"
-		if ($env:LONG_SOUNDS -and $this.InBackground) { return }
-		while ($env:LONG_SOUNDS -and -not (Test-Path $env:STOP)) { Microsoft.PowerShell.Utility\\Start-Sleep -Milliseconds 50 }
 		Add-Note "end $($this.Path)"
 	}
 	return $player
@@ -128,9 +127,6 @@ export class QuestionScript {
 	private readonly stop = join(this.home, 'stop');
 	/** While this file exists, a watching script stays after each of its looks that has no file `hold-<number>`. */
 	private readonly hold = join(this.home, 'hold');
-	/** The program that holds the marker ends when this file exists. */
-	private readonly letGo = join(this.home, 'let-go');
-	private holding: Promise<unknown> | undefined;
 	private readonly player = join(this.home, 'player.ps1');
 	private readonly hook = join(this.home, 'hook.ps1');
 	/** So many seconds a script waits instead of the time that it asks for. */
@@ -199,32 +195,9 @@ function global:New-Object {
 		return this.watchedAs(this.say('watch', file, heading));
 	}
 
-	/** The same, but a sound lasts until the test ends. */
-	watchWithLongSounds(file: string, heading: string): Promise<string> {
-		return this.watchedAs(this.saidBy(this.start(['watch', file, heading], { LONG_SOUNDS: '1' })));
-	}
-
 	private watchedAs<T>(watching: Promise<T>): Promise<T> {
 		this.watching = watching;
 		return watching;
-	}
-
-	/** Waits until the watching scripts have looked so often that a sound must have begun. They may also end. */
-	async watchedLong(scripts = 1): Promise<void> {
-		// The signal comes at the 13th look.
-		await this.hasLooked(this.lookCount + 20 * scripts);
-	}
-
-	/** Starts `watch`, and holds it after its first look. Then `release` lets it go on. */
-	async watchAndHold(watch: () => Promise<unknown>): Promise<void> {
-		writeFileSync(this.hold, '');
-		const before = this.lookCount;
-		void watch();
-		if (!(await this.hasLooked(before + 1))) throw new Error('the script has ended');
-	}
-
-	release(): void {
-		rmSync(this.hold, { force: true });
 	}
 
 	/** Stops the script that watches, as Claude Code can do it. Then `watch` can start again. */
@@ -232,7 +205,6 @@ function global:New-Object {
 		writeFileSync(this.stop, '');
 		await this.watching!.catch(() => undefined);
 		rmSync(this.stop);
-		this.release();
 	}
 
 	/**
@@ -347,30 +319,13 @@ function global:New-Object {
 
 	/** Another program keeps the file open, so that nobody else can read it, until the test ends. */
 	holdSettings(whose: 'user' | 'project'): Promise<void> {
-		return this.holdFile(this.settingsFile(whose), 'None', this.stop);
-	}
-
-	/** Another program keeps the sign for a new round open, so that nobody else can delete it. */
-	holdMarker(): Promise<void> {
-		const marker = readdirSync(this.temp).find((name) => name.endsWith('-new'))!;
-		return this.holdFile(join(this.temp, marker), 'ReadWrite', this.letGo);
-	}
-
-	async letMarkerGo(): Promise<void> {
-		writeFileSync(this.letGo, '');
-		await this.holding;
-	}
-
-	/** Until the file `end` exists. */
-	private async holdFile(path: string, share: 'None' | 'ReadWrite', end: string): Promise<void> {
-		const command = `$file = [IO.File]::Open($env:HELD, 'Open', 'Read', $env:SHARE); 'held'
+		const command = `$file = [IO.File]::Open($env:HELD, 'Open', 'Read', 'None'); 'held'
 while (-not (Test-Path $env:END)) { Start-Sleep -Milliseconds 50 }`;
-		const env = { ...process.env, HELD: path, SHARE: share, END: end };
+		const env = { ...process.env, HELD: this.settingsFile(whose), END: this.stop };
 		const child = spawn(START.PowerShell[0], ['-NoProfile', '-Command', command], { env, windowsHide: true });
 		this.running.add(child);
-		this.holding = new Promise((resolve) => child.on('close', resolve));
 		child.on('close', () => this.running.delete(child));
-		await new Promise<void>((resolve, reject) => {
+		return new Promise((resolve, reject) => {
 			child.stdout.once('data', () => resolve());
 			child.on('error', reject);
 			child.on('close', () => reject(new Error('the file was not held')));
@@ -396,7 +351,7 @@ while (-not (Test-Path $env:END)) { Start-Sleep -Milliseconds 50 }`;
 				return closed;
 			}),
 		);
-		// In bash the signal is a program of its own. It can outlive the script, and holds the folder until it ends.
+		// A program that was stopped can hold the folder for a moment.
 		for (const last = Date.now() + 20_000; ; await new Promise((resolve) => setTimeout(resolve, 100))) {
 			try {
 				return rmSync(this.home, { recursive: true, force: true });

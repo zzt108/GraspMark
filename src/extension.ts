@@ -3,6 +3,7 @@ import { MarkdownEditorProvider } from './markdownEditor';
 import { removeOldRuns, thisSystem } from './runScript';
 import { FORMATTED_VIEW, switchView } from './switchView';
 import { isToolbarShown, setToolbarShown } from './toolbarSetting';
+import { watchQuestionFiles } from './vsCodeQuestions';
 
 let formattedViews: MarkdownEditorProvider | undefined;
 
@@ -11,6 +12,7 @@ export function activate(context: vscode.ExtensionContext) {
 	formattedViews = MarkdownEditorProvider.register(context);
 	// Nothing waits for it, and it never fails.
 	void removeOldRuns(thisSystem());
+	context.subscriptions.push(watchQuestionFiles(context));
 
 	// Helper method to register commands and push subscription
 	function registerCommand(command: string, callback: (...args: any[]) => any) {

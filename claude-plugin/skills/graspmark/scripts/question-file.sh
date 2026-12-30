@@ -22,8 +22,8 @@
 # holds another one, `watch`, `take` and `finish` say "replaced", and the last two change nothing and end with 3.
 #
 # The sounds: the "signal" says "look here", and with the setting "twice" a "wake-up sound" comes before it, for a
-# Bluetooth speaker that sleeps. `written` leaves a marker for a new round. `watch` gives the signal of this round and
-# deletes the marker, so there is one signal for each round. They are played on Windows only. Without a sound everything else works as usual.
+# Bluetooth speaker that sleeps. Only `finish` and `handoff` play them, on Windows. Without a sound everything else
+# works as usual. The sound for new questions comes from the Graspmark extension, so it does not depend on the AI.
 set -euo pipefail
 # Bytes, not letters: the text can hold anything.
 export LC_ALL=C
@@ -65,9 +65,6 @@ memory_of() {
 	folder=$(cd -- "$(dirname -- "$1")" && pwd -P)
 	echo "${TMPDIR:-/tmp}/question-file-$(printf %s "$folder/$(basename -- "$1")" | cksum | cut -d ' ' -f 1)"
 }
-
-# Exists while the round of this remembered text has not been signalled.
-marker_of() { echo "$1-new"; }
 
 # The done box of the remembered text, which lacks the first line.
 remembered_box() { { echo; cat -- "$1" 2>/dev/null; } | done_box; }
@@ -209,7 +206,7 @@ setting() {
 }
 
 # sounds_of <project folder>: once, twice or off. A settings file that cannot be read counts as one without the
-# setting: the watching must not end because of a sound.
+# setting: the script must not end because of a sound.
 sounds_of() {
 	local said=off
 	! is_windows || said=$(set +e; setting "$1" sound once twice off 2>/dev/null)
@@ -233,7 +230,7 @@ play() {
 	[A-Za-z]:[\\/]*.[Ww][Aa][Vv]) ;;
 	*) own= ;;
 	esac
-	# The path is never a part of the command. The output of this script must not stay open as long as a sound.
+	# The path is never a part of the command.
 	OWN_SOUND=$own USUAL_SOUND=$usual powershell.exe -NoProfile -NonInteractive -Command '
 		foreach ($path in $env:OWN_SOUND, "$env:SystemRoot\Media\$env:USUAL_SOUND") {
 			if (-not $path) { continue }
@@ -253,13 +250,6 @@ play_all() {
 	play "$3"
 }
 
-# take_marker <marker>: whether this script may give the signal. Only one of several scripts that watch can make the
-# folder. Deleting the marker does not decide it: two "rm" at the same time can both succeed in Git Bash, and "rm" fails
-# while another program holds the marker.
-take_marker() {
-	[ -e "$1" ] && mkdir -- "$1-given" 2>/dev/null && { rm -f -- "$1" 2>/dev/null || true; }
-}
-
 [ $# -ge 2 ] || fail 'a command and a file are needed'
 command=$1
 file=$2
@@ -276,9 +266,6 @@ written)
 	[ "$box" = empty ] || fail "the done box has to be empty, but it is: $box"
 	memory=$(memory_of "$file")
 	printf %s "${text%.}" | body > "$memory"
-	marker=$(marker_of "$memory")
-	rm -rf -- "$marker-given"
-	: > "$marker"
 	;;
 watch)
 	heading=${3:?the heading is needed}
@@ -286,10 +273,6 @@ watch)
 	[ -e "$memory" ] || fail 'run "written" first'
 	last=
 	is_pausing=
-	marker=$(marker_of "$memory")
-	# How many looks are left before the signal. Empty: no signal.
-	left=
-	is_first=1
 	while :; do
 		# The file can be missing for a moment while a program writes it.
 		if ! text=$(read_file "$file" 2>/dev/null); then
@@ -314,26 +297,6 @@ watch)
 				exit
 			fi
 		fi
-		if [ "$is_first" ] && [ "$last" ]; then
-			is_first=
-			if [ -e "$marker" ] && [ ! -e "$marker-given" ]; then
-				case $(sounds_of "$(project_of "$file")") in
-				once) left=0 ;;
-				twice)
-					play wakeSoundFile
-					left=12
-					;;
-				off) rm -f -- "$marker" 2>/dev/null || true ;;
-				esac
-			fi
-		fi
-		if [ "$left" = 0 ]; then
-			left=
-			# In the background, and without the output of this script: its end must not wait for the sound.
-			if take_marker "$marker"; then play soundFile >/dev/null 2>&1 & fi
-		elif [ "$left" ]; then
-			left=$((left - 1))
-		fi
 		sleep 1
 	done
 	;;
@@ -342,7 +305,6 @@ take)
 	state=${4:?the state line is needed}
 	memory=$(memory_of "$file")
 	write_state "$heading" "$state" 1
-	rm -f -- "$(marker_of "$memory")"
 	if [ "$is_paused" ]; then
 		say_paused "$text" "$memory"
 		exit 4

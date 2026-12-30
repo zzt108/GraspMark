@@ -327,6 +327,8 @@ export interface WindowObservations {
 	code?: { /** The text of the part with the role of a keyword. */ keyword: string | null; colour: string; textColour: string };
 	/** The names on the settings screen after a click on the gear. */
 	settingsScreen?: string[];
+	/** Whether the memory of the extension holds the round of a file that waited at the start, and of one written later. */
+	questionBells?: { waiting: boolean; written: boolean };
 	/** By the language. Each script has several lines and ends with `exit 3`. */
 	wholeScripts?: Record<string, ScriptRun & { /** Whether the terminal then carried out a typed line. */ carriedOutLater: boolean }>;
 	/** Whether the file `chcp.cmd` of the project has run. */

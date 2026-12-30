@@ -21,7 +21,8 @@
 	],
 	"activationEvents": [
 		"onCustomEditor:graspmark.formattedView",
-		"onCommand:graspmark.openFormattedView"
+		"onCommand:graspmark.openFormattedView",
+		"onStartupFinished"
 	],
 	"main": "./dist/extension",
 	"contributes": {
@@ -74,7 +75,7 @@
 					],
 					"default": "whenUseful",
 					"order": 1,
-					"markdownDescription": "When Claude asks its questions in a Markdown file instead of the chat. The settings `graspmark.questions` are for the [graspmark skill](https://github.com/zzt108/GraspMark/blob/main/docs/user-guide.md) of Claude Code. Without it they do nothing."
+					"markdownDescription": "When Claude asks its questions in a Markdown file instead of the chat. This setting, `folder` and `diagrams` are for the [graspmark skill](https://github.com/zzt108/GraspMark/blob/main/docs/user-guide.md) of Claude Code. Without it they do nothing."
 				},
 				"graspmark.questions.folder": {
 					"type": "string",
@@ -111,8 +112,9 @@
 						"No sound."
 					],
 					"default": "once",
+					"scope": "resource",
 					"order": 4,
-					"markdownDescription": "The sound when Claude waits for you: for new questions, when the work for an answer is finished, and when the work goes on in a new session. On Windows only."
+					"markdownDescription": "The sound when an AI waits for you. Graspmark gives it for new questions in a question file, while VS Code has the project open. The graspmark skill gives it when the work for an answer is finished, and when the work goes on in a new session. On Windows only."
 				},
 				"graspmark.questions.soundFile": {
 					"type": "string",

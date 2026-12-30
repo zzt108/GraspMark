@@ -148,24 +148,33 @@ Tasks 5, 12, 14 and 17 built this sound into the scripts. Task 22 takes it out a
 
 **Decision (user, 2026-12-30):** for the extension, the heading may also be the first line of the file. **Why:** the sound shall work with another AI too, which may begin the file with the heading.
 
-- [ ] **19. Choose and play a sound in the extension** (`src/questionSound.ts`, `test/features/Sound.feature`, rule `Sound.Chosen`): the setting, the path, both files in one start of PowerShell, no window, silence on other systems and in remote windows. The examples run the real command with a false `New-Object`.
+**Decision (Claude, approved by the user, 2026-12-30):** the extension stops a sound that lasts longer than 60 seconds. **Why:** a very long file of the user must not keep a PowerShell process for ever.
+
+- [x] **19. Choose and play a sound in the extension** (`src/questionSound.ts`, `test/features/Sound.feature`, rule `Sound.Chosen`): the setting, the path, both files in one start of PowerShell, no window, silence on other systems and in remote windows. The examples run the real command with a false `New-Object`.
   - **Fault:** a file that cannot be played ends in silence, a path becomes a command, or a window opens for a moment.
   - **Verification:** the examples of `Sound.Chosen`, red without the default as the second try and with the path inside the command.
-- [ ] **20. The bell** (`src/questionBell.ts`, rule `Sound.NewQuestions`): one bell for each file, with the reading, the memory, the clock and the player from outside.
+  - **Done:** red without the default as the second try (2 examples) and with the path inside the command (the file named like a command). The table of `sound` runs with the bell, in task 20.
+- [x] **20. The bell** (`src/questionBell.ts`, rule `Sound.NewQuestions`): one bell for each file, with the reading, the memory, the clock and the player from outside.
   - **Fault:** a round stays silent for good, or rings twice. No test of today knows this code.
   - **Verification:** the fast examples of `Sound.NewQuestions`, with a false clock. Red, each tried once: a ticked box always goes into the memory (F10), a report starts the round again (F11), a held file drops the round (F12), no memory of its own (F15).
-- [ ] **21. The bell in VS Code** (`src/vsCodeQuestions.ts`, `src/extension.ts`, `package.json`, `test/support/portableVsCode.ts`, `test/window/`, `test/probe/index.ts`): the watcher, the search at the start, the memory on the disk, `onStartupFinished`, the scopes. All test copies of VS Code get `off` first.
+  - **Done:** F10, F11, F12 and F15 each turn the examples red. An example found a fault on the way: with a file in the place of the memory folder, `mkdir` says `EEXIST`, and the round stayed silent; `diskMemory` now tells the two errors apart. The memory on the disk stands in `questionMemory.ts`, so that it can be tested without VS Code; the window tests load it with plain Node. The row of the scopes ("twice" for the user, "off" for the project) only checks that the bell takes the value it is given; the scope itself is tested in task 21. The rule starts with "Graspmark gives" now: the test library reads a line that begins with "When" as a step.
+- [x] **21. The bell in VS Code** (`src/vsCodeQuestions.ts`, `src/extension.ts`, `package.json`, `test/support/portableVsCode.ts`, `test/window/`, `test/probe/index.ts`): the watcher, the search at the start, the memory on the disk, `onStartupFinished`, the scopes. All test copies of VS Code get `off` first.
   - **Fault:** the extension does not start without a formatted view, or misses a file that Git ignores or `files.exclude` hides.
   - **Verification:** the two slow examples, a test of the scopes in `package.json`, a test of the memory on the real disk with two writers at the same time.
-- [ ] **22. The scripts without the marker** (`question-file.sh`, `question-file.ps1`, `QuestionFile.feature`, its steps, `questionScripts.ts`, `questionScripts.test.ts`): the rule `QuestionFile.SoundForQuestions` goes away. `QuestionFile.SoundChosen` keeps its examples for finished work and for a handoff.
+  - **Done:** the two slow examples passed in the run of task 25. The first run did not start: the window tests load `src` with plain Node, so `diskMemory` moved into `questionMemory.ts`.
+- [x] **22. The scripts without the marker** (`question-file.sh`, `question-file.ps1`, `QuestionFile.feature`, its steps, `questionScripts.ts`, `questionScripts.test.ts`): the rule `QuestionFile.SoundForQuestions` goes away. `QuestionFile.SoundChosen` keeps its examples for finished work and for a handoff.
   - **Fault:** `watch` still gives a sound, so the user hears each question twice.
   - **Verification:** `npm run test:skill`. The new test "`watch` starts no player" is red with the old scripts.
-- [ ] **23. Texts** (`SKILL.md`, `docs/user-guide.md`, `package.json`, `NOTES.md`, `plugin.test.ts`): who gives which sound, what works without the skill, where there is no sound. The skill still tells Claude to name the file in the chat, with a link.
+  - **Done:** 517 passed. The new test is red with the old scripts in both shells; for that the false player got back its `Play`, the way that does not wait. The examples of a question in `QuestionFile.SoundChosen` are now examples of finished work.
+- [x] **23. Texts** (`SKILL.md`, `docs/user-guide.md`, `package.json`, `NOTES.md`, `plugin.test.ts`): who gives which sound, what works without the skill, where there is no sound. The skill still tells Claude to name the file in the chat, with a link.
   - **Fault:** none that a test can find, apart from the settings that `plugin.test.ts` compares.
   - **Verification:** a search for "sound" in these files finds no sentence that says something else than `spec.md`.
-- [ ] **24. Backlog and overview** (`.doc/plans-issues.md`, `.doc/rules-overview.md`, `CLAUDE.md`): the entry about the held marker goes away, the entry for macOS and Linux names the extension too, the new files stand in the layout.
+  - **Done:** the sound for new questions moved to "Question files and the Send button" in the guide. A search for "sound" found no other statement.
+- [x] **24. Backlog and overview** (`.doc/plans-issues.md`, `.doc/rules-overview.md`, `CLAUDE.md`): the entry about the held marker goes away, the entry for macOS and Linux names the extension too, the new files stand in the layout.
   - **Verification:** `npm --prefix test run rules:overview` changes nothing more.
-- [ ] **25. Slow tests:** `npm run test:all`, 4 to 5 minutes.
+  - **Done:** `rules:overview` ran and `npm test` is green: 5935 passed, 678 skipped, 0 known failures.
+- [x] **25. Slow tests:** `npm run test:all`, 4 to 5 minutes.
   - **Verification:** all green, 0 known failures.
+  - **Done:** 7137 passed, 0 known failures. The run before it had 7 red examples of the clipboard ("Windows refused the clipboard"); they passed here.
 - [ ] **26. Guided manual check (manual, with the user):** the three steps in section 5 of `spec.md`, in the test copy of VS Code. No script of the skill runs, and the question file is not open.
   - **Verification:** the user hears what the chat announced. The outcome stands in `manual-check.md`.

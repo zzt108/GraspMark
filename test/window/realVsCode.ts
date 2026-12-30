@@ -7,6 +7,8 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, 
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { _electron, type ElectronApplication, type FrameLocator, type Locator, type Page } from 'playwright';
+import { SEND_SIGN } from '../../src/doneBox.ts';
+import { diskMemory } from '../../src/questionMemory.ts';
 import { PAGE_READY_LINE, SECRET } from '../probe/observations.ts';
 import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
 import { picture } from '../support/picture.ts';
@@ -34,6 +36,15 @@ const OPENED_TEXT = 'alpha';
 const FAST_KEYS = 'xyz';
 
 const BEHIND_FILE = 'question-behind.md';
+
+/** For the bell of the extension. Git ignores the second file, and `files.exclude` hides the folder of the first. */
+const WAITING_FOLDER = 'hidden';
+const HIDDEN_QUESTIONS = join(WAITING_FOLDER, 'old-dialogue.md');
+const IGNORED_QUESTIONS = 'ignored-dialogue.md';
+const BELL_HEADING = '# Round 1';
+const BELL_TEXT = `> waiting\n\n${BELL_HEADING}\n\n- [ ] done ${SEND_SIGN}\n`;
+/** For the start of the extension and for the second in which a file has to stay the same. */
+const BELL_LIMIT_MS = 20000;
 
 const SETTINGS = {
 	'chat.disableAIFeatures': true,
@@ -1176,6 +1187,28 @@ async function clickTable(page: Page, work: string, seen: WindowObservations): P
 	seen.tableClicked = { openedText: TABLE_TEXT, drawn, bytesAfterSaving: [afterClick, afterDrag] };
 }
 
+function writeWaitingQuestions(work: string): void {
+	mkdirSync(join(work, WAITING_FOLDER), { recursive: true });
+	writeFileSync(join(work, HIDDEN_QUESTIONS), BELL_TEXT);
+	writeFileSync(join(work, '.gitignore'), `${IGNORED_QUESTIONS}\n`);
+}
+
+/** No file is opened. The sound is off, so what the bell has done shows in its memory only. */
+async function ringForQuestions({ work, folder, seen }: Window): Promise<void> {
+	const memory = diskMemory(join(folder, 'user-data', 'User', 'globalStorage', 'zzt108.graspmark', 'questions'));
+	const isRemembered = async (file: string) => {
+		const end = Date.now() + BELL_LIMIT_MS;
+		while (!(await memory.has(join(work, file), BELL_HEADING))) {
+			if (Date.now() > end) return false;
+			await new Promise((resolve) => setTimeout(resolve, 100));
+		}
+		return true;
+	};
+	const waiting = await isRemembered(HIDDEN_QUESTIONS);
+	writeFileSync(join(work, IGNORED_QUESTIONS), BELL_TEXT);
+	seen.questionBells = { waiting, written: await isRemembered(IGNORED_QUESTIONS) };
+}
+
 async function openSettings(page: Page, seen: WindowObservations): Promise<void> {
 	await openAtEndOfText(page, 'bold.md');
 	await formatted(page).locator('.graspmark-toolbar button[aria-label="Settings"]').click();
@@ -2039,6 +2072,7 @@ const WINDOWS: WindowPlan[] = [
 			({ page, settingsFile, seen }) => changeKeywordStyle(page, settingsFile, seen),
 		],
 	},
+	{ steps: [ringForQuestions], settings: { 'files.exclude': { [WAITING_FOLDER]: true } }, prepare: writeWaitingQuestions },
 	// The only window that uses the clipboard.
 	{ steps: [pastePlain, drawDiagrams, copyError, drawEndless] },
 	{ steps: [sendQuestions] },

@@ -1,0 +1,181 @@
+Feature: Sound
+  # - Question file: an AI writes questions into a Markdown file, and the user answers in the same file.
+  # - Signal: the sound that says "look here".
+  # - Wake-up sound: a short sound before the signal, for a Bluetooth speaker that sleeps and would miss the first
+  #   sound.
+  #
+  # No example plays a sound: a false player notes what the user would hear. It refuses the same files as the player
+  # of Windows. A sound without a folder is one of Windows, such as "Ring01.wav".
+
+  Rule: Sound.Chosen
+    The settings say whether new questions give one sound, two sounds or none, and which files are played. If a file cannot be used, the usual sound is played, so that no question is missed.
+
+    # A file whose name reads like a command is played, and nothing in its name runs.
+    Scenario Outline: A file in the place of the signal
+      Given the user has set the file "<file>" as the signal
+      When the signal is played
+      Then the user hears "<heard>"
+
+      Examples:
+        | file                       | heard                 |
+        | csengő ő.wav               | csengő ő.wav          |
+        | $(Add-Note ran)'.wav       | $(Add-Note ran)'.wav  |
+        | a file that does not exist | Ring01.wav            |
+        | a file that is no sound    | Ring01.wav            |
+
+    # Each of these files exists and could be played, apart from the one of the server.
+    Scenario Outline: A file that must not be used is not even opened
+      Given the user has set the file "<file>" as the signal
+      When the signal is played
+      Then the user hears "Ring01.wav"
+      And no other sound was opened
+
+      Examples:
+        | file              |
+        | ring.mp3          |
+        | sounds/ring.wav   |
+        | //server/ring.wav |
+
+    Scenario: Each sound has a file of its own
+      Given the user has set the file "question wake.WAV" as the wake-up sound
+      And the user has set the file "question.wav" as the signal
+      When the wake-up sound is played
+      And the signal is played
+      Then the user hears "question wake.WAV, question.wav"
+
+    Scenario Outline: A computer where no sound is played
+      Given VS Code runs "<where>"
+      When the wake-up sound is played
+      And the signal is played
+      Then the user hears "nothing"
+
+      Examples:
+        | where                  |
+        | on Linux               |
+        | on macOS               |
+        | in a remote window     |
+
+    # "12 seconds" is measured on a false clock, from the end of the first sound.
+    Scenario Outline: The setting says how many sounds a new question has
+      Given the setting "sound" is "<sound>"
+      When a new question file is written with an empty done box
+      Then the user hears the sounds of Windows "<heard>"
+
+      Examples:
+        | sound  | heard                                           |
+        | once   | Ring01.wav                                      |
+        | twice  | chimes.wav, 12 seconds after its end, Ring01.wav |
+        | off    | nothing                                         |
+        | loud   | Ring01.wav                                      |
+
+  Rule: Sound.NewQuestions
+    Graspmark gives a sound once for each new round of questions that waits in a question file, so that the user does not have to look whether an AI waits for them. The AI only writes the file. If the user answers before the signal, the signal is left out.
+
+    # The two slow examples run in VS Code with the installed package, without an open file. "sound" is "off" there, so
+    # nothing is heard: the examples look into the memory of the extension.
+    @slow
+    Scenario: A file that Git ignores, written while VS Code runs
+      Given VS Code runs with the installed package
+      When a program writes a question file that Git ignores
+      Then the round of that file is in the memory
+
+    @slow
+    Scenario: A file that waits in a hidden folder
+      Given a question file waits in a folder that "files.exclude" hides
+      When VS Code starts with the installed package
+      Then the round of the hidden file is in the memory
+
+    # The setting is "twice" where nothing else is said.
+    Scenario Outline: What happens in the question file
+      Given the setting "sound" is "twice"
+      When "<what>"
+      Then the user hears "<heard>"
+
+      Examples:
+        | what                                                                                  | heard                                        |
+        | a new question file is written with an empty done box                                 | wake-up sound, signal                        |
+        | another round is written into the file                                                | wake-up sound, signal, wake-up sound, signal |
+        | the user answers after the wake-up sound                                              | wake-up sound                                |
+        | the user answers after the wake-up sound, then empties the done box                   | wake-up sound                                |
+        | after the signal, the user changes an answer and saves                                | wake-up sound, signal                        |
+        | after the signal, the user answers, then empties the done box                         | wake-up sound, signal                        |
+        | after the signal, only the first line changes                                         | wake-up sound, signal                        |
+        | another round is written between the wake-up sound and the signal                     | wake-up sound, wake-up sound, signal         |
+        | the file is deleted after the wake-up sound                                           | wake-up sound                                |
+        | the file is written in two steps, and the done box comes last                         | wake-up sound, signal                        |
+        | after an answered round, a program writes a new heading, and empties the box later    | wake-up sound, signal                        |
+        | between the two sounds, the user changes an answer and saves                          | wake-up sound, signal                        |
+        | between the two sounds, only the first line changes                                   | wake-up sound, signal                        |
+        | after the signal, the user changes the heading                                        | wake-up sound, signal, wake-up sound, signal |
+        | the user deletes the line of the done box after the wake-up sound                     | wake-up sound                                |
+        | the file has Windows line ends and a code block before the done box                   | wake-up sound, signal                        |
+        | the heading is the first line of the file                                             | wake-up sound, signal                        |
+        | a file without a done box is written                                                  | nothing                                      |
+        | a file without a heading is written                                                   | nothing                                      |
+
+    Scenario: Another program holds the file at the moment of the signal
+      Given the setting "sound" is "twice"
+      And a new question file is written with an empty done box
+      When another program holds the file at the moment of the signal, and lets it go 3 seconds later
+      Then the user hears "wake-up sound, signal"
+      And the signal came after the file was let go
+
+    Scenario Outline: VS Code starts
+      Given the setting "sound" is "twice"
+      And "<before>"
+      When VS Code starts
+      Then the user hears "<heard>"
+
+      Examples:
+        | before                                       | heard                 |
+        | a round without a sound waits                | wake-up sound, signal |
+        | the waiting round had its signal before      | nothing               |
+        | the round is already answered                | nothing               |
+
+    Scenario: The window is loaded again before the signal
+      Given the setting "sound" is "twice"
+      And a new question file is written with an empty done box
+      When the window is loaded again after the wake-up sound
+      Then the user hears "wake-up sound, wake-up sound, signal"
+
+    Scenario Outline: Two windows show the same file
+      Given the setting "sound" is "twice"
+      And two windows that have opened its folder with "<letters>" letters
+      When a new question file is written with an empty done box
+      Then the user hears the signal once
+
+      Examples:
+        | letters  |
+        | the same |
+        | other    |
+
+    Scenario: The sound is switched on later
+      Given the setting "sound" is "off"
+      And a new question file is written with an empty done box
+      When the user sets "sound" to "once" and changes an answer
+      Then the user hears "nothing"
+
+    Scenario: The memory cannot be written
+      Given the setting "sound" is "twice"
+      And the memory cannot be written
+      When "after the signal, the user changes an answer and saves"
+      Then the user hears "wake-up sound, signal"
+
+    Scenario: The project turns the sound off
+      Given the setting "sound" is "twice" for the user and "off" for the project
+      When a new question file is written with an empty done box
+      Then the user hears "nothing"
+
+    Scenario Outline: The name of the file
+      Given the setting "sound" is "once"
+      When "<name>" with an empty done box is written
+      Then the user hears "<heard>"
+
+      Examples:
+        | name                        | heard   |
+        | Shop-dialogue.md            | signal  |
+        | Shop-dialogue-2.md          | signal  |
+        | Shop-dialogue-old.md        | nothing |
+        | dialogue.md                 | nothing |
+        | notes.md                    | nothing |
+        | node_modules/a-dialogue.md  | nothing |

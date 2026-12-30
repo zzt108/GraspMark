@@ -97,20 +97,6 @@ function Get-MemoryPath([string]$Path) {
 	return Join-Path ([IO.Path]::GetTempPath()) "question-file-$name"
 }
 
-# Exists while the round of this remembered text has not been signalled.
-function Get-MarkerPath([string]$MemoryPath) { return "$MemoryPath-new" }
-
-# Whether this script has deleted it. Only one of several scripts can do it.
-function Remove-Marker([string]$Path) {
-	try {
-		$options = [IO.FileOptions]::DeleteOnClose
-		(New-Object IO.FileStream $Path, ([IO.FileMode]::Open), ([IO.FileAccess]::Read), ([IO.FileShare]::None), 1, $options).Dispose()
-		return $true
-	} catch {
-		return $false
-	}
-}
-
 # Nothing when a program has cleaned the temporary folder.
 function Read-Memory([string]$Path) {
 	try {
@@ -196,8 +182,8 @@ function Get-UserSettingsFile {
 }
 
 # "=" and the value of a setting. Nothing when the file does not have it, "!" when it is no text.
-# With -ForSound, a file that cannot be read counts as one without the setting: the watching must not end because of
-# a sound.
+# With -ForSound, a file that cannot be read counts as one without the setting: the script must not end because of a
+# sound.
 function Get-SettingIn([string]$Path, [string]$Name, [switch]$ForSound) {
 	if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return '' }
 	$found = ''
@@ -251,16 +237,16 @@ $UsualSounds = @{
 	handoffWakeSoundFile = 'chord.wav'
 }
 
-# Plays the file that the user has set, else the sound of Windows, to its end or in the background. The settings of the
+# Plays the file that the user has set, else the sound of Windows, to its end. The settings of the
 # project do not count here, so that a project from a stranger cannot choose what the computer opens.
-function Invoke-Sound([string]$Name, [switch]$InBackground) {
+function Invoke-Sound([string]$Name) {
 	$paths = @("$env:SystemRoot\Media\$($UsualSounds[$Name])")
 	$own = (Get-SettingIn (Get-UserSettingsFile) $Name -ForSound).Replace('\\', '\')
 	if ($own -match '\A=[a-z]:[\\/].*\.wav\z') { $paths = @($own.Substring(1)) + $paths }
 	foreach ($path in $paths) {
 		try {
 			$player = New-Object Media.SoundPlayer $path
-			if ($InBackground) { $player.Play() } else { $player.PlaySync() }
+			$player.PlaySync()
 			return
 		} catch {
 			# The next one, or silence.
@@ -293,17 +279,12 @@ switch -CaseSensitive ($Command) {
 		if ($box -ne 'empty') { throw "the done box has to be empty, but it is: $box" }
 		$memory = Get-MemoryPath $File
 		[IO.File]::WriteAllText($memory, (Get-Body $text), $Utf8)
-		[IO.File]::WriteAllText((Get-MarkerPath $memory), '')
 	}
 	'watch' {
 		$memory = Get-MemoryPath $File
 		if (-not (Test-Path -LiteralPath $memory)) { throw 'run "written" first' }
 		$last = $null
 		$isPausing = $false
-		$marker = Get-MarkerPath $memory
-		# How many looks are left before the signal. Nothing: no signal.
-		$left = $null
-		$isFirst = $true
 		while ($true) {
 			# The file can be missing for a moment while a program writes it.
 			$text = try { ConvertTo-Text (Read-Bytes $File) } catch { $null }
@@ -328,32 +309,12 @@ switch -CaseSensitive ($Command) {
 					exit 0
 				}
 			}
-			if ($isFirst -and $null -ne $last) {
-				$isFirst = $false
-				if (Test-Path -LiteralPath $marker) {
-					switch (Get-Sounds (Get-Project $File)) {
-						'once' { $left = 0 }
-						'twice' {
-							Invoke-Sound 'wakeSoundFile'
-							$left = 12
-						}
-						'off' { [void](Remove-Marker $marker) }
-					}
-				}
-			}
-			if ($left -eq 0) {
-				$left = $null
-				if (Remove-Marker $marker) { Invoke-Sound 'soundFile' -InBackground }
-			} elseif ($null -ne $left) {
-				$left--
-			}
 			Start-Sleep -Seconds 1
 		}
 	}
 	'take' {
 		$found = Write-State 1
 		$memory = Get-MemoryPath $File
-		[IO.File]::Delete((Get-MarkerPath $memory))
 		if ($found.IsPaused) {
 			Write-Paused $found.Text $memory
 			exit 4
