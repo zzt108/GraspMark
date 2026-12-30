@@ -11,7 +11,7 @@ npm --prefix test ci
 npm run webpack                     # development build
 npm run package                     # production build and .vsix
 npm test                            # fast tests, without VS Code (about 1.5 minutes)
-npm run test:skill                  # the scripts of the skill (about 45 seconds)
+npm run test:skill                  # the scripts of the skill (about 2 minutes)
 npm run test:all                    # all tests, with VS Code on a hidden desktop (3 to 4 minutes, Windows)
 npm run lint
 npm --prefix test run typecheck

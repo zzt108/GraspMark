@@ -388,6 +388,16 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		And('another program holds the settings file of the {string}', (_ctx, who: string) =>
 			both((round) => round.script.holdSettings(who as 'user' | 'project')),
 		);
+		And('another program keeps the scripts from deleting their sign for the new round', () =>
+			both((round) => round.script.holdMarker()),
+		);
+		And('the other program ends', () => both((round) => round.script.letMarkerGo()));
+		Then('the scripts end with an error instead of the settings', () =>
+			expectOfBoth(async (round) => {
+				const { code, out, errors } = await round.script.run('settings', round.script.project);
+				return { code, said: out.toString(), hasError: errors !== '' };
+			}, { code: 1, said: '', hasError: true }),
+		);
 		And('"sound" is set to "twice", and each of the four sounds to a file of its own', () =>
 			both((round) => {
 				const files = Object.entries(OWN_SOUNDS).map(([name, file]) => [name, round.soundFile(file)]);

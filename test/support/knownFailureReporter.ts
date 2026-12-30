@@ -55,7 +55,7 @@ export default class KnownFailureReporter implements Reporter {
 		if (!testModules.some((module) => module.project.name.startsWith('rules'))) {
 			console.log(`Not run: the @slow examples, which need VS Code (npm run test:all, ${SLOW_RUN_TIME}).`);
 			if (!testModules.some((module) => module.project.name.startsWith('skill'))) {
-				console.log('Not run: the scripts of the skill (npm run test:skill, about 90 seconds).');
+				console.log('Not run: the scripts of the skill (npm run test:skill, about 2 minutes).');
 			}
 			console.log();
 		}

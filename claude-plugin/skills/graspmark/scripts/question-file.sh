@@ -254,9 +254,10 @@ play_all() {
 }
 
 # take_marker <marker>: whether this script may give the signal. Only one of several scripts that watch can make the
-# folder. Deleting the marker does not decide it: two "rm" at the same time can both succeed in Git Bash.
+# folder. Deleting the marker does not decide it: two "rm" at the same time can both succeed in Git Bash, and "rm" fails
+# while another program holds the marker.
 take_marker() {
-	[ -e "$1" ] && mkdir -- "$1-given" 2>/dev/null && rm -f -- "$1"
+	[ -e "$1" ] && mkdir -- "$1-given" 2>/dev/null && { rm -f -- "$1" 2>/dev/null || true; }
 }
 
 [ $# -ge 2 ] || fail 'a command and a file are needed'
@@ -315,14 +316,14 @@ watch)
 		fi
 		if [ "$is_first" ] && [ "$last" ]; then
 			is_first=
-			if [ -e "$marker" ]; then
+			if [ -e "$marker" ] && [ ! -e "$marker-given" ]; then
 				case $(sounds_of "$(project_of "$file")") in
 				once) left=0 ;;
 				twice)
 					play wakeSoundFile
 					left=12
 					;;
-				off) rm -f -- "$marker" ;;
+				off) rm -f -- "$marker" 2>/dev/null || true ;;
 				esac
 			fi
 		fi

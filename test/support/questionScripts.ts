@@ -128,6 +128,9 @@ export class QuestionScript {
 	private readonly stop = join(this.home, 'stop');
 	/** While this file exists, a watching script stays after each of its looks that has no file `hold-<number>`. */
 	private readonly hold = join(this.home, 'hold');
+	/** The program that holds the marker ends when this file exists. */
+	private readonly letGo = join(this.home, 'let-go');
+	private holding: Promise<unknown> | undefined;
 	private readonly player = join(this.home, 'player.ps1');
 	private readonly hook = join(this.home, 'hook.ps1');
 	/** So many seconds a script waits instead of the time that it asks for. */
@@ -343,17 +346,34 @@ function global:New-Object {
 	}
 
 	/** Another program keeps the file open, so that nobody else can read it, until the test ends. */
-	async holdSettings(whose: 'user' | 'project'): Promise<void> {
-		const command = `$file = [IO.File]::Open($env:HELD, 'Open', 'Read', 'None'); 'held'
-while (-not (Test-Path $env:STOP)) { Start-Sleep -Milliseconds 50 }`;
-		const env = { ...process.env, HELD: this.settingsFile(whose), STOP: this.stop };
+	holdSettings(whose: 'user' | 'project'): Promise<void> {
+		return this.holdFile(this.settingsFile(whose), 'None', this.stop);
+	}
+
+	/** Another program keeps the sign for a new round open, so that nobody else can delete it. */
+	holdMarker(): Promise<void> {
+		const marker = readdirSync(this.temp).find((name) => name.endsWith('-new'))!;
+		return this.holdFile(join(this.temp, marker), 'ReadWrite', this.letGo);
+	}
+
+	async letMarkerGo(): Promise<void> {
+		writeFileSync(this.letGo, '');
+		await this.holding;
+	}
+
+	/** Until the file `end` exists. */
+	private async holdFile(path: string, share: 'None' | 'ReadWrite', end: string): Promise<void> {
+		const command = `$file = [IO.File]::Open($env:HELD, 'Open', 'Read', $env:SHARE); 'held'
+while (-not (Test-Path $env:END)) { Start-Sleep -Milliseconds 50 }`;
+		const env = { ...process.env, HELD: path, SHARE: share, END: end };
 		const child = spawn(START.PowerShell[0], ['-NoProfile', '-Command', command], { env, windowsHide: true });
 		this.running.add(child);
+		this.holding = new Promise((resolve) => child.on('close', resolve));
 		child.on('close', () => this.running.delete(child));
 		await new Promise<void>((resolve, reject) => {
 			child.stdout.once('data', () => resolve());
 			child.on('error', reject);
-			child.on('close', () => reject(new Error('the settings file was not held')));
+			child.on('close', () => reject(new Error('the file was not held')));
 		});
 	}
 

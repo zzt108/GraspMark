@@ -337,7 +337,7 @@ switch -CaseSensitive ($Command) {
 							Invoke-Sound 'wakeSoundFile'
 							$left = 12
 						}
-						'off' { [IO.File]::Delete($marker) }
+						'off' { [void](Remove-Marker $marker) }
 					}
 				}
 			}

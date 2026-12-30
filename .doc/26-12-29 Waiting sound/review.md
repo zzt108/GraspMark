@@ -117,7 +117,7 @@ If the click hits the neighbour, and the neighbour is already the active tab, th
 
 Re-review, 2026-12-30: resolved, read only. VS Code was not started; `npm run test:all` on this change is task 16 in `todo.md`.
 
-### F7 (low, open): in bash, the round stays silent when the marker cannot be deleted at the moment of the signal
+### F7 (low, fixed): in bash, the round stays silent when the marker cannot be deleted at the moment of the signal
 
 New with the repair of F2. `take_marker` (`question-file.sh:258-260`) makes the folder first, and then gives the signal only when `rm` succeeds. If another program holds the marker at this moment, `rm` fails, but the folder stays. From then on `mkdir` fails too, so every later `watch` of this round is silent.
 
@@ -132,13 +132,27 @@ Tried on a copy: a program kept the marker open without the right to delete it, 
 
 **Proposal:** the folder alone decides, so the result of `rm` does not count: `{ rm -f -- "$1" 2>/dev/null || true; }`. Tried on the copy: the first `watch` gives the signal, the second one gives none, and `npm run test:skill` stays green.
 
-### F8 (low, open): no test notices when `settings` hides a settings file that cannot be read
+Re-review, 2026-12-30: resolved. In bash the result of `rm` no longer counts, and with `off` a held marker no longer ends `watch` in either script. The new examples of `QuestionFile.SoundForQuestions` are green. See F9 for `take`.
+
+### F8 (low, fixed): no test notices when `settings` hides a settings file that cannot be read
 
 The specification says that the command `settings` still ends with an error then, so that Claude does not ask in the wrong folder (section 4). The code does it. But I changed both scripts on a copy so that `settings` ignores a held file: it ended with code 0 and named the folder of the other settings file, or the default. All 580 tests of `npm run test:skill` stayed green.
 
 **What goes wrong:** the repair of F1 stands directly beside this case (`-ForSound` in `question-file.ps1:204`, `sounds_of` in `question-file.sh:215`). A later change can make both the same, and nothing turns red.
 
 **Proposal:** one more example under `QuestionFile.SettingsRead`: another program holds a settings file, and `settings` ends with an error in both scripts. The step that holds the file exists already.
+
+Re-review, 2026-12-30: resolved. Two new examples hold the settings file of the user and of the project, and expect code 1, no output and an error from both scripts.
+
+### F9 (low, backlog): `take` ends with an error when the marker cannot be deleted
+
+`question-file.sh:345` (`rm -f` under `set -e`) and `question-file.ps1:355` (`[IO.File]::Delete`) delete the marker after `write_state` / `Write-State` has written the state line, and before the answers are printed. The repair of F7 covers `watch` only. The lines are older than this repair.
+
+Tried on copies of both scripts: `written`, the user ticks the done box before the signal, another program holds the marker without the right to delete it, `take` runs. Both end with code 1 and print no answers. The first line of the file already says what the state line says.
+
+**What goes wrong:** Claude gets an error in the place of the answers, while the file says that Claude works on them. A second `take` after the other program has ended should work, but nothing tells Claude to run it. As rare as F7.
+
+**Proposal:** a marker that cannot be deleted does not stop `take`, in both scripts, with one example.
 
 ## Do the new tests turn red?
 
@@ -297,3 +311,22 @@ Single faults in a copy of the scripts, each with all of `npm run test:skill`:
 - Real sounds, macOS and Linux.
 - PowerShell 7: the tests and my trials used Windows PowerShell 5.1.
 - A `written` in the same few milliseconds in which an older `watch` takes the marker.
+
+### Second round, after the follow-ups 17 and 18
+
+On 2026-12-30. Reviewed: the uncommitted changes on top of `abb3e0b`.
+
+**F7 and F8 are resolved. One new finding of low severity: F9.**
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` | no problem |
+| `npm --prefix test run typecheck` | no problem |
+| `npm run test:skill` | 610 passed |
+| `npm run test:all` | not run again. `todo.md`, task 16, says 7050 passed |
+
+- **The two scripts still differ with a held marker** (by reading, and as the table in F7 shows): bash gives the signal in the first `watch`. PowerShell gives it only when `watch` starts again for the same round, and with `twice` the first `watch` plays the wake-up sound alone. The line in `spec.md` section 4 ("the round still gets one signal in all") holds in PowerShell only with such a restart. The new example accepts this.
+- **A marker that stays behind next to `-given`** (bash): a later `watch` gives no sound, `take` deletes the marker, and the next `written` removes the folder.
+- **`off` with a held marker:** the marker stays without `-given`, so a later `watch` after a change of the setting can give a late signal. It needs both rare events.
+
+**Not checked:** the new examples against the old scripts (the main session did that), real sounds, PowerShell 7, the slow tests.

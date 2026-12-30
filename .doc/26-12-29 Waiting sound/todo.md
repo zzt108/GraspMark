@@ -1,6 +1,6 @@
 # Tasks: a sound when a question waits
 
-Specification: `spec.md`. Findings of the spec review: `spec-review.md`, all taken into the specification.
+Specification: `spec.md`. Findings of the spec review: `spec-review.md`, all taken into the specification. The numbers F1 to F9 in part E are the findings of `review.md`, a working file that was deleted before the merge; the history of the branch has it.
 
 Every task ends with a green `npm run test:skill`, `npm run lint` and `npm --prefix test run typecheck`. Its **Verification** line names what comes on top. "Fault" names what no test of today would catch. Every rule is checked with both scripts.
 
@@ -114,5 +114,14 @@ Every task ends with a green `npm run test:skill`, `npm run lint` and `npm --pre
 - [x] **15. Click again when nothing opens (review.md F6)** (`openFromExplorer` in `test/window/realVsCode.ts`).
   - **Fault:** the click hits a neighbour that is open already, and the run ends after 20 seconds.
   - **Verification:** a trial that leaves out the first click of each file, in two windows: both go on after two seconds.
-- [ ] **16. Slow tests again:** `npm run test:all`, because task 15 changed the window tests. After the re-review, before the PR is marked ready.
-  - **Verification:** green.
+**Decision (user, 2026-12-30):** F7 and F8 of the re-review are repaired too. The light boxes in a dark theme stay in the backlog. **Why:** not recorded.
+
+- [x] **17. A held marker does not silence the round (review.md F7)** (`question-file.sh`, `question-file.ps1`, `QuestionFile.SoundForQuestions`).
+  - **Fault:** the round stays silent for good in bash. With `off`, both scripts end with an error, so the answer goes unnoticed. This second part was found during the repair.
+  - **Verification:** the new examples hold the marker with another program. With the old scripts, `once` is red, and `off` ends the run with the errors of both scripts. With the repaired ones both are green.
+  - **Bug class:** these examples.
+- [x] **18. `settings` reports a held settings file (review.md F8)** (`QuestionFile.SettingsRead`).
+  - **Fault:** the command hides the error, and Claude writes the questions into the wrong folder.
+  - **Verification:** the new examples are red when both scripts hide the error.
+- [x] **16. Slow tests again:** `npm run test:all`, because task 15 changed the window tests. After the re-review, before the PR is marked ready.
+  - **Verification:** 2026-12-30, with tasks 17 and 18: 7050 passed in 89 files, 260 seconds, 0 known failures.

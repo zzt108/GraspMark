@@ -296,6 +296,14 @@ Found in Milestone 2a and its QA review. All low.
 
 - **Actual:** in a document with 100 tables and 6000 links in them, one letter takes about 35 ms, before the links feature 15 ms. **Expected:** as before. Cause: `src/editor/tables.js` draws all tables again after each letter, and now each link in them also gets its address and hint. Other documents show no difference worth a repair. Low. (Found in the QA review of the links; the user put it here.)
 
+### Reading the answers fails when another program holds the marker (2026-12-30)
+
+Found in the last re-review of [the sound for waiting questions](<26-12-29 Waiting sound/spec.md>). Low, and very rare.
+
+- **What goes wrong:** the command `take` of the `graspmark` skill deletes the marker for a new round. If another program holds it at this moment, `take` ends with an error and prints no answers, although the first line of the file already says "in progress". It is so in both scripts.
+- **Today:** the skill tells Claude to repeat `take` after an error.
+- **Idea:** a marker that cannot be deleted does not stop `take`. One more example for `QuestionFile.SoundForQuestions`; the step that holds the marker exists.
+
 ### Light boxes of a diagram are unreadable in a dark theme (2026-12-28)
 
 - A PlantUML element with a light background of its own, such as `rectangle "Import" as a #FFD9D9`, has white text in a dark theme. **Actual:** white on `#FFD9D9` has a contrast of about 1.3 to 1, on `#D9F2D9` about 1.2 to 1. **Expected:** the text is readable in both themes, at least 4.5 to 1. **Cause:** for a dark theme Graspmark draws with PlantUML's option `dark` (`src/editor/diagramWorker.js:61`). It makes the text white, and a colour in the source changes only the background. Not caused by a missing file: the diagram includes no `style.puml`, and its project has none. With this project's `.doc/style.puml` it would not happen, because each status there sets the text colour too. **Neighbours:** a dark background in a light theme (not tried), and the `plantuml` skill, whose rules for colours apply only when the project has a `style.puml`. **Ideas:** let Graspmark choose dark or light text by the background when the source sets no text colour, and tell Claude in the `graspmark` and `plantuml` skills to set the text colour with every background. (Reported by the user 26-12-28 during Phase 1b of "Open links", seen in a question file of another project.) **Tried on 2026-12-30 with the PlantUML program:** for a dark theme it also turns pure black text (`#000000`) white, but `#111111` stays. The `plantuml` skill has the rule since then. (Reported by the user again 26-12-30, in a question file of this project.)

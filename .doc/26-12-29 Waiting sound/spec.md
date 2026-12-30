@@ -109,6 +109,7 @@ Tried on 2026-12-29: a path with `ő` arrives correctly from bash. A missing fil
 
 - **The sound cannot be played** (no sound device, broken file): a file of the user is replaced by the default sound of the same place. If that fails too, there is silence. The watching goes on, and no error is printed.
 - **A settings file cannot be read** when a sound is due, for example because another program holds it: its settings do not count, and the scripts go on. The command `settings` still ends with an error then, so that Claude does not ask in the wrong folder.
+- **The marker cannot be deleted,** because another program holds it: the watching goes on, and no round gets two signals. In bash the signal comes in time. In PowerShell it comes only when the watching starts again. With `off` there is none.
 - **Two sessions ask at the same time:** each has its own file and its own marker, so both give a sound.
 - **The user answers during the signal:** `watch` ends at once. The signal may play to its end or stop, both are fine.
 - **A long file as wake-up sound:** the signal waits for its end, and `watch` notices an answer only after it. The description of the setting asks for a short one.
@@ -158,6 +159,8 @@ With the setting `twice`:
 | two scripts watch the same round | one signal |
 | the round before had its signal, and the watching was stopped | wake-up sound, then signal for the new round too |
 | `sound` is `off`, the user sets `once` later, and the watching starts again | no sound |
+| another program holds the marker during the first watching, `sound` is `once` | one signal in all, after the watching has started again |
+| the same, `sound` is `off` | no sound, and watching still ends with `answered` |
 
 ### Rule: QuestionFile.FinishedTold
 
@@ -225,6 +228,8 @@ Rule: QuestionFile.SettingsRead
 ```
 
 Two new rows: `sound`, user `twice`, project `off` → `(project): off`; user `twice`, project `loud` → `(default): once`.
+
+While another program holds the settings file of the user or of the project, the scripts end with an error and print no setting.
 
 ### Other checks
 

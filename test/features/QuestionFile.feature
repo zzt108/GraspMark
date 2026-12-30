@@ -239,6 +239,18 @@ Feature: QuestionFile
         | settings files with other settings     |
         | settings files with commented settings |
 
+    # With a default instead, Claude could write the questions into the wrong folder.
+    Scenario Outline: Another program holds a settings file while Claude asks for the settings
+      Given both scripts
+      And "folder" is set to "docs" by the user and to "notes" by the project
+      And another program holds the settings file of the "<who>"
+      Then the scripts end with an error instead of the settings
+
+      Examples:
+        | who     |
+        | user    |
+        | project |
+
   Rule: QuestionFile.SoundForQuestions
     The user hears a sound once for each new round of questions, so that they do not have to look whether Claude waits for them. There is no sound if no new question waits. If the user answers before the signal, the signal is left out.
 
@@ -363,6 +375,25 @@ Feature: QuestionFile
       And the question file was written
       When each script watches twice at the same time, for a long time
       Then the user hears the signal "Ring01.wav" once
+
+    # One signal in all, during the first or the second watching.
+    Scenario Outline: Another program keeps the scripts from deleting their sign for the new round
+      Given both scripts
+      And "sound" is set to "<sound>" by the user and to "-" by the project
+      And the question file was written
+      And another program keeps the scripts from deleting their sign for the new round
+      And the scripts watch for a long time
+      And Claude stops the watching
+      And the other program ends
+      When the scripts watch for a long time
+      And the user "ticks the done box"
+      Then watching "ends with answered"
+      And the user hears "<heard>"
+
+      Examples:
+        | sound | heard      |
+        | once  | Ring01.wav |
+        | off   | nothing    |
 
   Rule: QuestionFile.FinishedTold
     After the work for an answer is finished, Claude writes this into the first line of the question file, and the user hears the same sound as for a question. If the user has paused or the file holds another round, the file stays as it is and there is no sound.
