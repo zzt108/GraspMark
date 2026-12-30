@@ -91,3 +91,28 @@ Every task ends with a green `npm run test:skill`, `npm run lint` and `npm --pre
 - [x] **10. Guided manual check (manual, with the user):** section 5 of `spec.md`. Claude starts the scripts of the branch with a generated question file and settings of its own, the user listens.
   - **Verification:** the user hears the signal on the Bluetooth speaker, hears none after an early answer, and can tell a handoff from a question. The outcome stands in `manual-check.md`.
   - **Done:** passed with both scripts, also with the speaker asleep. See `manual-check.md`.
+
+## Part E: follow-ups of the QA review
+
+**Decision (user, 2026-12-30):** all six findings of `review.md` are repaired now. No test review (Phase 5) and no DRY and SOLID analysis (Phase 6). **Why:** the QA review tried 13 faults, and the tests noticed all but one, which is F4; the two scripts repeat each other on purpose.
+
+**Decision (Claude, approved by the user, 2026-12-30):** a settings file that cannot be read counts as one without the setting, but only when a sound is due. The command `settings` still ends with an error. **Why:** without the setting `folder` Claude would write the questions into the wrong place.
+
+- [x] **11. A held settings file does not end the watching (review.md F1)** (`question-file.sh`, `question-file.ps1`, `QuestionFile.SoundChosen`).
+  - **Fault:** the script ends with an error, and the answer of the user goes unnoticed.
+  - **Verification:** the new examples hold the file with another program. All of them are red with the old scripts and green with the repaired ones.
+  - **Bug class:** these examples, for the settings of the user and of the project, in `watch` and in `finish`.
+- [x] **12. Only one script gives the signal, also in bash (review.md F2)** (`question-file.sh`, `QuestionFile.SoundForQuestions`).
+  - **Fault:** a new round stays silent because the folder of the last signal is still there.
+  - **Verification:** two programs took the same marker 120 times at a common start. With `rm` both succeeded 12 times, with `mv` 67 times, with `mkdir` never. The script uses `mkdir` now. The new example "Another round after one that had its signal" is red when `written` keeps the folder.
+  - **Bug class:** no check for the race itself: it needs two programs within a few milliseconds, so a test would be red only now and then. The example with two watching scripts stays.
+- [x] **13. Text of the skill and of the specification (review.md F3, F5)** (`SKILL.md`, `spec.md`): only one new `watch` after `paused` or `replaced` from `finish`; no `finish` when a new round follows at once.
+  - **Verification:** read again. No test can check the meaning of these sentences.
+- [x] **14. `off` deletes the marker (review.md F4)** (`QuestionFile.SoundForQuestions`).
+  - **Fault:** a late sound after the user has changed the setting from `off` to `once`.
+  - **Verification:** the new example is red when `off` keeps the marker.
+- [x] **15. Click again when nothing opens (review.md F6)** (`openFromExplorer` in `test/window/realVsCode.ts`).
+  - **Fault:** the click hits a neighbour that is open already, and the run ends after 20 seconds.
+  - **Verification:** a trial that leaves out the first click of each file, in two windows: both go on after two seconds.
+- [ ] **16. Slow tests again:** `npm run test:all`, because task 15 changed the window tests. After the re-review, before the PR is marked ready.
+  - **Verification:** green.

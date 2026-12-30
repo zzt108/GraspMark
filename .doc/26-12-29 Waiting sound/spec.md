@@ -10,7 +10,7 @@ Decided by the user on 2026-12-29:
 
 - The scripts give the sound, not the extension.
 - A new round of questions gives the sound once. Reading the answers and a pause give none. If the user answers before the second sound, it is left out.
-- The sound also comes when Claude has finished the work after a "Send" and writes its last first line. It does not come for "answered, in progress" directly after "Send".
+- The sound also comes when Claude has finished the work after a "Send" and writes its last first line. It does not come for "answered, in progress" directly after "Send". Decided on 2026-12-30: it does not come either when a new round of questions follows at once, because that round has its own sound.
 - The sound of a handoff (the work goes on in a new session) comes into the scripts too, with a command of its own.
 - The setting `graspmark.questions.sound` has the values `once`, `twice` and `off`. The default is `once`.
 - The user can replace each of the four sounds by a file of their own. Only `.wav` files.
@@ -78,7 +78,7 @@ Outside the repository, only after a separate yes when the feature is closed: `t
 1. `once`: it gives the signal.
 2. `twice`: it plays the wake-up sound to its end, then looks once a second, and gives the signal after 12 looks. While the wake-up sound plays, it does not look; an answer in this time is noticed right after it.
 3. `off`: it only deletes the marker.
-4. To give the signal means: look whether the marker is still there, delete it, and play. If it is gone, another `watch` has given the signal, and nothing is played.
+4. To give the signal means: take the marker, delete it, and play. Only one of several scripts can take it. If it is gone, another `watch` has given the signal, and nothing is played.
 5. When it ends before the signal, the signal is left out. It does not delete the marker then: `take` does, and with `replaced` the marker belongs to the other round.
 
 So the marker goes away only with the signal, with `off` or with `take`. If the watching is stopped and started again within the 12 seconds, the round still gets its signal.
@@ -108,6 +108,7 @@ Tried on 2026-12-29: a path with `ő` arrives correctly from bash. A missing fil
 ## 4. Edge Cases & Risks
 
 - **The sound cannot be played** (no sound device, broken file): a file of the user is replaced by the default sound of the same place. If that fails too, there is silence. The watching goes on, and no error is printed.
+- **A settings file cannot be read** when a sound is due, for example because another program holds it: its settings do not count, and the scripts go on. The command `settings` still ends with an error then, so that Claude does not ask in the wrong folder.
 - **Two sessions ask at the same time:** each has its own file and its own marker, so both give a sound.
 - **The user answers during the signal:** `watch` ends at once. The signal may play to its end or stop, both are fine.
 - **A long file as wake-up sound:** the signal waits for its end, and `watch` notices an answer only after it. The description of the setting asks for a short one.
@@ -155,6 +156,8 @@ With the setting `twice`:
 | the answers were read, then another round is written | wake-up sound, then signal |
 | the old round is still watched while another round is written | that watching ends with `replaced`, and the new round still gets its sound |
 | two scripts watch the same round | one signal |
+| the round before had its signal, and the watching was stopped | wake-up sound, then signal for the new round too |
+| `sound` is `off`, the user sets `once` later, and the watching starts again | no sound |
 
 ### Rule: QuestionFile.FinishedTold
 
@@ -178,7 +181,8 @@ Rule: QuestionFile.FinishedTold
 Rule: QuestionFile.SoundChosen
     The settings say whether the user hears one sound, two sounds or none, and which files are played. Only the user can
     name a file, so that a project from a stranger cannot choose what the computer opens. If a file cannot be used, the
-    usual sound is played, so that no question is missed.
+    usual sound is played, so that no question is missed. If a settings file cannot be read, its settings do not count,
+    and the scripts go on.
 ```
 
 | `sound` | A question | A handoff |
@@ -197,6 +201,16 @@ Rule: QuestionFile.SoundChosen
 | `ring.mp3` | `Ring01.wav` |
 | `sounds/ring.wav` (not absolute) | `Ring01.wav` |
 | `//server/ring.wav` | `Ring01.wav` |
+
+While another program holds a settings file:
+
+| `sound` of the user | `sound` of the project | The held file | Expected |
+| --- | --- | --- | --- |
+| `twice` | not set | of the user | `Ring01.wav` |
+| `off` | `twice` | of the user | wake-up sound, then signal |
+| `twice` | `off` | of the project | wake-up sound, then signal |
+
+After each of them, watching still ends with `answered`. `finish` still writes the first line and gives a sound.
 
 One more example sets all four paths and checks that each file is played in its own place.
 

@@ -208,10 +208,11 @@ setting() {
 	echo "graspmark.questions.$name (default): $default"
 }
 
-# sounds_of <project folder>: once, twice or off
+# sounds_of <project folder>: once, twice or off. A settings file that cannot be read counts as one without the
+# setting: the watching must not end because of a sound.
 sounds_of() {
 	local said=off
-	! is_windows || said=$(setting "$1" sound once twice off)
+	! is_windows || said=$(set +e; setting "$1" sound once twice off 2>/dev/null)
 	echo "${said##* }"
 }
 
@@ -225,7 +226,7 @@ play() {
 	handoffSoundFile) usual=Alarm01.wav ;;
 	handoffWakeSoundFile) usual=chord.wav ;;
 	esac
-	own=$(setting_in "$(settings_file_of_user)" "$1")
+	own=$(setting_in "$(settings_file_of_user)" "$1" 2>/dev/null) || own=
 	own=${own#=}
 	own=${own//\\\\/\\}
 	case $own in
@@ -252,6 +253,12 @@ play_all() {
 	play "$3"
 }
 
+# take_marker <marker>: whether this script may give the signal. Only one of several scripts that watch can make the
+# folder. Deleting the marker does not decide it: two "rm" at the same time can both succeed in Git Bash.
+take_marker() {
+	[ -e "$1" ] && mkdir -- "$1-given" 2>/dev/null && rm -f -- "$1"
+}
+
 [ $# -ge 2 ] || fail 'a command and a file are needed'
 command=$1
 file=$2
@@ -268,7 +275,9 @@ written)
 	[ "$box" = empty ] || fail "the done box has to be empty, but it is: $box"
 	memory=$(memory_of "$file")
 	printf %s "${text%.}" | body > "$memory"
-	: > "$(marker_of "$memory")"
+	marker=$(marker_of "$memory")
+	rm -rf -- "$marker-given"
+	: > "$marker"
 	;;
 watch)
 	heading=${3:?the heading is needed}
@@ -319,9 +328,8 @@ watch)
 		fi
 		if [ "$left" = 0 ]; then
 			left=
-			# Only one of several scripts that watch can delete it. In the background, and without the output of this
-			# script: its end must not wait for the sound.
-			if rm -- "$marker" 2>/dev/null; then play soundFile >/dev/null 2>&1 & fi
+			# In the background, and without the output of this script: its end must not wait for the sound.
+			if take_marker "$marker"; then play soundFile >/dev/null 2>&1 & fi
 		elif [ "$left" ]; then
 			left=$((left - 1))
 		fi

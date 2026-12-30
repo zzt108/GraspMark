@@ -196,11 +196,14 @@ function Get-UserSettingsFile {
 }
 
 # "=" and the value of a setting. Nothing when the file does not have it, "!" when it is no text.
-function Get-SettingIn([string]$Path, [string]$Name) {
+# With -ForSound, a file that cannot be read counts as one without the setting: the watching must not end because of
+# a sound.
+function Get-SettingIn([string]$Path, [string]$Name, [switch]$ForSound) {
 	if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return '' }
 	$found = ''
+	$bytes = try { Read-Bytes $Path } catch { if ($ForSound) { return '' } else { throw } }
 	$start = '^[ \t]*"graspmark\.questions\.' + $Name + '"[ \t]*:[ \t]*'
-	foreach ($line in (ConvertTo-Text (Read-Bytes $Path)).Split("`n")) {
+	foreach ($line in (ConvertTo-Text $bytes).Split("`n")) {
 		if ($line -cnotmatch $start) { continue }
 		$value = [regex]::Match($line, $start + '"([^"]*)"')
 		$found = if ($value.Success) { '=' + $value.Groups[1].Value } else { '!' }
@@ -215,12 +218,12 @@ function Test-FolderInside([string]$Folder) {
 }
 
 # The folder has no list of values.
-function Get-Setting([string]$Project, [string]$Name, [string]$Default, [string[]]$Others) {
+function Get-Setting([string]$Project, [string]$Name, [string]$Default, [string[]]$Others, [switch]$ForSound) {
 	$from = 'project'
-	$found = Get-SettingIn (Join-Path $Project '.vscode/settings.json') $Name
+	$found = Get-SettingIn (Join-Path $Project '.vscode/settings.json') $Name -ForSound:$ForSound
 	if (-not $found) {
 		$from = 'user'
-		$found = Get-SettingIn (Get-UserSettingsFile) $Name
+		$found = Get-SettingIn (Get-UserSettingsFile) $Name -ForSound:$ForSound
 	}
 	if ($found.StartsWith('=')) {
 		$value = $found.Substring(1)
@@ -238,7 +241,7 @@ function Get-Setting([string]$Project, [string]$Name, [string]$Default, [string[
 # once, twice or off
 function Get-Sounds([string]$Project) {
 	if ($env:OS -ne 'Windows_NT') { return 'off' }
-	return (Get-Setting $Project 'sound' 'once' @('twice', 'off')).Split(' ')[-1]
+	return (Get-Setting $Project 'sound' 'once' @('twice', 'off') -ForSound).Split(' ')[-1]
 }
 
 $UsualSounds = @{
@@ -248,11 +251,11 @@ $UsualSounds = @{
 	handoffWakeSoundFile = 'chord.wav'
 }
 
-# Plays the file that the user has set, else the sound of Windows, to its end or in the background. The settings of the project do not count
-# here, so that a project from a stranger cannot choose what the computer opens.
+# Plays the file that the user has set, else the sound of Windows, to its end or in the background. The settings of the
+# project do not count here, so that a project from a stranger cannot choose what the computer opens.
 function Invoke-Sound([string]$Name, [switch]$InBackground) {
 	$paths = @("$env:SystemRoot\Media\$($UsualSounds[$Name])")
-	$own = (Get-SettingIn (Get-UserSettingsFile) $Name).Replace('\\', '\')
+	$own = (Get-SettingIn (Get-UserSettingsFile) $Name -ForSound).Replace('\\', '\')
 	if ($own -match '\A=[a-z]:[\\/].*\.wav\z') { $paths = @($own.Substring(1)) + $paths }
 	foreach ($path in $paths) {
 		try {

@@ -385,6 +385,9 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 				round.script.writeSettings(who as 'user' | 'project', settingsText({ [name]: round.soundFile(file) })),
 			),
 		);
+		And('another program holds the settings file of the {string}', (_ctx, who: string) =>
+			both((round) => round.script.holdSettings(who as 'user' | 'project')),
+		);
 		And('"sound" is set to "twice", and each of the four sounds to a file of its own', () =>
 			both((round) => {
 				const files = Object.entries(OWN_SOUNDS).map(([name, file]) => [name, round.soundFile(file)]);

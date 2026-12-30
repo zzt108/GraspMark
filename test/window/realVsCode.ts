@@ -180,7 +180,8 @@ async function explorerItem(page: Page, name: string): Promise<Locator> {
 
 /**
  * Clicks a file in the Explorer. A file that a script writes at this moment moves the rows, and the click then opens
- * the neighbour. So it clicks again when another file than this one has opened.
+ * the neighbour. So it clicks again when another file than this one has opened, or none for two seconds: the neighbour
+ * can be open already.
  */
 async function openFromExplorer(page: Page, name: string): Promise<void> {
 	const active = page.locator('.tabs-container .tab.active .label-name');
@@ -189,8 +190,9 @@ async function openFromExplorer(page: Page, name: string): Promise<void> {
 	for (;;) {
 		const before = await activeNames();
 		await (await explorerItem(page, name)).click();
+		const patience = Date.now() + 2000;
 		let now = before;
-		while (now === before && now !== name && Date.now() < end) {
+		while (now === before && now !== name && Date.now() < patience) {
 			await page.waitForTimeout(20);
 			now = await activeNames();
 		}

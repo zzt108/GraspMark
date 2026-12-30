@@ -336,11 +336,29 @@ function global:New-Object {
 		return out.toString().replaceAll('\r\n', '\n');
 	}
 
+	private settingsFile(whose: 'user' | 'project'): string {
+		return whose === 'user'
+			? join(this.appData, 'Code', 'User', 'settings.json')
+			: join(this.project, '.vscode', 'settings.json');
+	}
+
+	/** Another program keeps the file open, so that nobody else can read it, until the test ends. */
+	async holdSettings(whose: 'user' | 'project'): Promise<void> {
+		const command = `$file = [IO.File]::Open($env:HELD, 'Open', 'Read', 'None'); 'held'
+while (-not (Test-Path $env:STOP)) { Start-Sleep -Milliseconds 50 }`;
+		const env = { ...process.env, HELD: this.settingsFile(whose), STOP: this.stop };
+		const child = spawn(START.PowerShell[0], ['-NoProfile', '-Command', command], { env, windowsHide: true });
+		this.running.add(child);
+		child.on('close', () => this.running.delete(child));
+		await new Promise<void>((resolve, reject) => {
+			child.stdout.once('data', () => resolve());
+			child.on('error', reject);
+			child.on('close', () => reject(new Error('the settings file was not held')));
+		});
+	}
+
 	writeSettings(whose: 'user' | 'project', text: string): void {
-		const file =
-			whose === 'user'
-				? join(this.appData, 'Code', 'User', 'settings.json')
-				: join(this.project, '.vscode', 'settings.json');
+		const file = this.settingsFile(whose);
 		mkdirSync(dirname(file), { recursive: true });
 		writeFileSync(file, text);
 	}

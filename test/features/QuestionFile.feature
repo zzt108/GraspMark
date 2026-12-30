@@ -327,6 +327,28 @@ Feature: QuestionFile
       When the scripts watch for a long time
       Then the user hears "chimes.wav, a delay after its end, Ring01.wav"
 
+    Scenario: Another round after one that had its signal
+      Given both scripts
+      And "sound" is set to "once" by the user and to "-" by the project
+      And the question file was written
+      And the scripts watch for a long time
+      And Claude stops the watching
+      And the user "ticks the done box"
+      And the answers were read
+      And Claude has written another round
+      When the scripts watch for a long time
+      Then the user hears "Ring01.wav, a delay after its end, Ring01.wav"
+
+    Scenario: The user switches the sound on after the watching has begun
+      Given both scripts
+      And "sound" is set to "off" by the user and to "-" by the project
+      And the question file was written
+      And the scripts watch for a long time
+      And Claude stops the watching
+      And "sound" is set to "once" by the user and to "-" by the project
+      When the scripts watch for a long time
+      Then the user hears "nothing"
+
     Scenario: Another round is written while the scripts still watch the old one
       Given both scripts
       And "sound" is set to "twice" by the user and to "-" by the project
@@ -395,7 +417,7 @@ Feature: QuestionFile
       And the user hears "nothing"
 
   Rule: QuestionFile.SoundChosen
-    The settings say whether the user hears one sound, two sounds or none, and which files are played. Only the user can name a file, so that a project from a stranger cannot choose what the computer opens. If a file cannot be used, the usual sound is played, so that no question is missed.
+    The settings say whether the user hears one sound, two sounds or none, and which files are played. Only the user can name a file, so that a project from a stranger cannot choose what the computer opens. If a file cannot be used, the usual sound is played, so that no question is missed. If a settings file cannot be read, its settings do not count, and the scripts go on.
 
     Scenario Outline: The setting says how many sounds a handoff has
       Given both scripts
@@ -425,6 +447,33 @@ Feature: QuestionFile
         | off   | nothing                                        |
         | -     | Ring01.wav                                     |
         | loud  | Ring01.wav                                     |
+
+    Scenario Outline: Another program holds a settings file while the scripts watch
+      Given both scripts
+      And "sound" is set to "<user>" by the user and to "<project>" by the project
+      And the question file was written
+      And another program holds the settings file of the "<who>"
+      When the scripts watch for a long time
+      And the user "ticks the done box"
+      Then watching "ends with answered"
+      And the user hears "<heard>"
+
+      Examples:
+        | user  | project | who     | heard                                          |
+        | twice | -       | user    | Ring01.wav                                     |
+        | off   | twice   | user    | chimes.wav, a delay after its end, Ring01.wav  |
+        | twice | off     | project | chimes.wav, a delay after its end, Ring01.wav  |
+
+    Scenario: Another program holds a settings file when the work is finished
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      And another program holds the settings file of the "user"
+      When Claude says that the work is finished
+      Then only the first line has changed again
+      And the user hears "Ring01.wav"
 
     Scenario Outline: A file in the place of the signal
       Given both scripts

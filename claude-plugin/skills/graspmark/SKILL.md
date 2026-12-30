@@ -119,7 +119,7 @@ The watching ends with your session. After that, or where neither script can run
 - **In the chat** give results and the link to the file. Do not repeat the questions there.
 - **When the work for the answers is finished,** and no new round of questions follows at once, say so in the state line. Run this **in the background**, because it also plays the sound:
   `bash "${CLAUDE_SKILL_DIR}/scripts/question-file.sh" finish "<file>" '<heading>' '> ✅ **FINISHED.** The results are in the chat.'`
-  Keep the script that watches running: it still notices a correction. If `finish` ends with `replaced` (code 3) or `paused` (code 4), it has changed nothing and played nothing. Then do the same as after these words of `watch`.
+  Keep the script that watches running: it still notices a correction. If `finish` ends with `replaced` (code 3) or `paused` (code 4), it has changed nothing and played nothing. The script that watches ends with the same word. Do what section 4 says for it, but only once: start one new `watch`, not two.
 
 `check "<file>"` says whether the done box is `ticked`, `empty` or missing (`none`).
 
