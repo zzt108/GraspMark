@@ -37,9 +37,10 @@ const FAST_KEYS = 'xyz';
 
 const BEHIND_FILE = 'question-behind.md';
 
-/** For the bell of the extension. Git ignores the second file, and `files.exclude` hides the folder of the first. */
+/** For the bell of the extension. Git ignores both files, and `files.exclude` hides the folder of the first. */
 const WAITING_FOLDER = 'hidden';
-const HIDDEN_QUESTIONS = join(WAITING_FOLDER, 'old-dialogue.md');
+// With capital letters: the search at the start must not mind them.
+const HIDDEN_QUESTIONS = join(WAITING_FOLDER, 'Old-Dialogue.md');
 const IGNORED_QUESTIONS = 'ignored-dialogue.md';
 const BELL_HEADING = '# Round 1';
 const BELL_TEXT = `> waiting\n\n${BELL_HEADING}\n\n- [ ] done ${SEND_SIGN}\n`;
@@ -1190,7 +1191,7 @@ async function clickTable(page: Page, work: string, seen: WindowObservations): P
 function writeWaitingQuestions(work: string): void {
 	mkdirSync(join(work, WAITING_FOLDER), { recursive: true });
 	writeFileSync(join(work, HIDDEN_QUESTIONS), BELL_TEXT);
-	writeFileSync(join(work, '.gitignore'), `${IGNORED_QUESTIONS}\n`);
+	writeFileSync(join(work, '.gitignore'), `${WAITING_FOLDER}/\n${IGNORED_QUESTIONS}\n`);
 }
 
 /** No file is opened. The sound is off, so what the bell has done shows in its memory only. */

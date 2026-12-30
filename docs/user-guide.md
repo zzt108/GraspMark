@@ -300,6 +300,7 @@ The sign works in the line of a task, not inside a code block. With several, the
 - VS Code has to run with the folder that holds the file. When VS Code starts and a round waits that had no sound yet, you hear it then.
 - If you answer before the signal, it is left out. A changed heading counts as a new round.
 - The setting "Sound" chooses one sound, two sounds or none, and "Sound File" and "Wake Sound File" choose your own files. See [the settings](#the-skill-for-claude-code).
+- A sound for new questions stops after 60 seconds, also when your file is longer.
 - There is no sound while VS Code is closed, on macOS and Linux, when VS Code works on another computer (WSL, SSH), and in a folder that you have not trusted. A linked Git worktree does not hold the question file of the main folder. If you have turned off the watching of files (`files.watcherExclude`), you hear it only at the start.
 
 ## The skill for Claude Code

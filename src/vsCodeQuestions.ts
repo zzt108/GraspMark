@@ -6,8 +6,11 @@ import { type BellMemory, isQuestionFile, QuestionBell } from './questionBell';
 import { diskMemory } from './questionMemory';
 import { playSound, soundsOf, thisSoundSystem, type SoundSystem } from './questionSound';
 
-/** Also other names, which `isQuestionFile` leaves out. */
-const PATTERN = '**/*-dialogue*.md';
+/**
+ * Also other names, which `isQuestionFile` leaves out. Each letter in both cases: the search for files minds them, the
+ * watcher on Windows does not.
+ */
+const PATTERN = '**/*-[dD][iI][aA][lL][oO][gG][uU][eE]*.[mM][dD]';
 const SETTINGS = 'graspmark.questions';
 
 async function textOf(path: string): Promise<string | undefined> {

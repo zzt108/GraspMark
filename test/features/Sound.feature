@@ -23,7 +23,7 @@ Feature: Sound
         | a file that does not exist | Ring01.wav            |
         | a file that is no sound    | Ring01.wav            |
 
-    # Each of these files exists and could be played, apart from the one of the server.
+    # Each of these files exists and could be played, apart from the last two.
     Scenario Outline: A file that must not be used is not even opened
       Given the user has set the file "<file>" as the signal
       When the signal is played
@@ -35,6 +35,7 @@ Feature: Sound
         | ring.mp3          |
         | sounds/ring.wav   |
         | //server/ring.wav |
+        | a path with a zero sign |
 
     Scenario: Each sound has a file of its own
       Given the user has set the file "question wake.WAV" as the wake-up sound
@@ -80,6 +81,7 @@ Feature: Sound
       Then the round of that file is in the memory
 
     @slow
+    # Git ignores the file too, and its name has capital letters.
     Scenario: A file that waits in a hidden folder
       Given a question file waits in a folder that "files.exclude" hides
       When VS Code starts with the installed package
@@ -112,6 +114,17 @@ Feature: Sound
         | the heading is the first line of the file                                             | wake-up sound, signal                        |
         | a file without a done box is written                                                  | nothing                                      |
         | a file without a heading is written                                                   | nothing                                      |
+        | the user answers in the last second, before the change is reported                    | wake-up sound                                |
+        | another round is written in the last second, before the change is reported            | wake-up sound, wake-up sound, signal         |
+        | another program holds the file when it is written                                     | wake-up sound, signal                        |
+        | the file is empty for a moment when the signal is due                                 | wake-up sound, signal                        |
+        | after the signal, a space is added behind the heading                                 | wake-up sound, signal                        |
+        | VS Code starts with an answered round, and the user empties the done box              | nothing                                      |
+
+    Scenario: An earlier heading comes back
+      Given the setting "sound" is "once"
+      When a heading comes back after another round
+      Then the user hears "signal, signal, signal"
 
     Scenario: Another program holds the file at the moment of the signal
       Given the setting "sound" is "twice"

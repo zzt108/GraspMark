@@ -179,3 +179,27 @@ Tasks 5, 12, 14 and 17 built this sound into the scripts. Task 22 takes it out a
 - [x] **26. Guided manual check (manual, with the user):** the three steps in section 5 of `spec.md`, in the test copy of VS Code. No script of the skill runs, and the question file is not open.
   - **Verification:** the user hears what the chat announced. The outcome stands in `manual-check.md`.
   - **Done:** passed on 2026-12-30, all three steps. See `manual-check.md`.
+
+## Part G: follow-ups of the second QA review
+
+**Decision (user, 2026-12-30):** all five findings are repaired now. No test review (Phase 5) and no DRY and SOLID analysis (Phase 6). **Why:** the QA review already tried 24 faults, and the code is small.
+
+**Decision (user, 2026-12-30):** a question file whose name has capital letters also rings when VS Code starts. **Why:** the watcher already takes it.
+
+- [x] **27. The search at the start takes every letter case (review.md F23)** (`src/vsCodeQuestions.ts`, the window tests).
+  - **Fault:** `Shop-Dialogue.md` is silent at the start of VS Code.
+  - **Verification:** the waiting file of the slow example has capital letters and Git ignores it; red with the old pattern.
+  - **Done:** the slow example is red with the old pattern and green with the new one.
+- [x] **28. A player that cannot start does not fail (review.md F24)** (`src/questionSound.ts`).
+  - **Fault:** the bell stays on the round, and this window never gives its signal.
+  - **Verification:** a test that runs a program with a value that `spawn` refuses; red without the repair.
+  - **Done:** the test is red without the repair.
+  - **Second repair (re-review):** the first one left the bell free, but no sound played. The path with a zero sign or a line end now counts as unusable, so the usual sound plays. The new example of `Sound.Chosen` was red before the change; `test:all` 7166 passed, 0 known failures.
+- [x] **29. Tests for the steps of the bell and for the promises (review.md F21, F22)** (`test/features/Sound.feature`, `test/support/questionBell.test.ts`).
+  - **Fault:** the faults that the two findings list stay unnoticed.
+  - **Verification:** each of the faults is tried once and turns a test red.
+  - **Done:** eleven faults tried once, each turned a test red. New rows and one scenario in `Sound.feature`, three tests in `questionBell.test.ts`. The slow example now has a waiting file that Git ignores.
+- [x] **30. Texts (review.md F25)** (`spec.md`, `docs/user-guide.md`, `package.json`).
+  - **Fault:** none that a test can find.
+  - **Verification:** read again.
+  - **Done:** `spec.md`, the user guide and two settings texts. The rule of section 5 stood outside its code block after an earlier edit; it is inside again.

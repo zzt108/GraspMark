@@ -52,7 +52,7 @@ Words used here:
 | `claude-plugin/skills/graspmark/scripts/question-file.sh`, `question-file.ps1` | `watch` gives no sound any more; the marker goes away from `written`, `watch` and `take` |
 | `claude-plugin/skills/graspmark/SKILL.md` | who gives which sound |
 | `docs/user-guide.md` | the same, and that VS Code has to run; the sound for new questions moves to "Question files and the Send button", because it needs no skill; which settings only the extension finds; where there is no sound |
-| `NOTES.md` | the three new files |
+| `NOTES.md` | the four new files |
 | `test/probe/index.ts` | the comment on when the extension starts |
 | `test/features/Sound.feature` and its steps | new: the rules of section 5 |
 | `test/features/QuestionFile.feature` and its steps | without the sound for new questions |
@@ -102,7 +102,7 @@ Outside the repository, only after a separate yes when the feature is closed: `t
 
 **The memory** is a folder of the extension's own storage. It has one empty file for the last round of each question file. Its name is made of two hashes, one of the path in small letters and one of the heading, so no text of a document is stored. The file is created so that it fails if it exists. Therefore only one of several windows gives the signal. Files of older rounds of the same question file are deleted then, so a heading may come back later.
 
-**Three parts.** `questionBell.ts` gets the reading, the memory, the clock and the player from outside, so the fast tests can check every order of events without VS Code and without waiting. `questionSound.ts` does the playing. Only `vsCodeQuestions.ts` knows VS Code.
+**Four parts.** `questionBell.ts` gets the reading, the memory, the clock and the player from outside, so the fast tests can check every order of events without VS Code and without waiting. `questionMemory.ts` keeps the memory on the disk. `questionSound.ts` does the playing. Only `vsCodeQuestions.ts` knows VS Code.
 
 ### The commands of the scripts
 
@@ -134,6 +134,7 @@ The extension and both scripts use the player of Windows (`System.Media.SoundPla
 - The extension names PowerShell by its full path in the folder of Windows, so that no program in a project can take its place.
 - On another system than Windows nothing is played. All commands do the rest of their work.
 - The extension plays nothing when VS Code works on another computer (remote), because the sound would come from there.
+- The extension stops a sound that lasts longer than 60 seconds. The scripts have no such limit.
 
 Tried on 2026-12-29: a path with `ő` arrives correctly from bash. A missing file fails when it is loaded, a file that is no sound only when it is played.
 
@@ -181,14 +182,12 @@ This change is risky in the sense of the workflow: the sound depends on the orde
 No open questions. The rules of `QuestionFile` run with both scripts. The rules of `Sound` run with the fast tests, except the examples marked as slow.
 
 ### Rule: Sound.NewQuestions
+
+```gherkin
+Rule: Sound.NewQuestions
     Graspmark gives a sound once for each new round of questions that waits in a question file, so that the user does
     not have to look whether an AI waits for them. The AI only writes the file. If the user answers before the signal,
     the signal is left out.
-```gherkin
-Rule: Sound.NewQuestions
-    When a new round of questions waits in a question file, Graspmark gives a sound once, so that the user does not have
-    to look whether an AI waits for them. The AI only writes the file. If the user answers before the signal, the signal
-    is left out.
 ```
 
 With the setting `twice`, where nothing else is said:

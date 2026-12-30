@@ -128,8 +128,8 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| Sound.Chosen | The settings say whether new questions give one sound, two sounds or none, and which files are played. If a file cannot be used, the usual sound is played, so that no question is missed. | ✅ | 5 | 15 |  | Sound.feature |
-| Sound.NewQuestions | Graspmark gives a sound once for each new round of questions that waits in a question file, so that the user does not have to look whether an AI waits for them. The AI only writes the file. If the user answers before the signal, the signal is left out. | ✅ | 11 | 37 |  | Sound.feature |
+| Sound.Chosen | The settings say whether new questions give one sound, two sounds or none, and which files are played. If a file cannot be used, the usual sound is played, so that no question is missed. | ✅ | 5 | 16 |  | Sound.feature |
+| Sound.NewQuestions | Graspmark gives a sound once for each new round of questions that waits in a question file, so that the user does not have to look whether an AI waits for them. The AI only writes the file. If the user answers before the signal, the signal is left out. | ✅ | 12 | 44 |  | Sound.feature |
 
 ## View
 

@@ -1,12 +1,14 @@
 /** What the rules of the bell cannot show: the settings in `package.json`, and two programs at the same time. */
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
 import { expect, it } from 'vitest';
 import { ROOT } from './paths.ts';
 import { portableVsCode } from './portableVsCode.ts';
+import { diskMemory } from '../../src/questionMemory.ts';
+import { playSound, thisSoundSystem } from '../../src/questionSound.ts';
 
 const { activationEvents, contributes } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
 	activationEvents: string[];
@@ -31,6 +33,35 @@ it('the test copies of VS Code are silent', () => {
 	const settings = JSON.parse(readFileSync(join(folder, 'user-data', 'User', 'settings.json'), 'utf8'));
 	rmSync(folder, { recursive: true, force: true });
 	expect(settings['graspmark.questions.sound']).toBe('off');
+});
+
+it('the memory holds no path and no text, only hashes', async () => {
+	const folder = mkdtempSync(join(tmpdir(), 'graspmark-memory-'));
+	await diskMemory(folder).add('C:\\Shop\\Shop-dialogue.md', '# Round 1');
+	const names = readdirSync(folder);
+	rmSync(folder, { recursive: true, force: true });
+	expect(names).toEqual([expect.stringMatching(/^[0-9a-f]{32}-[0-9a-f]{32}$/)]);
+});
+
+it('PowerShell is named by its full path, so that no program in a project can take its place', async () => {
+	const programs: string[] = [];
+	const system = { platform: 'win32', environment: { SystemRoot: 'C:\\Windows' }, isRemote: false };
+	await playSound({ ...system, run: async (program) => void programs.push(program) }, 'signal', '');
+	expect(programs).toEqual(['C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe']);
+});
+
+const run = (longestMs: number, args: string[], env: NodeJS.ProcessEnv) =>
+	thisSoundSystem(false, longestMs).run(process.execPath, args, { env, windowsHide: true });
+
+it('a sound that lasts too long is stopped', async () => {
+	const before = Date.now();
+	await run(500, ['-e', 'setTimeout(() => {}, 30000)'], process.env);
+	expect(Date.now() - before).toBeLessThan(10_000);
+}, 40_000);
+
+// Else the bell would stay on the round, and never give its signal.
+it('a player that cannot be started does not fail', async () => {
+	await expect(run(500, [], { OWN_SOUND: 'a\u0000.wav' })).resolves.toBeUndefined();
 });
 
 // Two windows of VS Code are two programs.

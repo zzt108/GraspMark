@@ -24,7 +24,7 @@ export interface SoundSystem {
 const USUAL: Record<Place, string> = { signal: 'Ring01.wav', wake: 'chimes.wav' };
 
 /** A `.wav` file on a drive of the computer. A server that does not answer would hold up the signal. */
-const OWN_FILE = /^[a-z]:[\\/].*\.wav$/i;
+const OWN_FILE = /^[a-z]:[\\/][^\0\r\n]*\.wav$/i;
 
 /** The path of a sound is never a part of the command, so no path can become a command. */
 const PLAY = `foreach ($path in $env:OWN_SOUND, ($env:SystemRoot + '\\Media\\' + $env:USUAL_SOUND)) {
@@ -54,16 +54,21 @@ export async function playSound(system: SoundSystem, place: Place, ownFile: unkn
 	});
 }
 
-export function thisSoundSystem(isRemote: boolean): SoundSystem {
+export function thisSoundSystem(isRemote: boolean, longestMs = LONGEST_MS): SoundSystem {
 	return {
 		platform: process.platform,
 		environment: process.env,
 		isRemote,
 		run: (program, args, options) =>
 			new Promise((resolve) => {
-				const child = spawn(program, args, { ...options, stdio: 'ignore', timeout: LONGEST_MS });
-				child.on('error', () => resolve());
-				child.on('close', () => resolve());
+				try {
+					const child = spawn(program, args, { ...options, stdio: 'ignore', timeout: longestMs });
+					child.on('error', () => resolve());
+					child.on('close', () => resolve());
+				} catch {
+					// Some errors are thrown at once, such as a sign that no program takes.
+					resolve();
+				}
 			}),
 	};
 }

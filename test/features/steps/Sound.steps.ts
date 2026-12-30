@@ -45,6 +45,8 @@ class Computer {
 	/** The path of a sound that can be played, unless its name says something else. */
 	soundFile(name: string): string {
 		if (name.startsWith('//')) return name;
+		// No program takes this sign, so no file can have it.
+		if (name === 'a path with a zero sign') return join(this.folder, 'ring\u0000.wav');
 		const path = join(this.folder, name === NO_SOUND ? `${name}.wav` : name);
 		mkdirSync(dirname(path), { recursive: true });
 		if (name === 'a file that does not exist') return `${path}.wav`;
@@ -194,6 +196,8 @@ class Desk {
 
 /** Until the wake-up sound has been played: a second of a still file, and a little more. */
 const TO_WAKE = 3;
+/** Half a second before the signal is due: a second of a still file, and 12 seconds after the wake-up sound. */
+const TO_SIGNAL = 12.5;
 
 /** What can happen in the file, as the examples say it. */
 const HAPPENS: Record<string, (desk: Desk) => Promise<void>> = {
@@ -262,6 +266,38 @@ const HAPPENS: Record<string, (desk: Desk) => Promise<void>> = {
 	'the heading is the first line of the file': (desk) => desk.write(WAITING.replace('> waiting\n\n', '')),
 	'a file without a done box is written': (desk) => desk.write(`${HEADING}\n\n- [ ] yes\n`),
 	'a file without a heading is written': (desk) => desk.write(WAITING.replace(HEADING, '')),
+	'the user answers in the last second, before the change is reported': async (desk) => {
+		await desk.write(WAITING, TO_SIGNAL);
+		desk.text = tick(WAITING);
+		await desk.clock.pass(30);
+	},
+	'another round is written in the last second, before the change is reported': async (desk) => {
+		await desk.write(WAITING, TO_SIGNAL);
+		desk.text = otherRound(WAITING);
+		await desk.clock.pass(30);
+	},
+	'another program holds the file when it is written': async (desk) => {
+		desk.isHeld = true;
+		await desk.write(WAITING, 3);
+		desk.isHeld = false;
+		await desk.clock.pass(30);
+	},
+	'the file is empty for a moment when the signal is due': async (desk) => {
+		await desk.write(WAITING, TO_SIGNAL);
+		desk.text = '';
+		await desk.clock.pass(1);
+		desk.text = WAITING;
+		await desk.clock.pass(30);
+	},
+	'after the signal, a space is added behind the heading': async (desk) => {
+		await desk.write(WAITING);
+		await desk.write(WAITING.replace(HEADING, `${HEADING} `));
+	},
+	'VS Code starts with an answered round, and the user empties the done box': async (desk) => {
+		desk.text = tick(WAITING);
+		await desk.start();
+		await desk.write(WAITING);
+	},
 };
 
 const BEFORE: Record<string, (desk: Desk) => Promise<void> | void> = {
@@ -345,6 +381,11 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			await made.clock.pass(30);
 		});
 		When('VS Code starts', () => at().start());
+		When('a heading comes back after another round', async () => {
+			await at().write(WAITING);
+			await at().write(otherRound(WAITING));
+			await at().write(WAITING);
+		});
 
 		// What happened in the real VS Code, see `ringForQuestions`.
 		let bells: { waiting: boolean; written: boolean } | undefined;

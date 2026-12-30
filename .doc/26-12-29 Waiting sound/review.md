@@ -374,7 +374,7 @@ On 2026-12-30, by a fresh reviewer, on commit `ad04a66`. The design has changed 
 
 ## Findings of the second review
 
-### F21 (low, open): no test notices when some steps of the bell are missing
+### F21 (low, fixed): no test notices when some steps of the bell are missing
 
 `src/questionBell.ts`. Each row is one fault in the source, tried with `Sound.steps.ts` and `questionBell.test.ts`. All stayed green (172 passed).
 
@@ -392,7 +392,7 @@ The code is correct: in a probe with a false clock all of these cases, apart fro
 
 One more gap, by reading: no slow example starts VS Code while a question file waits that Git ignores. The waiting file of the example is only hidden by `files.exclude`. The skill keeps its question files out of Git, so this is the usual case. In the bundle of VS Code 1.151.1, `findFiles` with `null` as the second argument switches the ignore files off, so it works today.
 
-### F22 (low, open): no test guards the promises about privacy and safety
+### F22 (low, fixed): no test guards the promises about privacy and safety
 
 Three faults that also stayed green:
 
@@ -402,7 +402,7 @@ Three faults that also stayed green:
 
 The first two need one short check each: the names in the folder of the memory match `^[0-9a-f]{32}-[0-9a-f]{32}$`, and the program that `playSound` gives to `run` is the full path.
 
-### F23 (low, open): a question file with capital letters rings while VS Code runs, but not at its start
+### F23 (low, fixed): a question file with capital letters rings while VS Code runs, but not at its start
 
 - **Input:** `Shop-Dialogue.md` with a new round, written while VS Code is closed.
 - **Expected:** the sound at the start. `spec.md` says that the same check of the path serves the watcher and the search. `isQuestionFile` (`src/questionBell.ts:36`) accepts any letter case.
@@ -410,7 +410,9 @@ The first two need one short check each: the names in the folder of the memory m
 - **Proof:** the search program of VS Code 1.151.1, with the arguments that VS Code builds, listed `Shop-dialogue-2.md` but not `Shop-Dialogue.md`. The two rules of VS Code I read in its bundle. I did not start VS Code.
 - **Idea:** a pattern without letters that matter, such as `**/*-[dD][iI][aA][lL][oO][gG][uU][eE]*.md`, or the decision that only small letters count, without the `i` in `isQuestionFile`.
 
-### F24 (low, open): when PowerShell cannot even be started, the bell gets stuck with this round
+### F24 (low, fixed): when PowerShell cannot even be started, the bell gets stuck with this round
+
+**Re-review, 2026-12-30: resolved after the second repair.** The first repair freed the bell only, the second one also plays the usual sound. See "Re-review of the second review".
 
 - **Where:** `src/questionSound.ts:63-67`. The comment in line 20 says that `run` never fails. Some errors of `spawn` are thrown at once and do not arrive at `on('error')`, so the promise fails.
 - **Input:** a sound file whose path holds the sign `\u0000`, for example `"C:\\a\u0000.wav"`. The check of the path accepts it.
@@ -420,7 +422,7 @@ The first two need one short check each: the names in the folder of the memory m
 - **How rare:** very. I know no other input of a user that leads here. If Windows itself forbids PowerShell, there is no sound in any case.
 - **Idea:** `spawn` inside a `try` that resolves, so that `run` keeps its promise.
 
-### F25 (low, open): some texts do not have the last state
+### F25 (low, fixed): some texts do not have the last state
 
 - **The limit of 60 seconds** is only in `todo.md`. `spec.md` (section 3, "Playing") does not have it, and `docs/user-guide.md` and the settings `soundFile` and `wakeSoundFile` do not tell the user that a longer file is cut off. The scripts have no such limit, so the same file is played to its end for finished work, but not for a question.
 - **`spec.md:105`** says "Three parts" and does not name `questionMemory.ts`. Section 2 lists it.
@@ -548,3 +550,50 @@ Done --> Unknown : another round has finished
 - macOS, Linux, WSL and SSH.
 - A question file that VS Code reaches over two paths, for example through a link to a folder. By reading, each path has a bell and a memory file of its own, so both would ring.
 - The time that the search at the start takes in a very large project.
+
+## Re-review of the second review
+
+On 2026-12-30, after the follow-ups 27 to 30 of `todo.md`. Reviewed: the uncommitted changes on top of `b8d6aa8`, and the code that calls them.
+
+**F21, F22, F23 and F25 are resolved. F24 was only half resolved by its first repair; the second repair resolves it (see below). No new findings.**
+
+**F24, second repair:** `OWN_FILE` now refuses a zero sign and line ends, so the path counts as empty and the usual sound plays. The new example row of `Sound.Chosen` covers the zero sign; `npm test -- -t Sound.Chosen`: 57 passed, 0 known failures. The author reports `npm run test:all` with 7166 passed, 0 known failures, and the new row red before the repair. The next paragraphs describe the state after the first repair.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` | no problem |
+| `npm --prefix test run typecheck` | no problem |
+| `npm test` | 5960 passed, 678 skipped (the slow ones), 0 known failures, 85 seconds |
+| `npm run test:all` | not run by this review. The author reports 7162 passed, 0 known failures, on these changes |
+
+**F24, what is left:**
+
+- **Input:** as in the finding, a sound file whose path holds the sign `\u0000`, with `twice`.
+- **Expected:** the usual sound, as the finding and the rule `Sound.Chosen` say ("If a file cannot be used, the usual sound is played").
+- **Actual:** silence, for every round. `run` now ends without an error, but the program was never started, so the part of the command that takes the usual sound never runs. The round then goes into the memory as if the signal had been given.
+- **Proof:** a probe with the real `playSound` and `QuestionBell`. With this path no program could be started, neither for the wake-up sound nor for the signal, and the round was in the memory. With a normal path both could be started.
+- **Idea:** `OWN_FILE` in `src/questionSound.ts` does not accept this sign. Then the path counts as empty, and the usual sound is played. One more row in the examples of `Sound.Chosen` shows it. The `try` stays useful.
+- **How rare:** very, as the finding says. `backlog` or `rejected` is also a reasonable choice.
+
+Single faults in the source, each with `Sound.steps.ts` and `questionBell.test.ts` (197 passed without a fault). Every file was restored, and the diff was the same afterwards.
+
+| Fault | Result |
+| --- | --- |
+| The seven faults of F21, one at a time | red (1 each) |
+| F22: the name of the memory file holds text | red (1) |
+| F22: PowerShell by its name only | red (1) |
+| F22: `spawn` without a time limit | red (1) |
+| F22: the usual limit is 0 (none) instead of 60 seconds | **green** |
+| F24: the error of `spawn` is thrown on | red (1) |
+
+The green one is no finding: the test gives its own short limit, so it shows that a limit works, but not that VS Code gets 60 seconds.
+
+**F23:** tried with the search program of VS Code 1.151.1 and the arguments that I read in its bundle, without VS Code. The new pattern lists `Old-Dialogue.md` in a folder that Git ignores, `Shop-Dialogue.md` and `SHOP-DIALOGUE-2.MD`, but not `Dialogue.md`. The old pattern lists only the names in small letters. With the ignore files switched on, the file in the ignored folder is missing. So the slow example also guards the gap about Git at the end of F21.
+
+**F25:** all four texts are right. The rule text in `spec.md` is the same as in the feature file.
+
+**Bug class:** F23 has its slow example, which the author saw red with the old pattern. F24 has a test for the part that is repaired.
+
+**A mistake of this review:** one test command had no project filter. It also matched the project `rules-rest`, whose setup builds the package and starts the test copies of VS Code. This was not allowed here. It ran once on the unchanged sources, and its 392 tests passed. No process of the test copies was left, and only build output that Git ignores was written.
+
+**Not checked:** real sounds, the slow example with the old pattern, the watcher with the new pattern beyond the slow tests, macOS and Linux.
