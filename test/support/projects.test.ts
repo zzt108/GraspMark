@@ -3,7 +3,7 @@ import { join, matchesGlob } from 'node:path';
 import { expect, it } from 'vitest';
 import { loadFeatures } from '../catalog/repoFiles.ts';
 import config from '../vitest.config.ts';
-import { PART_VARIABLE, PARTS } from './parts.ts';
+import { PART_VARIABLE, partCount } from './parts.ts';
 import { ROOT } from './paths.ts';
 
 const STEPS_FOLDER = join(ROOT, 'test', 'features', 'steps');
@@ -25,7 +25,7 @@ it.each(loadFeatures().map(({ relativePath }) => relativePath.replace('.feature'
 		expect([['meta'], ['skill'], ['page', 'rules']]).toContainEqual([...kinds]);
 		for (const kind of kinds) {
 			const parts = projects.filter(({ name }) => name.split('-')[0] === kind).map(({ env }) => env?.[PART_VARIABLE]);
-			expect([[undefined], Array.from({ length: PARTS }, (_part, part) => String(part))]).toContainEqual(parts);
+			expect([[undefined], Array.from({ length: partCount(kind) }, (_part, part) => `${part}/${partCount(kind)}`)]).toContainEqual(parts);
 		}
 	},
 );

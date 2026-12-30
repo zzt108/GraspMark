@@ -7,6 +7,8 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, 
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { _electron, type ElectronApplication, type FrameLocator, type Locator, type Page } from 'playwright';
+import { SEND_SIGN } from '../../src/doneBox.ts';
+import { diskMemory } from '../../src/questionMemory.ts';
 import { PAGE_READY_LINE, SECRET } from '../probe/observations.ts';
 import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
 import { picture } from '../support/picture.ts';
@@ -34,6 +36,16 @@ const OPENED_TEXT = 'alpha';
 const FAST_KEYS = 'xyz';
 
 const BEHIND_FILE = 'question-behind.md';
+
+/** For the bell of the extension. Git ignores both files, and `files.exclude` hides the folder of the first. */
+const WAITING_FOLDER = 'hidden';
+// With capital letters: the search at the start must not mind them.
+const HIDDEN_QUESTIONS = join(WAITING_FOLDER, 'Old-Dialogue.md');
+const IGNORED_QUESTIONS = 'ignored-dialogue.md';
+const BELL_HEADING = '# Round 1';
+const BELL_TEXT = `> waiting\n\n${BELL_HEADING}\n\n- [ ] done ${SEND_SIGN}\n`;
+/** For the start of the extension and for the second in which a file has to stay the same. */
+const BELL_LIMIT_MS = 20000;
 
 const SETTINGS = {
 	'chat.disableAIFeatures': true,
@@ -178,8 +190,27 @@ async function explorerItem(page: Page, name: string): Promise<Locator> {
 	return item;
 }
 
+/**
+ * Clicks a file in the Explorer. A file that a script writes at this moment moves the rows, and the click then opens
+ * the neighbour. So it clicks again when another file than this one has opened, or none for two seconds: the neighbour
+ * can be open already.
+ */
 async function openFromExplorer(page: Page, name: string): Promise<void> {
-	await (await explorerItem(page, name)).click();
+	const active = page.locator('.tabs-container .tab.active .label-name');
+	const activeNames = async () => (await active.allInnerTexts()).join();
+	const end = Date.now() + STEP_LIMIT_MS;
+	for (;;) {
+		const before = await activeNames();
+		await (await explorerItem(page, name)).click();
+		const patience = Date.now() + 2000;
+		let now = before;
+		while (now === before && now !== name && Date.now() < patience) {
+			await page.waitForTimeout(20);
+			now = await activeNames();
+		}
+		if (now === name) return;
+		if (Date.now() > end) throw new Error(`"${name}" did not open, but "${now}".`);
+	}
 }
 
 async function switchOtherLanguage(page: Page, seen: WindowObservations): Promise<void> {
@@ -808,7 +839,7 @@ function writeImagesDocument(work: string): void {
 }
 
 async function showImages(page: Page, work: string, seen: WindowObservations): Promise<void> {
-	await openFromExplorer(page, 'docs');
+	await (await explorerItem(page, 'docs')).click();
 	const content = await openAtEndOfText(page, IMAGES_FILE);
 	/** The description of each image is its address. */
 	const widthOf = (address: string) =>
@@ -1157,6 +1188,28 @@ async function clickTable(page: Page, work: string, seen: WindowObservations): P
 	seen.tableClicked = { openedText: TABLE_TEXT, drawn, bytesAfterSaving: [afterClick, afterDrag] };
 }
 
+function writeWaitingQuestions(work: string): void {
+	mkdirSync(join(work, WAITING_FOLDER), { recursive: true });
+	writeFileSync(join(work, HIDDEN_QUESTIONS), BELL_TEXT);
+	writeFileSync(join(work, '.gitignore'), `${WAITING_FOLDER}/\n${IGNORED_QUESTIONS}\n`);
+}
+
+/** No file is opened. The sound is off, so what the bell has done shows in its memory only. */
+async function ringForQuestions({ work, folder, seen }: Window): Promise<void> {
+	const memory = diskMemory(join(folder, 'user-data', 'User', 'globalStorage', 'zzt108.graspmark', 'questions'));
+	const isRemembered = async (file: string) => {
+		const end = Date.now() + BELL_LIMIT_MS;
+		while (!(await memory.has(join(work, file), BELL_HEADING))) {
+			if (Date.now() > end) return false;
+			await new Promise((resolve) => setTimeout(resolve, 100));
+		}
+		return true;
+	};
+	const waiting = await isRemembered(HIDDEN_QUESTIONS);
+	writeFileSync(join(work, IGNORED_QUESTIONS), BELL_TEXT);
+	seen.questionBells = { waiting, written: await isRemembered(IGNORED_QUESTIONS) };
+}
+
 async function openSettings(page: Page, seen: WindowObservations): Promise<void> {
 	await openAtEndOfText(page, 'bold.md');
 	await formatted(page).locator('.graspmark-toolbar button[aria-label="Settings"]').click();
@@ -1167,13 +1220,25 @@ async function openSettings(page: Page, seen: WindowObservations): Promise<void>
 		await page.waitForTimeout(1500);
 		[before, now] = [now, await names.count()];
 	}
-	seen.settingsScreen = await names.evaluateAll((titles) =>
-		titles.map((title) =>
-			['.setting-item-category', '.setting-item-label']
-				.map((part) => title.querySelector(part)?.textContent?.trim())
-				.join(' '),
-		),
-	);
+	// It has only the elements of the settings in view, so it is scrolled until it stands still.
+	const inView = () =>
+		names.evaluateAll((titles) =>
+			titles.map((title) => ({
+				name: ['.setting-item-category', '.setting-item-label']
+					.map((part) => title.querySelector(part)?.textContent?.trim())
+					.join(' '),
+				top: title.getBoundingClientRect().top,
+			})),
+		);
+	const found = new Set<string>();
+	await names.first().hover();
+	for (let before = '', now = await inView(); JSON.stringify(now) !== before; now = await inView()) {
+		for (const { name } of now) found.add(name);
+		before = JSON.stringify(now);
+		await page.mouse.wheel(0, 200);
+		await page.waitForTimeout(500);
+	}
+	seen.settingsScreen = [...found];
 	// VS Code shows the screen in a window of its own above everything else.
 	await page.keyboard.press('Escape');
 	await names.first().waitFor({ state: 'hidden' });
@@ -2008,6 +2073,7 @@ const WINDOWS: WindowPlan[] = [
 			({ page, settingsFile, seen }) => changeKeywordStyle(page, settingsFile, seen),
 		],
 	},
+	{ steps: [ringForQuestions], settings: { 'files.exclude': { [WAITING_FOLDER]: true } }, prepare: writeWaitingQuestions },
 	// The only window that uses the clipboard.
 	{ steps: [pastePlain, drawDiagrams, copyError, drawEndless] },
 	{ steps: [sendQuestions] },

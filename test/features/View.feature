@@ -1374,12 +1374,17 @@ Feature: View
     Scenario: The settings screen shows the settings of Graspmark only
       When the gear is clicked with the installed package
       Then the settings screen shows these settings and no other
-        | setting                            |
-        | Graspmark › Questions: Ask In File |
-        | Graspmark › Questions: Folder      |
-        | Graspmark › Questions: Diagrams    |
-        | Graspmark › View: Toolbar          |
-        | Graspmark › View: Keyword Style    |
+        | setting                                         |
+        | Graspmark › Questions: Ask In File              |
+        | Graspmark › Questions: Folder                   |
+        | Graspmark › Questions: Diagrams                 |
+        | Graspmark › Questions: Sound                    |
+        | Graspmark › Questions: Sound File               |
+        | Graspmark › Questions: Wake Sound File          |
+        | Graspmark › Questions: Handoff Sound File       |
+        | Graspmark › Questions: Handoff Wake Sound File  |
+        | Graspmark › View: Toolbar                       |
+        | Graspmark › View: Keyword Style                 |
 
   Rule: View.ToolbarHidden
     The user can hide the toolbar of the formatted view with the button "Hide toolbar" at its right end. Then a small button "Show toolbar" floats over the text in the lower right corner and brings the toolbar back. The command "Show or hide the toolbar" does the same. VS Code keeps the choice in a setting, and it holds for all files, also after a restart.

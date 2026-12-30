@@ -30,7 +30,9 @@ export function portableVsCode(folder: string, settings: Record<string, unknown>
 	const userData = join(folder, 'user-data');
 	const user = join(userData, 'User');
 	mkdirSync(user, { recursive: true });
-	writeFileSync(join(user, 'settings.json'), JSON.stringify({ ...ownHome(folder), ...settings }));
+	// Silent: a test copy would play on the user's computer, also from a hidden desktop.
+	const silent = { 'graspmark.questions.sound': 'off' };
+	writeFileSync(join(user, 'settings.json'), JSON.stringify({ ...silent, ...ownHome(folder), ...settings }));
 	// VS Code then uses it as its folder for temporary files, also for the files of scripts.
 	mkdirSync(join(folder, 'tmp'), { recursive: true });
 	const env = { ...process.env, [PORTABLE_VARIABLE]: folder } as Record<string, string>;

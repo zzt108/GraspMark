@@ -4,7 +4,7 @@
  */
 import { AstBuilder, GherkinClassicTokenMatcher, Parser } from '@cucumber/gherkin';
 import { IdGenerator } from '@cucumber/messages';
-import { PARTS } from './parts.ts';
+import { partCount } from './parts.ts';
 
 /** The scenarios that one project has registered, an outline once for each example. */
 export interface RanFile {
@@ -46,7 +46,7 @@ export function leftOut(ran: RanFile[], featureOf: (area: string) => string): st
 	}
 	return [...groups].flatMap(([group, files]) => {
 		const isInParts = /-\d+$/.test(files[0]!.project);
-		if (isInParts && files.length !== PARTS) return [];
+		if (isInParts && files.length !== partCount(files[0]!.project)) return [];
 		const seen = count(files.flatMap(({ scenarios }) => scenarios));
 		const wanted = count(scenariosOf(featureOf(files[0]!.area)));
 		return [...new Set([...wanted.keys(), ...seen.keys()])]

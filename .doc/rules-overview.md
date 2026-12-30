@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 87 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 91 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## CodeBlock
 
@@ -98,7 +98,9 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | QuestionFile.OnlyNewAnswers | The script waits until the done box is ticked and something below the first line is new since Claude last wrote or read the file, or until the user pauses (`QuestionFile.PauseNoticed`). If the file holds another round, the script tells Claude so and does not read its answers, because they belong to other questions. | ✅ | 5 | 16 |  | QuestionFile.feature |
 | QuestionFile.PauseNoticed | If the user empties or deletes the done box after sending, the script tells Claude so, also when Claude has not read the answers yet. Claude then stops and waits for the next "Send", so that it does not work with answers that the user is changing. | ✅ | 6 | 10 |  | QuestionFile.feature |
 | QuestionFile.TextKept | While the script reads the answers for Claude, it replaces only the first line of the file, which says whose turn it is. Every other character stays the same, also the line ends, so nothing that the user wrote is changed. | ✅ | 1 | 5 |  | QuestionFile.feature |
-| QuestionFile.SettingsRead | The settings of VS Code say when Claude asks in a file, in which folder and with which diagrams: the value of the project holds, else the value of the user, else the default. A wrong value in the project counts as the default, so that a project from a stranger cannot name a folder outside the project or hide a command in the name. | ✅ | 2 | 26 |  | QuestionFile.feature |
+| QuestionFile.SettingsRead | The settings of VS Code say when Claude asks in a file, in which folder, with which diagrams and with how many sounds: the value of the project holds, else the value of the user, else the default. A wrong value in the project counts as the default, so that a project from a stranger cannot name a folder outside the project or hide a command in the name. | ✅ | 3 | 30 |  | QuestionFile.feature |
+| QuestionFile.FinishedTold | After the work for an answer is finished, Claude writes this into the first line of the question file, and the user hears the same sound as for a question. If the user has paused or the file holds another round, the file stays as it is and there is no sound. | ✅ | 4 | 5 |  | QuestionFile.feature |
+| QuestionFile.SoundChosen | The settings say whether finished work and a new session give one sound, two sounds or none, and which files are played. Only the user can name a file, so that a project from a stranger cannot choose what the computer opens. If a file cannot be used, the usual sound is played, so that no question is missed. If a settings file cannot be read, its settings do not count, and the scripts go on. | ✅ | 8 | 29 |  | QuestionFile.feature |
 
 ## RoundTrip
 
@@ -121,6 +123,13 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Send.UnreadNotSent | If new questions arrive from another program or another editor before the answers are sent, nothing is sent, so that the user can read the new questions first. A countdown stops, a ticked done box becomes empty, and the bar says "The file has changed. Not sent.". The answers stay, also if they were not saved yet. A click on "Undo" or "Save" at the moment of the change sends nothing either. | ✅ | 11 | 14 |  | Send.feature |
 | Send.ChangeAfterSending | If the user changes the text in the formatted view after sending, Graspmark empties the done box, so that Claude does not read a half-changed answer. The box stays empty, also after Ctrl+Z, until the user sends again or ticks it. | ✅ | 12 | 12 |  | Send.feature |
 | Send.PauseSaved | If the user empties the done box in the formatted view after sending, deletes its line, or changes the text so that Graspmark empties the box, Graspmark saves the file at once. So Claude can notice that the user is not finished. If the file cannot be saved, the bar says so. | ✅ | 12 | 12 |  | Send.feature |
+
+## Sound
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| Sound.Chosen | The settings say whether new questions give one sound, two sounds or none, and which files are played. If a file cannot be used, the usual sound is played, so that no question is missed. | ✅ | 5 | 16 |  | Sound.feature |
+| Sound.NewQuestions | Graspmark gives a sound once for each new round of questions that waits in a question file, so that the user does not have to look whether an AI waits for them. The AI only writes the file. If the user answers before the signal, the signal is left out. | ✅ | 12 | 44 |  | Sound.feature |
 
 ## View
 

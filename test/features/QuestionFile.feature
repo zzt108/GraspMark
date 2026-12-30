@@ -11,6 +11,12 @@ Feature: QuestionFile
   #   answer.
   # - Watching "ends with answered" when there are answers for Claude, and "ends with replaced" when the file holds
   #   another round. It "ends with paused" when the user has taken the tick away.
+  # - Finished work: Claude has done what the answers ask for, and says so in the first line.
+  # - Signal: the sound that says "look here".
+  # - Wake-up sound: a short sound before the signal, for a Bluetooth speaker that sleeps and would miss the first
+  #   sound. After its end comes a delay of about 12 seconds, then the signal.
+  # - Handoff: the work goes on in a new session of Claude, and the user has to start it. It has a signal and a
+  #   wake-up sound of its own.
   # - The answers "are read" when the script gives Claude the text of the file and changes the first line.
   #
   # Every example runs with both scripts of the skill, `question-file.sh` in Git's bash and
@@ -18,6 +24,9 @@ Feature: QuestionFile
   # texts "\n" stands for a line end and "SIGN" for `<!-- graspmark:send -->`. "The question file" holds
   # "> waiting\n\n# Round 1\n\n- [ ] yes\n\n- [ ] done SIGN\n". Watching "goes on"
   # when a script has looked at the file as it is now, and has not ended.
+  #
+  # No example plays a sound: a false player notes what the user would hear. It refuses the same files as the player
+  # of Windows. A sound without a folder is one of Windows, such as "Ring01.wav".
 
   Rule: QuestionFile.SameDoneBox
     The scripts find the same done box in a file as Graspmark does, and agree with it whether the box is ticked. Otherwise Graspmark could say "Sent" while Claude still waits.
@@ -182,7 +191,7 @@ Feature: QuestionFile
         | three line ends at the end      |
 
   Rule: QuestionFile.SettingsRead
-    The settings of VS Code say when Claude asks in a file, in which folder and with which diagrams: the value of the project holds, else the value of the user, else the default. A wrong value in the project counts as the default, so that a project from a stranger cannot name a folder outside the project or hide a command in the name.
+    The settings of VS Code say when Claude asks in a file, in which folder, with which diagrams and with how many sounds: the value of the project holds, else the value of the user, else the default. A wrong value in the project counts as the default, so that a project from a stranger cannot name a folder outside the project or hide a command in the name.
 
     # The folder goes into a command of a shell, so a sign that a shell reads makes it wrong.
     # A value without quotation marks stands for the line `"graspmark.questions.<name>": "<value>",`; "-" for
@@ -198,6 +207,8 @@ Feature: QuestionFile
         | askInFile | -      | onlyWhenAsked   | (project): onlyWhenAsked     |
         | diagrams  | none   | images          | (project): images            |
         | diagrams  | none   | pictures        | (default): plantuml          |
+        | sound     | twice  | off             | (project): off               |
+        | sound     | twice  | loud            | (default): once              |
         | folder    | -      | docs/kérdések   | (project): docs/kérdések     |
         | folder    | -      | docs\\questions | (project): docs/questions    |
         | folder    | -      | my docs/a_b-c.d | (project): my docs/a_b-c.d   |
@@ -221,10 +232,186 @@ Feature: QuestionFile
     Scenario Outline: Without a setting the defaults hold
       Given both scripts
       And there are "<files>"
-      Then the scripts say the three defaults
+      Then the scripts say the four defaults
 
       Examples:
         | files                                  |
         | no settings files                      |
         | settings files with other settings     |
         | settings files with commented settings |
+
+    # With a default instead, Claude could write the questions into the wrong folder.
+    Scenario Outline: Another program holds a settings file while Claude asks for the settings
+      Given both scripts
+      And "folder" is set to "docs" by the user and to "notes" by the project
+      And another program holds the settings file of the "<who>"
+      Then the scripts end with an error instead of the settings
+
+      Examples:
+        | who     |
+        | user    |
+        | project |
+
+  Rule: QuestionFile.FinishedTold
+    After the work for an answer is finished, Claude writes this into the first line of the question file, and the user hears the same sound as for a question. If the user has paused or the file holds another round, the file stays as it is and there is no sound.
+
+    Scenario: The work is finished
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      When Claude says that the work is finished
+      Then only the first line has changed again
+      And the user hears "chimes.wav, a delay after its end, Ring01.wav"
+
+    Scenario: The user has changed an answer that Claude has not read
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      And the user "ticks an answer only"
+      When Claude says that the work is finished
+      Then only the first line has changed again
+      And the user hears "chimes.wav, a delay after its end, Ring01.wav"
+      And watching "ends with answered"
+
+    Scenario Outline: The user has paused
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      And the user "<does>"
+      When Claude says that the work is finished
+      Then the scripts say only "paused", and the file is unchanged
+      And the user hears "nothing"
+
+      Examples:
+        | does                              |
+        | empties the done box              |
+        | deletes the line of the done box  |
+
+    Scenario: Another round is in the file
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      And "another round is written and ticked"
+      When Claude says that the work is finished
+      Then the scripts say that the round was replaced, and the file is unchanged
+      And the user hears "nothing"
+
+  Rule: QuestionFile.SoundChosen
+    The settings say whether finished work and a new session give one sound, two sounds or none, and which files are played. Only the user can name a file, so that a project from a stranger cannot choose what the computer opens. If a file cannot be used, the usual sound is played, so that no question is missed. If a settings file cannot be read, its settings do not count, and the scripts go on.
+
+    Scenario Outline: The setting says how many sounds a handoff has
+      Given both scripts
+      And "sound" is set to "<sound>" by the user and to "-" by the project
+      When Claude hands the work over to a new session
+      Then the user hears "<heard>"
+
+      Examples:
+        | sound | heard                                          |
+        | once  | Alarm01.wav                                    |
+        | twice | chord.wav, a delay after its end, Alarm01.wav  |
+        | off   | nothing                                        |
+        | -     | Alarm01.wav                                    |
+        | loud  | Alarm01.wav                                    |
+
+    Scenario Outline: The setting says how many sounds finished work has
+      Given both scripts
+      And "sound" is set to "<sound>" by the user and to "-" by the project
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      When Claude says that the work is finished
+      Then the user hears "<heard>"
+
+      Examples:
+        | sound | heard                                          |
+        | once  | Ring01.wav                                     |
+        | twice | chimes.wav, a delay after its end, Ring01.wav  |
+        | off   | nothing                                        |
+        | -     | Ring01.wav                                     |
+        | loud  | Ring01.wav                                     |
+
+    Scenario Outline: Another program holds a settings file when the work is finished
+      Given both scripts
+      And "sound" is set to "<user>" by the user and to "<project>" by the project
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      And another program holds the settings file of the "<who>"
+      When Claude says that the work is finished
+      Then only the first line has changed again
+      And the user hears "<heard>"
+
+      Examples:
+        | user  | project | who     | heard                                          |
+        | twice | -       | user    | Ring01.wav                                     |
+        | off   | twice   | user    | chimes.wav, a delay after its end, Ring01.wav  |
+        | twice | off     | project | chimes.wav, a delay after its end, Ring01.wav  |
+
+    Scenario Outline: A file in the place of the signal
+      Given both scripts
+      And "handoffSoundFile" is set to the file "<file>" by the "user"
+      When Claude hands the work over to a new session
+      Then the user hears "<heard>"
+
+      Examples:
+        | file                       | heard         |
+        | csengő ő.wav               | csengő ő.wav  |
+        | a file that does not exist | Alarm01.wav   |
+        | a file that is no sound    | Alarm01.wav   |
+
+    # Each of these files exists and could be played, apart from the one of the server.
+    Scenario Outline: A file that must not be used is not even opened
+      Given both scripts
+      And "handoffSoundFile" is set to the file "<file>" by the "<who>"
+      When Claude hands the work over to a new session
+      Then the user hears "Alarm01.wav"
+      And the scripts have opened no other sound
+
+      Examples:
+        | who     | file              |
+        | project | csengő ő.wav      |
+        | user    | ring.mp3          |
+        | user    | sounds/ring.wav   |
+        | user    | //server/ring.wav |
+
+    Scenario: Every sound has a file of its own
+      Given both scripts
+      And "sound" is set to "twice", and each of the four sounds to a file of its own
+      When Claude hands the work over to a new session
+      Then the user hears "handoff wake.WAV, a delay after its end, handoff.wav"
+
+    Scenario Outline: A file in the place of the signal of finished work
+      Given both scripts
+      And "soundFile" is set to the file "<file>" by the "<who>"
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      When Claude says that the work is finished
+      Then the user hears "<heard>"
+
+      Examples:
+        | who     | file                       | heard         |
+        | user    | csengő ő.wav               | csengő ő.wav  |
+        | project | csengő ő.wav               | Ring01.wav    |
+        | user    | a file that does not exist | Ring01.wav    |
+        | user    | a file that is no sound    | Ring01.wav    |
+        | user    | ring.mp3                   | Ring01.wav    |
+        | user    | sounds/ring.wav            | Ring01.wav    |
+        | user    | //server/ring.wav          | Ring01.wav    |
+
+    Scenario: Every sound of finished work has a file of its own
+      Given both scripts
+      And "sound" is set to "twice", and each of the four sounds to a file of its own
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      When Claude says that the work is finished
+      Then the user hears "question wake.wav, a delay after its end, question.wav"

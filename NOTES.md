@@ -11,7 +11,7 @@ npm --prefix test ci
 npm run webpack                     # development build
 npm run package                     # production build and .vsix
 npm test                            # fast tests, without VS Code (about 1.5 minutes)
-npm run test:skill                  # the scripts of the skill (about 45 seconds)
+npm run test:skill                  # the scripts of the skill (about 2 minutes)
 npm run test:all                    # all tests, with VS Code on a hidden desktop (3 to 4 minutes, Windows)
 npm run lint
 npm --prefix test run typecheck
@@ -34,6 +34,7 @@ The editor packages (`@codemirror/*`, `@lezer/*`), `@plantuml/core`, `@shikijs/*
 - `src/openDocument.ts` holds what the views of one document share: `src/sending.ts` carries out "Send", "Save" and the pause after sending, and `src/saveState.ts` knows what the bar has to say about the file.
 - `src/pageSync.ts` decides which text the page gets and when; `src/messages.ts` lists the messages between page and host.
 - `src/activeView.ts` knows which formatted view is active.
+- For the sound of new questions, `src/questionBell.ts` decides when a round gets its sound, `src/questionMemory.ts` remembers the rounds on the disk, `src/questionSound.ts` plays it, and `src/vsCodeQuestions.ts` watches the question files and reads the settings through VS Code.
 - `src/markdownEditorInitScript.js` runs inside the webview, together with the editor.
 - `src/editor/` is the editor: `editor.js` puts it together, `preview.js` draws the formatting over the text, `tables.js` draws tables, `drawnBlocks.js` holds what all drawings of whole lines share, `diagrams.js` decides what a PlantUML block shows, `codeButtons.js` draws the buttons of code blocks, `links.js` finds the address of a link, `linkMouse.js` opens it with Ctrl+click, `arrival.js` colours the line to which a link has led, `commands.js` changes the text, `shortcuts.js` and `toolbar.js` call the commands, `styles.css` is the look.
 - For the colours of code, `src/editor/codeColours.js` finds the visible blocks and draws them, `codeText.js` finds the language and the lines of a block, `codeReader.js` reads them with a grammar, `codeLanguages.js` loads the grammars, `guessLanguage.js` guesses a missing language, `codeRoles.js` turns the names of a grammar into our roles, and `readableColours.js` makes the colours of the theme readable. Our own grammars are in `src/editor/grammars/`. `src/keywordStyle.ts` reads the setting for the look of keywords.

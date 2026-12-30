@@ -176,7 +176,7 @@ async function act(workFolder: string, observations: Observations): Promise<void
 
 /** Entry point called by VS Code (`--extensionTestsPath`). */
 export async function run(): Promise<void> {
-	// Before the first action, which is what activates the extension.
+	// Before the first action. The extension can be active already (`onStartupFinished`), but logs nothing at its start.
 	captureConsole();
 	const observations: Observations = {
 		logLines,

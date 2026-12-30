@@ -9,7 +9,8 @@ export function registerAllScenarios(feature: Feature, Rule: Rule): void {
 	const part = process.env[PART_VARIABLE];
 	if (part !== undefined) {
 		// Also taken out of the feature, because vitest-cucumber reports a scenario that is not registered.
-		const kept = partOf(feature.rules, Number(part));
+		const [index, count] = part.split('/').map(Number);
+		const kept = partOf(feature.rules, index!, count);
 		for (const { rule, scenarii } of kept) (rule.scenarii as (typeof scenarii)[number][]).splice(0, Infinity, ...scenarii);
 		(feature.rules as Feature['rules'][number][]).splice(0, Infinity, ...kept.map(({ rule }) => rule));
 	}

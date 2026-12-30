@@ -1,22 +1,24 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect, vi } from 'vitest';
 import { SEND_SIGN } from '../../../src/doneBox';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { WITH_DONE_BOX, WITHOUT_DONE_BOX } from '../../support/doneBoxExamples';
-import { QuestionScript, type Result, SHELLS } from '../../support/questionScripts';
+import { QuestionScript, type Result, SHELLS, SOUND } from '../../support/questionScripts';
 
 const feature = await loadFeature('features/QuestionFile.feature');
 
 const HEADING = '# Round 1';
 const WRITTEN = `> waiting\n\n${HEADING}\n\n- [ ] yes\n\n- [ ] done ${SEND_SIGN}\n`;
 const STATE_LINE = '> ✅ **ANSWERED**, é';
+const FINISHED_LINE = '> ✅ **FINISHED**, é';
 const BOM = '\ufeff';
 
 const tickDone = (text: string) => text.replace('- [ ] done', '- [x] done');
 const tickAnswer = (text: string) => text.replace('- [ ] yes', '- [x] yes');
-const anotherRound = (text: string) => text.replace(HEADING, '# Round 2');
+const OTHER_HEADING = '# Round 2';
+const anotherRound = (text: string) => text.replace(HEADING, OTHER_HEADING);
 /** What the texts of the examples stand for: "\n" is a line end, "\u00e9" the letter with this number. */
 const decoded = (text: string) => JSON.parse(`"${text}"`) as string;
 
@@ -38,7 +40,12 @@ const TEXTS: Record<string, string> = {
 	'three line ends at the end': `${tickDone(WRITTEN)}\n\n`,
 };
 
-const DEFAULTS = ['askInFile (default): whenUseful', 'folder (default):', 'diagrams (default): plantuml'];
+const DEFAULTS = [
+	'askInFile (default): whenUseful',
+	'folder (default):',
+	'diagrams (default): plantuml',
+	'sound (default): once',
+];
 
 const SETTINGS_FILES: Record<string, string | undefined> = {
 	'no settings files': undefined,
@@ -46,13 +53,44 @@ const SETTINGS_FILES: Record<string, string | undefined> = {
 	'settings files with commented settings': '{\n\t// "graspmark.questions.diagrams": "none",\n}\n',
 };
 
+const DELAY = 'a delay after its end';
+const NO_SOUND = 'a file that is no sound';
+
+/** The files that the example with four files sets. */
+const OWN_SOUNDS = {
+	soundFile: 'question.wav',
+	wakeSoundFile: 'question wake.wav',
+	handoffSoundFile: 'handoff.wav',
+	handoffWakeSoundFile: 'handoff wake.WAV',
+};
+
+const settingsText = (settings: Record<string, string>) =>
+	JSON.stringify(Object.fromEntries(Object.entries(settings).map(([name, value]) => [`graspmark.questions.${name}`, value])), null, '\t');
+
+/** What the user hears, as the examples say it: a sound counts when it has started and ended. */
+function heardOf(happened: string[]): string {
+	const said: string[] = [];
+	const lines = happened.filter((line) => !line.startsWith('refused '));
+	for (let line = lines.shift(); line; line = lines.shift()) {
+		// Between two looks for a tick in the done box.
+		if (line === 'wait 1') continue;
+		const path = /^start (.+)$/.exec(line)?.[1];
+		if (path && lines[0] === `end ${path}`) {
+			lines.shift();
+			said.push(basename(path));
+		} else said.push(line === 'wait 12' ? DELAY : line);
+	}
+	return said.join(', ') || 'nothing';
+}
+
 /** One script with its question file. */
 class Round {
 	readonly script: QuestionScript;
 	watching: Promise<string> | undefined;
 	result: Result | undefined;
-	/** The file before the answers were read. */
+	/** The file before the answers were read, or before the work was finished. */
 	before = '';
+	private heading = HEADING;
 
 	constructor(shell: (typeof SHELLS)[number]) {
 		this.script = new QuestionScript(shell);
@@ -72,12 +110,17 @@ class Round {
 		await this.script.say('written', this.file);
 	}
 	/** How the watching ends. */
-	watch(heading = HEADING): Promise<string> {
+	watch(heading = this.heading): Promise<string> {
 		return this.ends(() => this.script.watch(this.file, heading));
 	}
 	/** With `changes` between the first looks. */
-	watchStepByStep(...changes: (() => void)[]): Promise<string> {
-		return this.ends(() => this.script.watchStepByStep(this.file, HEADING, changes));
+	watchStepByStep(...changes: (() => unknown)[]): Promise<string> {
+		const { heading } = this;
+		return this.ends(() => this.script.watchStepByStep(this.file, heading, changes));
+	}
+	async finish(): Promise<void> {
+		this.before = this.read();
+		this.result = await this.script.run('finish', this.file, HEADING, FINISHED_LINE);
 	}
 	private ends(start: () => Promise<string>): Promise<string> {
 		this.watching ??= start().then((said) => `ends with ${said.split(':')[0]}`);
@@ -91,6 +134,15 @@ class Round {
 	async settings(): Promise<string[]> {
 		const lines = (await this.script.say('settings', this.script.project)).trimEnd().split('\n');
 		return lines.map((line) => line.replace('graspmark.questions.', '').trimEnd());
+	}
+	/** The path of a sound that can be played, unless its name says something else. */
+	soundFile(name: string): string {
+		if (name.startsWith('//')) return name;
+		const path = join(this.script.project, name === NO_SOUND ? `${name}.wav` : name);
+		mkdirSync(dirname(path), { recursive: true });
+		if (name === 'a file that does not exist') return `${path}.wav`;
+		writeFileSync(path, name === NO_SOUND ? 'text' : SOUND);
+		return name.includes('/') ? name : path;
 	}
 	/** Asks for the done box of every text, a few at a time. */
 	async boxesOf(texts: string[]): Promise<string[]> {
@@ -161,6 +213,13 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			await expectOfBoth((round) => round.watch(), 'ends with paused');
 			await both((round) => (round.watching = undefined));
 		});
+		When('Claude says that the work is finished', () => both((round) => round.finish()));
+		Then('only the first line has changed again', () =>
+			expectOfBoth(
+				(round) => ({ code: round.result!.code, said: round.result!.out.toString(), hasOnlyNewLine: round.read() === round.before.replace(STATE_LINE, FINISHED_LINE) }),
+				{ code: 0, said: '', hasOnlyNewLine: true },
+			),
+		);
 		When('a script looks once while the file is empty, and then the file comes back as it was', () =>
 			both((round) => {
 				const before = round.read();
@@ -170,7 +229,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 				);
 			}),
 		);
-		Then('the scripts say only "paused", and the file is unchanged', () =>
+		for (const Step of [Then, And]) Step('the scripts say only "paused", and the file is unchanged', () =>
 			expectOfBoth(
 				(round) => ({
 					code: round.result!.code,
@@ -198,7 +257,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			});
 			Step('the answers are read', () => both((round) => round.take()));
 		}
-		Then('watching {string}', (_ctx, expected: string) => {
+		for (const Step of [Then, And]) Step('watching {string}', (_ctx, expected: string) => {
 			const goesOn = 'goes on';
 			return expectOfBoth(async (round) => {
 				const end = round.watch();
@@ -263,7 +322,39 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 				script.writeSettings('project', settings);
 			});
 		});
-		Then('the scripts say the three defaults', () => expectOfBoth((round) => round.settings(), DEFAULTS));
+		Then('the scripts say the four defaults', () => expectOfBoth((round) => round.settings(), DEFAULTS));
+
+		And('{string} is set to the file {string} by the {string}', (_ctx, name: string, file: string, who: string) =>
+			both((round) =>
+				round.script.writeSettings(who as 'user' | 'project', settingsText({ [name]: round.soundFile(file) })),
+			),
+		);
+		And('another program holds the settings file of the {string}', (_ctx, who: string) =>
+			both((round) => round.script.holdSettings(who as 'user' | 'project')),
+		);
+		Then('the scripts end with an error instead of the settings', () =>
+			expectOfBoth(async (round) => {
+				const { code, out, errors } = await round.script.run('settings', round.script.project);
+				return { code, said: out.toString(), hasError: errors !== '' };
+			}, { code: 1, said: '', hasError: true }),
+		);
+		And('"sound" is set to "twice", and each of the four sounds to a file of its own', () =>
+			both((round) => {
+				const files = Object.entries(OWN_SOUNDS).map(([name, file]) => [name, round.soundFile(file)]);
+				round.script.writeSettings('user', settingsText({ sound: 'twice', ...Object.fromEntries(files) }));
+			}),
+		);
+		When('Claude hands the work over to a new session', () =>
+			expectOfBoth(async (round) => round.script.say('handoff', round.script.project), ''),
+		);
+		for (const Step of [Then, And]) {
+			Step('the user hears {string}', (_ctx, heard: string) =>
+				expectOfBoth((round) => heardOf(round.script.happened), heard),
+			);
+		}
+		And('the scripts have opened no other sound', () =>
+			expectOfBoth((round) => round.script.happened.filter((line) => line.startsWith('refused ')), []),
+		);
 	});
 
 	registerAllScenarios(feature, Rule);

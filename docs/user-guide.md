@@ -294,6 +294,15 @@ Two more messages can appear in every Markdown file, see [Changes from outside](
 
 The sign works in the line of a task, not inside a code block. With several, the last one counts.
 
+**Sound for new questions.** On Windows, Graspmark gives a sound once for each new round of questions, so you do not have to look whether an AI waits for you. It needs no skill: the AI only writes the file.
+
+- A question file is a file whose name ends with `-dialogue.md`, or `-dialogue-2.md`, `-dialogue-3.md` and so on, with a heading and an empty "done" box. It does not have to be open.
+- VS Code has to run with the folder that holds the file. When VS Code starts and a round waits that had no sound yet, you hear it then.
+- If you answer before the signal, it is left out. A changed heading counts as a new round.
+- The setting "Sound" chooses one sound, two sounds or none, and "Sound File" and "Wake Sound File" choose your own files. See [the settings](#the-skill-for-claude-code).
+- A sound for new questions stops after 60 seconds, also when your file is longer.
+- There is no sound while VS Code is closed, on macOS and Linux, when VS Code works on another computer (WSL, SSH), and in a folder that you have not trusted. A linked Git worktree does not hold the question file of the main folder. If you have turned off the watching of files (`files.watcherExclude`), you hear it only at the start.
+
 ## The skill for Claude Code
 
 The skill `graspmark` teaches [Claude Code](https://claude.com/claude-code) to ask you in a Markdown file, to go on when you press "Send", and to write Markdown that reads well here. It is separate from the extension: you install it once more.
@@ -310,13 +319,20 @@ In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plug
 
 **Where the questions are.** Each project has one question file, named after the project: `<Project>-dialogue.md`, in the folder `.doc` when the project has one, else in its main folder. Keep it open in a tab; each round of questions replaces the last one. Git does not see the file. When two sessions ask at the same time, the second one takes `<Project>-dialogue-2.md` and tells you in the chat.
 
-**Settings.** The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first three below, count from the next round of questions on. You can set them for yourself or for one project. The `graspmark.view.*` settings, the last two, count at once, and only your user settings can set them.
+**Sounds.** On Windows you hear when Claude needs you. [Graspmark gives the sound for new questions](#question-files-and-the-send-button). The skill gives the same sound when the work for your answers is finished, and another one when the work goes on in a new session. The first line of the question file says whether questions wait or the work is finished. The settings below choose the sounds or turn them off.
+
+**Settings.** The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first eight below, count from the next round of questions on. The extension reads Sound, Sound File and Wake Sound File for new questions. You can set the first four for yourself or for one project, and the four files of the sounds only for yourself. The `graspmark.view.*` settings, the last two, count at once, and only your user settings can set them.
 
 | Setting | Choices |
 | --- | --- |
 | Ask In File | `whenUseful`: several questions, or one that needs an explanation. `always`: every question. `onlyWhenAsked`: only when you ask for a file. |
 | Folder | Another folder for the question file, relative to the project. Its name may hold letters, digits, spaces and `.`, `_`, `-`, `/`; with any other sign the setting does not count. |
 | Diagrams | `plantuml`, `images` or `none`. |
+| Sound | `once`: one sound, the signal. `twice`: a short wake-up sound, and about 12 seconds after it the signal, for a Bluetooth speaker that sleeps. `off`: no sound. On Windows only. |
+| Sound File | Your own signal for a question: the absolute path of a `.wav` file on a drive of your computer. If the file cannot be played, you hear the usual sound. The same holds for the next three. |
+| Wake Sound File | Your own wake-up sound for a question. Take a short one, because the signal waits for its end. |
+| Handoff Sound File | Your own signal when the work goes on in a new session. |
+| Handoff Wake Sound File | Your own wake-up sound when the work goes on in a new session. |
 | Toolbar | Shows or hides the toolbar. See [Hide the toolbar](#hide-the-toolbar). |
 | Keyword Style | `colour` or `background`. See [Code blocks: colours](#code-blocks-colours). |
 
@@ -327,7 +343,9 @@ What you write in the chat or in a `CLAUDE.md` wins over the settings.
 - Claude notices the answer only while its session runs. After that, write "done" in the chat.
 - Claude notices a pause only between two steps. What it did before that stays done.
 - Claude does not find the settings of VS Code Insiders, of a VS Code profile, of a `.code-workspace` file, or of a VS Code on another computer (WSL, SSH). Write your wishes into the `CLAUDE.md` of the project instead.
-- The scripts are tested on Windows only.
+- The scripts are tested on Windows only, and they play sounds only there.
+- Without the skill there is no sound for finished work and for a new session. The sound for new questions needs the extension, not the skill.
+- The extension finds the settings of VS Code Insiders, of a profile and of a `.code-workspace` file, the scripts do not.
 
 ## Changes from outside
 
