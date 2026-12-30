@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 91 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 95 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## CodeBlock
 
@@ -29,7 +29,8 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Diagram.SourceChecked | While the user edits a diagram, the button "Check" stands below the source. After a click on it the view says below the source whether PlantUML can draw it. The cursor stays in its place, so that the user can go on typing. | ✅ | 8 | 9 |  | Diagram.feature |
 | Diagram.ErrorCopied | Beside each error message of PlantUML stands the button "Copy error and source". It puts the message and the whole source of the diagram on the clipboard, so that the user can paste both into an AI chat. Then the button says whether the text is really there. | ✅ | 8 | 8 |  | Diagram.feature |
 | Diagram.IncludeRead | A diagram can include files from the folder of the document, from the workspace, and from the folders inside them. If it includes any other file, Graspmark does not read it, and the user sees an error message instead of the drawing. The reason: somebody else may have written the diagram. | ✅ | 13 | 21 |  | Diagram.feature |
-| Diagram.NothingRuns | The user can safely open a file with diagrams from somebody else. A diagram cannot run a program, load anything from the network, or read the text around it. A click on a link in a drawing opens no page. It shows the source, like any other click on a drawing. | ✅ | 5 | 5 |  | Diagram.feature |
+| Diagram.NothingRuns | The user can safely open a file with diagrams from somebody else. A diagram cannot run a program, load anything from the network, or read the text around it. A click on a link in a drawing opens no page. It shows the source, like any other click on a drawing. | ✅ | 6 | 6 |  | Diagram.feature |
+| Diagram.TextReadable | Every text of a drawing contrasts at least 4.5 to 1 with the plain colour behind it. Text that already does so keeps its colour. If Graspmark cannot check a drawing, it shows it as PlantUML drew it. | ✅ | 2 | 7 |  | Diagram.feature |
 | Diagram.TypingGoesOn | The user can read and type while the view draws diagrams. The view draws one after another, and first those in the window. Typed letters do not wait for the last drawing, and a drawing above the window does not move the text in it. If PlantUML does not finish a diagram in 10 seconds, the view stops it, shows an error message, and draws the next one. | ✅ | 11 | 11 |  | Diagram.feature |
 
 ## File
@@ -155,3 +156,6 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | View.VsCodeShortcuts | Some shortcuts of VS Code have two parts and begin with Ctrl+K, for example Ctrl+K, then Z for Zen Mode. They also work in the formatted view: the key after Ctrl+K goes only to VS Code and is not typed into the text, also if VS Code has no shortcut for it. If no second key follows within 5 seconds, typing works as usual. | ✅ | 5 | 14 |  | View.feature |
 | View.FocusReturns | The text has the focus again as soon as VS Code gives it back to the formatted view, for example after the command palette, when Zen Mode starts or ends, or after "Cancel" at the question whether to save. The cursor is where it was, so the user can go on typing without a click. If a button of the view had the focus, that button gets it back. If the button is gone by then, the text gets the focus. | ✅ | 7 | 9 |  | View.feature |
 | View.ThemeColours | The formatted view uses the colours of the VS Code theme for the text, the cursor, the selection and the buttons of the toolbar. So these stay visible in a light and in a dark theme. | ✅ | 2 | 5 |  | View.feature |
+| View.GoToTop | While the first line is out of view, the button "Go to top" shows. One click shows the first line and puts the cursor at its start. | ✅ | 2 | 2 |  | View.feature |
+| View.TopChangeFlashes | If another program changes the first line or the first `# ` heading while the first line is out of view, "Go to top" flashes three times and stays marked until the user sees the first line. | ✅ | 3 | 5 |  | View.feature |
+| View.NewTextReached | After the text was changed outside this view, the button "Go to new text" shows. Each click goes to the next changed place and marks it for 2 seconds. After the last place it starts again. A new round removes the button. The tick of "Send" is no new text. | ✅ | 6 | 11 |  | View.feature |

@@ -5,6 +5,7 @@ import { Annotation, Compartment, EditorSelection, EditorState, Transaction } fr
 import { EditorView, keymap } from '@codemirror/view';
 import { placeOf } from '../headings.ts';
 import { PageText } from './pageText.ts';
+import { fromOutside, jumpButtons } from './jumps.js';
 import { arrival, arrivedAt } from './arrival.js';
 import { codeButtons } from './codeButtons.js';
 import { codeColours } from './codeColours.js';
@@ -153,9 +154,10 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 			}),
 	});
 	const { sendButton } = sendBar;
+	const jumps = jumpButtons({ view: () => view, change: (change) => changeLayout(view, change) });
 	const setToolbar = (shown) => post({ type: 'setToolbar', shown });
-	const toolbar = toolbarPanel({ openSettings: () => post({ type: 'openSettings' }), hide: () => setToolbar(false), sendButton });
-	const corner = floatingCorner(() => setToolbar(true), sendButton);
+	const toolbar = toolbarPanel({ openSettings: () => post({ type: 'openSettings' }), hide: () => setToolbar(false), jumps: jumps.element, sendButton });
+	const corner = floatingCorner(() => setToolbar(true), jumps.element, sendButton);
 	/** As the host says. It waits here for the first text, so that a hidden toolbar is never built. */
 	let toolbarShown = true;
 	const extensions = [
@@ -184,6 +186,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		codeColours,
 		readableColours,
 		arrival,
+		jumps.extension,
 		EditorView.updateListener.of((update) => {
 			const byUser = update.transactions.some((t) => t.docChanged && !t.annotation(received));
 			// The emptying comes back here as a change of its own, so that both are posted as one edit.
@@ -238,7 +241,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 					changes,
 					// With lines still to come, the places are not there yet.
 					selection: kept.length ? undefined : selection,
-					annotations: [received.of(true), Transaction.addToHistory.of(false)],
+					annotations: [received.of(true), fromOutside.of(true), Transaction.addToHistory.of(false)],
 				});
 			}
 			if (kept.length) {

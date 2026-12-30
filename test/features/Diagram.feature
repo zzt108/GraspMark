@@ -535,6 +535,11 @@ Feature: Diagram
       Then the view shows a drawing with the text "Hi"
       And no request has left the page
 
+    Scenario: The drawing that is checked for its colours holds more than shapes and texts
+      Given a drawing with a style sheet, a reload, a script and an image from the web
+      When its colours are checked
+      Then only shapes and texts were put into the page, and they are gone again
+
     # The next two examples take the worst case: somebody has found a way to run a program where PlantUML runs.
     Scenario: A program beside PlantUML looks for a way out
       Given the formatted view holds a block with the language plantuml and the source "Alice -> Bob: Hi"
@@ -548,6 +553,26 @@ Feature: Diagram
       Then the view shows a drawing with the text "Hi"
       When a program beside PlantUML, and one in a frame inside, tell the view that the text of the file is now "changed"
       Then the text of the file has not changed
+
+  Rule: Diagram.TextReadable
+    Every text of a drawing contrasts at least 4.5 to 1 with the plain colour behind it. Text that already does so keeps its colour. If Graspmark cannot check a drawing, it shows it as PlantUML drew it.
+
+    Scenario Outline: A text gets a colour that can be read
+      Given the theme is "<theme>", and the formatted view holds a diagram with the source "<source>"
+      Then the text "<text>" of the drawing has the colour "<colour>"
+
+      Examples:
+        | theme | source                                                                                              | text   | colour  |
+        | dark  | rectangle "Import" as a #FFD9D9                                                                     | Import | #000000 |
+        | light | rectangle "Import" as a #225588                                                                     | Import | #ffffff |
+        | dark  | @startgantt\n[Design] lasts 5 days\n[Design] is colored in #FFD9D9\n@endgantt                        | Design | #000000 |
+        | light | rectangle "Import" as a #transparent                                                                | Import | #000000 |
+        | dark  | rectangle "Import" as a #FFD9D9;text:111111                                                         | Import | #111111 |
+        | dark  | rectangle "Import" as a #FFD9D9;text:FFFF00                                                         | Import | #000000 |
+
+    Scenario: An error of PlantUML stays an error in a dark theme
+      Given the theme is "dark", and the formatted view holds a diagram with the source "@startuml\nAlice -> Bob: Hi\nfoo bar baz\n@enduml"
+      Then the view shows the source, and below it the message "Line 3: Syntax Error? (Assumed diagram type: sequence)"
 
   Rule: Diagram.TypingGoesOn
     The user can read and type while the view draws diagrams. The view draws one after another, and first those in the window. Typed letters do not wait for the last drawing, and a drawing above the window does not move the text in it. If PlantUML does not finish a diagram in 10 seconds, the view stops it, shows an error message, and draws the next one.

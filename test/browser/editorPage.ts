@@ -257,6 +257,10 @@ export interface EditorPage {
 	 * pixels are those from the part of the view that shows text, without its scroll bar.
 	 */
 	floatingButtons(): Promise<FloatingButton[]>;
+	/** The buttons of `jumps.js` that show, the ones that ask to be pressed, and the line with the mark. */
+	jumpButtons(): Promise<{ shown: string[]; asking: string[]; flashing: string[]; marked: string | undefined }>;
+	/** Whether the line with exactly this text is in the window. */
+	sees(line: string): Promise<boolean>;
 	/** Whether an element with this class was in the page at any moment since it was opened. */
 	wasEverInPage(className: string): Promise<boolean>;
 	/** Every text that the bar of a question file got since the page was opened, in order. */
@@ -351,6 +355,8 @@ export interface ShownDiagram {
 	shape: number;
 	/** The colour of its first line. */
 	lines: 'light' | 'dark' | undefined;
+	/** Each text of the drawing with the colour that it is painted in, as `#rrggbb`. */
+	colours: { text: string; colour: string }[];
 }
 
 export interface DiagramNote {
@@ -442,6 +448,32 @@ const ENGINE_FILES: Record<EnginePart, string> = { engine: 'diagramEngine.js', e
 const WORKSPACE = '/workspace';
 
 let browser: Promise<Browser> | undefined;
+
+/** What `readableDrawing` puts into a page of its own while it checks `svg`, and what stays there. */
+export async function checkedDrawing(rule: (svg: string, dark: boolean) => string, svg: string) {
+	const page = await (await (browser ??= chromium.launch())).newPage();
+	try {
+		return await page.evaluate(
+			([source, drawing]) => {
+				const added: string[] = [];
+				const observer = new MutationObserver(() => undefined);
+				observer.observe(document.documentElement, { childList: true, subtree: true });
+				new Function(`return (${source})`)()(drawing, true);
+				for (const { addedNodes } of observer.takeRecords()) {
+					addedNodes.forEach((node) => {
+						if (!(node instanceof Element)) return;
+						added.push(node.localName);
+						node.querySelectorAll('*').forEach((part) => added.push(part.localName));
+					});
+				}
+				return { added: [...new Set(added)].sort(), left: document.body.children.length };
+			},
+			[rule.toString(), svg] as const,
+		);
+	} finally {
+		await page.close();
+	}
+}
 
 /** To be called once after the last page, with Vitest's `afterAll`: `AfterAllScenarios` also runs after each rule. */
 export async function closeBrowser(): Promise<void> {
@@ -1341,6 +1373,16 @@ export async function openEditorPage(
 							height,
 							room: image.parentElement!.clientWidth,
 							shape: image.naturalWidth / image.naturalHeight,
+							colours: Array.from(drawn.querySelectorAll('text')).map((element) => {
+								const painted = element.style.fill || element.getAttribute('fill') || '#000000';
+								const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(painted);
+								return {
+									text: element.textContent!,
+									colour: rgb
+										? `#${rgb.slice(1).map((part) => Number(part).toString(16).padStart(2, '0')).join('')}`
+										: painted.toLowerCase(),
+								};
+							}),
 							lines: colour ? (parseInt(colour.slice(1, 3), 16) > 127 ? 'light' : 'dark') : undefined,
 						};
 					}),
@@ -1379,6 +1421,28 @@ export async function openEditorPage(
 						return { name: button.getAttribute('aria-label') ?? button.textContent!, left, top };
 					}),
 			),
+		async jumpButtons() {
+			await failOnPageError();
+			return page.evaluate(() => {
+				const buttons = Array.from(document.querySelectorAll<HTMLElement>('.graspmark-jump'));
+				const shown = buttons.filter((one) => one.checkVisibility());
+				return {
+					shown: shown.map((one) => one.title),
+					asking: shown.filter((one) => one.classList.contains('graspmark-marked')).map((one) => one.title),
+					flashing: shown.filter((one) => one.getAnimations().some((a) => a.playState === 'running')).map((one) => one.title),
+					marked: document.querySelector('.cm-arrived')?.textContent ?? undefined,
+				};
+			});
+		},
+		async sees(line) {
+			return page.evaluate((wanted) => {
+				const area = document.querySelector('.cm-scroller')!.getBoundingClientRect();
+				return Array.from(document.querySelectorAll('.cm-line')).some((one) => {
+					const box = one.getBoundingClientRect();
+					return one.textContent === wanted && box.bottom > area.top && box.top < area.bottom;
+				});
+			}, line);
+		},
 		async floatingButtons() {
 			await failOnPageError();
 			return page.evaluate(() => {

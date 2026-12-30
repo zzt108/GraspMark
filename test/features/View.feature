@@ -1438,7 +1438,7 @@ Feature: View
       Given the toolbar is hidden and the view holds 100 lines, with a scroll bar of 20 pixels
       When the cursor is placed at the end of the text
       Then the last line is above the button "Show toolbar"
-      And only "Show toolbar" floats over the text, 12 pixels from the lower right corner
+      And only "Go to top" and "Show toolbar" float over the text, 12 pixels from the lower right corner
 
     Scenario Outline: The text gets the focus when the pressed button goes away
       Given the formatted view holds the Markdown "a"
@@ -1684,3 +1684,116 @@ Feature: View
         | part                     |
         | selected text            |
         | selected text of a table |
+
+  Rule: View.GoToTop
+    While the first line is out of view, the button "Go to top" shows. One click shows the first line and puts the cursor at its start.
+
+    # A long text: the heading "# Round 1" and 100 short lines, "line 1" to "line 100".
+
+    Scenario: "Go to top" leads to the first line
+      Given the formatted view holds a long text
+      Then the button "Go to top" does not show
+      When the view is scrolled to its end
+      Then the button "Go to top" shows
+      When the button "Go to top" is clicked
+      Then the line "# Round 1" is in view
+      And the button "Go to top" does not show
+      When "x" is typed
+      Then the first line is "x# Round 1"
+
+    Scenario: The text gets the focus when "Go to top" goes away
+      Given the formatted view holds a long text
+      When the view is scrolled to its end
+      Then the button "Go to top" shows
+      When the button "Go to top" is pressed with the Enter key, and "x" is typed
+      Then the first line is "x# Round 1"
+
+  Rule: View.TopChangeFlashes
+    If another program changes the first line or the first `# ` heading while the first line is out of view, "Go to top" flashes three times and stays marked until the user sees the first line.
+
+    Scenario Outline: A change from outside at the top
+      Given the formatted view holds a long text, begun with "<start>"
+      When the view is scrolled to its end
+      And another program changes "<before>" to "<after>"
+      Then the button "Go to top" asks to be pressed
+      When the button "Go to top" is clicked
+      Then the button "Go to top" does not show
+      When the view is scrolled to its end again
+      Then the button "Go to top" does not ask to be pressed
+
+      Examples:
+        | start                  | before    | after     |
+        | # Round 1              | # Round 1 | # Round 2 |
+        | waiting\n\n# Round 1    | # Round 1 | # Round 2 |
+        | waiting\n\n# Round 1    | waiting   | answered  |
+
+    Scenario: A second change flashes again
+      Given the formatted view holds a long text
+      When the view is scrolled to its end
+      And another program changes "# Round 1" to "# Round 2"
+      Then the button "Go to top" flashes
+      And the flashes have ended
+      When another program changes "# Round 2" to "# Round 3"
+      Then the button "Go to top" flashes again
+
+    Scenario: The user's own words at the top
+      Given the formatted view holds a long text
+      When "x" is typed
+      And the view is scrolled to its end
+      Then the button "Go to top" shows
+      And the button "Go to top" does not ask to be pressed
+
+  Rule: View.NewTextReached
+    After the text was changed outside this view, the button "Go to new text" shows. Each click goes to the next changed place and marks it for 2 seconds. After the last place it starts again. A new round removes the button. The tick of "Send" is no new text.
+
+    Scenario: Each click goes to the next changed place
+      Given the formatted view holds a long text
+      When another program changes "line 30" to "first news"
+      And another program changes "line 80" to "second news"
+      And the button "Go to new text" is clicked
+      Then the line "first news" is in view and marked
+      When the button "Go to new text" is clicked again
+      Then the line "second news" is in view and marked
+      When the button "Go to new text" is clicked a third time
+      Then the line "first news" is in view and marked once more
+
+    Scenario Outline: A change that is no new text
+      Given the formatted view holds a long text, begun with "<start>"
+      When another program changes "<before>" to "<after>"
+      Then the button "Go to new text" does not show
+
+      Examples:
+        | start                                          | before                                   | after                                    |
+        | # Round 1\n\n- [ ] ok <!-- graspmark:send -->   | - [ ] ok                                 | - [x] ok                                 |
+        | # Round 1                                      | line 30                                  | line 30                                  |
+        | waiting\n\n# Round 1                            | waiting                                  | answered                                 |
+        | # Round 1                                      | # Round 1                                | # Round 2                                |
+        | # Round 1                                      | line 30                                  | \n\nline 30                               |
+        | # Round 1                                      | \nline 30\n                               | \n                                       |
+
+    Scenario: A changed line that was joined with the line before it
+      Given the formatted view holds a long text
+      When another program changes "line 30" to "news"
+      And the button "Go to new text" is clicked
+      And the Backspace key is pressed twice
+      And the button "Go to new text" is clicked again
+      Then the line "line 29news" is in view and marked
+
+    Scenario: New text that begins with an empty line
+      Given the formatted view holds a long text
+      When another program changes "line 30" to "\n\n\nfresh words"
+      And the button "Go to new text" is clicked
+      Then the line "fresh words" is in view and marked
+
+    Scenario: A new round that is written in two steps
+      Given the formatted view holds a long text
+      When the view is scrolled to its end
+      And another program changes "# Round 1" to "# Round 2"
+      And another program changes "line 80" to "a new question"
+      Then the button "Go to top" asks to be pressed
+      And the button "Go to new text" does not show
+
+    Scenario: The user's own typing
+      Given the formatted view holds a long text
+      When "x" is typed
+      Then the button "Go to new text" does not show

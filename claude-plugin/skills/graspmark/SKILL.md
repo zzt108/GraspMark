@@ -71,8 +71,8 @@ Remark:
 - **Keep the context:** what you have found or done since the last round, and what comes next.
 - **Leave room for a remark** under each question.
 - **Tick your recommendation in advance,** and mark it as recommended. Leave the boxes of what cannot be undone empty, such as a deletion or a merge.
-- **An approval shows exactly what a yes covers.** For a commit: the full message, the branch and the list of files. Put a commit message into a code block with the language `git-commit`, and the description of a pull request into one with `markdown`, so that Graspmark colours them.
-- **A commit message goes into a code block with the language `git-commit`,** and the text of a pull request into one with `pull-request`. Graspmark shows them in colours.
+- **An approval shows exactly what a yes covers.** For a commit: the full message, the branch and the list of files.
+- **Give a quoted text the language that Graspmark colours,** never `text`: a commit message `git-commit`, the text of a pull request `pull-request`, a BDD rule `gherkin`.
 - **The done box is the last line,** with the sign `<!-- graspmark:send -->`. Never tick it yourself.
 - **The done box has two labels,** and Graspmark shows only the one that holds: the first while the box is empty, the second while it is ticked. Translate both into the user's language, such as "Szünetel, Claude vár" and "Kész, elküldve" in Hungarian. Keep the form exactly: both in bold, ` / ` between them, no `*` inside a label, and no other text in the line.
 - **A code block that holds another one** needs a longer fence outside, such as four backticks. Else the done box can end up inside a code block, where it does not count.
@@ -129,6 +129,7 @@ The watching ends with your session. After that, or where neither script can run
 - Tables only with short cells. Long text belongs below the table.
 - No HTML and no formulas: Graspmark shows their source.
 - Diagrams as the setting `diagrams` says. PlantUML goes into a code block with the language `plantuml`, not inside a list or a quote; Graspmark draws it. PlantUML draws more than UML, for example JSON, mind maps, schedules and sketches of screens: use the kind that fits. For an image, prefer SVG; PNG is for screenshots and photos. Do not draw diagrams with text characters.
+- A background colour in a diagram gets a text colour with it, such as `#FFD9D9;text:111111`: other viewers do not repair a text that cannot be read.
 - The user can run a code block from the file with a "Run" button if the word behind its fence is `powershell`, `pwsh`, `ps1`, `bash`, `sh`, or on Windows `cmd`, `bat`. It runs in the folder of the project that is open in VS Code, for a file outside of it in the folder of the file, and you do not see the output. Make such a block a complete script that needs nothing from an earlier run, without invisible signs and without prompt signs such as `$ ` or `PS>`. A block that shall not be run gets another language: the one of its content, because Graspmark colours it, and `text` only if there is none.
 - Links let the user open a file from the question file with Ctrl+click. Use them for every file that a question names:
   - a file: `[the plan](notes/plan.md)`
