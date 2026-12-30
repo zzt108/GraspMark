@@ -1,6 +1,7 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { SHELL_VARIABLE } from './parts.ts';
 import { ROOT_PACKAGE_JSON } from './paths.ts';
 import { QuestionScript, SHELLS, SOUND } from './questionScripts.ts';
 
@@ -16,6 +17,9 @@ const { contributes } = JSON.parse(readFileSync(ROOT_PACKAGE_JSON, 'utf8')) as {
 const settings = Object.entries(contributes.configuration.properties).filter(
 	([name, { scope }]) => name.startsWith('graspmark.questions.') && scope !== 'application',
 );
+
+/** `vitest.config.ts` runs the tests of both side by side. */
+const shells = SHELLS.filter((shell) => shell === (process.env[SHELL_VARIABLE] ?? shell));
 
 const NEEDED = 'a command and a file are needed';
 const round = (box: ' ' | 'x', rest = '') => `> waiting\n# R\n${rest}- [${box}] a <!-- graspmark:send -->\n`;
@@ -35,7 +39,7 @@ const PLAY = {
 (New-Object Media.SoundPlayer $path).PlaySync()\n`,
 };
 
-describe.each(SHELLS)('the false player for %s', (shell) => {
+describe.each(shells)('the false player for %s', (shell) => {
 	it('notes a sound, and refuses what the player of Windows refuses', async () => {
 		const script = open(shell);
 		const [sound, missing, text] = ['csengő ő.wav', 'missing.wav', 'text.wav'].map((name) => join(script.project, name)) as [string, string, string];
@@ -54,7 +58,7 @@ describe.each(SHELLS)('the false player for %s', (shell) => {
 	}, 30_000);
 });
 
-describe.each(SHELLS)('the script for %s', (shell) => {
+describe.each(shells)('the script for %s', (shell) => {
 	it('can be stopped while it watches, and watches again', async () => {
 		const script = open(shell);
 		const file = join(script.project, 'a.md');
@@ -110,6 +114,9 @@ describe.each(SHELLS)('the script for %s', (shell) => {
 			['the heading is needed', ['take', file]],
 			['the state line is needed', ['take', file, '# Round 1']],
 			['missing.md', ['take', missing, '# Round 1', '> done']],
+			['the heading is needed', ['finish', file]],
+			['the state line is needed', ['finish', file, '# Round 1']],
+			['missing.md', ['finish', missing, '# Round 1', '> done']],
 			['the project folder does not exist', ['settings', missing]],
 			['the project folder does not exist', ['handoff', missing]],
 			['unknown command: Check', ['Check', file]],
@@ -136,6 +143,62 @@ describe.each(SHELLS)('the script for %s', (shell) => {
 		expect(await script.runWithoutSound('nothing can be played', 'handoff', script.project)).toEqual(silent);
 		expect(script.happened.map((line) => line.replace(/ .*\\/, ' '))).toEqual(['refused chord.wav', 'wait 12', 'refused Alarm01.wav']);
 	}, 30_000);
+
+	it('keeps what is saved while it writes that the work is finished', async () => {
+		const script = open(shell);
+		script.writeSettings('user', '{\n\t"graspmark.questions.sound": "off"\n}\n');
+		const file = join(script.project, 'a.md');
+		writeFileSync(file, round('x'));
+		expect(await script.runWithSave(file, round('x', 'later\n'), 'finish', file, '# R', '> done')).toEqual({ code: 0, out: Buffer.of(), errors: '' });
+		expect(script.wasSaved).toBe(true);
+		expect(readFileSync(file, 'utf8')).toBe(round('x', 'later\n').replace('> waiting', '> done'));
+	}, 30_000);
+
+	it('does not take a file that is empty for a moment for a pause when the work is finished', async () => {
+		const script = open(shell);
+		script.writeSettings('user', '{\n\t"graspmark.questions.sound": "off"\n}\n');
+		const file = join(script.project, 'a.md');
+		writeFileSync(file, '');
+		const { code } = await script.runStepByStep([() => writeFileSync(file, round('x'))], 'finish', file, '# R', '> done');
+		expect(code).toBe(0);
+		expect(script.happened).toEqual(['wait 1']);
+		expect(readFileSync(file, 'utf8')).toBe(round('x').replace('> waiting', '> done'));
+	}, 30_000);
+
+	it('finds the settings of the project from a file in a folder of it', async () => {
+		const script = open(shell);
+		script.writeSettings('user', '{\n\t"graspmark.questions.sound": "once"\n}\n');
+		script.writeSettings('project', '{\n\t"graspmark.questions.sound": "off"\n}\n');
+		mkdirSync(join(script.project, '.doc', 'é b'), { recursive: true });
+		const file = join(script.project, '.doc', 'é b', 'a.md');
+		writeFileSync(file, round('x'));
+		// As an absolute path, and as one that begins in the folder of the project.
+		for (const path of [file, '.doc/é b/a.md']) await script.say('finish', path, '# R', '> done');
+		expect(script.happened).toEqual([]);
+	}, 30_000);
+
+	it('takes the settings of the user when a file belongs to no project', async () => {
+		const script = open(shell);
+		const file = join(dirname(script.project), 'a.md');
+		writeFileSync(file, round('x'));
+		// The same file through a network share: the search has to end there too.
+		const share = file.replace(/^([A-Z]):/i, '\\\\localhost\\$1$$');
+		for (const path of [file, share]) await script.say('finish', path, '# R', '> done');
+		expect(script.happened.filter((line) => line.startsWith('start '))).toHaveLength(2);
+	}, 30_000);
+
+	it('ends at once when the answer comes while a sound still plays', async () => {
+		const script = open(shell);
+		const file = join(script.project, 'a.md');
+		writeFileSync(file, round(' '));
+		await script.say('written', file);
+		const watching = script.watchWithLongSounds(file, '# R');
+		if (shell === 'bash') await expect.poll(() => script.happened.some((line) => line.startsWith('start ')), { timeout: 10_000 }).toBe(true);
+		else expect(await script.goesOn()).toBe(true);
+		writeFileSync(file, round('x'));
+		expect(await watching).toMatch(/^answered: /);
+		expect(script.happened.some((line) => line.startsWith('end '))).toBe(false);
+	}, 20_000);
 
 	it('keeps two files of the same name apart', async () => {
 		const script = open(shell);

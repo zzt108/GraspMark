@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 88 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 90 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## CodeBlock
 
@@ -99,7 +99,9 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | QuestionFile.PauseNoticed | If the user empties or deletes the done box after sending, the script tells Claude so, also when Claude has not read the answers yet. Claude then stops and waits for the next "Send", so that it does not work with answers that the user is changing. | ✅ | 6 | 10 |  | QuestionFile.feature |
 | QuestionFile.TextKept | While the script reads the answers for Claude, it replaces only the first line of the file, which says whose turn it is. Every other character stays the same, also the line ends, so nothing that the user wrote is changed. | ✅ | 1 | 5 |  | QuestionFile.feature |
 | QuestionFile.SettingsRead | The settings of VS Code say when Claude asks in a file, in which folder, with which diagrams and with how many sounds: the value of the project holds, else the value of the user, else the default. A wrong value in the project counts as the default, so that a project from a stranger cannot name a folder outside the project or hide a command in the name. | ✅ | 2 | 28 |  | QuestionFile.feature |
-| QuestionFile.SoundChosen | The settings say whether the user hears one sound, two sounds or none, and which files are played. Only the user can name a file, so that a project from a stranger cannot choose what the computer opens. If a file cannot be used, the usual sound is played, so that no question is missed. | ✅ | 4 | 13 |  | QuestionFile.feature |
+| QuestionFile.SoundForQuestions | The user hears a sound once for each new round of questions, so that they do not have to look whether Claude waits for them. There is no sound if no new question waits. If the user answers before the signal, the signal is left out. | ✅ | 11 | 11 |  | QuestionFile.feature |
+| QuestionFile.FinishedTold | After the work for an answer is finished, Claude writes this into the first line of the question file, and the user hears the same sound as for a question. If the user has paused or the file holds another round, the file stays as it is and there is no sound. | ✅ | 4 | 5 |  | QuestionFile.feature |
+| QuestionFile.SoundChosen | The settings say whether the user hears one sound, two sounds or none, and which files are played. Only the user can name a file, so that a project from a stranger cannot choose what the computer opens. If a file cannot be used, the usual sound is played, so that no question is missed. | ✅ | 7 | 26 |  | QuestionFile.feature |
 
 ## RoundTrip
 

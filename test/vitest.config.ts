@@ -1,5 +1,5 @@
 import { configDefaults, defineConfig } from 'vitest/config';
-import { PART_VARIABLE, PARTS } from './support/parts.ts';
+import { PART_VARIABLE, partCount, SHELL_VARIABLE } from './support/parts.ts';
 
 const QUESTION_STEPS = 'features/steps/QuestionFile.steps.ts';
 const QUESTION_TESTS = 'support/questionScripts.test.ts';
@@ -21,8 +21,8 @@ interface Steps {
 
 /** Projects that run side by side, each with a part of the scenarios: "page-1", "page-2" and so on. */
 const inParts = (name: string, { env, ...steps }: Steps) =>
-	Array.from({ length: PARTS }, (_part, part) => ({
-		test: { ...steps, name: `${name}-${part + 1}`, env: { ...env, [PART_VARIABLE]: String(part) } },
+	Array.from({ length: partCount(name) }, (_part, part) => ({
+		test: { ...steps, name: `${name}-${part + 1}`, env: { ...env, [PART_VARIABLE]: `${part}/${partCount(name)}` } },
 	}));
 
 export default defineConfig({
@@ -41,7 +41,9 @@ export default defineConfig({
 			},
 			// The scripts of the skill. Needs bash and PowerShell, and starts them hundreds of times.
 			...inParts('skill', { include: [QUESTION_STEPS] }),
-			{ test: { name: 'skill-rest', include: [QUESTION_TESTS] } },
+			...['bash', 'PowerShell'].map((shell) => ({
+				test: { name: `skill-rest-${shell}`, env: { [SHELL_VARIABLE]: shell }, include: [QUESTION_TESTS] },
+			})),
 			// Fast: the product rules without the `@slow` ones. Needs a browser, but not VS Code.
 			...inParts('page', { ...FAST, include: BIG_STEPS }),
 			{

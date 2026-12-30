@@ -310,6 +310,8 @@ In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plug
 
 **Where the questions are.** Each project has one question file, named after the project: `<Project>-dialogue.md`, in the folder `.doc` when the project has one, else in its main folder. Keep it open in a tab; each round of questions replaces the last one. Git does not see the file. When two sessions ask at the same time, the second one takes `<Project>-dialogue-2.md` and tells you in the chat.
 
+**Sounds.** On Windows you hear when Claude needs you: once for each new round of questions, and once more when the work for your answers is finished. The first line of the question file says which of the two it is. If you answer before the signal, it is left out. When the work goes on in a new session, you hear another sound. The settings below choose the sounds or turn them off.
+
 **Settings.** The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first eight below, count from the next round of questions on. You can set the first four for yourself or for one project, and the four files of the sounds only for yourself. The `graspmark.view.*` settings, the last two, count at once, and only your user settings can set them.
 
 | Setting | Choices |
@@ -332,7 +334,7 @@ What you write in the chat or in a `CLAUDE.md` wins over the settings.
 - Claude notices the answer only while its session runs. After that, write "done" in the chat.
 - Claude notices a pause only between two steps. What it did before that stays done.
 - Claude does not find the settings of VS Code Insiders, of a VS Code profile, of a `.code-workspace` file, or of a VS Code on another computer (WSL, SSH). Write your wishes into the `CLAUDE.md` of the project instead.
-- The scripts are tested on Windows only.
+- The scripts are tested on Windows only, and they play sounds only there.
 
 ## Changes from outside
 

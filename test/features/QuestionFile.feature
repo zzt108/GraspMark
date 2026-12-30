@@ -239,6 +239,161 @@ Feature: QuestionFile
         | settings files with other settings     |
         | settings files with commented settings |
 
+  Rule: QuestionFile.SoundForQuestions
+    The user hears a sound once for each new round of questions, so that they do not have to look whether Claude waits for them. There is no sound if no new question waits. If the user answers before the signal, the signal is left out.
+
+    # When the watching starts again before the signal, the wake-up sound comes again too.
+    Scenario: The user does nothing
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      When the scripts watch for a long time
+      Then the user hears "chimes.wav, a delay after its end, Ring01.wav"
+
+    Scenario: The user answers after the wake-up sound
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the scripts watch, and have played the wake-up sound
+      When the user "ticks the done box"
+      Then watching "ends with answered"
+      And the user hears "chimes.wav"
+
+    Scenario: The user answers before the watching starts
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      When the user "ticks the done box"
+      Then watching "ends with answered"
+      And the user hears "nothing"
+
+    Scenario: The watching starts again after the signal
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the scripts watch for a long time
+      And the user hears "chimes.wav, a delay after its end, Ring01.wav"
+      And Claude stops the watching
+      When the scripts watch for a long time
+      Then the user hears "chimes.wav, a delay after its end, Ring01.wav"
+
+    Scenario: The watching starts again before the signal
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the scripts watch, and have played the wake-up sound
+      And Claude stops the watching
+      When the scripts watch for a long time
+      Then the user hears "chimes.wav, chimes.wav, a delay after its end, Ring01.wav"
+
+    Scenario: The answers were read
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      When the scripts watch for a long time
+      Then the user hears "nothing"
+
+    Scenario: The user pauses after the answers were read
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      And the user "empties the done box"
+      And the scripts have said "paused"
+      When the scripts watch for a long time
+      Then the user hears "nothing"
+
+    Scenario: The user pauses before the answers are read
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the user "ticks the done box"
+      And the user "empties the done box"
+      And the answers are read
+      And the scripts say only "paused", and the file is unchanged
+      When the scripts watch for a long time
+      Then the user hears "nothing"
+
+    Scenario: Another round after the answers were read
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      And Claude has written another round
+      When the scripts watch for a long time
+      Then the user hears "chimes.wav, a delay after its end, Ring01.wav"
+
+    Scenario: Another round is written while the scripts still watch the old one
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And Claude writes another round between two looks of the scripts, and the watching "ends with replaced"
+      When the scripts watch for a long time
+      Then the user hears "chimes.wav, chimes.wav, a delay after its end, Ring01.wav"
+
+    Scenario: Two scripts watch the same round
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      When each script watches twice at the same time, for a long time
+      Then the user hears the signal "Ring01.wav" once
+
+  Rule: QuestionFile.FinishedTold
+    After the work for an answer is finished, Claude writes this into the first line of the question file, and the user hears the same sound as for a question. If the user has paused or the file holds another round, the file stays as it is and there is no sound.
+
+    Scenario: The work is finished
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      When Claude says that the work is finished
+      Then only the first line has changed again
+      And the user hears "chimes.wav, a delay after its end, Ring01.wav"
+
+    Scenario: The user has changed an answer that Claude has not read
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      And the user "ticks an answer only"
+      When Claude says that the work is finished
+      Then only the first line has changed again
+      And the user hears "chimes.wav, a delay after its end, Ring01.wav"
+      And watching "ends with answered"
+
+    Scenario Outline: The user has paused
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      And the user "<does>"
+      When Claude says that the work is finished
+      Then the scripts say only "paused", and the file is unchanged
+      And the user hears "nothing"
+
+      Examples:
+        | does                              |
+        | empties the done box              |
+        | deletes the line of the done box  |
+
+    Scenario: Another round is in the file
+      Given both scripts
+      And "sound" is set to "twice" by the user and to "-" by the project
+      And the question file was written
+      And the user "ticks the done box"
+      And the answers were read
+      And "another round is written and ticked"
+      When Claude says that the work is finished
+      Then the scripts say that the round was replaced, and the file is unchanged
+      And the user hears "nothing"
+
   Rule: QuestionFile.SoundChosen
     The settings say whether the user hears one sound, two sounds or none, and which files are played. Only the user can name a file, so that a project from a stranger cannot choose what the computer opens. If a file cannot be used, the usual sound is played, so that no question is missed.
 
@@ -255,6 +410,21 @@ Feature: QuestionFile
         | off   | nothing                                        |
         | -     | Alarm01.wav                                    |
         | loud  | Alarm01.wav                                    |
+
+    Scenario Outline: The setting says how many sounds a question has
+      Given both scripts
+      And "sound" is set to "<sound>" by the user and to "-" by the project
+      And the question file was written
+      When the scripts watch for a long time
+      Then the user hears "<heard>"
+
+      Examples:
+        | sound | heard                                          |
+        | once  | Ring01.wav                                     |
+        | twice | chimes.wav, a delay after its end, Ring01.wav  |
+        | off   | nothing                                        |
+        | -     | Ring01.wav                                     |
+        | loud  | Ring01.wav                                     |
 
     Scenario Outline: A file in the place of the signal
       Given both scripts
@@ -288,3 +458,27 @@ Feature: QuestionFile
       And "sound" is set to "twice", and each of the four sounds to a file of its own
       When Claude hands the work over to a new session
       Then the user hears "handoff wake.WAV, a delay after its end, handoff.wav"
+
+    Scenario Outline: A file in the place of the signal of a question
+      Given both scripts
+      And "soundFile" is set to the file "<file>" by the "<who>"
+      And the question file was written
+      When the scripts watch for a long time
+      Then the user hears "<heard>"
+
+      Examples:
+        | who     | file                       | heard         |
+        | user    | csengő ő.wav               | csengő ő.wav  |
+        | project | csengő ő.wav               | Ring01.wav    |
+        | user    | a file that does not exist | Ring01.wav    |
+        | user    | a file that is no sound    | Ring01.wav    |
+        | user    | ring.mp3                   | Ring01.wav    |
+        | user    | sounds/ring.wav            | Ring01.wav    |
+        | user    | //server/ring.wav          | Ring01.wav    |
+
+    Scenario: Every sound of a question has a file of its own
+      Given both scripts
+      And "sound" is set to "twice", and each of the four sounds to a file of its own
+      And the question file was written
+      When the scripts watch for a long time
+      Then the user hears "question wake.wav, a delay after its end, question.wav"

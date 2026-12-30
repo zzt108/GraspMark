@@ -5,6 +5,7 @@
 #   question-file.ps1 written  <file>
 #   question-file.ps1 watch    <file> <heading>
 #   question-file.ps1 take     <file> <heading> <state line>
+#   question-file.ps1 finish   <file> <heading> <state line>
 #   question-file.ps1 settings <project folder>
 #   question-file.ps1 handoff  <main folder>
 #
@@ -96,6 +97,20 @@ function Get-MemoryPath([string]$Path) {
 	return Join-Path ([IO.Path]::GetTempPath()) "question-file-$name"
 }
 
+# Exists while the round of this remembered text has not been signalled.
+function Get-MarkerPath([string]$MemoryPath) { return "$MemoryPath-new" }
+
+# Whether this script has deleted it. Only one of several scripts can do it.
+function Remove-Marker([string]$Path) {
+	try {
+		$options = [IO.FileOptions]::DeleteOnClose
+		(New-Object IO.FileStream $Path, ([IO.FileMode]::Open), ([IO.FileAccess]::Read), ([IO.FileShare]::None), 1, $options).Dispose()
+		return $true
+	} catch {
+		return $false
+	}
+}
+
 # Nothing when a program has cleaned the temporary folder.
 function Read-Memory([string]$Path) {
 	try {
@@ -121,6 +136,45 @@ function Write-Paused([string]$Text, [string]$MemoryPath) {
 function Test-Replaced([string]$Text) {
 	$now = Get-Heading $Text
 	return $now -and -not (Test-Same $now $Heading)
+}
+
+# Writes the state line in the place of the first line, and returns the file as it was. If the done box is not ticked at
+# so many looks in a row, one each second, it writes nothing, and says so in IsPaused. With another round in the file the
+# script ends.
+function Write-State([int]$Looks) {
+	$state = $Utf8.GetBytes($StateLine)
+	$looked = 0
+	$now = Read-Bytes $File
+	while ($true) {
+		$bytes = $now
+		$text = ConvertTo-Text $bytes
+		if (Test-Replaced $text) {
+			Write-Text "replaced: $given"
+			exit 3
+		}
+		if ((Get-DoneBox $text) -ne 'ticked') {
+			$looked++
+			if ($looked -eq $Looks) { return @{ Text = $text; Bytes = $bytes; IsPaused = $true } }
+			Start-Sleep -Seconds 1
+			$now = Read-Bytes $File
+			continue
+		}
+		$looked = 0
+		$end = [Array]::IndexOf($bytes, [byte]10)
+		if ($end -lt 0) { $end = $bytes.Length }
+		if ($end -gt 0 -and $bytes[$end - 1] -eq 13) { $end-- }
+		$new = New-Object IO.MemoryStream
+		if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+			$new.Write($bytes, 0, 3)
+		}
+		$new.Write($state, 0, $state.Length)
+		$new.Write($bytes, $end, $bytes.Length - $end)
+		# Somebody may have saved the file meanwhile. Then start over with the new text.
+		$now = Read-Bytes $File
+		if ([Convert]::ToBase64String($now) -ceq [Convert]::ToBase64String($bytes)) { break }
+	}
+	[IO.File]::WriteAllBytes($File, $new.ToArray())
+	return @{ Text = $text; Bytes = $bytes; IsPaused = $false }
 }
 
 # The folder of the project that holds a file: the first one above it with settings of VS Code or with Git. If there
@@ -194,15 +248,16 @@ $UsualSounds = @{
 	handoffWakeSoundFile = 'chord.wav'
 }
 
-# Plays the file that the user has set, else the sound of Windows, to its end. The settings of the project do not count
+# Plays the file that the user has set, else the sound of Windows, to its end or in the background. The settings of the project do not count
 # here, so that a project from a stranger cannot choose what the computer opens.
-function Invoke-Sound([string]$Name) {
+function Invoke-Sound([string]$Name, [switch]$InBackground) {
 	$paths = @("$env:SystemRoot\Media\$($UsualSounds[$Name])")
 	$own = (Get-SettingIn (Get-UserSettingsFile) $Name).Replace('\\', '\')
 	if ($own -match '\A=[a-z]:[\\/].*\.wav\z') { $paths = @($own.Substring(1)) + $paths }
 	foreach ($path in $paths) {
 		try {
-			(New-Object Media.SoundPlayer $path).PlaySync()
+			$player = New-Object Media.SoundPlayer $path
+			if ($InBackground) { $player.Play() } else { $player.PlaySync() }
 			return
 		} catch {
 			# The next one, or silence.
@@ -223,7 +278,8 @@ function Invoke-Sounds([string]$Project, [string]$WakeSound, [string]$Signal) {
 if (-not $Command -or -not $File) { throw 'a command and a file are needed' }
 $given = $File
 $File = Get-FullPath $File
-if (('watch', 'take') -ccontains $Command -and -not $Heading) { throw 'the heading is needed' }
+if (('watch', 'take', 'finish') -ccontains $Command -and -not $Heading) { throw 'the heading is needed' }
+if (('take', 'finish') -ccontains $Command -and -not $StateLine) { throw 'the state line is needed' }
 
 switch -CaseSensitive ($Command) {
 	'check' { Write-Text (Get-DoneBox (ConvertTo-Text (Read-Bytes $File))) }
@@ -232,13 +288,19 @@ switch -CaseSensitive ($Command) {
 		if (-not (Get-Heading $text)) { throw 'the file has no line that begins with "# "' }
 		$box = Get-DoneBox $text
 		if ($box -ne 'empty') { throw "the done box has to be empty, but it is: $box" }
-		[IO.File]::WriteAllText((Get-MemoryPath $File), (Get-Body $text), $Utf8)
+		$memory = Get-MemoryPath $File
+		[IO.File]::WriteAllText($memory, (Get-Body $text), $Utf8)
+		[IO.File]::WriteAllText((Get-MarkerPath $memory), '')
 	}
 	'watch' {
 		$memory = Get-MemoryPath $File
 		if (-not (Test-Path -LiteralPath $memory)) { throw 'run "written" first' }
 		$last = $null
 		$isPausing = $false
+		$marker = Get-MarkerPath $memory
+		# How many looks are left before the signal. Nothing: no signal.
+		$left = $null
+		$isFirst = $true
 		while ($true) {
 			# The file can be missing for a moment while a program writes it.
 			$text = try { ConvertTo-Text (Read-Bytes $File) } catch { $null }
@@ -263,40 +325,47 @@ switch -CaseSensitive ($Command) {
 					exit 0
 				}
 			}
+			if ($isFirst -and $null -ne $last) {
+				$isFirst = $false
+				if (Test-Path -LiteralPath $marker) {
+					switch (Get-Sounds (Get-Project $File)) {
+						'once' { $left = 0 }
+						'twice' {
+							Invoke-Sound 'wakeSoundFile'
+							$left = 12
+						}
+						'off' { [IO.File]::Delete($marker) }
+					}
+				}
+			}
+			if ($left -eq 0) {
+				$left = $null
+				if (Remove-Marker $marker) { Invoke-Sound 'soundFile' -InBackground }
+			} elseif ($null -ne $left) {
+				$left--
+			}
 			Start-Sleep -Seconds 1
 		}
 	}
 	'take' {
-		if (-not $StateLine) { throw 'the state line is needed' }
-		$state = $Utf8.GetBytes($StateLine)
-		$now = Read-Bytes $File
-		do {
-			$bytes = $now
-			$text = ConvertTo-Text $bytes
-			if (Test-Replaced $text) {
-				Write-Text "replaced: $given"
-				exit 3
-			}
-			if ((Get-DoneBox $text) -ne 'ticked') {
-				Write-Paused $text (Get-MemoryPath $File)
-				exit 4
-			}
-			$end = [Array]::IndexOf($bytes, [byte]10)
-			if ($end -lt 0) { $end = $bytes.Length }
-			if ($end -gt 0 -and $bytes[$end - 1] -eq 13) { $end-- }
-			$new = New-Object IO.MemoryStream
-			if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
-				$new.Write($bytes, 0, 3)
-			}
-			$new.Write($state, 0, $state.Length)
-			$new.Write($bytes, $end, $bytes.Length - $end)
-			# Somebody may have saved the file meanwhile. Then start over with the new text.
-			$now = Read-Bytes $File
-		} while ([Convert]::ToBase64String($now) -cne [Convert]::ToBase64String($bytes))
-		[IO.File]::WriteAllBytes($File, $new.ToArray())
+		$found = Write-State 1
+		$memory = Get-MemoryPath $File
+		[IO.File]::Delete((Get-MarkerPath $memory))
+		if ($found.IsPaused) {
+			Write-Paused $found.Text $memory
+			exit 4
+		}
 		# Only now, so that an answer counts as read only when that worked.
-		[IO.File]::WriteAllText((Get-MemoryPath $File), (Get-Body $text), $Utf8)
-		Write-Bytes $bytes
+		[IO.File]::WriteAllText($memory, (Get-Body $found.Text), $Utf8)
+		Write-Bytes $found.Bytes
+	}
+	'finish' {
+		# The text is not remembered: "watch" shall still notice a correction that Claude has not read.
+		if ((Write-State 2).IsPaused) {
+			Write-Text "paused: $given"
+			exit 4
+		}
+		Invoke-Sounds (Get-Project $File) 'wakeSoundFile' 'soundFile'
 	}
 	'settings' {
 		if (-not (Test-Path -LiteralPath $File -PathType Container)) { throw 'the project folder does not exist' }

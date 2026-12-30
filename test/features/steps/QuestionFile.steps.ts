@@ -12,11 +12,13 @@ const feature = await loadFeature('features/QuestionFile.feature');
 const HEADING = '# Round 1';
 const WRITTEN = `> waiting\n\n${HEADING}\n\n- [ ] yes\n\n- [ ] done ${SEND_SIGN}\n`;
 const STATE_LINE = '> ✅ **ANSWERED**, é';
+const FINISHED_LINE = '> ✅ **FINISHED**, é';
 const BOM = '\ufeff';
 
 const tickDone = (text: string) => text.replace('- [ ] done', '- [x] done');
 const tickAnswer = (text: string) => text.replace('- [ ] yes', '- [x] yes');
-const anotherRound = (text: string) => text.replace(HEADING, '# Round 2');
+const OTHER_HEADING = '# Round 2';
+const anotherRound = (text: string) => text.replace(HEADING, OTHER_HEADING);
 /** What the texts of the examples stand for: "\n" is a line end, "\u00e9" the letter with this number. */
 const decoded = (text: string) => JSON.parse(`"${text}"`) as string;
 
@@ -51,6 +53,7 @@ const SETTINGS_FILES: Record<string, string | undefined> = {
 	'settings files with commented settings': '{\n\t// "graspmark.questions.diagrams": "none",\n}\n',
 };
 
+const DELAY = 'a delay after its end';
 const NO_SOUND = 'a file that is no sound';
 
 /** The files that the example with four files sets. */
@@ -64,16 +67,28 @@ const OWN_SOUNDS = {
 const settingsText = (settings: Record<string, string>) =>
 	JSON.stringify(Object.fromEntries(Object.entries(settings).map(([name, value]) => [`graspmark.questions.${name}`, value])), null, '\t');
 
-/** What the user hears, as the examples say it: a sound counts when it has started and ended. */
+/**
+ * What the user hears, as the examples say it: a sound counts when it has started and ended. `watch` waits for a second
+ * at a time, and looks at the file after each.
+ */
 function heardOf(happened: string[]): string {
 	const said: string[] = [];
 	const lines = happened.filter((line) => !line.startsWith('refused '));
+	let looks = 0;
 	for (let line = lines.shift(); line; line = lines.shift()) {
+		if (line === 'wait 1') {
+			looks++;
+			continue;
+		}
+		if (said.length > 0 && looks >= 12) said.push(DELAY);
+		looks = 0;
 		const path = /^start (.+)$/.exec(line)?.[1];
+		// The signal of bash plays beside the watching.
+		while (path && lines[0] === 'wait 1') lines.shift();
 		if (path && lines[0] === `end ${path}`) {
 			lines.shift();
 			said.push(basename(path));
-		} else said.push(line === 'wait 12' ? 'a delay after its end' : line);
+		} else said.push(line === 'wait 12' ? DELAY : line);
 	}
 	return said.join(', ') || 'nothing';
 }
@@ -83,8 +98,9 @@ class Round {
 	readonly script: QuestionScript;
 	watching: Promise<string> | undefined;
 	result: Result | undefined;
-	/** The file before the answers were read. */
+	/** The file before the answers were read, or before the work was finished. */
 	before = '';
+	private heading = HEADING;
 
 	constructor(shell: (typeof SHELLS)[number]) {
 		this.script = new QuestionScript(shell);
@@ -104,12 +120,32 @@ class Round {
 		await this.script.say('written', this.file);
 	}
 	/** How the watching ends. */
-	watch(heading = HEADING): Promise<string> {
+	watch(heading = this.heading): Promise<string> {
 		return this.ends(() => this.script.watch(this.file, heading));
 	}
 	/** With `changes` between the first looks. */
-	watchStepByStep(...changes: (() => void)[]): Promise<string> {
-		return this.ends(() => this.script.watchStepByStep(this.file, HEADING, changes));
+	watchStepByStep(...changes: (() => unknown)[]): Promise<string> {
+		const { heading } = this;
+		return this.ends(() => this.script.watchStepByStep(this.file, heading, changes));
+	}
+	/** Until a sound must have begun. */
+	async watchLong(): Promise<void> {
+		this.script.pause = 0.05;
+		void this.watch();
+		await this.script.watchedLong();
+	}
+	async stopWatching(): Promise<void> {
+		this.watching?.catch(() => undefined);
+		this.watching = undefined;
+		await this.script.stopWatching();
+	}
+	async writeAnotherRound(): Promise<void> {
+		this.heading = OTHER_HEADING;
+		await this.written(anotherRound(WRITTEN));
+	}
+	async finish(): Promise<void> {
+		this.before = this.read();
+		this.result = await this.script.run('finish', this.file, HEADING, FINISHED_LINE);
 	}
 	private ends(start: () => Promise<string>): Promise<string> {
 		this.watching ??= start().then((said) => `ends with ${said.split(':')[0]}`);
@@ -198,10 +234,45 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			await both((round) => void round.watch());
 			await expectOfBoth((round) => round.script.goesOn(), true);
 		});
+		// Held there, because the signal could come before a slow start of the other script is over.
+		And('the scripts watch, and have played the wake-up sound', () =>
+			both((round) => round.script.watchAndHold(() => round.watch())),
+		);
 		And('the scripts have said "paused"', async () => {
 			await expectOfBoth((round) => round.watch(), 'ends with paused');
 			await both((round) => (round.watching = undefined));
 		});
+		for (const Step of [When, And]) {
+			Step('the scripts watch for a long time', () => both((round) => round.watchLong()));
+		}
+		And('Claude stops the watching', () => both((round) => round.stopWatching()));
+		And('Claude has written another round', () => both((round) => round.writeAnotherRound()));
+		And(
+			'Claude writes another round between two looks of the scripts, and the watching {string}',
+			async (_ctx, end: string) => {
+				await expectOfBoth((round) => round.watchStepByStep(() => round.writeAnotherRound()), end);
+				await both((round) => (round.watching = undefined));
+			},
+		);
+		When('each script watches twice at the same time, for a long time', () =>
+			both(async (round) => {
+				round.script.pause = 0.05;
+				// It ends with an error when the example is over.
+				round.script.say('watch', round.file, HEADING).catch(() => undefined);
+				void round.watch();
+				await round.script.watchedLong(2);
+			}),
+		);
+		Then('the user hears the signal {string} once', (_ctx, name: string) =>
+			expectOfBoth((round) => round.script.happened.filter((line) => line.startsWith('start ') && basename(line) === name).length, 1),
+		);
+		When('Claude says that the work is finished', () => both((round) => round.finish()));
+		Then('only the first line has changed again', () =>
+			expectOfBoth(
+				(round) => ({ code: round.result!.code, said: round.result!.out.toString(), hasOnlyNewLine: round.read() === round.before.replace(STATE_LINE, FINISHED_LINE) }),
+				{ code: 0, said: '', hasOnlyNewLine: true },
+			),
+		);
 		When('a script looks once while the file is empty, and then the file comes back as it was', () =>
 			both((round) => {
 				const before = round.read();
@@ -211,7 +282,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 				);
 			}),
 		);
-		Then('the scripts say only "paused", and the file is unchanged', () =>
+		for (const Step of [Then, And]) Step('the scripts say only "paused", and the file is unchanged', () =>
 			expectOfBoth(
 				(round) => ({
 					code: round.result!.code,
@@ -223,7 +294,10 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			),
 		);
 		for (const Step of [When, And]) {
-			Step('the user {string}', (_ctx, does: string) => both((round) => round.write(CHANGES[does]!(round.read()))));
+			Step('the user {string}', (_ctx, does: string) => both((round) => {
+				round.write(CHANGES[does]!(round.read()));
+				round.script.release();
+			}));
 			Step('{string}', async (_ctx, what: string) => {
 				if (what === 'another round is written') return both((round) => round.write(anotherRound(WRITTEN)));
 				if (what === 'another round is written and ticked') {
@@ -239,7 +313,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			});
 			Step('the answers are read', () => both((round) => round.take()));
 		}
-		Then('watching {string}', (_ctx, expected: string) => {
+		for (const Step of [Then, And]) Step('watching {string}', (_ctx, expected: string) => {
 			const goesOn = 'goes on';
 			return expectOfBoth(async (round) => {
 				const end = round.watch();
@@ -320,9 +394,16 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		When('Claude hands the work over to a new session', () =>
 			expectOfBoth(async (round) => round.script.say('handoff', round.script.project), ''),
 		);
-		Then('the user hears {string}', (_ctx, heard: string) =>
-			expectOfBoth((round) => heardOf(round.script.happened), heard),
-		);
+		for (const Step of [Then, And]) {
+			Step('the user hears {string}', (_ctx, heard: string) =>
+				expectOfBoth(async (round) => {
+					const now = () => heardOf(round.script.happened);
+					// In bash the signal is a program of its own, which can be slow to start.
+					await vi.waitUntil(() => now() === heard, { timeout: 10_000 }).catch(() => undefined);
+					return now();
+				}, heard),
+			);
+		}
 		And('the scripts have opened no other sound', () =>
 			expectOfBoth((round) => round.script.happened.filter((line) => line.startsWith('refused ')), []),
 		);

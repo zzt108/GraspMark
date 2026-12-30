@@ -49,10 +49,13 @@ Every task ends with a green `npm run test:skill`, `npm run lint` and `npm --pre
 
 **Decision (user, 2026-12-29):** one sound for each new round, none after reading the answers or after a pause; an answer before the signal leaves it out. **Why:** no new question waits then.
 
-- [ ] **5. The marker and the sound in `watch`** (`written`, `watch`, `take`, both scripts).
+- [x] **5. The marker and the sound in `watch`** (`written`, `watch`, `take`, both scripts).
   - **Rules:** `QuestionFile.SoundForQuestions`, all examples; `QuestionFile.SoundChosen`, the examples of a question.
   - **Fault:** new questions stay silent, or there is a sound when nothing waits.
   - **Verification:** red without the marker, and the example of the other round is red if `watch` deletes the marker at its end. `question-file.sh` ends at once while a sound still plays: red if the player gets the output of the script. The existing examples stay green.
+  - **Done:** each named fault turns the tests red. Also red: `take` keeps the marker, the signal without a look at the marker, 8 looks in the place of 12, the settings of the project not searched. The test for the search of the project (task 4) is here.
+  - **Technical repair of tests:** at first two examples were red when the computer was busy. The test let bash go on while PowerShell still started, so 12 looks passed before the user "answered". A user who is 5 seconds late made them red every time. Now the test holds the scripts after the first look, and the late user changes nothing.
+  - **Speed:** the examples made `npm run test:skill` last 125 seconds. With 12 parts in the place of 6, and shorter waits in the examples with a signal, it lasts about 90.
 
 ## Part C: the end of the work
 
@@ -60,18 +63,22 @@ Every task ends with a green `npm run test:skill`, `npm run lint` and `npm --pre
 
 **Decision (user, 2026-12-29):** `finish` writes the first line, although a save by the user in the same moment can get lost. **Why:** it is rare, and without the line the file would say "in progress" for ever.
 
-- [ ] **6. The command `finish`** (both scripts).
+- [x] **6. The command `finish`** (both scripts).
   - **Rules:** `QuestionFile.FinishedTold`, all examples.
   - **Fault:** a correction of the user is no longer noticed, or the file of a paused or another round is changed.
   - **Verification:** red if `finish` remembers the text. A save between its two looks is kept, and a file that is empty for a moment is no pause. The errors for a missing heading, first line and folder.
+  - **Done:** red if `finish` remembers the text, and red if it looks only once.
 
 ## Part D: texts and closing
 
-- [ ] **7. Skill and guide** (`SKILL.md`, `docs/user-guide.md`, `test/support/plugin.test.ts`): the settings, `finish` and `handoff` in the background, no other sound in addition, sounds on Windows only.
+**Decision (Claude, approved by the user, 2026-12-30):** if a new round of questions follows at once after the work, Claude does not run `finish`, so only the sound of the new round plays. **Why:** otherwise the user hears the same sound twice in a row.
+
+- [x] **7. Skill and guide** (`SKILL.md`, `docs/user-guide.md`, `test/support/plugin.test.ts`): the settings, `finish` and `handoff` in the background, no other sound in addition, sounds on Windows only.
   - **Fault:** the guide lacks a setting, or the skill lacks one that `settings` prints.
   - **Verification:** `plugin.test.ts` is red without a row for each. Every command in the skill is run once as it stands there.
+  - **Done:** each command ran once with a generated question file. The test for the rows came with the settings (task 3).
 
-- [ ] **8. Backlog and overview:** the finished entry and the new one for macOS and Linux in `.doc/plans-issues.md`, `npm --prefix test run rules:overview`.
+- [x] **8. Backlog and overview:** the finished entry and the new one for macOS and Linux in `.doc/plans-issues.md`, `npm --prefix test run rules:overview`.
   - **Verification:** the `Meta` scenarios and `npm test` are green.
 
 - [ ] **9. Slow tests:** `npm run test:all`, 3 to 4 minutes, before the PR is marked ready.

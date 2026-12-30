@@ -47,7 +47,8 @@ const FALSE_PLAYER = `function global:Add-Note([string]$Text) {
 }
 function global:New-TestObject {
 	if ("$($args[0])" -notmatch 'SoundPlayer$') { return Microsoft.PowerShell.Utility\\New-Object @args }
-	$player = Microsoft.PowerShell.Utility\\New-Object PSObject -Property @{ Path = "$($args[1])" }
+	$player = Microsoft.PowerShell.Utility\\New-Object PSObject -Property @{ Path = "$($args[1])"; InBackground = $false }
+	$player | Add-Member ScriptMethod Play { $this.InBackground = $true; $this.PlaySync() }
 	$player | Add-Member ScriptMethod PlaySync {
 		if (-not $this.Path) { Add-Note 'beep'; return }
 		$real = Microsoft.PowerShell.Utility\\New-Object Media.SoundPlayer $this.Path
@@ -60,6 +61,8 @@ function global:New-TestObject {
 			throw
 		}
 		Add-Note "start $($this.Path)"
+		if ($env:LONG_SOUNDS -and $this.InBackground) { return }
+		while ($env:LONG_SOUNDS -and -not (Test-Path $env:STOP)) { Microsoft.PowerShell.Utility\\Start-Sleep -Milliseconds 50 }
 		Add-Note "end $($this.Path)"
 	}
 	return $player
@@ -68,7 +71,7 @@ function global:New-Object { New-TestObject @args }
 `;
 
 /**
- * Runs before every script: no sound is heard, and waiting is noted and takes 0.2 seconds. That is also how a watching
+ * Runs before every script: no sound is heard, and waiting is noted and takes `PAUSE` seconds. That is also how a watching
  * script is stopped, or held after a look.
  */
 const HOOK: Record<Shell, string> = {
@@ -83,7 +86,7 @@ sleep() {
 	WAITS=$((WAITS + 1))
 	while [ ! -e "$STOP" ] && [ -e "$HOLD" ] && [ ! -e "$HOLD-$WAITS" ]; do command sleep 0.05; done
 	[ ! -e "$STOP" ] || exit 9
-	command sleep 0.2
+	command sleep "$PAUSE"
 }
 `,
 	PowerShell: `${FALSE_PLAYER}
@@ -95,7 +98,7 @@ function global:Start-Sleep {
 		Microsoft.PowerShell.Utility\\Start-Sleep -Milliseconds 50
 	}
 	if (Test-Path $env:STOP) { [Environment]::Exit(9) }
-	Microsoft.PowerShell.Utility\\Start-Sleep -Milliseconds 200
+	Microsoft.PowerShell.Utility\\Start-Sleep -Milliseconds (1000 * $env:PAUSE)
 }
 `,
 };
@@ -127,7 +130,9 @@ export class QuestionScript {
 	private readonly hold = join(this.home, 'hold');
 	private readonly player = join(this.home, 'player.ps1');
 	private readonly hook = join(this.home, 'hook.ps1');
-	private watching: Promise<string> | undefined;
+	/** So many seconds a script waits instead of the time that it asks for. */
+	pause = 0.2;
+	private watching: Promise<unknown> | undefined;
 	private readonly running = new Set<ChildProcess>();
 
 	constructor(readonly shell: Shell) {
@@ -188,8 +193,35 @@ function global:New-Object {
 
 	/** Starts `watch`, which looks at the file five times in a second instead of once. */
 	watch(file: string, heading: string): Promise<string> {
-		this.watching = this.say('watch', file, heading);
-		return this.watching;
+		return this.watchedAs(this.say('watch', file, heading));
+	}
+
+	/** The same, but a sound lasts until the test ends. */
+	watchWithLongSounds(file: string, heading: string): Promise<string> {
+		return this.watchedAs(this.saidBy(this.start(['watch', file, heading], { LONG_SOUNDS: '1' })));
+	}
+
+	private watchedAs<T>(watching: Promise<T>): Promise<T> {
+		this.watching = watching;
+		return watching;
+	}
+
+	/** Waits until the watching scripts have looked so often that a sound must have begun. They may also end. */
+	async watchedLong(scripts = 1): Promise<void> {
+		// The signal comes at the 13th look.
+		await this.hasLooked(this.lookCount + 20 * scripts);
+	}
+
+	/** Starts `watch`, and holds it after its first look. Then `release` lets it go on. */
+	async watchAndHold(watch: () => Promise<unknown>): Promise<void> {
+		writeFileSync(this.hold, '');
+		const before = this.lookCount;
+		void watch();
+		if (!(await this.hasLooked(before + 1))) throw new Error('the script has ended');
+	}
+
+	release(): void {
+		rmSync(this.hold, { force: true });
 	}
 
 	/** Stops the script that watches, as Claude Code can do it. Then `watch` can start again. */
@@ -197,20 +229,30 @@ function global:New-Object {
 		writeFileSync(this.stop, '');
 		await this.watching!.catch(() => undefined);
 		rmSync(this.stop);
+		this.release();
 	}
 
 	/**
 	 * Starts `watch`, and calls each of `changes` between two looks of the script. After the last one the script goes
 	 * on by itself.
 	 */
-	watchStepByStep(file: string, heading: string, changes: (() => void)[]): Promise<string> {
+	watchStepByStep(file: string, heading: string, changes: (() => unknown)[]): Promise<string> {
+		return this.stepByStep(() => this.watch(file, heading), changes);
+	}
+
+	/** The same for another command that waits between its looks. */
+	runStepByStep(changes: (() => unknown)[], ...args: string[]): Promise<Result> {
+		return this.stepByStep(() => this.watchedAs(this.run(...args)), changes);
+	}
+
+	private stepByStep<T>(start: () => Promise<T>, changes: (() => unknown)[]): Promise<T> {
 		writeFileSync(this.hold, '');
 		const before = this.lookCount;
-		const watching = this.watch(file, heading);
+		const watching = start();
 		const change = async () => {
 			for (const [at, make] of changes.entries()) {
 				if (!(await this.hasLooked(before + at + 1))) return;
-				make();
+				await make();
 				writeFileSync(`${this.hold}-${at + 1}`, '');
 			}
 			await this.hasLooked(before + changes.length + 1);
@@ -250,7 +292,7 @@ function global:New-Object {
 
 	/** Deletes what it remembers in the temporary folder, and says how many texts that were. */
 	forget(): number {
-		const remembered = readdirSync(this.temp).filter((name) => name.startsWith('question-file-'));
+		const remembered = readdirSync(this.temp).filter((name) => /^question-file-[^-]+$/.test(name));
 		for (const name of remembered) rmSync(join(this.temp, name));
 		return remembered.length;
 	}
@@ -262,7 +304,7 @@ function global:New-Object {
 		const all: NodeJS.ProcessEnv = {
 			...process.env,
 			...{ APPDATA: this.appData, TEMP: temp, TMP: temp, TMPDIR: temp },
-			...{ HAPPENED: this.happenedFile, FALSE_PLAYER: this.player, STOP: this.stop, HOLD: this.hold },
+			...{ HAPPENED: this.happenedFile, FALSE_PLAYER: this.player, STOP: this.stop, HOLD: this.hold, PAUSE: String(this.pause) },
 			...{ SCRIPT: SCRIPT[this.shell], BASH_ENV: hook },
 			...env,
 		};
@@ -316,6 +358,13 @@ function global:New-Object {
 				return closed;
 			}),
 		);
-		rmSync(this.home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+		// In bash the signal is a program of its own. It can outlive the script, and holds the folder until it ends.
+		for (const last = Date.now() + 20_000; ; await new Promise((resolve) => setTimeout(resolve, 100))) {
+			try {
+				return rmSync(this.home, { recursive: true, force: true });
+			} catch (error) {
+				if (Date.now() > last) throw error;
+			}
+		}
 	}
 }

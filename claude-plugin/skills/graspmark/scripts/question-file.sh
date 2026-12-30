@@ -5,6 +5,7 @@
 #   question-file.sh written  <file>                         after writing a round of questions
 #   question-file.sh watch    <file> <heading>               ends when the user has sent an answer or pauses
 #   question-file.sh take     <file> <heading> <state line>  prints the answers, writes the state line
+#   question-file.sh finish   <file> <heading> <state line>  the work is done: writes the state line, gives the sound
 #   question-file.sh settings <project folder>               the settings that hold, and from where
 #   question-file.sh handoff  <main folder>                  the sound for "go on in a new session"
 #
@@ -18,10 +19,11 @@
 # nothing in the file and ends with 4. Both remember the text, so the next `watch` waits for the next "Send".
 #
 # The heading is the first line that begins with "# ". It tells one round from another: when the file
-# holds another one, `watch` and `take` say "replaced", and `take` changes nothing and ends with 3.
+# holds another one, `watch`, `take` and `finish` say "replaced", and the last two change nothing and end with 3.
 #
 # The sounds: the "signal" says "look here", and with the setting "twice" a "wake-up sound" comes before it, for a
-# Bluetooth speaker that sleeps. They are played on Windows only. Without a sound everything else works as usual.
+# Bluetooth speaker that sleeps. `written` leaves a marker for a new round. `watch` gives the signal of this round and
+# deletes the marker, so there is one signal for each round. They are played on Windows only. Without a sound everything else works as usual.
 set -euo pipefail
 # Bytes, not letters: the text can hold anything.
 export LC_ALL=C
@@ -64,6 +66,9 @@ memory_of() {
 	echo "${TMPDIR:-/tmp}/question-file-$(printf %s "$folder/$(basename -- "$1")" | cksum | cut -d ' ' -f 1)"
 }
 
+# Exists while the round of this remembered text has not been signalled.
+marker_of() { echo "$1-new"; }
+
 # The done box of the remembered text, which lacks the first line.
 remembered_box() { { echo; cat -- "$1" 2>/dev/null; } | done_box; }
 
@@ -78,6 +83,43 @@ is_replaced() {
 	local now
 	now=$(printf %s "$1" | heading_of)
 	[ -n "$now" ] && [ "$now" != "$2" ]
+}
+
+# write_state <heading> <state line> <looks>: writes the state line in the place of the first line. The text as it was is
+# in $text then. If the done box is not ticked at so many looks in a row, one each second, it writes nothing, and
+# $is_paused is set. With another round in the file the script ends.
+write_state() {
+	local now read first new looks=0
+	is_paused=
+	now=$(read_file "$file")
+	while :; do
+		read=$now
+		text=${read%.}
+		if is_replaced "$text" "$1"; then
+			echo "replaced: $file"
+			exit 3
+		fi
+		if [ "$(printf %s "$text" | done_box)" != ticked ]; then
+			looks=$((looks + 1))
+			if [ "$looks" = "$3" ]; then
+				is_paused=1
+				return
+			fi
+			sleep 1
+			now=$(read_file "$file")
+			continue
+		fi
+		looks=0
+		first=${text%%$'\n'*}
+		new=$2
+		[[ $first == "$BOM"* ]] && new=$BOM$new
+		[[ $first == *$'\r' ]] && new+=$'\r'
+		new+=${text:${#first}}
+		# Somebody may have saved the file meanwhile. Then start over with the new text.
+		now=$(read_file "$file")
+		[ "$now" != "$read" ] || break
+	done
+	printf %s "$new" > "$file"
 }
 
 is_windows() {
@@ -226,6 +268,7 @@ written)
 	[ "$box" = empty ] || fail "the done box has to be empty, but it is: $box"
 	memory=$(memory_of "$file")
 	printf %s "${text%.}" | body > "$memory"
+	: > "$(marker_of "$memory")"
 	;;
 watch)
 	heading=${3:?the heading is needed}
@@ -233,6 +276,10 @@ watch)
 	[ -e "$memory" ] || fail 'run "written" first'
 	last=
 	is_pausing=
+	marker=$(marker_of "$memory")
+	# How many looks are left before the signal. Empty: no signal.
+	left=
+	is_first=1
 	while :; do
 		# The file can be missing for a moment while a program writes it.
 		if ! text=$(read_file "$file" 2>/dev/null); then
@@ -257,6 +304,27 @@ watch)
 				exit
 			fi
 		fi
+		if [ "$is_first" ] && [ "$last" ]; then
+			is_first=
+			if [ -e "$marker" ]; then
+				case $(sounds_of "$(project_of "$file")") in
+				once) left=0 ;;
+				twice)
+					play wakeSoundFile
+					left=12
+					;;
+				off) rm -f -- "$marker" ;;
+				esac
+			fi
+		fi
+		if [ "$left" = 0 ]; then
+			left=
+			# Only one of several scripts that watch can delete it. In the background, and without the output of this
+			# script: its end must not wait for the sound.
+			if rm -- "$marker" 2>/dev/null; then play soundFile >/dev/null 2>&1 & fi
+		elif [ "$left" ]; then
+			left=$((left - 1))
+		fi
 		sleep 1
 	done
 	;;
@@ -264,31 +332,26 @@ take)
 	heading=${3:?the heading is needed}
 	state=${4:?the state line is needed}
 	memory=$(memory_of "$file")
-	now=$(read_file "$file")
-	while :; do
-		read=$now
-		text=${read%.}
-		if is_replaced "$text" "$heading"; then
-			echo "replaced: $file"
-			exit 3
-		fi
-		if [ "$(printf %s "$text" | done_box)" != ticked ]; then
-			say_paused "$text" "$memory"
-			exit 4
-		fi
-		first=${text%%$'\n'*}
-		new=$state
-		[[ $first == "$BOM"* ]] && new=$BOM$new
-		[[ $first == *$'\r' ]] && new+=$'\r'
-		new+=${text:${#first}}
-		# Somebody may have saved the file meanwhile. Then start over with the new text.
-		now=$(read_file "$file")
-		[ "$now" != "$read" ] || break
-	done
-	printf %s "$new" > "$file"
+	write_state "$heading" "$state" 1
+	rm -f -- "$(marker_of "$memory")"
+	if [ "$is_paused" ]; then
+		say_paused "$text" "$memory"
+		exit 4
+	fi
 	# Only now, so that an answer counts as read only when that worked.
 	printf %s "$text" | body > "$memory"
 	printf %s "$text"
+	;;
+finish)
+	heading=${3:?the heading is needed}
+	state=${4:?the state line is needed}
+	# The text is not remembered: "watch" shall still notice a correction that Claude has not read.
+	write_state "$heading" "$state" 2
+	if [ "$is_paused" ]; then
+		echo "paused: $file"
+		exit 4
+	fi
+	play_all "$(project_of "$file")" wakeSoundFile soundFile
 	;;
 settings)
 	[ -d "$file" ] || fail 'the project folder does not exist'

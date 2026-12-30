@@ -67,10 +67,9 @@ Finished:
 
 **Next (chosen by the user, 2026-12-29), in this order:**
 
-1. "A sound when a question waits", in the scripts of the `graspmark` skill. In progress, PR 22.
-2. The button "Go to top".
-3. "Guided tests".
-4. The rest of Milestone 2. Its icon libraries have a low priority.
+1. The button "Go to top".
+2. "Guided tests".
+3. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -132,11 +131,10 @@ Found in the QA review of the skill. Low.
 
 ### Move the fixed steps of the `graspmark` skill into Graspmark (2026-12-29)
 
-The user's wish: analyse the `graspmark` skill, and move everything deterministic into the logic of Graspmark, for example the sound when the question file is updated. Deterministic means: the same input always gives the same result, so no AI is needed. Today Claude carries out these steps from the text of `SKILL.md`. That costs tokens, and a step can be forgotten.
+The user's wish: analyse the `graspmark` skill, and move everything deterministic into the logic of Graspmark. Deterministic means: the same input always gives the same result, so no AI is needed. Today Claude carries out these steps from the text of `SKILL.md`. That costs tokens, and a step can be forgotten.
 
 Candidates from a first look, not analysed yet:
 
-- The sound when a new round of questions waits: see "A sound when a question waits" below.
 - The state line at the top ("waiting for you", "answered, in progress"): the view could show the state by itself.
 - The place and the name of the question file, and the line in `info/exclude` that keeps it out of Git.
 - The checks of a question file before it waits: a heading, no heading twice, the done box as the last line, no forbidden signs.
@@ -146,10 +144,13 @@ What stays with Claude: writing the questions, the recommendation, and understan
 
 To decide in Phase 1: for each step whether it goes into the extension or into the scripts of the skill. The extension works only while VS Code is open with the file or its project; the scripts run without VS Code, but only when Claude starts them. Also: how Claude learns the result of a step that the extension does, and what happens when the skill is used without the extension.
 
-### A sound when a question waits (2026-12-27)
+### The sounds of the question files on macOS and Linux (2026-12-30)
 
-- Asked for by the user: Graspmark gives a sound when a question waits for the user. Today only the state line of the question file and the chat say so. One sound is not enough: the Bluetooth speaker of the user needs time to wake up, so there are two sounds, 10 to 15 seconds apart. They differ: a short one that wakes the speaker (`chimes.wav`), then the signal (`Ring01.wav`, chosen by the user). Until this is built, a rule in the user-level `CLAUDE.md` lets Claude play them.
-- Decided (user, 2026-12-29): the scripts of the `graspmark` skill (`written` or the start of `watch`), because they run for every round, also when the question file is not open in VS Code. To decide in Phase 1: which of the two commands, a setting to turn it off, which sound, macOS and Linux.
+Left out of [the sound for waiting questions](<26-12-29 Waiting sound/spec.md>): the scripts of the `graspmark` skill play sounds on Windows only. Elsewhere they are silent, and do the rest of their work.
+
+- To decide in Phase 1: the program that plays the sound (macOS has `afplay`; Linux has no program that is always there), and the default sounds.
+- The four settings for sound files accept only a path on a drive of Windows that ends with `.wav`.
+- The tests of the scripts run on Windows only, so somebody has to try it on these systems.
 
 ### A button "Go to top" (2026-12-29)
 
