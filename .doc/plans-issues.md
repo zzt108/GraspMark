@@ -413,7 +413,7 @@ Found in the test review of Milestone 1b. All low. "Not noticed" means: the fast
 - "Typing is posted again after an outside change that was taken back" rests on a check of the counter that its step does not name. "A line without line end" gets a line end from its step; the unit test has the exact case.
 - Step phrases that nearly repeat each other in `View.steps.ts` and `File.steps.ts`. "... was opened with the installed package" means another observation in each of the two files. "A number replaced on both sides" repeats the setup of an undo example. The window trial with two views waits fixed times.
 
-### Gaps in the tests of the code colours and of the pause (2026-12-29)
+### Gaps in the tests of the code colours (2026-12-29)
 
 Found by the QA review of "Colours for code" (PR 20). The code is right today, but no test turns red when one of these lines is taken out. Decided (user, 2026-12-29): later, not in PR 20.
 
