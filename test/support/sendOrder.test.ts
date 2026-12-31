@@ -475,7 +475,8 @@ async function run(seed: number): Promise<World> {
 	for (let i = 0; i < EVENTS; i++) {
 		const kind = random(25);
 		if (kind < 2) world.pages[random(2)]!.type();
-		else if (kind < 3) world.othersWrite ? world.writeOnDisk() : world.userSaves();
+		else if (kind < 3 && world.othersWrite) world.writeOnDisk();
+		else if (kind < 3) world.userSaves();
 		else if (kind < 4) world.revert();
 		else if (kind < 7) world.pages[random(2)]!.press();
 		else if (kind < 9) vi.advanceTimersByTime(COUNTDOWN_MS);
