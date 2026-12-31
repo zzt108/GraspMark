@@ -244,14 +244,13 @@ describe('the next step in the answer', () => {
 describe('an error', () => {
 	beforeEach(() => claude.connect(disk));
 
-	it('of the system names its code and no path', async () => {
+	it('of the system is given in full, with the path', async () => {
 		const { file } = await handOver();
 		disk.send(file);
 		chmodSync(file, 0o444);
 		const { says, isError } = await claude.call('take', { file });
 		chmodSync(file, 0o666);
-		expect(says).toMatch(/^The bridge has failed: (EPERM|EACCES)\. Call the tool once more\./);
-		expect(says).not.toContain('Shop');
+		expect(says).toMatch(/^The bridge has failed: (EPERM|EACCES): .*Shop-dialogue\.md.*\n\nNext: Call the tool once more\./);
 		expect(isError).toBe(true);
 	});
 

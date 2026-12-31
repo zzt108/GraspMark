@@ -107,13 +107,15 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (user, 2026-12-31):** at most 3 programs of the tests draw diagrams at once. **Why:** beside 18 other copies of VS Code, a good drawing sometimes needed more than its 10 seconds.
 
-**Decision (Claude, 2026-12-31):** if a tool of the bridge fails, Claude reads only the code of the error, calls the tool once more, and then asks in the chat. **Why:** the text of an error can hold a path, and Claude Code may keep errors in a log.
+**Decision (Claude, 2026-12-31):** if a tool of the bridge fails, Claude reads only the code of the error, calls the tool once more, and then asks in the chat. **Why:** the text of an error can hold a path, and Claude Code may keep errors in a log. Refused by the user, replaced by the next decision.
 
-**Decision (Claude, 2026-12-31):** if a question file with a lower number is taken, Claude tells the user which one, and that deleting it frees the number. **Why:** else the numbers only grow, and nobody knows why.
+**Decision (user, 2026-12-31):** an error of the bridge is reported in full, also with a path. The text of a document still never goes into an error or a log. **Why:** a path in a log is no problem for the user, and the full error shows the cause.
 
-**Decision (Claude, 2026-12-31):** if `finish` finds a change that is not saved, Claude asks the user to save or undo it. **Why:** the outcome would replace text that the user is still writing.
+**Decision (Claude, approved by the user, 2026-12-31):** if a question file with a lower number is taken, Claude tells the user which one, and that deleting it frees the number. **Why:** else the numbers only grow, and nobody knows why.
 
-**Decision (Claude, 2026-12-31):** if the window and the bridge do not fit together, Claude says whether a new Claude session or an update of Graspmark is needed. **Why:** else the page does not open, and the user does not know the reason.
+**Decision (Claude, approved by the user, 2026-12-31):** if `finish` finds a change that is not saved, Claude asks the user to save or undo it. **Why:** the outcome would replace text that the user is still writing.
+
+**Decision (Claude, approved by the user, 2026-12-31):** if the window and the bridge do not fit together, Claude says whether a new Claude session or an update of Graspmark is needed. **Why:** else the page does not open, and the user does not know the reason.
 
 **Decision (Claude, 2026-12-31):** the bridge is built with esbuild in `scripts/bridgeBuild.ts`, not with webpack. **Why:** the build of the editor already does it so, and its check of the licences can be used again.
 
@@ -121,7 +123,7 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
   **From task 9:** `paused` of `finish` can also mean that a window holds unsaved text, so the words for Claude have to cover both.
   **From task 12:** the answer `written` of `elsewhere` names no next step. The words for Claude have to say that the running `wait` goes on, and that the task also goes into the chat.
   **Verification:** `npm run package` writes the `.vsix` with the bridge; `npm test` green.
-  **For task 15:** a `package.json` with `"type": "module"` in the user's home folder would stop the copy from running, and the copy needs its licence file beside it. The skill and the instructions of the server have to say the same before Claude Code is connected.
+  **For task 15:** a `package.json` with `"type": "module"` in the user's home folder would stop the copy from running, and the copy needs its licence file beside it. The skill and the instructions of the server have to say the same before Claude Code is connected. The user guide gets the bridge: how to connect it, the voice "Shop finished", and that an error of the bridge can name a path.
 - [ ] **15. Copy and connect.** The copy in the user's home folder, the command "Graspmark: Connect Claude Code". `Bridge.OwnCopyKept`, and the slow examples with a real bridge and a real window on the hidden desktop. `test/support/portableVsCode.ts` gives each test copy a `GRASPMARK_HOME` of its own. Fault caught: an older Graspmark replaces a newer copy, or a test changes the user's bridge.
   **Verification:** `npm run test:all` green (3 to 4 minutes, no window on the user's screen).
 

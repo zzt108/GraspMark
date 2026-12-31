@@ -15,10 +15,13 @@ export interface Outside {
 /** Why the bridge does nothing. The text is for Claude, and says what to do instead. It never goes into a log. */
 export class Refusal extends Error {}
 
-/** What may be said of an error of the system. Its text can hold a path, and its code says enough. */
-export function codeOf(error: unknown): string {
-	const code = (error as { code?: unknown } | undefined)?.code;
-	return typeof code === 'string' && /^[A-Z][A-Z0-9_]*$/.test(code) ? code : 'unknown';
+/**
+ * The full error, for Claude and the user. The text of an error of the system says all: its code, what was tried and the
+ * path. A mistake of the program is found only with the places in the code. Never put the text of a document into an error.
+ */
+export function fullError(error: unknown): string {
+	if (!(error instanceof Error)) return String(error);
+	return 'syscall' in error ? error.message : (error.stack ?? error.message);
 }
 
 /** The folder of the bridge. `GRASPMARK_HOME` names another one, for a test or a manual check. */

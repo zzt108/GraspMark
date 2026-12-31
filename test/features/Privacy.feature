@@ -7,7 +7,7 @@ Feature: Privacy
   # - In a table of examples, `¦` stands for the sign `|`, and `~~~` for three backticks.
 
   Rule: Privacy.NoDocumentTextInLogs
-    Graspmark writes neither the text nor the path of a document into a log, also not if something fails. So the user can pass a log on without showing what they wrote.
+    Graspmark writes neither the text nor the path of a document into a log, also not if something fails. Only an error of the bridge between Claude and Graspmark can name a path, so that its cause can be found. So the user can pass a log on without showing what they wrote.
 
     # The page and VS Code have separate logs; both are searched. The harmless log line is written by the test. It
     # proves that the test really reads the log.
@@ -73,7 +73,7 @@ Feature: Privacy
         | open     | the document is deleted     | missing |
 
     # Claude Code keeps what the bridge prints as an error, and the answer of a tool that has failed. So both count as log
-    # lines here. The text stands in the question file, in its heading and in its path.
+    # lines here. An error is given in full, so it can name the path, but never the text.
     Scenario Outline: If the bridge itself fails, it writes nothing of the document into a log
       Given a question file with the text "secret-4711" that Claude has written
       When Claude calls the tool "<tool>" of the bridge for it, and <failure>
@@ -83,9 +83,9 @@ Feature: Privacy
 
       Examples:
         | tool      | failure                        | line                                                   |
-        | hand_over | the system refuses the writing | The bridge has failed: EPERM.                          |
-        | take      | the system refuses the writing | The bridge has failed: EPERM.                          |
-        | take      | the program makes a mistake    | The bridge has stopped, because it has made a mistake. |
+        | hand_over | the system refuses the writing | The bridge has failed: EPERM: operation not permitted  |
+        | take      | the system refuses the writing | The bridge has failed: EPERM: operation not permitted  |
+        | take      | the program makes a mistake    | The bridge has stopped, because it has made a mistake: |
 
     # PlantUML and the browser log names of their own accord, for example of a library that is missing.
     Scenario Outline: A diagram with a mistake writes nothing of the document into a log

@@ -29,4 +29,4 @@ Rules:
 - Give a piece of work the same name in "work" in every round and every session, and add "pr" when its pull request exists.
 - "finish" ends the work. In "stillOpen" you list everything that the user still has to decide, such as a commit, a push or a merge. As long as something is on this list, ask about it in a new round instead.
 - In the chat, link the file and give results. Do not repeat the questions there.
-- If a tool fails twice, ask in the chat.`;
+- If a tool fails twice, give the user the full error in the chat, and ask there.`;

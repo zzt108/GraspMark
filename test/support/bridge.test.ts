@@ -750,9 +750,9 @@ describe('wait', () => {
 		expect(await runWait(args, disk.outside)).toEqual({ line: expect.stringContaining('needs the path of one memory'), code: 1 });
 	});
 
-	it('names no path when the system refuses something', async () => {
+	it('gives the full error when the system refuses something', async () => {
 		const { line, code } = await runWait([disk.path('nowhere/1')], disk.outside);
-		expect(line).toBe('This is no answer of the user. The command has failed: ENOENT.');
+		expect(line).toMatch(/^This is no answer of the user\. The command has failed: ENOENT: .*nowhere/);
 		expect(code).toBe(1);
 	});
 

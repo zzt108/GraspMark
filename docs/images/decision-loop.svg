@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 296" width="880" height="296" role="img" aria-labelledby="title desc" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title id="title">One round of questions</title>
+<desc id="desc">Claude writes the questions with text and diagrams. You hear a voice, read, tick and press Send. Claude goes on with your decision, until the next question.</desc>
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#495057"/></marker></defs>
+<rect x="1" y="1" width="878" height="294" rx="14" fill="#ffffff" stroke="#ced4da" stroke-width="2"/>
+<rect x="24" y="60" width="184" height="104" rx="10" fill="#e1f5ff" stroke="#01579b" stroke-width="2"/>
+<text x="116.0" y="98.0" font-size="16" fill="#01579b" font-weight="bold" text-anchor="middle">Claude asks</text>
+<text x="116.0" y="119.0" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">writes the questions,</text>
+<text x="116.0" y="138.0" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">with text and diagrams</text>
+<rect x="240" y="60" width="184" height="104" rx="10" fill="#fff9c4" stroke="#8a4500" stroke-width="2"/>
+<text x="332.0" y="98.0" font-size="16" fill="#8a4500" font-weight="bold" text-anchor="middle">You hear it</text>
+<text x="332.0" y="119.0" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">a voice says</text>
+<text x="332.0" y="138.0" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">&quot;Shop 2&quot;</text>
+<rect x="456" y="60" width="184" height="104" rx="10" fill="#c8e6c9" stroke="#1b5e20" stroke-width="2"/>
+<text x="548.0" y="98.0" font-size="16" fill="#1b5e20" font-weight="bold" text-anchor="middle">You decide</text>
+<text x="548.0" y="119.0" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">read, tick,</text>
+<text x="548.0" y="138.0" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">write a remark</text>
+<rect x="672" y="60" width="184" height="104" rx="10" fill="#c8e6c9" stroke="#1b5e20" stroke-width="2"/>
+<text x="764.0" y="98.0" font-size="16" fill="#1b5e20" font-weight="bold" text-anchor="middle">You press &quot;Send&quot;</text>
+<text x="764.0" y="119.0" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">5 seconds to</text>
+<text x="764.0" y="138.0" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">take it back</text>
+<path d="M210 112 H238" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<path d="M426 112 H454" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<path d="M642 112 H670" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<rect x="240" y="216" width="400" height="56" rx="10" fill="#e1f5ff" stroke="#01579b" stroke-width="2"/>
+<text x="440.0" y="249.0" font-size="16" fill="#01579b" font-weight="bold" text-anchor="middle">Claude goes on with your decision</text>
+<path d="M764 166 V244 H642" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<path d="M238 244 H116 V166" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<text x="106" y="264" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="start">the next question</text>
+<text x="440" y="36" font-size="18" fill="#1f2933" font-weight="bold" text-anchor="middle">One round of questions</text>
+</svg>

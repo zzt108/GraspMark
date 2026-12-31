@@ -101,7 +101,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| Privacy.NoDocumentTextInLogs | Graspmark writes neither the text nor the path of a document into a log, also not if something fails. So the user can pass a log on without showing what they wrote. | ✅ | 6 | 26 |  | Privacy.feature |
+| Privacy.NoDocumentTextInLogs | Graspmark writes neither the text nor the path of a document into a log, also not if something fails. Only an error of the bridge between Claude and Graspmark can name a path, so that its cause can be found. So the user can pass a log on without showing what they wrote. | ✅ | 6 | 26 |  | Privacy.feature |
 | Privacy.NoNetworkRequests | Graspmark sends nothing to the network when the user opens a document, also if the document holds images from the web. So no server learns that the document was opened. | ✅ | 1 | 5 |  | Privacy.feature |
 | Privacy.WebImagesAfterClick | Graspmark loads images from the web only after the user has clicked on the box of one of them, because the server of an image can see who loads it. One click loads the images of all boxes in the document, and also every image from the web that is added later, by the user or by another program, until the user closes the view. | ✅ | 10 | 21 |  | Privacy.feature |
 

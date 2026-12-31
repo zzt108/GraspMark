@@ -238,9 +238,8 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		});
 		let questions: string;
 		Given('a question file with the text {string} that Claude has written', async (_ctx, text: string) => {
-			// The name of the project is a part of the path.
-			disk = new BridgeOnDisk({ project: text });
-			const placed = await disk.place({ work: text });
+			disk = new BridgeOnDisk();
+			const placed = await disk.place({ work: 'Prices' });
 			if (placed.is !== 'free') throw new Error(placed.is);
 			questions = placed.file;
 			writeFileSync(questions, roundText(`${placed.heading}${text}`));

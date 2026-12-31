@@ -223,7 +223,7 @@ Remark:
 
 ## 5. Verification Strategy — Rules & Examples
 
-All rules in the block are new. Existing rules that change: `Package.OnlyNeededFiles` (one more file, `dist/bridge.js`, and its licence file), `Package.EditorUpToDate` (`src/guidedSteps.ts` as a source of the editor), `Package.LicencesIncluded` (the licences of the bridge), `Privacy.NoDocumentTextInLogs` (an example for the bridge: a request fails → its error output holds no path and no text), and `QuestionFile.FinishedTold`, whose first sentence becomes: "After the work for an answer is finished, Claude writes this into the first line of the question file, and the user hears the sound file that is set as the signal." `Sound.Chosen` keeps its examples for sound files, now with `signal` `soundFile`.
+All rules in the block are new. Existing rules that change: `Package.OnlyNeededFiles` (one more file, `dist/bridge.js`, and its licence file), `Package.EditorUpToDate` (`src/guidedSteps.ts` as a source of the editor), `Package.LicencesIncluded` (the licences of the bridge), `Privacy.NoDocumentTextInLogs` (an example for the bridge: a request fails → its error output holds the full error with the path, but no text of the document; user, 2026-12-31), and `QuestionFile.FinishedTold`, whose first sentence becomes: "After the work for an answer is finished, Claude writes this into the first line of the question file, and the user hears the sound file that is set as the signal." `Sound.Chosen` keeps its examples for sound files, now with `signal` `soundFile`.
 
 ```gherkin
 Rule: Sound.NameSpoken

@@ -1,7 +1,7 @@
 {
 	"name": "graspmark",
 	"displayName": "Graspmark",
-	"description": "Review Markdown together with Claude",
+	"description": "Enhanced communication between Claude and you: diagrams, sounds and text for well-informed decisions",
 	"version": "0.2.0",
 	"publisher": "zzt108",
 	"private": true,

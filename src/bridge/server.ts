@@ -8,7 +8,7 @@ import { elsewhere } from './elsewhere';
 import { finish } from './finish';
 import { handOver } from './handOver';
 import { INSTRUCTIONS } from './instructions';
-import { codeOf, type Outside, Refusal } from './outside';
+import { fullError, type Outside, Refusal } from './outside';
 import { place } from './place';
 import { settings } from './settings';
 import { take } from './take';
@@ -52,15 +52,15 @@ Answers:
 const textsOf = (texts: string[]): CallToolResult => ({ content: texts.map((text) => ({ type: 'text', text })) });
 
 /**
- * A refusal is a usual answer and not marked as an error, because Claude Code may write errors into its log. Of any other
- * error only the code goes on: its text can hold a path.
+ * A refusal is a usual answer and not marked as an error, because Claude Code may write errors into its log, and a refusal
+ * can name a heading.
  */
 async function answered(work: () => Promise<string | string[]>): Promise<CallToolResult> {
 	try {
 		return textsOf([await work()].flat());
 	} catch (error) {
 		if (error instanceof Refusal) return textsOf([`refused\n${error.message}`]);
-		const text = `The bridge has failed: ${codeOf(error)}. Call the tool once more. If it fails again, say so in the chat, and ask the user there.`;
+		const text = `The bridge has failed: ${fullError(error)}\n\nNext: Call the tool once more. If it fails again, give the user this error in the chat, and ask your questions there.`;
 		return { ...textsOf([text]), isError: true };
 	}
 }

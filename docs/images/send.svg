@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 344" width="880" height="344" role="img" aria-labelledby="title desc" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title id="title">What Send does</title>
+<desc id="desc">Send starts a countdown of 5 seconds. Undo, Escape or typing stops it, and nothing is sent. After it, the answers are sent and Claude works. If you change something later, Claude waits until you press Send again.</desc>
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#495057"/></marker></defs>
+<rect x="1" y="1" width="878" height="342" rx="14" fill="#ffffff" stroke="#ced4da" stroke-width="2"/>
+<rect x="24" y="60" width="150" height="84" rx="10" fill="#c8e6c9" stroke="#1b5e20" stroke-width="2"/>
+<text x="99.0" y="97.5" font-size="16" fill="#1b5e20" font-weight="bold" text-anchor="middle">You press</text>
+<text x="99.0" y="118.5" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">&quot;Send&quot;</text>
+<rect x="230" y="60" width="176" height="84" rx="10" fill="#fff9c4" stroke="#8a4500" stroke-width="2"/>
+<text x="318.0" y="97.5" font-size="16" fill="#8a4500" font-weight="bold" text-anchor="middle">Countdown</text>
+<text x="318.0" y="118.5" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">5, 4, 3, 2, 1</text>
+<rect x="462" y="60" width="176" height="84" rx="10" fill="#c8e6c9" stroke="#1b5e20" stroke-width="2"/>
+<text x="550.0" y="97.5" font-size="16" fill="#1b5e20" font-weight="bold" text-anchor="middle">Sent</text>
+<text x="550.0" y="118.5" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">ticked and saved</text>
+<rect x="694" y="60" width="162" height="84" rx="10" fill="#e1f5ff" stroke="#01579b" stroke-width="2"/>
+<text x="775.0" y="97.5" font-size="16" fill="#01579b" font-weight="bold" text-anchor="middle">Claude works</text>
+<text x="775.0" y="118.5" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">with your answers</text>
+<path d="M176 102 H228" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<path d="M408 102 H460" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<path d="M640 102 H692" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<rect x="230" y="204" width="176" height="84" rx="10" fill="#f1f3f5" stroke="#495057" stroke-width="2"/>
+<text x="318.0" y="241.5" font-size="16" fill="#495057" font-weight="bold" text-anchor="middle">Nothing is sent</text>
+<text x="318.0" y="262.5" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">go on writing</text>
+<rect x="578" y="204" width="278" height="84" rx="10" fill="#fff9c4" stroke="#8a4500" stroke-width="2"/>
+<text x="717.0" y="241.5" font-size="16" fill="#8a4500" font-weight="bold" text-anchor="middle">Claude waits</text>
+<text x="717.0" y="262.5" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">after the step that is running</text>
+<path d="M318 146 V202" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<text x="328" y="170" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="start">&quot;Undo&quot;, Escape</text>
+<text x="328" y="188" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="start">or typing</text>
+<path d="M775 146 V202" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<text x="765" y="170" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="end">you change</text>
+<text x="765" y="188" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="end">something</text>
+<path d="M228 246 H99 V146" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<path d="M717 290 V322 H60 V146" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<text x="440" y="314" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="middle">press &quot;Send&quot; again</text>
+<text x="440" y="36" font-size="18" fill="#1f2933" font-weight="bold" text-anchor="middle">What &quot;Send&quot; does</text>
+</svg>

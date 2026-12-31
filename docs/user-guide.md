@@ -1,14 +1,22 @@
 # Graspmark user guide
 
-Graspmark shows a Markdown file in VS Code as a formatted view that you can edit. The text you edit is the text of the file: nothing is converted, so an edit changes only what you edit.
+Graspmark is an enhanced communication system between Claude and you: diagrams, sounds and text make your decisions easier and well informed. It shows a Markdown file in VS Code as a formatted view that you can edit. The text you edit is the text of the file: nothing is converted, so an edit changes only what you edit. Claude can ask you questions in such a file, and you answer with ticks and the button "Send".
 
-This guide describes what works today. Of the work together with Claude, question files are there, with the Send button and a skill for Claude Code; comments are planned, not built yet.
+**New here?**
+
+1. [Install](#install) the extension.
+2. Open a `.md` file and press Shift+Alt+V, see [Open the formatted view](#open-the-formatted-view).
+3. If you use Claude Code, install [the skill](#the-skill-for-claude-code) too. Then ask Claude: "Ask me in a file."
+4. Answer in the file and press ["Send"](#question-files-and-the-send-button).
+
+This guide describes what works today. Comments in the text are planned, not built yet.
 
 - [Install](#install)
 - [Open the formatted view](#open-the-formatted-view)
 - [Write and format](#write-and-format)
 - [Lists and tasks](#lists-and-tasks)
 - [Tables](#tables)
+- [Links](#links)
 - [Images](#images)
 - [Diagrams](#diagrams)
 - [Code blocks: colours](#code-blocks-colours)
@@ -45,6 +53,8 @@ You can also run "Extensions: Install from VSIX..." from VS Code's command palet
 For a newer version, run `git pull`, then the steps again from `npm ci`.
 
 ## Open the formatted view
+
+![The same file as plain text and in the formatted view; Shift+Alt+V switches](images/two-views.svg)
 
 A `.md` file opens in VS Code's plain-text editor as usual. To switch to the formatted view and back, use one of these:
 
@@ -259,6 +269,8 @@ If a script has a sign that you cannot see, such as a zero-width space, or one t
 
 ## Question files and the Send button
 
+![Claude asks, you hear it, you decide, you press Send, and Claude goes on](images/decision-loop.svg)
+
 Claude, or another program, can ask you something in a Markdown file. [A skill](#the-skill-for-claude-code) teaches Claude Code how. When the file has a "done" box with a hidden sign, the formatted view has a button "Send" at the right end of the toolbar, or floating in the lower right corner when the toolbar is hidden:
 
 ```markdown
@@ -266,6 +278,8 @@ Claude, or another program, can ask you something in a Markdown file. [A skill](
 ```
 
 The formatted view shows only one of the two bold labels: the first while the box is empty, the second while it is ticked. With the cursor in a label you see both. They can be in any language. A box with one text, such as `- [ ] Done, sent <!-- graspmark:send -->`, works too.
+
+![Send starts a countdown, then the answers are sent; a later change lets Claude wait](images/send.svg)
 
 Answer in the file, then press "Send". A bar appears below the text and counts down 5 seconds. Then Graspmark ticks the box and saves the file, and the program that waits for the ticked box can go on.
 
@@ -332,7 +346,7 @@ In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plug
 | Folder | Another folder for the question file, relative to the project. Its name may hold letters, digits, spaces and `.`, `_`, `-`, `/`; with any other sign the setting does not count. |
 | Diagrams | `plantuml`, `images` or `none`. |
 | Sound | `once`: one sound, the signal. `twice`: a short wake-up sound, and about 12 seconds after it the signal, for a Bluetooth speaker that sleeps. `off`: no sound. On Windows only. |
-| Signal | `spoken`: for new questions, a voice says the name of the project and the number of the question file, such as "Shop 2". When Claude has finished the work through the bridge, the voice says "Shop finished", or "Shop 2 finished" for the second question file. `soundFile`: you hear the sound file. If the voice cannot speak, you hear the sound file too. |
+| Signal | `spoken`: for new questions, a voice says the name of the project and the number of the question file, such as "Shop 2". `soundFile`: you hear the sound file. If the voice cannot speak, you hear the sound file too. |
 | Sound File | Your own signal for finished work, and for new questions when "Signal" is `soundFile`: the absolute path of a `.wav` file on a drive of your computer. If the file cannot be played, you hear the usual sound. The same holds for the next three. |
 | Wake Sound File | Your own wake-up sound for a question. Take a short one, because the signal waits for its end. |
 | Handoff Sound File | Your own signal when the work goes on in a new session. |
@@ -352,6 +366,8 @@ What you write in the chat or in a `CLAUDE.md` wins over the settings.
 - The extension finds the settings of VS Code Insiders, of a profile and of a `.code-workspace` file, the scripts do not.
 
 ## Changes from outside
+
+![A line from you and a line from Claude stand on the page together](images/same-file.svg)
 
 You can keep a file open while another program, such as Claude Code, changes it. The same holds for a second view of the same file in VS Code.
 

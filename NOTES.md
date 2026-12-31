@@ -44,3 +44,30 @@ The editor packages (`@codemirror/*`, `@lezer/*`), `@plantuml/core`, `@shikijs/*
 - `src/headings.ts` finds the line of a heading by its name, and `src/shownAddress.ts` makes an address safe to show, both for the host and the page.
 - `scripts/editorBuild.ts` bundles the editor with esbuild and decides whether it is up to date. `scripts/codeGrammars.ts` writes the grammars, and `scripts/licences.ts` the licence texts; the build stops if one is missing.
 - Host and webview talk with [`postMessage`](https://code.visualstudio.com/api/extension-guides/custom-editors#custom-text-editor).
+
+## More to read
+
+- [Rules](.doc/rules-overview.md): what the extension promises, each checked by automatic tests
+- [Backlog](.doc/plans-issues.md): milestones, ideas and known issues
+- `.doc/` also holds the specification and the decisions of each feature
+
+## Libraries
+
+The formatted view uses [CodeMirror](https://codemirror.net/), under the MIT licence. [PlantUML](https://plantuml.com/) draws the diagrams, with the npm package `@plantuml/core`. The colours of code come from the engine of [Shiki](https://shiki.style/) and the grammars of `tm-grammars`. The licence texts of all of them are in the package.
+
+## Changes from the original
+
+Changed since December 2026:
+
+- New name, publisher, version and command IDs.
+- The formatted view is no longer the default editor for Markdown files.
+- Edits reach the document one after the other, so typing fast directly after opening no longer loses text.
+- An edit that VS Code refuses is reported with an error message.
+- A reopened view never replaces newer text with older text.
+- Changes from outside appear in the formatted view without a save, and typing no longer takes them out.
+- Unsaved changes are joined with newer text of the file, and a save no longer overwrites that text, with the [exceptions in the user guide](https://github.com/zzt108/GraspMark/blob/main/docs/user-guide.md#changes-from-outside).
+- CodeMirror instead of CKEditor. You edit the Markdown itself and see it formatted; nothing is converted, so nothing is lost. The document is no longer reformatted.
+- No network requests, except for images from the web after a click. The web font is gone.
+- Document text and paths are not written to logs.
+- The package contains only the files the extension needs.
+- More than 3,300 automatic tests, and counting.

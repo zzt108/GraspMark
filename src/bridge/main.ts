@@ -4,7 +4,7 @@
  */
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { homedir } from 'os';
-import { type Outside, pause } from './outside';
+import { fullError, type Outside, pause } from './outside';
 import { bridgeServer } from './server';
 import { runWait } from './wait';
 import { windowsOf } from './windows';
@@ -15,9 +15,9 @@ declare const BRIDGE_VERSION: string;
 const [, program, command, ...args] = process.argv;
 const outside: Outside = { environment: process.env, home: homedir(), program: program!, now: Date.now, pause };
 
-// Node would print the text of the error and paths, and Claude Code keeps what a server prints there.
-process.on('uncaughtException', () => {
-	process.stderr.write('The bridge has stopped, because it has made a mistake.\n', () => process.exit(1));
+// Node would print a long line of the bundled program in front of the error.
+process.on('uncaughtException', (error) => {
+	process.stderr.write(`The bridge has stopped, because it has made a mistake: ${fullError(error)}\n`, () => process.exit(1));
 });
 
 async function main(): Promise<void> {

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 276" width="880" height="276" role="img" aria-labelledby="title desc" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title id="title">Two views of the same file</title>
+<desc id="desc">Plain text shows the signs of Markdown. The formatted view shows a heading, bold text and boxes to tick. Shift+Alt+V switches between them.</desc>
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#495057"/></marker></defs>
+<rect x="1" y="1" width="878" height="274" rx="14" fill="#ffffff" stroke="#ced4da" stroke-width="2"/>
+<text x="202" y="38" font-size="18" fill="#1f2933" font-weight="bold" text-anchor="middle">Plain text</text>
+<text x="678" y="38" font-size="18" fill="#1b5e20" font-weight="bold" text-anchor="middle">Formatted view</text>
+<rect x="24" y="56" width="356" height="196" rx="10" fill="#f8f9fa" stroke="#adb5bd" stroke-width="1.5"/>
+<rect x="500" y="56" width="356" height="196" rx="10" fill="#ffffff" stroke="#1b5e20" stroke-width="2"/>
+<text x="44" y="92" font-size="15" fill="#1f2933" font-weight="normal" text-anchor="start" font-family="Consolas, Menlo, monospace"># Release plan</text>
+<text x="44" y="144" font-size="15" fill="#1f2933" font-weight="normal" text-anchor="start" font-family="Consolas, Menlo, monospace">Ship on **Friday**, not later.</text>
+<text x="44" y="196" font-size="15" fill="#1f2933" font-weight="normal" text-anchor="start" font-family="Consolas, Menlo, monospace">- [x] Run the tests</text>
+<text x="44" y="222" font-size="15" fill="#1f2933" font-weight="normal" text-anchor="start" font-family="Consolas, Menlo, monospace">- [ ] Write the notes</text>
+<text x="520" y="96" font-size="22" fill="#1f2933" font-weight="bold" text-anchor="start">Release plan</text>
+<text x="520" y="144" font-size="15" fill="#1f2933">Ship on <tspan font-weight="bold">Friday</tspan>, not later.</text>
+<rect x="520" y="184" width="14" height="14" rx="3" fill="#1b5e20" stroke="#1b5e20" stroke-width="1.5"/><path d="M523 191 l3 3 l5 -6" fill="none" stroke="#ffffff" stroke-width="2"/><text x="542" y="196" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="start">Run the tests</text>
+<rect x="520" y="210" width="14" height="14" rx="3" fill="#ffffff" stroke="#1b5e20" stroke-width="1.5"/><text x="542" y="222" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="start">Write the notes</text>
+<path d="M388 154 H492" fill="none" stroke="#495057" stroke-width="2.5" marker-start="url(#head)" marker-end="url(#head)"/>
+<text x="440" y="132" font-size="14" fill="#1f2933" font-weight="bold" text-anchor="middle">Shift+Alt+V</text>
+<text x="440" y="184" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="middle">the same file</text>
+</svg>

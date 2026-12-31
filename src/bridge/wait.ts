@@ -7,7 +7,7 @@ import { promises } from 'fs';
 import { AFTER_PAUSE, waitStep } from './command';
 import { type Dialogue, factsOf, type Glance, glanceAt, type Round, type TextFacts } from './dialogue';
 import { glanceAtMemory } from './memory';
-import { codeOf, type Outside, Refusal } from './outside';
+import { fullError, type Outside, Refusal } from './outside';
 
 const LOOK_MS = 1000;
 /** So many looks a memory may be impossible to read before the command has ever read it. */
@@ -106,7 +106,7 @@ export async function runWait(args: string[], outside: Outside): Promise<{ line:
 		const { is, says } = await waitForUser(paths[0]!, args.includes(AFTER_PAUSE), outside);
 		return { line: `${is}: ${says}`, code: 0 };
 	} catch (error) {
-		const why = error instanceof Refusal ? error.message : `The command has failed: ${codeOf(error)}.`;
+		const why = error instanceof Refusal ? error.message : `The command has failed: ${fullError(error)}`;
 		return { line: `This is no answer of the user. ${why}`, code: 1 };
 	}
 }
