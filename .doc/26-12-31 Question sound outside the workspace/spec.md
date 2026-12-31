@@ -106,7 +106,7 @@ Rule: Sound.WatchedFiles
 | an answered file is found later, then the user empties the done box | no sound |
 | the user has `off`, the project `twice`, and a second window is open | the window with the project gives the signal |
 
-The choice of files, the "found before" and the choice of the `sound` value are functions without VS Code. They run with the fast tests and the false player; the home folder and the environment are arguments, so no fast test reads the real `.claude.json`. Three rows are `@slow`, with `sound` `off` and a look into the memory: a tab outside, a restored tab, and a listed project.
+The choice of files, the "found before" and the choice of the `sound` value are functions without VS Code. They run with the fast tests and the false player; the home folder and the environment are arguments, so no fast test reads the real `.claude.json`. Three rows are `@slow`, with `sound` `off` and a look at the remembered files (with `off` a round of a file outside is not written into the memory): a tab outside, a restored tab, and a listed project.
 
 **Guided manual check:** in the test copy of VS Code with one folder open, with a test `.claude.json`. (1) A round in a question file of another folder, on a tab: the signal comes. (2) A first round in a listed project, the file not open: the signal comes.
 

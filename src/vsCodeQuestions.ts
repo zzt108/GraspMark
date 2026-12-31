@@ -1,9 +1,11 @@
-/** The question files of the opened folders, their settings and the memory of the bells, through VS Code. */
+/** The question files, their settings and the memory of the bells, through VS Code. */
 import { promises } from 'fs';
+import { homedir } from 'os';
 import { join } from 'path';
 import * as vscode from 'vscode';
 import { type BellMemory, isQuestionFile, QuestionBell } from './questionBell';
 import { diskMemory } from './questionMemory';
+import { claudeListFile, Look, LOOK_MS, rememberedFiles } from './questionPlaces';
 import { playSound, soundsOf, thisSoundSystem, type SoundSystem } from './questionSound';
 
 /**
@@ -22,6 +24,17 @@ async function textOf(path: string): Promise<string | undefined> {
 	}
 }
 
+const isOutside = (file: vscode.Uri) => vscode.workspace.getWorkspaceFolder(file) === undefined;
+
+/**
+ * For a file outside the opened folders only the value of the user counts: VS Code would give the one of the project of
+ * this window, which is another project.
+ */
+function soundOf(file: vscode.Uri): unknown {
+	const settings = vscode.workspace.getConfiguration(SETTINGS, file);
+	return isOutside(file) ? settings.inspect('sound')?.globalValue : settings.get('sound');
+}
+
 function bellOf(file: vscode.Uri, memory: BellMemory, system: SoundSystem): QuestionBell {
 	return new QuestionBell({
 		file: file.fsPath,
@@ -29,7 +42,8 @@ function bellOf(file: vscode.Uri, memory: BellMemory, system: SoundSystem): Ques
 		memory,
 		wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
 		// Read each time: the user can change them at any moment.
-		sounds: () => soundsOf(vscode.workspace.getConfiguration(SETTINGS, file).get('sound')),
+		sounds: () => soundsOf(soundOf(file)),
+		remembersSilent: () => !isOutside(file),
 		play: (place) => {
 			const name = place === 'wake' ? 'wakeSoundFile' : 'soundFile';
 			return playSound(system, place, vscode.workspace.getConfiguration(SETTINGS).get(name));
@@ -37,9 +51,23 @@ function bellOf(file: vscode.Uri, memory: BellMemory, system: SoundSystem): Ques
 	});
 }
 
+/** The files of the tabs, also of tabs that VS Code has restored and not loaded yet. */
+function tabFiles(): string[] {
+	return vscode.window.tabGroups.all
+		.flatMap((group) => group.tabs)
+		.map(({ input }) => {
+			if (input instanceof vscode.TabInputText || input instanceof vscode.TabInputCustom) return input.uri;
+			return input instanceof vscode.TabInputTextDiff ? input.modified : undefined;
+		})
+		.flatMap((uri) => (uri?.scheme === 'file' ? [uri.fsPath] : []));
+}
+
 /** Rings for each new round of questions until it is disposed. */
 export function watchQuestionFiles(context: vscode.ExtensionContext): vscode.Disposable {
-	const memory = diskMemory(join(context.globalStorageUri.fsPath, 'questions'));
+	const storage = context.globalStorageUri.fsPath;
+	const memory = diskMemory(join(storage, 'questions'));
+	// A folder of its own: the memory deletes files in `questions` by the beginning of their name.
+	const remembered = rememberedFiles(join(storage, 'question-files'));
 	const system = thisSoundSystem(vscode.env.remoteName !== undefined);
 	const bells = new Map<string, QuestionBell>();
 	let isDisposed = false;
@@ -48,7 +76,10 @@ export function watchQuestionFiles(context: vscode.ExtensionContext): vscode.Dis
 		if (isDisposed || file.scheme !== 'file' || !isQuestionFile(file.fsPath)) return;
 		const name = file.fsPath.toLowerCase();
 		let bell = bells.get(name);
-		if (!bell) bells.set(name, (bell = bellOf(file, memory, system)));
+		if (!bell) {
+			bells.set(name, (bell = bellOf(file, memory, system)));
+			void remembered.add(file.fsPath);
+		}
 		// A failed round must not end the extension, and no text of a file goes into a message.
 		bell.report(atStart).then(undefined, () => undefined);
 	}
@@ -63,8 +94,26 @@ export function watchQuestionFiles(context: vscode.ExtensionContext): vscode.Dis
 		() => undefined,
 	);
 
+	const look = new Look(
+		claudeListFile(process.env, homedir()),
+		remembered,
+		{
+			tabs: tabFiles,
+			isOpened: (file) => !isOutside(vscode.Uri.file(file)),
+			folder: () => vscode.workspace.getConfiguration(SETTINGS).inspect('folder')?.globalValue,
+		},
+		(file, atStart) => report(vscode.Uri.file(file), atStart),
+	);
+	let next: NodeJS.Timeout | undefined;
+	async function lookAgain(): Promise<void> {
+		await look.look().catch(() => undefined);
+		if (!isDisposed) next = setTimeout(lookAgain, LOOK_MS);
+	}
+	void lookAgain();
+
 	return new vscode.Disposable(() => {
 		isDisposed = true;
+		if (next) clearTimeout(next);
 		watcher.dispose();
 		bells.forEach((bell) => bell.stop());
 	});

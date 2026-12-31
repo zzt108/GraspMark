@@ -3,7 +3,7 @@
  * Playwright use it as a person would: open a file, switch the views, type and save.
  */
 import { exec, spawn, spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync , rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { _electron, type ElectronApplication, type FrameLocator, type Locator, type Page } from 'playwright';
@@ -1194,6 +1194,58 @@ function writeWaitingQuestions(work: string): void {
 	writeFileSync(join(work, '.gitignore'), `${WAITING_FOLDER}/\n${IGNORED_QUESTIONS}\n`);
 }
 
+/** Question files outside the opened folder: one is opened on a tab, one lies in a project of Claude Code. */
+const TAB_QUESTIONS = join('..', 'outside-tab', 'tab-dialogue.md');
+const LISTED_PROJECT = join('..', 'listed');
+const LISTED_QUESTIONS = join(LISTED_PROJECT, '.doc', 'listed-dialogue.md');
+/** Opened after the question file, so that the tab of that file is not the active one, and is not loaded again. */
+const IN_FRONT = join('..', 'outside-tab', 'front.txt');
+const bellMemory = (folder: string, name: string) =>
+	join(folder, 'user-data', 'User', 'globalStorage', 'zzt108.graspmark', name);
+
+function writeOutsideQuestions(work: string): void {
+	for (const file of [TAB_QUESTIONS, LISTED_QUESTIONS]) {
+		mkdirSync(dirname(join(work, file)), { recursive: true });
+		writeFileSync(join(work, file), BELL_TEXT);
+	}
+	writeFileSync(join(work, IN_FRONT), 'front\n');
+	const projects = { [join(work, LISTED_PROJECT).replace(/\\/g, '/')]: { hasTrustDialogAccepted: true } };
+	writeFileSync(join(work, '..', 'portable', 'claude', '.claude.json'), JSON.stringify({ projects }));
+}
+
+/**
+ * Whether the extension remembers the file, so it has a bell for it. Its rounds do not show in the memory: with the
+ * sound off, a window keeps a round of a file outside its folders to itself.
+ */
+async function isRemembered(folder: string, file: string): Promise<boolean> {
+	const entries = bellMemory(folder, 'question-files');
+	const end = Date.now() + BELL_LIMIT_MS;
+	const isThere = () =>
+		existsSync(entries) &&
+		readdirSync(entries).some((name) => readFileSync(join(entries, name), 'utf8').toLowerCase() === file.toLowerCase());
+	while (!isThere()) {
+		if (Date.now() > end) return false;
+		await new Promise((resolve) => setTimeout(resolve, 100));
+	}
+	return true;
+}
+
+async function ringOutside({ work, folder, seen }: Window): Promise<void> {
+	seen.outsideBells = {
+		tab: await isRemembered(folder, join(work, TAB_QUESTIONS)),
+		listed: await isRemembered(folder, join(work, LISTED_QUESTIONS)),
+	};
+}
+
+/** Without the remembered files, only the restored tab can lead to the file after the next start. */
+function forgetWhileClosed(work: string): void {
+	rmSync(bellMemory(join(work, '..', 'portable'), 'question-files'), { recursive: true, force: true });
+}
+
+async function ringRestored({ work, folder, seen }: Window): Promise<void> {
+	seen.outsideBells!.restored = await isRemembered(folder, join(work, TAB_QUESTIONS));
+}
+
 /** No file is opened. The sound is off, so what the bell has done shows in its memory only. */
 async function ringForQuestions({ work, folder, seen }: Window): Promise<void> {
 	const memory = diskMemory(join(folder, 'user-data', 'User', 'globalStorage', 'zzt108.graspmark', 'questions'));
@@ -2026,6 +2078,9 @@ interface WindowPlan {
 	changeEnvironment?(env: Record<string, string>): void;
 	/** After VS Code was closed and started again. */
 	stepsAfterRestart?: Step[];
+	/** Files that the first start opens, each on a tab of its own. */
+	opened?: string[];
+	betweenStarts?: (work: string) => void;
 }
 /** Shows the buttons of a tab also in a group that is not active. */
 const BUTTONS_EVERYWHERE = { 'workbench.editor.alwaysShowEditorActions': true };
@@ -2072,6 +2127,13 @@ const WINDOWS: WindowPlan[] = [
 			// Needs the view that `showCode` leaves in front.
 			({ page, settingsFile, seen }) => changeKeywordStyle(page, settingsFile, seen),
 		],
+	},
+	{
+		steps: [ringOutside],
+		stepsAfterRestart: [ringRestored],
+		betweenStarts: forgetWhileClosed,
+		prepare: writeOutsideQuestions,
+		opened: [TAB_QUESTIONS, IN_FRONT],
 	},
 	{ steps: [ringForQuestions], settings: { 'files.exclude': { [WAITING_FOLDER]: true } }, prepare: writeWaitingQuestions },
 	// The only window that uses the clipboard.
@@ -2167,13 +2229,14 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 				RUN_LIMIT_MS,
 			);
 		});
-		const run = async (steps: Step[]) => {
+		const run = async (steps: Step[], opened: string[] = []) => {
 			const app = await _electron.launch({
 				executablePath: executable,
 				env: portable.env,
 				args: [
 					work,
 					...(plan === WINDOWS[0] ? [join(outside, OTHER_LANGUAGE_FILE)] : []),
+					...opened.map((file) => join(work, file)),
 					...portable.args,
 					'--no-sandbox',
 					'--disable-gpu-sandbox',
@@ -2197,9 +2260,10 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 			return app;
 		};
 		const runAll = async () => {
-			const app = await run(plan.steps);
+			const app = await run(plan.steps, plan.opened);
 			if (!plan.stepsAfterRestart) return;
 			await app.close();
+			plan.betweenStarts?.(work);
 			await run(plan.stepsAfterRestart);
 		};
 		await Promise.race([runAll(), limit]);

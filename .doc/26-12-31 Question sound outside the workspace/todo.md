@@ -6,22 +6,23 @@
 
 **Decision (user, 2026-12-31):** outside the opened folders Graspmark looks every 3 seconds and watches nothing. **Why:** a watcher on `.doc` stops Windows from renaming the project folder.
 
-- [ ] **1. Projects and paths.** New `src/questionPlaces.ts`: the trusted projects of `.claude.json` (home folder and environment as arguments), the form of a path, no network paths, the last good list after a failed read. Tests in `test/support/questionPlaces.test.ts`. Fault caught: a half-written file empties the list, or one folder counts twice.
+- [x] **1. Projects and paths.** New `src/questionPlaces.ts`: the trusted projects of `.claude.json` (home folder and environment as arguments), the form of a path, no network paths, the last good list after a failed read. Tests in `test/support/questionPlaces.test.ts`. Fault caught: a half-written file empties the list, or one folder counts twice.
   **Verification:** `npm test` green; each new test fails without its code.
-- [ ] **2. Remembered files.** Same module: add, list, forget when the folder is gone, write an unusable entry again. Fault caught: a deleted file is forgotten although its folder is there.
+- [x] **2. Remembered files.** Same module: add, list, forget when the folder is gone, write an unusable entry again. Fault caught: a deleted file is forgotten although its folder is there.
   **Verification:** `npm test` green.
-- [ ] **3. The look.** Same module: find the question files in the root, `.doc/` and the user's `folder`; report the first find as "at the start" and a changed time or size as a change. `Rule: Sound.WatchedFiles` in `test/features/Sound.feature`, steps in `Sound.steps.ts`, the fast rows of the spec. Fault caught: an answered file found later rings; a `.doc` that comes later stays silent.
+- [x] **3. The look.** Same module: find the question files in the root, `.doc/` and the user's `folder`; report the first find as "at the start" and a changed time or size as a change. `Rule: Sound.WatchedFiles` in `test/features/Sound.feature`, steps in `Sound.steps.ts`, the fast rows of the spec. Fault caught: an answered file found later rings; a `.doc` that comes later stays silent.
   **Verification:** `npm test` green.
 
 **Decision (user, 2026-12-31):** for a file outside the opened folders only the user's `sound` counts, and `off` is not written into the shared memory. **Why:** VS Code would give the value of another project, and another window must not be silenced.
 
-- [ ] **4. The sound value.** `src/questionBell.ts`: a silent round can stay out of the memory. Fast rows for `off` outside and for two windows. Fault caught: a window with `off` silences the window that has the project open.
+- [x] **4. The sound value.** `src/questionBell.ts`: a silent round can stay out of the memory. Fast rows for `off` outside and for two windows. Fault caught: a window with `off` silences the window that has the project open.
   **Verification:** `npm test` green.
-- [ ] **5. Through VS Code.** `src/vsCodeQuestions.ts`: tabs, remembered files, projects, the look every 3 seconds, disposal. Text of the setting `sound` in `package.json`.
+- [x] **5. Through VS Code.** `src/vsCodeQuestions.ts`: tabs, remembered files, projects, the look every 3 seconds, disposal. Text of the setting `sound` in `package.json`.
   **Verification:** `npm run lint` and `npm run webpack` without errors.
-- [ ] **6. Slow tests (bug class).** Three `@slow` rows: a tab outside, a restored tab, a listed project. Every test copy gets a `CLAUDE_CONFIG_DIR` of its own (`test/support/portableVsCode.ts`). Fault caught: a question file outside the opened folders gives no bell, which is this bug.
+- [x] **6. Slow tests (bug class).** Three `@slow` rows: a tab outside, a restored tab, a listed project. Every test copy gets a `CLAUDE_CONFIG_DIR` of its own (`test/support/portableVsCode.ts`). Fault caught: a question file outside the opened folders gives no bell, which is this bug.
   **Verification:** `npm run test:all` green on the hidden desktop (3 to 4 minutes).
-- [ ] **7. Documents.** `docs/user-guide.md`, `NOTES.md`, `.doc/rules-overview.md`, the layout in `CLAUDE.md` of the main folder.
+  Technical repair of the test (2026-12-31): the slow examples look at the remembered files, not at the memory of rounds, because with `sound` `off` a round of a file outside stays out of that memory.
+- [x] **7. Documents.** `docs/user-guide.md`, `NOTES.md`, `.doc/rules-overview.md`, the layout in `CLAUDE.md` of the main folder.
   **Verification:** `npm test` green, `npm --prefix test run typecheck` without errors.
-- [ ] **8. Guided manual check** in the test copy of VS Code, with a test `.claude.json`: (1) a round in a question file of another folder, on a tab; (2) a first round in a listed project, the file not open. Both give the signal.
+- [x] **8. Guided manual check** in the test copy of VS Code, with a test `.claude.json`: (1) a round in a question file of another folder, on a tab; (2) a first round in a listed project, the file not open. Both give the signal.
   **Verification:** the user hears both signals; recorded in `manual-check.md`.

@@ -192,3 +192,48 @@ Feature: Sound
         | dialogue.md                 | nothing |
         | notes.md                    | nothing |
         | node_modules/a-dialogue.md  | nothing |
+
+  Rule: Sound.WatchedFiles
+    Graspmark gives the sound for a question file in an opened folder, on a tab, in a project of Claude Code, or one that it has seen before, so that no question of another project is missed.
+
+    # The slow examples run in VS Code with the installed package, with "sound" off: they look
+    # which files the extension remembers, because with "off" a round of a file outside stays out of the memory.
+    @slow
+    Scenario: A question file of another folder is on a tab
+      Given VS Code runs with a question file of another folder on a tab
+      Then the file on the tab is remembered
+
+    @slow
+    Scenario: VS Code restores the tab and does not load it
+      Given VS Code starts again, and a question file is on a tab that is not loaded
+      Then the file of the restored tab is remembered
+
+    @slow
+    Scenario: A project of Claude Code that VS Code does not have open
+      Given VS Code runs, and a question file waits in a project of Claude Code
+      Then the file of the listed project is remembered
+
+    # The setting is "once" where nothing else is said.
+    Scenario Outline: Where the question file is
+      When a question waits "<where>"
+      Then the user of several projects hears "<heard>"
+
+      Examples:
+        | where                                                                                    | heard                 |
+        | outside the opened folders, on a tab                                                     | signal                |
+        | outside, not on a tab, seen before                                                       | signal, signal        |
+        | outside, never seen, in a project of Claude Code                                         | signal                |
+        | outside, never seen, in no project of Claude Code                                        | nothing               |
+        | in an opened folder, on a tab and in a project of Claude Code                            | signal                |
+        | a project of Claude Code on a network share                                              | nothing               |
+        | a project that the user has not trusted in Claude Code                                   | nothing               |
+        | the list of Claude Code is broken, the file is on a tab                                  | signal                |
+        | a seen file whose folder is gone                                                         | signal                |
+        | outside, the sound is off for the user                                                   | nothing               |
+        | a project joins the list while VS Code runs, then its first question comes               | signal                |
+        | the .doc folder comes later, together with the first question                            | signal                |
+        | the list of Claude Code breaks while VS Code runs, then a listed project gets a question | signal                |
+        | a project stands in the list twice, with other letters                                   | signal                |
+        | in the folder that the user has set, in a listed project                                 | signal                |
+        | an answered file is found later, then the user empties the done box                      | nothing               |
+        | the user has off, the project twice, and a second window is open                         | wake-up sound, signal |

@@ -329,6 +329,8 @@ export interface WindowObservations {
 	settingsScreen?: string[];
 	/** Whether the memory of the extension holds the round of a file that waited at the start, and of one written later. */
 	questionBells?: { waiting: boolean; written: boolean };
+	/** The bells of question files outside the opened folder: whether each round got into the memory. */
+	outsideBells?: { tab?: boolean; listed?: boolean; restored?: boolean };
 	/** By the language. Each script has several lines and ends with `exit 3`. */
 	wholeScripts?: Record<string, ScriptRun & { /** Whether the terminal then carried out a typed line. */ carriedOutLater: boolean }>;
 	/** Whether the file `chcp.cmd` of the project has run. */
