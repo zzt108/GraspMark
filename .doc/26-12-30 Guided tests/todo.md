@@ -42,13 +42,20 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (user, 2026-12-31):** each guided step says what the user sees when it has worked, and the bridge refuses a step without it. **Why:** in the trial the user had to ask twice if there was something to do.
 
+**Decision (user, 2026-12-31):** the hidden sign `graspmark:expect` marks the line that says what the user sees. **Why:** the text can be in any language, so a program cannot find it otherwise (spec-review.md F37).
+
 - [ ] **6. The text of a round.** New `src/questionRound.ts`: state line, heading by its pattern, checks of a file, change of the first line with all other bytes kept. New `src/guidedSteps.ts`: the steps in a text, damaged steps. `Bridge.FileChecked` in the new `test/features/Bridge.feature`. The bell keeps its own condition. Fault caught: a quote in the first line is taken for the state line, or the title counts as a step.
   **Verification:** `npm test` green.
 
 **Decision (user, 2026-12-31):** a dialogue belongs to a piece of work and stays in its file until the work is finished; no file is the main one. The rounds of each pull request begin with 1. **Why:** the user has to know where a dialogue goes on.
 
+**Decision (user, 2026-12-31):** the state line is always in English, for each of its four states, and the bridge holds the words. `place` no longer takes texts for it. **Why:** exact communication with an AI is in English, because an AI understands it best; for large amounts of text the user's mother tongue is better.
+
 - [ ] **7. Place and count.** `src/bridge/`: `place` and `settings`, the memory in `~/.graspmark/rounds/`, `GRASPMARK_HOME`. `Bridge.PlaceKept` and `Bridge.RoundCounted`. Fault caught: a new session overwrites answers that nobody has read, two works get the same file, or Git sees the file.
   **Verification:** `npm test` green, with real files and real Git repositories in a temporary folder.
+
+**Decision (user, 2026-12-31):** the points F38 to F42 and F44 to F46 of `spec-review.md` are repaired as proposed there: the command gets the path of the memory, only the server writes the memory, and the newest `wait` counts. **Why:** the command is a process of its own, and the user shall get each answer through, once.
+
 - [ ] **8. Wait and take.** `src/bridge/`: the command `wait`, `take`, the writing of the state line. `Bridge.AnswerNoticed`. The bridge becomes a third runner in `test/support/questionScripts.ts` for `QuestionFile.OnlyNewAnswers`, `PauseNoticed` and `TextKept`. Fault caught: a save at the moment of the writing is lost, or a program that empties the file for a moment gives a false pause.
   **Verification:** `npm test` and `npm run test:skill` green.
 
@@ -56,13 +63,16 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 - [ ] **9. Finish.** `src/bridge/`: `finish` with the closing page, `stillOpen` and the question about unsaved text. `Bridge.FinishedOnlyAtEnd` and `Bridge.OutcomeShown`. Fault caught: the closing page replaces an answer that Claude has not read.
   **Verification:** `npm test` green.
+- [ ] **10. The listener.** New `src/bridgeMessages.ts` and `src/bridgeServer.ts`: `hello`, `open`, `unsaved`, `finished`, `signal`, the token, `Origin`, `Host`, the allowed paths, the small file of a window and its rights. `Bridge.OnlyKeyAccepted`, and the example for the bridge in `Privacy.NoDocumentTextInLogs`. Fault caught: a web page or a request without the key opens a file.
+  **Verification:** `npm test` green.
+- [ ] **11. Hand over.** `src/bridge/`: `hand_over` and the search for a window. `Bridge.PageOpened` with false windows. Fault caught: a busy window of an administrator is taken for dead, or `C:\Git\Shop2` counts as inside `C:\Git\Shop`.
+  **Verification:** `npm test` green.
+
 **Decision (user, 2026-12-31):** the bridge says in the file when Claude waits for the user in another place. **Why:** the file said "nothing for you to do" while Claude waited in the chat.
 
-- [ ] **10. Another place.** `src/bridge/`: `elsewhere`. `Bridge.PlaceTold`. Fault caught: the first line still says that Claude works while it waits for the user.
-  **Verification:** `npm test` green.
-- [ ] **11. The listener.** New `src/bridgeMessages.ts` and `src/bridgeServer.ts`: `hello`, `open`, `unsaved`, `finished`, the token, `Origin`, `Host`, the allowed paths, the small file of a window and its rights. `Bridge.OnlyKeyAccepted`, and the example for the bridge in `Privacy.NoDocumentTextInLogs`. Fault caught: a web page or a request without the key opens a file.
-  **Verification:** `npm test` green.
-- [ ] **12. Hand over.** `src/bridge/`: `hand_over` and the search for a window. `Bridge.PageOpened` with false windows. Fault caught: a busy window of an administrator is taken for dead, or `C:\Git\Shop2` counts as inside `C:\Git\Shop`.
+**Decision (user, 2026-12-31):** this first line is always in English. **Why:** the AI keeps changing the Hungarian text, and English stands out from the rest of the file.
+
+- [ ] **12. Another place.** `src/bridge/`: `elsewhere`. `Bridge.OtherPlaceTold`, with false windows for the signal. Fault caught: the first line still says that Claude works while it waits for the user.
   **Verification:** `npm test` green.
 
 **Decision (user, 2026-12-31):** a page never interrupts the user's typing. It opens beside the page in which the user writes, a second time if its tab is covered. **Why:** letters must not go to the wrong page.

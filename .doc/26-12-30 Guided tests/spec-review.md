@@ -643,7 +643,7 @@ Note by the main session on the second round: F20 to F30 were checked against th
 
 Reviewed: only the changes of `spec.md` and `todo.md` that are not committed yet, and the parts that they touch. The line numbers are those of the changed files.
 
-### F37 (high, open): A program cannot tell whether a step says what the user sees, and the example of the spec would be refused
+### F37 (high, fixed): A program cannot tell whether a step says what the user sees, and the example of the spec would be refused
 
 **Evidence:** `spec.md:143`: "`hand_over` refuses a file with a step that lacks the second part." The only form is `**You should see:**` in the example (`spec.md:160`). The text can be in any language, and the hidden signs exist for that reason (`spec.md:168`). There is no sign for this part. `Bridge.FileChecked` (`spec.md:268`) and task 6 (`todo.md:40`) ask for a test of it.
 
@@ -678,7 +678,7 @@ It is also open whether such a step is "damaged". If it is, the view shows plain
 
 Examples for `Bridge.FileChecked`: "a Hungarian step with the sign → accepted"; "the sign behind a label without a text → refused"; "a step checked by Claude, without the sign → refused". For `GuidedStep.ButtonsShown`: "the sign `expect` is missing → two buttons". `src/editor/preview.js` hides this sign too.
 
-### F38 (high, open): The command `wait` does not know `GRASPMARK_HOME`, so it looks into the wrong folder
+### F38 (high, fixed): The command `wait` does not know `GRASPMARK_HOME`, so it looks into the wrong folder
 
 **Evidence:** `spec.md:196`: the variable `GRASPMARK_HOME` moves the folder `~/.graspmark`. `spec.md:280`: for the manual check a temporary entry in Claude Code starts the bridge with this variable. The entry sets it for the MCP server only. The command of `spec.md:119` is started by Claude's shell, which does not have the variable. As a tool, `wait` ran inside the server and had it.
 
@@ -693,7 +693,7 @@ Examples for `Bridge.FileChecked`: "a Hungarian step with the sign → accepted"
 
 `spec.md:117` lists what the memory holds. The path of the question file is missing there and has to be added. Example for `Bridge.AnswerNoticed`: "the server has a `GRASPMARK_HOME` of its own, the command is started without it → `answered`".
 
-### F39 (medium, open): The command breaks with the backslashes and the special signs of a path
+### F39 (medium, fixed): The command breaks with the backslashes and the special signs of a path
 
 **Evidence:** in `spec.md:119` only the file has quotation marks, not the path of the bridge. Tried in the scratchpad with Git Bash and Windows PowerShell:
 
@@ -713,7 +713,7 @@ Examples for `Bridge.FileChecked`: "a Hungarian step with the sign → accepted"
 
 Examples: "home folder with a space → the command runs in Git Bash and in PowerShell"; "the project is in `C:\Git\$hop` → `answered`".
 
-### F40 (medium, open): Two processes share the memory of a round, and nothing says how they read and write it
+### F40 (medium, fixed): Two processes share the memory of a round, and nothing says how they read and write it
 
 **Evidence:** `wait` "reads the memory of the round once a second too" (`spec.md:183`), while the server writes it in `hand_over`, `take` and `finish`. `spec.md:76` and `:78` let the copy of the bridge and the file of a window be written under a temporary name and renamed. For `rounds/` there is no such sentence. The spec also does not say whether `wait` writes. The script does: it remembers the pause, so that the next `watch` does not say `paused` again (`question-file.sh:72-76`, `:282`).
 
@@ -731,7 +731,7 @@ Examples: "home folder with a space → the command runs in Git Bash and in Powe
 
 Examples for `Bridge.AnswerNoticed`: "`wait` after a pause, nothing new → goes on waiting"; "the box is ticked again, nothing else is new → `answered`"; "the memory is half written at a look → goes on waiting".
 
-### F41 (medium, open): A second `wait` for the same round starts easily, and nobody ends the first one
+### F41 (medium, fixed): A second `wait` for the same round starts easily, and nobody ends the first one
 
 **Evidence:** "`hand_over` and `take` return the exact command" (`spec.md:119`), with "Start this command in the background now" (`spec.md:94`). Both can be repeated in the same round (`spec.md:129`). Only another round or `finish` ends a `wait` (`spec.md:181-182`). With the script the skill warns: "start one new `watch`, not two" (`SKILL.md:124`). The new tool makes this a normal case, because `take` ends the state "elsewhere" (`spec.md:121`).
 
@@ -753,7 +753,7 @@ The same happens after `hand_over` without a window and then again with one, and
 
 The price is one short call of Claude for the old command. It is better than to say "one is running already" and start none: that one can belong to a session that is gone. Example: "a second `wait` starts → the first ends with `replaced`, and one `answered` comes".
 
-### F42 (medium, open): No request brings the signal of `elsewhere`, and it is not said which sound it is
+### F42 (medium, fixed): No request brings the signal of `elsewhere`, and it is not said which sound it is
 
 **Evidence:** `elsewhere` "asks a window for the signal" (`spec.md:121`). The requests are `hello`, `open`, `unsaved` and `finished` (`spec.md:80`, and task 11, `todo.md:58`). `finished` plays the sound file, so that "finished work sounds different from a question" (`spec.md:70`). The bell cannot help: the heading is the same, so it stays silent (`src/questionBell.ts:107`).
 
@@ -775,7 +775,7 @@ Task 10 also comes before the listener and the search for a window (tasks 11 and
 
 Move task 10 behind task 12, or leave the signal in its test to task 12. Tasks 11 and 13 name the request `signal`. Examples: "no window → `written`, no signal, and the answer says so"; "`sound` is `off` → `written`, nothing is heard".
 
-### F43 (medium, open): The bridge has no text in the user's language for "elsewhere", and the sign is not said
+### F43 (medium, fixed): The bridge has no text in the user's language for "elsewhere", and the sign is not said
 
 **Evidence:** the bridge writes "the sign, the bold type and the text", and Claude gives "the three texts once, in the user's language" (`spec.md:111`). They are "waiting", "in progress" and "finished". `elsewhere` gets only `place` and `task`.
 
@@ -790,7 +790,7 @@ Move task 10 behind task 12, or leave the signal in its test to task 12. Tasks 1
 
 `spec.md:117` then says "the four texts of the state line". Example for `Bridge.PlaceTold`: "a Hungarian pattern → the line is in Hungarian, with ⏳".
 
-### F44 (medium, open): `elsewhere` does not say what happens with an unread correction, and some ways out are missing
+### F44 (medium, fixed): `elsewhere` does not say what happens with an unread correction, and some ways out are missing
 
 **Evidence:** `elsewhere` answers `written`, `paused` or `replaced` (`spec.md:91`). `finish` has `answered` for "an answer that Claude has not read" (`spec.md:92`). `elsewhere` "works only after `take`" (`spec.md:121`). The state diagram has only one way out, `take` (`spec.md:333`), but the text names `hand_over` too.
 
@@ -822,7 +822,7 @@ With "refused" instead, Claude does not learn which step is next. The merge is a
 
 Examples for `Bridge.PlaceTold`: "an answer was corrected and sent after `take` → `answered`, the file stays as it is"; "a second task → the first line names the second one"; "then `finish` → the closing page"; "a `wait` runs → it goes on waiting".
 
-### F45 (low, open): Some answers name `wait` as the next step but do not give the command, and an unexpected end is not covered
+### F45 (low, fixed): Some answers name `wait` as the next step but do not give the command, and an unexpected end is not covered
 
 **Evidence:** only `hand_over` and `take` return the command (`spec.md:119`). `wait` is also the next step after `place` with `waiting` or `paused` (`spec.md:101`), and after `paused` from `wait`, `elsewhere` or `finish`. `spec.md:187` still says that "a new session can call `wait` with the same file". A new session has no command, and it does not know the path of the bridge.
 
@@ -840,7 +840,7 @@ A tool that fails gives Claude an error. A command can also be stopped, or end w
 +- **The bridge stops:** the memory is on the disk. A new session calls `place` and gets the command.
 ```
 
-### F46 (low, open): After an update, an old server and a new `wait` read the same memory
+### F46 (low, fixed): After an update, an old server and a new `wait` read the same memory
 
 **Evidence:** the extension replaces `bridge.js` at its start (`spec.md:76`). "A running session keeps its old bridge until it ends" (`spec.md:189`). That held for `wait` too, as long as it was a tool. The command loads the new file each time.
 
@@ -852,7 +852,7 @@ A tool that fails gives Claude an error. A command can also be stopped, or end w
 +- **The memory has a number for its form.** If `wait` finds a number that it does not know, it says so and names the way out: a new Claude session. A newer bridge reads the older forms, or says the same.
 ```
 
-### F47 (low, open): The rule `Bridge.PlaceTold` promises more than the bridge can keep, and "place" has two meanings
+### F47 (low, fixed): The rule `Bridge.PlaceTold` promises more than the bridge can keep, and "place" has two meanings
 
 **Evidence:** `spec.md:251`: "So the file never says that Claude works while Claude waits for the user." Two cases break it:
 
@@ -904,3 +904,5 @@ The parameter could be `where` instead of `place`: `elsewhere(file, where, task)
 - The change of TypeScript (outside the review). No build and no test of the project was started. The two small trials (F39, F40) ran in the scratchpad.
 
 Note by the main session on the review of the changes: F37 to F47 were checked against the parts of `spec.md` that they name, and all hold. The two small trials (F39, F40) were not repeated.
+
+Decisions of the user (round 15, 2026-12-31): all are repaired as proposed, except for F43. There the first line is always in English, so no fourth text is needed.
