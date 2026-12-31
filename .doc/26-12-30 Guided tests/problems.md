@@ -15,7 +15,7 @@ The user asked for this list, so that the causes can be repaired as soon as poss
 
 ## Repairs
 
-R2, R3, R4 and R6 are done in the text of the skill (approved by the user, 2026-12-31), in the repository and in the installed copy. R1 and R5 are not approved yet.
+R2, R3, R4 and R6 are done in the text of the skill (approved by the user, 2026-12-31), in the repository and in the installed copy. R1 and R5 are approved by the user (round 13, 2026-12-31): R1 is task 10 of [todo.md](todo.md), R5 is task 6.
 
 - **R1 (P1), bridge:** a state "Claude needs you elsewhere", with the place and the task in one sentence. The bridge writes it and gives the sound. The state "in progress" never promises that there is nothing to do.
 - **R2 (P1), skill, at once:** the example says only that the answers were read. When Claude begins to wait for the user in another place, and when that ends, it changes the first line with `take`.

@@ -25,52 +25,71 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (user, 2026-12-31):** the bridge uses the official MCP SDK, with a pinned version. **Why:** the starting specification plans it.
 
-- [ ] **4. Trial.** A small throwaway server with the SDK, outside of the repository. Questions: does the SDK work with TypeScript 4.5.4 and webpack; does Claude go on by itself when `wait` ends, in the terminal and in the desktop app, also after more than 30 minutes; can Claude work during the second `wait`; does an old `wait` disturb it; is a window of an administrator found. The temporary entry in Claude Code needs the user's yes before. No test: the outcome is a fact about other programs.
+- [x] **4. Trial.** A small throwaway server with the SDK, outside of the repository. Questions: does the SDK work with TypeScript 4.5.4 and webpack; does Claude go on by itself when `wait` ends, in the terminal and in the desktop app, also after more than 30 minutes; can Claude work during the second `wait`; does an old `wait` disturb it; is a window of an administrator found. The temporary entry in Claude Code needs the user's yes before. No test: the outcome is a fact about other programs.
   **Verification:** each question has an answer in `facts.md`, and the entry is removed. If Claude does not go on by itself, or the SDK does not work, stop and ask the user.
-- [ ] **5. The text of a round.** New `src/questionRound.ts`: state line, heading by its pattern, checks of a file, change of the first line with all other bytes kept. New `src/guidedSteps.ts`: the steps in a text, damaged steps. `Bridge.FileChecked` in the new `test/features/Bridge.feature`. The bell keeps its own condition. Fault caught: a quote in the first line is taken for the state line, or the title counts as a step.
+**Decision (user, 2026-12-31):** the bridge waits as a command in the background, not as a tool. This replaces the waiting tool of the specification. **Why:** in the desktop app a waiting tool holds Claude, so Claude would not notice a correction.
+
+**Decision (user, 2026-12-31):** the whole project gets a newer TypeScript, not only the file that uses the SDK. **Why:** 4.5.4 cannot read the types of the SDK, and the user wants the newest one everywhere.
+
+**Decision (user, 2026-12-31):** TypeScript 6.0.3, or 5.9.3 if webpack or the lint does not work with it. Version 7 follows when the lint supports it; the closing of this feature writes that into the backlog. **Why:** the lint does not support version 7 yet.
+
+- [x] **5. A newer TypeScript.** `package.json`, `package-lock.json`, `tsconfig.json`, `tsconfig.page.json`, `webpack.config.js`, `.eslintrc.js`, `test/package.json`: one version for the root and `test/`, with the versions of `ts-loader`, ESLint and its TypeScript parser that go with it. No new test: the type check, the lint and all existing tests are the check.
+  **Verification:** `npm run lint`, `npm run check:page`, `npm run package`, `npm --prefix test run typecheck` and `npm run test:all` green.
+  **Done:** TypeScript 6.0.3 in the root and in `test/`, `ts-loader` 9.6.2, ESLint 10.17.0 with `typescript-eslint` 8.79.0, `@types/node` 24.19.5. ESLint 10 reads only the new form of its settings, so `eslint.config.mjs` replaces `.eslintrc.js` with the same rules. One statement in `test/support/sendOrder.test.ts` has another form, because the newer lint refuses the old one; it does the same.
+  **Repair of a test:** the list in `View.SettingsButton` lacked the setting `Signal` of task 3.
+  **Failed once:** in the first of two runs of `test:all`, three examples of `Diagram` in the window of VS Code failed with one cause: the first diagram was not drawn in 10 seconds. The code that draws is byte for byte that of version 0.2.24. At the same time a plain `grep` of another process took 18 seconds, so the whole computer was slow. What slowed it down is not known. The second run was green (7,384 tests).
+  **Decision (user, 2026-12-31):** the task counts as done, although nobody knows what slowed the computer down. If the failure comes back, it is examined as a bug of its own. **Why:** the code that draws has not changed, and the whole computer was slow at that moment.
+
+**Decision (user, 2026-12-31):** each guided step says what the user sees when it has worked, and the bridge refuses a step without it. **Why:** in the trial the user had to ask twice if there was something to do.
+
+- [ ] **6. The text of a round.** New `src/questionRound.ts`: state line, heading by its pattern, checks of a file, change of the first line with all other bytes kept. New `src/guidedSteps.ts`: the steps in a text, damaged steps. `Bridge.FileChecked` in the new `test/features/Bridge.feature`. The bell keeps its own condition. Fault caught: a quote in the first line is taken for the state line, or the title counts as a step.
   **Verification:** `npm test` green.
 
 **Decision (user, 2026-12-31):** a dialogue belongs to a piece of work and stays in its file until the work is finished; no file is the main one. The rounds of each pull request begin with 1. **Why:** the user has to know where a dialogue goes on.
 
-- [ ] **6. Place and count.** `src/bridge/`: `place` and `settings`, the memory in `~/.graspmark/rounds/`, `GRASPMARK_HOME`. `Bridge.PlaceKept` and `Bridge.RoundCounted`. Fault caught: a new session overwrites answers that nobody has read, two works get the same file, or Git sees the file.
+- [ ] **7. Place and count.** `src/bridge/`: `place` and `settings`, the memory in `~/.graspmark/rounds/`, `GRASPMARK_HOME`. `Bridge.PlaceKept` and `Bridge.RoundCounted`. Fault caught: a new session overwrites answers that nobody has read, two works get the same file, or Git sees the file.
   **Verification:** `npm test` green, with real files and real Git repositories in a temporary folder.
-- [ ] **7. Wait and take.** `src/bridge/`: `wait`, `take`, the writing of the state line. `Bridge.AnswerNoticed`. The bridge becomes a third runner in `test/support/questionScripts.ts` for `QuestionFile.OnlyNewAnswers`, `PauseNoticed` and `TextKept`. Fault caught: a save at the moment of the writing is lost, or a program that empties the file for a moment gives a false pause.
+- [ ] **8. Wait and take.** `src/bridge/`: the command `wait`, `take`, the writing of the state line. `Bridge.AnswerNoticed`. The bridge becomes a third runner in `test/support/questionScripts.ts` for `QuestionFile.OnlyNewAnswers`, `PauseNoticed` and `TextKept`. Fault caught: a save at the moment of the writing is lost, or a program that empties the file for a moment gives a false pause.
   **Verification:** `npm test` and `npm run test:skill` green.
 
 **Decision (user, 2026-12-31):** a finished file says how the work ended and holds no old questions. A round that was never sent can be finished if the user has not touched the file. "Finished" never stands there while a decision is open. **Why:** no stale content; a finished line before the merge was confusing.
 
-- [ ] **8. Finish.** `src/bridge/`: `finish` with the closing page, `stillOpen` and the question about unsaved text. `Bridge.FinishedOnlyAtEnd` and `Bridge.OutcomeShown`. Fault caught: the closing page replaces an answer that Claude has not read.
+- [ ] **9. Finish.** `src/bridge/`: `finish` with the closing page, `stillOpen` and the question about unsaved text. `Bridge.FinishedOnlyAtEnd` and `Bridge.OutcomeShown`. Fault caught: the closing page replaces an answer that Claude has not read.
   **Verification:** `npm test` green.
-- [ ] **9. The listener.** New `src/bridgeMessages.ts` and `src/bridgeServer.ts`: `hello`, `open`, `unsaved`, `finished`, the token, `Origin`, `Host`, the allowed paths, the small file of a window and its rights. `Bridge.OnlyKeyAccepted`, and the example for the bridge in `Privacy.NoDocumentTextInLogs`. Fault caught: a web page or a request without the key opens a file.
+**Decision (user, 2026-12-31):** the bridge says in the file when Claude waits for the user in another place. **Why:** the file said "nothing for you to do" while Claude waited in the chat.
+
+- [ ] **10. Another place.** `src/bridge/`: `elsewhere`. `Bridge.PlaceTold`. Fault caught: the first line still says that Claude works while it waits for the user.
   **Verification:** `npm test` green.
-- [ ] **10. Hand over.** `src/bridge/`: `hand_over` and the search for a window. `Bridge.PageOpened` with false windows. Fault caught: a busy window of an administrator is taken for dead, or `C:\Git\Shop2` counts as inside `C:\Git\Shop`.
+- [ ] **11. The listener.** New `src/bridgeMessages.ts` and `src/bridgeServer.ts`: `hello`, `open`, `unsaved`, `finished`, the token, `Origin`, `Host`, the allowed paths, the small file of a window and its rights. `Bridge.OnlyKeyAccepted`, and the example for the bridge in `Privacy.NoDocumentTextInLogs`. Fault caught: a web page or a request without the key opens a file.
+  **Verification:** `npm test` green.
+- [ ] **12. Hand over.** `src/bridge/`: `hand_over` and the search for a window. `Bridge.PageOpened` with false windows. Fault caught: a busy window of an administrator is taken for dead, or `C:\Git\Shop2` counts as inside `C:\Git\Shop`.
   **Verification:** `npm test` green.
 
 **Decision (user, 2026-12-31):** a page never interrupts the user's typing. It opens beside the page in which the user writes, a second time if its tab is covered. **Why:** letters must not go to the wrong page.
 
-- [ ] **11. Through VS Code.** New `src/vsCodeBridge.ts`, with `src/extension.ts`, `src/markdownEditor.ts` and `src/vsCodeLinks.ts`: the start of the listener, the opening of the page, the last focus, unsaved text, the sound for finished work. Slow rows of `Bridge.PageOpened`, also for the keyboard. Fault caught: the page takes the keyboard, or covers the page of the user.
-  **Verification:** `npm run lint` and `npm run webpack` without errors; the slow rows run in task 13.
-- [ ] **12. The program of the bridge.** The MCP server with the tools, their descriptions, the next step in each answer, and the instructions below 4,096 characters. `webpack.config.js`, `scripts/`, `.vscodeignore`, `package.json`, `package-lock.json`: `dist/bridge.js` with its licences. `Package.OnlyNeededFiles`, `Package.LicencesIncluded`, `Package.EditorUpToDate`. A check of the length of the instructions. Fault caught: the package lacks the bridge or a licence, or Claude Code cuts the instructions.
+- [ ] **13. Through VS Code.** New `src/vsCodeBridge.ts`, with `src/extension.ts`, `src/markdownEditor.ts` and `src/vsCodeLinks.ts`: the start of the listener, the opening of the page, the last focus, unsaved text, the sound for finished work. Slow rows of `Bridge.PageOpened`, also for the keyboard. Fault caught: the page takes the keyboard, or covers the page of the user.
+  **Verification:** `npm run lint` and `npm run webpack` without errors; the slow rows run in task 15.
+- [ ] **14. The program of the bridge.** The MCP server with the tools, their descriptions, the next step in each answer, and the instructions below 4,096 characters. `webpack.config.js`, `scripts/`, `.vscodeignore`, `package.json`, `package-lock.json`: `dist/bridge.js` with its licences. `Package.OnlyNeededFiles`, `Package.LicencesIncluded`, `Package.EditorUpToDate`. A check of the length of the instructions. Fault caught: the package lacks the bridge or a licence, or Claude Code cuts the instructions.
   **Verification:** `npm run package` writes the `.vsix` with the bridge; `npm test` green.
-- [ ] **13. Copy and connect.** The copy in the user's home folder, the command "Graspmark: Connect Claude Code". `Bridge.OwnCopyKept`, and the slow examples with a real bridge and a real window on the hidden desktop. `test/support/portableVsCode.ts` gives each test copy a `GRASPMARK_HOME` of its own. Fault caught: an older Graspmark replaces a newer copy, or a test changes the user's bridge.
+- [ ] **15. Copy and connect.** The copy in the user's home folder, the command "Graspmark: Connect Claude Code". `Bridge.OwnCopyKept`, and the slow examples with a real bridge and a real window on the hidden desktop. `test/support/portableVsCode.ts` gives each test copy a `GRASPMARK_HOME` of its own. Fault caught: an older Graspmark replaces a newer copy, or a test changes the user's bridge.
   **Verification:** `npm run test:all` green (3 to 4 minutes, no window on the user's screen).
 
 ## Part 3: the guided steps
 
 **Decision (user, 2026-12-31):** the steps are a round in the question file, hidden signs mark the buttons, "Something else" does not send, and Claude carries out in advance what it can. **Why:** place, sound and "Send" stay the same, and the text of a button can be in any language.
 
-- [ ] **14. The buttons.** New `src/editor/guidedSteps.js`, with `editor.js`, `preview.js` and `styles.css`: the two buttons, "Repeat", the hidden signs. `GuidedStep.ButtonsShown` in the new `test/features/GuidedStep.feature`. Fault caught: a step under a group heading gets the buttons of another one.
+- [ ] **16. The buttons.** New `src/editor/guidedSteps.js`, with `editor.js`, `preview.js` and `styles.css`: the two buttons, "Repeat", the hidden signs. `GuidedStep.ButtonsShown` in the new `test/features/GuidedStep.feature`. Fault caught: a step under a group heading gets the buttons of another one.
   **Verification:** `npm test` green, also in a dark theme.
-- [ ] **15. The click.** Tick, save, the next step, the place of the cursor, a click while the file changes. `GuidedStep.AnswerKept`, with one slow example. Fault caught: a click is not in the file, or changes other bytes.
+- [ ] **17. The click.** Tick, save, the next step, the place of the cursor, a click while the file changes. `GuidedStep.AnswerKept`, with one slow example. Fault caught: a click is not in the file, or changes other bytes.
   **Verification:** `npm test` green; `npm run test:all` green.
 
 ## Closing work
 
-- [ ] **16. The skill.** `claude-plugin/skills/graspmark/SKILL.md`: shorter, the bridge first, the scripts as the reserve, the form of the steps, when a file is free. No new test: no fault that a test could catch; the tests of the scripts stay.
+- [ ] **18. The skill.** `claude-plugin/skills/graspmark/SKILL.md`: shorter, the bridge first, the scripts as the reserve, the form of the steps, when a file is free. No new test: no fault that a test could catch; the tests of the scripts stay.
   **Verification:** `npm run test:skill` green; the text is read once against section 3 of the specification.
-- [ ] **17. Documents.** `docs/user-guide.md`, `README.md`, `NOTES.md`, `.doc/rules-overview.md`, and `CLAUDE.md`: how to connect, what Graspmark stores, the layout, one question file for each piece of work.
+- [ ] **19. Documents.** `docs/user-guide.md`, `README.md`, `NOTES.md`, `.doc/rules-overview.md`, and `CLAUDE.md`: how to connect, what Graspmark stores, the layout, one question file for each piece of work.
   **Verification:** `npm test` green, `npm --prefix test run typecheck` without errors.
-- [x] **18. Version marker.** `.version/pr-<N>` with the number of the pull request, after it is opened. No test: the build reads the marker.
+- [x] **20. Version marker.** `.version/pr-<N>` with the number of the pull request, after it is opened. No test: the build reads the marker.
   **Verification:** `npm run package` writes a higher version.
-- [ ] **19. Guided manual check,** the first use of the feature itself, with the five points of section 5. Needs the temporary entry in Claude Code again, so the user's yes before.
+- [ ] **21. Guided manual check,** the first use of the feature itself, with the five points of section 5. Needs the temporary entry in Claude Code again, so the user's yes before.
   **Verification:** the user has answered each step on the page; the outcome stands in `manual-check.md`, and the entry is removed.

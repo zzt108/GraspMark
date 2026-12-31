@@ -131,3 +131,10 @@ Checked on the user's computer on 2026-12-31. The speech of Windows that PowerSh
 - **What follows:** in the desktop app a waiting tool holds Claude, so Claude could not notice a correction while it works. A command in the background, as the script is started today, does not hold it.
 
 The problems of the user during this trial, their causes and the proposed repairs: [problems.md](problems.md).
+
+**Newer TypeScript, tried without changing the project (2026-12-31):**
+
+- 5.9.3 (already in `test/`): no type error in the root, the page and the tests, with the settings as they are.
+- 6.0.3 and 7.1.2 (the newest): `test/` and the page pass. The root needs `moduleResolution` `bundler`, `module` `preserve` and `types` `node`; then one error is left, in TypeScript's own `lib.esnext.intl.d.ts`. Its cause was not looked for; the old `@types/node` 12 is a suspect. Only the type check was tried, not webpack.
+- The newest `@typescript-eslint/parser` (8.79.0) allows TypeScript from 4.8.4 to below 6.1, and needs ESLint 8.57 or newer; the project has ESLint 7 and parser 4.33. So the lint does not support 7.1.2 yet.
+- `ts-loader` 10.0.1 asks for TypeScript 7.1.2 or newer. The installed 7.0.5 accepts any version by its declaration.

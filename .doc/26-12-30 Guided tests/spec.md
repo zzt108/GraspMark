@@ -71,7 +71,7 @@ The `dev-workflow` skill lies in another repository. Its text about the manual c
 
 ### Bridge
 
-**Protocol.** The bridge uses the official MCP SDK, with a pinned version that Phase 2 chooses. If it does not work with the installed TypeScript, the user decides.
+**Protocol.** The bridge uses the official MCP SDK, with a pinned version that Phase 2 chooses. It is 1.32.3. The installed TypeScript 4.5.4 cannot read its types, so the whole project gets a newer TypeScript first (user, 2026-12-31).
 
 **Setup.** The bridge is one bundled Node.js script in the package of the extension. At its start the extension copies it to `~/.graspmark/bridge/bridge.js`, if the content differs and the version there is not newer. Each window writes a temporary file with a name of its own first and then renames it. The first line of the copy holds its version; a copy without a readable version is replaced. If the copying fails, the extension starts all the same. The command "Graspmark: Connect Claude Code" shows the line `claude mcp add --scope user graspmark -- node <path>`. After the user agrees, it runs in a terminal that the user sees. This is needed once. If Claude Code already has the entry with the same path, the command says so and runs nothing.
 
@@ -86,11 +86,12 @@ The `dev-workflow` skill lies in another repository. Its text about the manual c
 | `settings(folder)` | reads the settings for questions | `askInFile` and `diagrams` |
 | `place(folder, work, pr, isNew, headingPattern, stateTexts)` | finds or takes the question file of this work, counts the round | `free` with the path and the beginning of the heading. Or the state of a round that is not over: `waiting`, `answered` or `paused`. Or `unknown` with the list of the dialogues that run |
 | `hand_over(file)` | checks the file, writes the state line "waiting", remembers the round, opens the page | at once: `opened`, or why not |
-| `wait(file)` | waits for the user | `answered`, `paused`, `replaced` or `finished` |
+| command `wait "<file>"`, in the background | waits for the user | `answered`, `paused`, `replaced` or `finished` |
 | `take(file)` | writes the state line "in progress", remembers that the answers were read | `taken` with the text that the user has sent and the list of the steps; `paused` or `replaced` without a text |
+| `elsewhere(file, place, task)` | writes into the state line that Claude waits for the user in another place, asks for the signal | `written`, `paused` or `replaced` |
 | `finish(file, outcome, stillOpen)` | replaces the text with the closing page, asks for the sound, frees the file | `finished`, `paused`, `replaced`, or `answered` if the file holds an answer that Claude has not read. A refusal if `stillOpen` names something |
 
-Each answer also says what Claude does next, for example "Call `wait` now". The descriptions of the tools and the instructions of the MCP server explain the rest. The skill keeps only how to write good questions, and the scripts as the reserve. The instructions of the server stay below 4,096 characters, because Claude Code cuts the rest. `take` declares a higher limit for its answer (`anthropic/maxResultSizeChars`), because Claude Code moves long answers into a file.
+Each answer also says what Claude does next, for example "Start this command in the background now". The descriptions of the tools and the instructions of the MCP server explain the rest. The skill keeps only how to write good questions, and the scripts as the reserve. The instructions of the server stay below 4,096 characters, because Claude Code cuts the rest. `take` declares a higher limit for its answer (`anthropic/maxResultSizeChars`), because Claude Code moves long answers into a file.
 
 **The place of a dialogue.** A dialogue belongs to a piece of work, named by `work` and, once it exists, by the number of its pull request. `place` does what the skill describes today: it finds the main folder of the project, the folder from the settings and the name of the file, and keeps the file out of Git.
 
@@ -115,7 +116,9 @@ Each answer also says what Claude does next, for example "Call `wait` now". The 
 
 **Waiting.** The bridge reads the file from the disk once a second. The file is the only truth: a failed save leaves the box empty, so the bridge goes on waiting. No window has to be open. The bridge remembers a round in `~/.graspmark/rounds/`: the work, the pull request, the number of the round, the heading, whether the box was ticked, a checksum of the text without its state line, and the three texts of the state line. It stores no other text.
 
-**How Claude learns of the end.** `wait` is an MCP task if Claude Code supports that, else a plain call that goes to the background after 2 minutes. The plain call reports progress every minute, because Claude Code ends a silent call after 30 minutes. The documentation does not say whether Claude goes on by itself when a task ends. So the first task of the implementation of part 2 is a trial, in the terminal and in the desktop app. If neither way wakes Claude, the work stops and the user decides. The way out is known: the script waits, and the bridge does the rest.
+**How Claude learns of the end.** `wait` is not a tool. The bridge program does it as a command, `node <bridge.js> wait "<file>"`, which Claude starts in the background, as the script today. `hand_over` and `take` return the exact command. Its last line is `answered`, `paused`, `replaced` or `finished`, with the next step. **Why:** the trial of 2026-12-31 showed that a waiting tool holds Claude in the desktop app, so that Claude could not notice a correction while it works. A background command does not hold it, in the terminal and in the desktop app.
+
+**When Claude needs the user elsewhere.** `elsewhere(file, place, task)` writes the state line: where Claude waits, such as the chat or a terminal, and the task in one sentence. It asks a window for the signal. It works only after `take`, and `take` or `hand_over` ends this state. An empty place or task, or one with a line break, is refused. No state line says that there is nothing to do, unless that is true until the next round.
 
 **The heading of a round.** It names the pull request, the round and the topic, for example `# PR 25, round 3: approval of the commit`. The rounds of each pull request begin with 1. While the work has no pull request yet, its name stands there instead, for example `# Guided tests, round 3: the specification`, and the count goes on when the pull request is opened. Claude gives the word order once with `place`, in the user's language, as a pattern such as `{work}, round {n}` or `{work}, {n}. kör`. The bridge fills it in: `{work}` becomes `PR 25` or the name of the work. `place` returns the whole beginning, for example `# PR 25, 3. kör: `, and `hand_over` accepts only a heading that begins exactly like that.
 
@@ -136,6 +139,8 @@ With the scripts as the reserve, Claude runs `finish`, stops the script that wat
 **"Finished".** `stillOpen` is a required list: everything that the user still has to decide, such as a commit, a push or a merge. If it is not empty, `finish` changes nothing and tells Claude to ask in a new round. The bridge cannot notice something that Claude leaves out of the list. The skill says the same for the script.
 
 ### Guided steps
+
+Each step has three parts: what to do, what the user sees when it has worked, and what comes next. `hand_over` refuses a file with a step that lacks the second part.
 
 The steps of a manual check are a round in the question file. So the place, the sound and "Send" are the same as for questions. Afterwards Claude writes the outcome into `manual-check.md`, as today.
 
@@ -242,6 +247,9 @@ Rule: Bridge.OutcomeShown
 Rule: Bridge.OwnCopyKept
     Graspmark puts a copy of the bridge into the user's home folder. An older Graspmark never replaces a newer copy, and if the copying is interrupted, the old copy still works.
 
+Rule: Bridge.PlaceTold
+    If Claude needs the user in another place, such as the chat or a terminal, the first line of the question file names the place and the task, and the user hears the signal. So the file never says that Claude works while Claude waits for the user.
+
 Rule: GuidedStep.ButtonsShown
     In a manual check, the user tries out the program step by step. Each step has two buttons, for "OK" and for "Something else". If Claude has already carried out the step, the buttons appear only after the user clicks on "Repeat".
 
@@ -257,16 +265,17 @@ Rule: GuidedStep.AnswerKept
 | `Bridge.AnswerNoticed` | ticked and saved → `answered`; ticked, the save fails → goes on waiting; answers read, nothing new → goes on waiting; box emptied after the answer → `paused`; sent again → `answered`; another heading → `replaced`; the bridge starts again in between → the same results; only the first line changes → goes on waiting; ticked before `hand_over`, then `take` → `taken`; ticked before `hand_over`, no state line → `take` puts one in front, the heading stays; the first line is another quote → it stays; `take` twice → the same text; a new round is written, `hand_over` comes 5 seconds later → no `paused`; `finish` while a `wait` runs → `finished`; the user changes the file right after `take` → the answer still holds the text that was sent; three steps with "OK", "Something else" and nothing → `ok`, `other` with its remark, `open`; `hand_over` of a new round → the old wait ends with `replaced` at once | `Bridge.feature` |
 | `Bridge.PlaceKept` | no file → number 1; number 1 belongs to another work → number 2; the same work again, also from a new session → the same file; work 1 finished, work 2 still runs → work 2 stays in file 2, and a new work gets file 1; two bridges ask at once → two files; an unknown file with an empty done box → taken; an unknown file, sent two days ago and still ⏳ → taken; the same `pr`, another name → the same file; `guided tests` after `Guided tests` → the same file; an unknown name while a dialogue runs → the list, and no file is taken; the same call with `isNew` → number 2; number 1 was given and is not written yet, another work asks → number 2; the user has added a line to the closing page → the next dialogue gets another file, and the answer names this one; the setting names `docs` → there; the setting names `../other` → the usual place; Git does not ignore the file → one line in `info/exclude`, also after a second call; Git already tracks number 1 → number 2; no Git → the folder of the project; the file was deleted → free; a session in a linked worktree → the file of the main folder | `Bridge.feature` |
 | `Bridge.RoundCounted` | first round → 1; answers read, next round → 2; `hand_over` repeated → the same number; the pull request is opened after round 6 → 7; another pull request → 1; round 3 was sent and not read, a new session calls `place` → `answered`, no new number; an answer was corrected after `take` → `answered`; `place` twice before the writing → the same number; the pull request is opened while round 6 waits → round 6 stays valid; PR 25 finished after round 7, then one more question → 8; pattern `{work}, {n}. kör` → `# PR 25, 3. kör: `; round 3 is due, `# PR 25, round 4: the 3 open points` → refused, the reason names the right beginning; the work is called "Milestone 3" → its number is not taken for the round | `Bridge.feature` |
-| `Bridge.FileChecked` | a correct file → accepted; no state line → accepted, and the bridge puts one in front; no heading, `# PR 25: approval`, a round that was already answered, no done box, text behind the done box, a ticked done box, a step without "Something else" → each refused with its reason | `Bridge.feature` |
+| `Bridge.FileChecked` | a correct file → accepted; no state line → accepted, and the bridge puts one in front; no heading, `# PR 25: approval`, a round that was already answered, no done box, text behind the done box, a ticked done box, a step without "Something else", a step that does not say what the user sees when it has worked → each refused with its reason | `Bridge.feature` |
 | `Bridge.FinishedOnlyAtEnd` | nothing open → "finished" and the sound, and the file is free; the merge is open → refused, the file stays as it is, no sound; the user has paused → `paused`, the file stays as it is; no window → "finished", no sound, and the answer says so | `Bridge.feature` |
 | `Bridge.OutcomeShown` | finished with an outcome → state line, heading and outcome, no question and no done box; an empty outcome → refused; an answer changed after `take` and sent again → `answered`, the file stays as it is; a correction that is not saved yet → `paused`, the file stays as it is; handed over, never sent, unchanged → `finished`; handed over, never sent, one box ticked → `paused`, the file stays as it is; the user saves while `finish` works → the text of the save is kept; the closing page → no signal | `Bridge.feature` |
 | `Bridge.OwnCopyKept` | no copy → copied; an older copy → replaced; the same version with other content → replaced; a newer copy → kept; the copying is interrupted → the old copy works; two windows copy at once → one whole copy; a copy without a readable version → replaced | `Bridge.feature` |
+| `Bridge.PlaceTold` | answers read, Claude needs the user in the terminal → the first line names the terminal and the task, one signal; then `take` → the first line says that the answers were read; an empty task → refused; the answers were not read → refused, the file stays as it is; the done box was emptied → `paused`, the file stays as it is | `Bridge.feature` |
 | `GuidedStep.ButtonsShown` | both signs → two buttons with the texts of the file; Hungarian texts → the same; one sign missing → plain tasks; a title above two steps → two steps, each with its own buttons; two pairs under one heading → plain tasks; signs in a code block → no buttons; checked by Claude → "Repeat" only, after a click both buttons; checked by Claude and answered by the user, view opened again → both buttons | `GuidedStep.feature` |
 | `GuidedStep.AnswerKept` | "OK" → ticked and saved; "Something else" after "OK" → only the second one is ticked; a click on the ticked button → both empty; every other byte is the same, also with Windows line ends; after "Send" → the done box is empty again; "OK" on step 1 → step 2 comes into sight, and step 3 if Claude has checked step 2; "Something else" with a remark of two lines → the cursor is at its end; the file changes at the moment of the click → both are in the file | `GuidedStep.feature` |
 
 **Slow examples** (`@slow`, with the installed package): a real bridge opens a page in a real window; a click on "OK" is in the file; the bridge is copied into the folder of the test copy. The scenarios of `QuestionFile.OnlyNewAnswers`, `QuestionFile.PauseNoticed` and `QuestionFile.TextKept` also run against the bridge, beside bash and PowerShell. The outline "The heading tells one round from another" is left out, because the bridge knows the heading by itself. Two examples of `Bridge.AnswerNoticed` stand for it: spaces behind the heading → the same round; a line `# Code` in a code block above the heading → `hand_over` refuses the file. All others run with the fast tests: with a false window and a false player, with real files in a temporary folder, and with the page in Chromium.
 
-**Trial at the start of part 2:** whether Claude goes on by itself when `wait` ends, in the terminal and in the desktop app, also when the user answers after more than 30 minutes; whether Claude can work during the second `wait`, or is held for 2 minutes; whether the `wait` of an older round disturbs Claude; and whether the window of an administrator is found. The outcome goes into `facts.md`.
+**Trial at the start of part 2:** done on 2026-12-31, see `facts.md`.
 
 **Guided manual check:** the last task, and the first use of the feature itself. The page is handed over by the bridge to the test copy of VS Code. For it, a second, temporary entry in Claude Code starts the bridge of the test copy with `GRASPMARK_HOME` set, in a new Claude session, and the test copy has `sound` on. Afterwards the entry is removed. The trial needs the same entry. It changes the user's Claude Code settings, so the user is asked before. The check proves what no test can show:
 
@@ -298,7 +307,7 @@ B -> F : check
 B -> G : open (with the token)
 G -> User : page
 B -> C : opened
-C -> B : wait
+C -> B : wait, in the background
 User -> G : OK / Something else, Send
 G -> F : answers and tick
 B -> F : read once a second
@@ -320,6 +329,8 @@ Waiting --> Finished : never sent, unchanged:\nfinish
 Waiting --> Paused : Send, then the box is emptied\nbefore take
 InProgress --> Paused : the user empties the box
 Paused --> InProgress : Send, take
+InProgress --> Elsewhere : Claude needs the user\nin another place
+Elsewhere --> InProgress : done, take
 InProgress --> Waiting : something is open:\na new round
 InProgress --> Finished : nothing is open:\nfinish, closing page
 @enduml
