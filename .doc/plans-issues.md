@@ -435,3 +435,7 @@ Found while the rules of `Package` were reworded. Read in the code, not tried ou
 
 - `npm run check:page` checks only the messages of `src/markdownEditorInitScript.js`. The files in `src/editor/` send messages too (for example `openSettings`), and a mistyped name there is not found.
 - `npm run webpack` does not notice that `package.json` names another version of an editor library, if `package-lock.json` has not changed too, `npm ci` has not run and no source has changed: `package.json` is not in the list of inputs in `scripts/editorBuild.ts`. `npm run package` notices it.
+
+## From reviews
+
+- [ ] A file that cannot be read is tried each second, without an end (26-12-31 Question sound outside the workspace, review.md F5, low)

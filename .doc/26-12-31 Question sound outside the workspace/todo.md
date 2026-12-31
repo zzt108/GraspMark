@@ -31,7 +31,7 @@
   **Verification:** `npm test` and `npm run test:all` green.
 - [x] **10. Small repairs (review.md F3, F4, F6, F9).** A drive that is not connected keeps its files; no look where no sound can come; two known limits in the spec.
   **Verification:** `npm test` green.
-- [ ] **11. Version marker (review.md F2).** `.version/pr-<N>` with the number of the pull request, after it is opened. No test: the build reads the marker.
+- [x] **11. Version marker (review.md F2).** `.version/pr-<N>` with the number of the pull request, after it is opened. No test: the build reads the marker.
   **Verification:** `npm run package` writes a higher version.
 
 - [x] **8. Guided manual check** in the test copy of VS Code, with a test `.claude.json`: (1) a round in a question file of another folder, on a tab; (2) a first round in a listed project, the file not open. Both give the signal.

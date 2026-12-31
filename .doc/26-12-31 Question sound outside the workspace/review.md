@@ -52,7 +52,7 @@ Two findings of medium severity should be repaired before the merge:
 - **Against the specification:** section 5 says that the choice of the `sound` value is a function without VS Code with fast tests.
 - **Proposal:** move the choice of the value and of `remembersSilent` into a function without VS Code, used by the extension and by the test helper. In the slow window, open the file in the formatted view (`workbench.editorAssociations`, as `test/window/realVsCode.ts:59` does for another file).
 
-### F2 (medium, open): The version marker of the PR is missing
+### F2 (medium, fixed): The version marker of the PR is missing
 
 - **Where:** `.version/` ends with `pr-23`. The diff adds no marker, and `todo.md` has no task for it.
 - **What goes wrong:** `npm run package` takes the highest marker (`scripts/packageVersion.ts`), so the package of this branch is `graspmark-0.2.23.vsix`, the version that the user already has. After the merge, nobody can tell from the number whether the repaired version is installed, and the check in `extensions.json` proves nothing.
