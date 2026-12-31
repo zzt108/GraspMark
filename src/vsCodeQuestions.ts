@@ -7,6 +7,7 @@ import { type BellMemory, isQuestionFile, QuestionBell } from './questionBell';
 import { diskMemory } from './questionMemory';
 import { addressOfTab, claudeListFile, Look, LOOK_MS, rememberedFiles, soundChoice } from './questionPlaces';
 import { playSound, soundsOf, thisSoundSystem, type SoundSystem } from './questionSound';
+import { spokenSignal } from './spokenSignal';
 
 /**
  * Also other names, which `isQuestionFile` leaves out. Each letter in both cases: the search for files minds them, the
@@ -42,7 +43,8 @@ function bellOf(file: vscode.Uri, memory: BellMemory, system: SoundSystem): Ques
 		remembersSilent: () => choiceFor(file).remembersSilent,
 		play: (place) => {
 			const name = place === 'wake' ? 'wakeSoundFile' : 'soundFile';
-			return playSound(system, place, vscode.workspace.getConfiguration(SETTINGS).get(name));
+			const settings = vscode.workspace.getConfiguration(SETTINGS);
+			return playSound(system, place, settings.get(name), spokenSignal(settings.get('signal'), file.fsPath));
 		},
 	});
 }

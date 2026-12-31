@@ -46,6 +46,14 @@ export const FALSE_PLAYER = `function global:Add-Note([string]$Text) {
 	$file.Dispose()
 }
 function global:New-TestObject {
+	if ("$($args[0])" -match 'SpeechSynthesizer$') {
+		$voice = Microsoft.PowerShell.Utility\\New-Object PSObject
+		$voice | Add-Member ScriptMethod Speak {
+			if ($env:NO_VOICE) { throw 'no voice' }
+			Add-Note "spoken $($args[0])"
+		}
+		return $voice
+	}
 	if ("$($args[0])" -notmatch 'SoundPlayer$') { return Microsoft.PowerShell.Utility\\New-Object @args }
 	$player = Microsoft.PowerShell.Utility\\New-Object PSObject -Property @{ Path = "$($args[1])" }
 	# Also the way that does not wait, so that no test is blind to it.

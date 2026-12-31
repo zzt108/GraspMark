@@ -213,7 +213,7 @@ All rules in the block are new. Existing rules that change: `Package.OnlyNeededF
 
 ```gherkin
 Rule: Sound.NameSpoken
-    When a question file has new questions, a voice says the name of the project and the number of the file, so that the user knows which project waits. With a setting, the user can have a sound file played instead.
+    If a question file has new questions, a voice says the name of the project and the number of the file, so that the user knows which project waits. With a setting, the user can have a sound file played instead.
 
 Rule: Bridge.PageOpened
     The bridge is the small program through which Claude reaches Graspmark. When Claude hands a file to it, the file opens in the VS Code window that has the project of the file open, else in the window that the user used last. If no window is open, Claude learns that at once.
@@ -237,7 +237,7 @@ Rule: Bridge.FinishedOnlyAtEnd
     Before the bridge writes "finished" into the first line of a file, Claude has to list what the user still has to decide, for example a merge. If the list is not empty, the bridge writes nothing.
 
 Rule: Bridge.OutcomeShown
-    When the work is finished, the question file shows how it ended, and no old questions. If the user has changed an answer that Claude has not read yet, the file stays as it is.
+    After the work is finished, the question file shows how it ended, and no old questions. If the user has changed an answer that Claude has not read yet, the file stays as it is.
 
 Rule: Bridge.OwnCopyKept
     Graspmark puts a copy of the bridge into the user's home folder. An older Graspmark never replaces a newer copy, and if the copying is interrupted, the old copy still works.

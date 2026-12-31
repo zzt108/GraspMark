@@ -10,11 +10,13 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (user, 2026-12-31):** the signal for a new question is spoken by default, a setting brings the sound file back, and it says the number of the question file. **Why:** the user hears which project and which file waits.
 
-- [ ] **1. The spoken text.** New `src/spokenSignal.ts`: name and number from the name of the file, the signs spoken as spaces, the cut after 60 letters. `Rule: Sound.NameSpoken` in `test/features/Sound.feature`, its rows for the text. Fault caught: `GraspMark-dialogue.md` is spoken without a number, or a dash is read aloud.
+**Decision (Claude, approved by the user, 2026-12-31):** the descriptions of `Sound.NameSpoken` and `Bridge.OutcomeShown` begin with "If" and "After" instead of "When". **Why:** the test runner takes a line that begins with "When" for a step, and then runs none of the tests.
+
+- [x] **1. The spoken text.** New `src/spokenSignal.ts`: name and number from the name of the file, the signs spoken as spaces, the cut after 60 letters. `Rule: Sound.NameSpoken` in `test/features/Sound.feature`, its rows for the text. Fault caught: `GraspMark-dialogue.md` is spoken without a number, or a dash is read aloud.
   **Verification:** `npm test` green; each new example fails without its code.
-- [ ] **2. The speech, and a silent false player.** `src/questionSound.ts`: speech through PowerShell with the text in an environment variable, and the sound file if it fails. First the false player in `test/support/questionScripts.ts` and the guard in `test/features/steps/Sound.steps.ts` also replace the speech, so that no test speaks. The other rows of `Sound.NameSpoken`. Fault caught: a name that reads like a command runs, or a failed speech leaves silence.
+- [x] **2. The speech, and a silent false player.** `src/questionSound.ts`: speech through PowerShell with the text in an environment variable, and the sound file if it fails. First the false player in `test/support/questionScripts.ts` and the guard in `test/features/steps/Sound.steps.ts` also replace the speech, so that no test speaks. The other rows of `Sound.NameSpoken`. Fault caught: a name that reads like a command runs, or a failed speech leaves silence.
   **Verification:** `npm test` green, and nothing is heard during the run.
-- [ ] **3. The setting.** `graspmark.questions.signal` in `package.json`, read in `src/vsCodeQuestions.ts` and `src/questionBell.ts`, only the user's value; new text of the setting `soundFile`. `Sound.Chosen` keeps its examples with `signal` `soundFile`. The new wording of `QuestionFile.FinishedTold`. Fault caught: a project turns the speech off for the user.
+- [x] **3. The setting.** `graspmark.questions.signal` in `package.json`, read in `src/vsCodeQuestions.ts` and `src/questionBell.ts`, only the user's value; new text of the setting `soundFile`. `Sound.Chosen` keeps its examples with `signal` `soundFile`. The new wording of `QuestionFile.FinishedTold`. Fault caught: a project turns the speech off for the user.
   **Verification:** `npm test` and `npm run test:skill` green, `npm run lint` without errors.
 
 ## Part 2: the bridge
@@ -68,7 +70,7 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
   **Verification:** `npm run test:skill` green; the text is read once against section 3 of the specification.
 - [ ] **17. Documents.** `docs/user-guide.md`, `README.md`, `NOTES.md`, `.doc/rules-overview.md`, and `CLAUDE.md`: how to connect, what Graspmark stores, the layout, one question file for each piece of work.
   **Verification:** `npm test` green, `npm --prefix test run typecheck` without errors.
-- [ ] **18. Version marker.** `.version/pr-<N>` with the number of the pull request, after it is opened. No test: the build reads the marker.
+- [x] **18. Version marker.** `.version/pr-<N>` with the number of the pull request, after it is opened. No test: the build reads the marker.
   **Verification:** `npm run package` writes a higher version.
 - [ ] **19. Guided manual check,** the first use of the feature itself, with the five points of section 5. Needs the temporary entry in Claude Code again, so the user's yes before.
   **Verification:** the user has answered each step on the page; the outcome stands in `manual-check.md`, and the entry is removed.

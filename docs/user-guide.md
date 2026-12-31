@@ -301,6 +301,7 @@ The sign works in the line of a task, not inside a code block. With several, the
 - Outside the opened folders Graspmark looks every 3 seconds, so the sound can come a moment later. There only your own value of "Sound" counts, not the one of that project. It does not watch those folders, so you can still rename them.
 - To find new projects, Graspmark reads the list of Claude Code (`.claude.json` in your home folder, or in the folder of `CLAUDE_CONFIG_DIR` when VS Code has that variable). It takes only the folders of the projects from it. It keeps the paths of the question files that it has seen in its own storage, and no text of them.
 - If you answer before the signal, it is left out. A changed heading counts as a new round.
+- A voice of Windows says the name of the project and the number of the question file, for example "Shop 2". `Shop-dialogue.md` has the number 1. The setting "Signal" brings the sound file back.
 - The setting "Sound" chooses one sound, two sounds or none, and "Sound File" and "Wake Sound File" choose your own files. See [the settings](#the-skill-for-claude-code).
 - A sound for new questions stops after 60 seconds, also when your file is longer.
 - There is no sound while VS Code is closed, on macOS and Linux, when VS Code works on another computer (WSL, SSH), and when the window of VS Code is in Restricted Mode. A project without Claude Code rings only when its folder is opened, or its question file is on a tab or was seen before. If you have turned off the watching of files (`files.watcherExclude`) for an opened folder, you hear it only at the start.
@@ -321,9 +322,9 @@ In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plug
 
 **Where the questions are.** Each project has one question file, named after the project: `<Project>-dialogue.md`, in the folder `.doc` when the project has one, else in its main folder. Keep it open in a tab; each round of questions replaces the last one. Git does not see the file. When two sessions ask at the same time, the second one takes `<Project>-dialogue-2.md` and tells you in the chat.
 
-**Sounds.** On Windows you hear when Claude needs you. [Graspmark gives the sound for new questions](#question-files-and-the-send-button). The skill gives the same sound when the work for your answers is finished, and another one when the work goes on in a new session. The first line of the question file says whether questions wait or the work is finished. The settings below choose the sounds or turn them off.
+**Sounds.** On Windows you hear when Claude needs you. [Graspmark gives the sound for new questions](#question-files-and-the-send-button). The skill plays the sound file of the setting "Sound File" when the work for your answers is finished, and another one when the work goes on in a new session. The first line of the question file says whether questions wait or the work is finished. The settings below choose the sounds or turn them off.
 
-**Settings.** The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first eight below, count from the next round of questions on. The extension reads Sound, Sound File and Wake Sound File for new questions. You can set the first four for yourself or for one project, and the four files of the sounds only for yourself. The `graspmark.view.*` settings, the last two, count at once, and only your user settings can set them.
+**Settings.** The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first nine below, count from the next round of questions on. The extension reads Sound, Sound File and Wake Sound File for new questions. You can set the first four for yourself or for one project, and the four files of the sounds only for yourself. The `graspmark.view.*` settings, the last two, count at once, and only your user settings can set them.
 
 | Setting | Choices |
 | --- | --- |
@@ -331,7 +332,8 @@ In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plug
 | Folder | Another folder for the question file, relative to the project. Its name may hold letters, digits, spaces and `.`, `_`, `-`, `/`; with any other sign the setting does not count. |
 | Diagrams | `plantuml`, `images` or `none`. |
 | Sound | `once`: one sound, the signal. `twice`: a short wake-up sound, and about 12 seconds after it the signal, for a Bluetooth speaker that sleeps. `off`: no sound. On Windows only. |
-| Sound File | Your own signal for a question: the absolute path of a `.wav` file on a drive of your computer. If the file cannot be played, you hear the usual sound. The same holds for the next three. |
+| Signal | `spoken`: for new questions, a voice says the name of the project and the number of the question file, such as "Shop 2". `soundFile`: you hear the sound file. If the voice cannot speak, you hear the sound file too. |
+| Sound File | Your own signal for finished work, and for new questions when "Signal" is `soundFile`: the absolute path of a `.wav` file on a drive of your computer. If the file cannot be played, you hear the usual sound. The same holds for the next three. |
 | Wake Sound File | Your own wake-up sound for a question. Take a short one, because the signal waits for its end. |
 | Handoff Sound File | Your own signal when the work goes on in a new session. |
 | Handoff Wake Sound File | Your own wake-up sound when the work goes on in a new session. |

@@ -253,7 +253,7 @@ Feature: QuestionFile
         | project |
 
   Rule: QuestionFile.FinishedTold
-    After the work for an answer is finished, Claude writes this into the first line of the question file, and the user hears the same sound as for a question. If the user has paused or the file holds another round, the file stays as it is and there is no sound.
+    After the work for an answer is finished, Claude writes this into the first line of the question file, and the user hears the sound file that is set as the signal. If the user has paused or the file holds another round, the file stays as it is and there is no sound.
 
     Scenario: The work is finished
       Given both scripts

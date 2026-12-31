@@ -1,5 +1,5 @@
 /**
- * Chooses the file of a sound for a new question and plays it with the player of Windows. Knows no VS Code.
+ * Plays the signal for a new question with the voice or the player of Windows. Knows no VS Code.
  * The scripts of the skill do the same for their own sounds.
  */
 import { spawn } from 'child_process';
@@ -26,8 +26,18 @@ const USUAL: Record<Place, string> = { signal: 'Ring01.wav', wake: 'chimes.wav' 
 /** A `.wav` file on a drive of the computer. A server that does not answer would hold up the signal. */
 const OWN_FILE = /^[a-z]:[\\/][^\0\r\n]*\.wav$/i;
 
-/** The path of a sound is never a part of the command, so no path can become a command. */
-const PLAY = `foreach ($path in $env:OWN_SOUND, ($env:SystemRoot + '\\Media\\' + $env:USUAL_SOUND)) {
+/**
+ * The spoken text and the path of a sound are never a part of the command, so neither can become a command.
+ * Without a voice, the sound file is played.
+ */
+const PLAY = `if ($env:SPOKEN_TEXT) {
+	try {
+		Add-Type -AssemblyName System.Speech
+		(New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak($env:SPOKEN_TEXT)
+		exit
+	} catch { }
+}
+foreach ($path in $env:OWN_SOUND, ($env:SystemRoot + '\\Media\\' + $env:USUAL_SOUND)) {
 	if (-not $path) { continue }
 	try { (New-Object Media.SoundPlayer $path).PlaySync(); break } catch { }
 }`;
@@ -40,8 +50,11 @@ export function soundsOf(value: unknown): Sounds {
 	return value === 'twice' || value === 'off' ? value : 'once';
 }
 
-/** Plays the file of the user, else the sound of Windows, to its end. Silence outside of Windows. */
-export async function playSound(system: SoundSystem, place: Place, ownFile: unknown): Promise<void> {
+/**
+ * Says the text of the signal, else plays the file of the user, else the sound of Windows, to its end. Silence outside
+ * of Windows.
+ */
+export async function playSound(system: SoundSystem, place: Place, ownFile: unknown, spoken = ''): Promise<void> {
 	const { platform, environment, isRemote } = system;
 	const windows = environment.SystemRoot;
 	if (platform !== 'win32' || isRemote || !windows) return;
@@ -49,7 +62,7 @@ export async function playSound(system: SoundSystem, place: Place, ownFile: unkn
 	const powershell = win32.join(windows, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 	const own = typeof ownFile === 'string' && OWN_FILE.test(ownFile) ? ownFile : '';
 	await system.run(powershell, ['-NoProfile', '-NonInteractive', '-Command', PLAY], {
-		env: { ...environment, OWN_SOUND: own, USUAL_SOUND: USUAL[place] },
+		env: { ...environment, SPOKEN_TEXT: place === 'signal' ? spoken : '', OWN_SOUND: own, USUAL_SOUND: USUAL[place] },
 		windowsHide: true,
 	});
 }
