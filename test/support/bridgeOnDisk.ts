@@ -2,13 +2,15 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { answersRead, type Dialogue, finished, handedOver } from '../../src/bridge/dialogue';
+import { basename, dirname, join } from 'node:path';
+import { type Ending, finish, type Finished } from '../../src/bridge/finish';
+import { type HandedOver, handOver } from '../../src/bridge/handOver';
 import { type Memory, projectMemory } from '../../src/bridge/memory';
-import type { Outside } from '../../src/bridge/outside';
+import { bridgeFolder, type Outside } from '../../src/bridge/outside';
 import { type Asked, place, type Placed } from '../../src/bridge/place';
+import { take, type Taken } from '../../src/bridge/take';
+import type { Opening, Windows } from '../../src/bridge/windows';
 import { withDoneBoxEmptied, withDoneBoxTicked } from '../../src/doneBox';
-import { reasonsAgainst } from '../../src/questionRound';
 
 export const HOUR_MS = 60 * 60 * 1000;
 
@@ -16,37 +18,84 @@ const QUESTION = '- [ ] yes\n- [ ] no\n';
 const DONE_BOX = '- [ ] **Paused** / **Done, sent** <!-- graspmark:send -->\n';
 export const WAITING = '> ⏳ **WAITING FOR YOU.** Press Send when you have finished.\n\n';
 export const READ = '> ✅ **ANSWERS READ.** Claude works on them.\n\n';
-const FINISHED = '> ✅ **FINISHED.**\n\n';
 
 /** A round as Claude writes it, without a state line. */
 export const roundText = (heading: string) => `${heading}\n\n${QUESTION}\n${DONE_BOX}`;
 
+/** The windows of VS Code as the bridge sees them. They only note what they are asked. */
+class FalseWindows implements Windows {
+	isOpen = true;
+	/** What happens in the moment in which the bridge asks. It says whether a window has a text that is not saved. */
+	unsaved: (file: string) => boolean = () => false;
+	/** The files that the bridge has asked for, as pages. */
+	readonly pages: string[] = [];
+	/** The files for which the bridge has asked for the sound of finished work. */
+	readonly sounds: string[] = [];
+
+	async open(file: string): Promise<Opening> {
+		if (this.isOpen) this.pages.push(file);
+		return { is: this.isOpen ? 'opened' : 'no window' };
+	}
+
+	async hasUnsaved(file: string): Promise<boolean> {
+		return this.isOpen && this.unsaved(file);
+	}
+
+	async playFinished(file: string): Promise<boolean> {
+		if (this.isOpen) this.sounds.push(file);
+		return this.isOpen;
+	}
+}
+
 export class BridgeOnDisk {
 	private readonly base = mkdtempSync(join(tmpdir(), 'graspmark-bridge-'));
-	readonly project = join(this.base, 'Shop');
+	/** The folder that stands for the home folder of the user. */
+	readonly home: string;
+	readonly project: string;
 	/** The folder in which Claude works. */
-	private session = this.project;
+	private session: string;
 	/** How far the clock of the bridge is ahead. */
 	private ahead = 0;
-	readonly outside: Outside = {
-		environment: {
-			...process.env,
-			GRASPMARK_HOME: join(this.base, 'graspmark'),
-			APPDATA: join(this.base, 'appdata'),
-			// The user's own settings of Git could ignore question files already.
-			GIT_CONFIG_GLOBAL: join(this.base, 'gitconfig'),
-			GIT_CONFIG_NOSYSTEM: '1',
-		},
-		home: this.base,
-		now: () => Date.now() + this.ahead,
-	};
+	readonly outside: Outside;
+	/** What the tools ask. A test can put the real search for a window in its place. */
+	windows: Windows;
+	readonly falseWindows = new FalseWindows();
 
-	constructor() {
+	constructor({ project = 'Shop', home = 'home' } = {}) {
+		this.project = join(this.base, project);
+		this.session = this.project;
+		this.home = join(this.base, home);
+		this.windows = this.falseWindows;
+		this.outside = {
+			environment: {
+				...process.env,
+				GRASPMARK_HOME: join(this.home, 'graspmark'),
+				APPDATA: join(this.home, 'appdata'),
+				// The user's own settings of Git could ignore question files already.
+				GIT_CONFIG_GLOBAL: join(this.home, 'gitconfig'),
+				GIT_CONFIG_NOSYSTEM: '1',
+			},
+			home: this.home,
+			program: join(this.home, 'bridge.js'),
+			now: () => Date.now() + this.ahead,
+			// Only the clock goes on, so no test waits.
+			pause: async (milliseconds) => this.pass(milliseconds),
+		};
+		mkdirSync(this.home);
 		mkdirSync(join(this.project, '.doc'), { recursive: true });
 	}
 
 	close(): void {
 		rmSync(this.base, { recursive: true, force: true, maxRetries: 5 });
+	}
+
+	/** Whether the bridge has waited, or a test has let the clock go on. */
+	get hasWaited(): boolean {
+		return this.ahead > 0;
+	}
+
+	get bridgeFolder(): string {
+		return bridgeFolder(this.outside);
 	}
 
 	pass(milliseconds: number): void {
@@ -90,7 +139,7 @@ export class BridgeOnDisk {
 	/** The question file with this number, or any other file of the project. */
 	path(file: number | string): string {
 		if (typeof file === 'string') return join(this.project, file);
-		return join(this.project, '.doc', `Shop-dialogue${file === 1 ? '' : `-${file}`}.md`);
+		return join(this.project, '.doc', `${basename(this.project)}-dialogue${file === 1 ? '' : `-${file}`}.md`);
 	}
 
 	/** `age`: so many milliseconds ago it was changed. */
@@ -120,13 +169,17 @@ export class BridgeOnDisk {
 		return last.find(({ dialogue }) => dialogue.file === file)!;
 	}
 
-	/** Writes a round into its file and hands it over, with the check of the bridge. It gives the reasons against it. */
+	/** Claude hands over what is in the file. */
+	handOverAsItIs(file: string): Promise<HandedOver> {
+		return handOver(file, this.windows, this.outside);
+	}
+
+	/** Claude writes a round into its file and hands it over. It gives the reasons against it. */
 	async handOver(file: string, text: string): Promise<string[]> {
-		const { dialogue } = await this.memoryOf(file);
-		const { beginning } = (dialogue.next ?? dialogue.round)!;
-		const reasons = reasonsAgainst(text, { beginning, isRead: false });
-		if (reasons.length === 0) await this.change(file, WAITING + text, handedOver);
-		return reasons;
+		mkdirSync(dirname(file), { recursive: true });
+		writeFileSync(file, text);
+		const answer = await this.handOverAsItIs(file);
+		return answer.is === 'refused' ? answer.reasons : [];
 	}
 
 	/** The user ticks an answer and sends. */
@@ -140,24 +193,24 @@ export class BridgeOnDisk {
 		writeFileSync(file, withDoneBoxEmptied(readFileSync(file, 'utf8')));
 	}
 
-	async read(file: string): Promise<void> {
-		await this.change(file, readFileSync(file, 'utf8').replace(WAITING, READ), answersRead);
+	take(file: string): Promise<Taken> {
+		return take(file, this.outside);
 	}
 
-	async finish(file: string): Promise<void> {
-		await this.change(file, `${FINISHED}# The outcome\n\nMerged.\n`, finished);
+	/** Claude reads the answers that the user has sent. */
+	async read(file: string): Promise<Taken & { is: 'taken' }> {
+		const taken = await this.take(file);
+		if (taken.is !== 'taken') throw new Error(`The answers cannot be read: ${taken.is}`);
+		return taken;
+	}
+
+	finish(file: string, { outcome = 'Merged.', stillOpen = [] }: Partial<Ending> = {}): Promise<Finished> {
+		return finish({ file, outcome, stillOpen }, this.windows, this.outside);
 	}
 
 	/** The names of all files in the memory of the bridge. */
 	memories(): string[] {
 		const folder = join(this.outside.environment.GRASPMARK_HOME!, 'rounds');
 		return existsSync(folder) ? readdirSync(folder) : [];
-	}
-
-	private async change(file: string, text: string, to: (dialogue: Dialogue, text: string) => Dialogue): Promise<void> {
-		mkdirSync(dirname(file), { recursive: true });
-		writeFileSync(file, text);
-		const { path, dialogue } = await this.memoryOf(file);
-		await projectMemory(this.project, this.outside).save({ path, dialogue: to(dialogue, text) });
 	}
 }

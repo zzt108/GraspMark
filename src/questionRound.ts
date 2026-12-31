@@ -37,12 +37,12 @@ export function withStateLine(text: string, state: string): string {
 	return mark + state + newEnd + (line.trim() === '' ? '' : newEnd) + line + end + rest;
 }
 
-/**
- * How the heading of a round has to begin, for example `# PR 25, round 3: ` for the pattern `{work}, round {n}`. The
- * name of the work counts only while there is no pull request.
- */
-export function headingBeginning(pattern: string, { work, pr }: { work: string; pr?: number }, round: number): string {
-	const values: Record<string, string> = { work: pr === undefined ? work : `PR ${pr}`, n: String(round) };
+/** What the headings call a piece of work. Its own name counts only while there is no pull request. */
+export const nameOfWork = ({ work, pr }: { work: string; pr?: number }) => (pr === undefined ? work : `PR ${pr}`);
+
+/** How the heading of a round has to begin, for example `# PR 25, round 3: ` for the pattern `{work}, round {n}`. */
+export function headingBeginning(pattern: string, work: Parameters<typeof nameOfWork>[0], round: number): string {
+	const values: Record<string, string> = { work: nameOfWork(work), n: String(round) };
 	return `# ${pattern.replace(/\{(work|n)\}/g, (_whole, name: string) => values[name]!)}: `;
 }
 
@@ -79,6 +79,18 @@ function reasonOfFault({ heading }: GuidedStep, { sign, is }: StepFault): string
 		: `${step} has no task with the sign ${written}.`;
 }
 
+function reasonsOfStep(step: GuidedStep): string[] {
+	const isMissing = ({ sign, is }: StepFault) => is === 'missing' && sign !== 'expect';
+	const missing = step.faults.filter(isMissing);
+	if (missing.length < 2) return step.faults.map((fault) => reasonOfFault(step, fault));
+	const others = step.faults.filter((fault) => !isMissing(fault));
+	// One reason for both, because the user has one problem: a step without buttons.
+	return [
+		`The step "${step.heading}" has no buttons: it needs a task with the sign ${STEP_SIGNS.ok} and one with ${STEP_SIGNS.other}.`,
+		...others.map((fault) => reasonOfFault(step, fault)),
+	];
+}
+
 export interface RoundToCheck {
 	/** How the heading has to begin, see `headingBeginning`. */
 	beginning: string;
@@ -98,6 +110,6 @@ export function reasonsAgainst(text: string, { beginning, isRead }: RoundToCheck
 	return [
 		...reasonsOfHeading(plain, beginning),
 		...reasonsOfDoneBox(plain),
-		...guidedSteps(plain).flatMap((step) => step.faults.map((fault) => reasonOfFault(step, fault))),
+		...guidedSteps(plain).flatMap(reasonsOfStep),
 	];
 }

@@ -45,6 +45,238 @@ Feature: Bridge
         | a step with two signs "expect"                              | "2. The button" has the sign graspmark:expect more than once   |
         | a step with the sign "expect" behind a label without a text | "2. The button" does not say what the user sees                |
         | a step checked by Claude without the sign "expect"          | "1. The sound" does not say what the user sees                 |
+        | a step with only the sign "expect"                          | "2. The button" has no buttons                                 |
+        | a step with its signs outside of tick boxes                 | "2. The button" has no buttons                                 |
+
+  Rule: Bridge.PageOpened
+    The bridge is the small program through which Claude reaches Graspmark. When Claude hands a file to it, the file opens in the VS Code window that has the project of the file open, else in the window that the user used last. If no window is open, Claude learns that at once.
+
+    # The windows of the examples really listen, and the bridge really looks for them, but they only note which file they
+    # have to open. The folder "C:\Git" stands for a new folder of each example. The question file of a project is in its
+    # folder ".doc".
+    Scenario: The only window has the project open
+      Given Claude has written a round for the project "C:\Git\Shop"
+      And window 1 has the folder "C:\Git\Shop" open
+      When Claude hands the round to the bridge
+      Then the file opens in window 1, and in no other one
+      And Claude gets the command with which it waits for the user
+
+    # First the longest folder decides, then the last use. "C:\Git\Shop2" is not inside "C:\Git\Shop".
+    Scenario Outline: Two windows are open
+      Given Claude has written a round for the project "<project>"
+      And window 1 has the folder "<one>" open
+      And window 2 has the folder "<two>" open
+      And the user has used window <last> last
+      When Claude hands the round to the bridge
+      Then the file opens in window <window>, and in no other one
+
+      Examples:
+        | project      | one          | two           | last | window |
+        | C:\Git\Shop  | C:\Git\Shop  | C:\Git\Icons  | 2    | 1      |
+        | C:\Git\Shop  | C:\Git       | C:\Git\Shop   | 1    | 2      |
+        | C:\Git\Shop  | C:\Git\Shop  | C:\Git\Shop   | 1    | 1      |
+        | C:\Git\Shop  | C:\Git\Shop  | C:\Git\Shop   | 2    | 2      |
+        | C:\Git\Shop  | C:\Git\Icons | C:\Git\Sounds | 1    | 1      |
+        | C:\Git\Shop  | C:\Git\Icons | C:\Git\Sounds | 2    | 2      |
+        | C:\Git\Shop  | c:\Git\Shop  | C:\Git\Icons  | 2    | 1      |
+        | C:\Git\Shop  | C:/git/shop/ | C:\Git\Icons  | 2    | 1      |
+        | C:\Git\Shop2 | C:\Git\Shop  | C:\Git\Icons  | 2    | 2      |
+
+    Scenario: No window is open, and later there is one
+      Given Claude has written a round for the project "C:\Git\Shop"
+      When Claude hands the round to the bridge
+      Then the bridge says at once that no window is open
+      And Claude gets the command with which it waits for the user
+      When window 1 opens with the folder "C:\Git\Shop"
+      And Claude hands the round to the bridge
+      Then the file opens in window 1, and in no other one
+
+    # Each window writes a small file, so that the bridge finds it. The file of a window that still runs has to stay,
+    # because the window writes it only at its start. Windows does not let the bridge look at a process of an administrator.
+    Scenario Outline: A window does not answer
+      Given Claude has written a round for the project "C:\Git\Shop"
+      And a window does not answer, and its process "<process>"
+      When Claude hands the round to the bridge
+      Then the bridge says that no window is open
+      And the small file of this window "<file>"
+
+      Examples:
+        | process                              | file       |
+        | has ended                            | is deleted |
+        | runs                                 | stays      |
+        | runs and belongs to an administrator | stays      |
+
+    Scenario: One window does not answer, and another one does
+      Given Claude has written a round for the project "C:\Git\Shop"
+      And a window does not answer, and its process "runs"
+      And window 1 has the folder "C:\Git\Icons" open
+      When Claude hands the round to the bridge
+      Then the file opens in window 1, and in no other one
+
+    # The protocol is the way in which the bridge and a window talk. It has a number, so that both notice an old version.
+    Scenario Outline: The bridge and the window have different versions
+      Given Claude has written a round for the project "C:\Git\Shop"
+      And a window has a protocol with a "<number>" number than the bridge
+      When Claude hands the round to the bridge
+      Then the file does not open, and the bridge says that "<old>" needs an update
+      And Claude gets the command with which it waits for the user
+
+      Examples:
+        | number | old       |
+        | higher | bridge    |
+        | lower  | Graspmark |
+
+  Rule: Bridge.AnswerNoticed
+    The bridge tells Claude that the user has sent the answers when the file on the disk has a ticked done box and a text that Claude has not read yet. It also tells Claude when the user has emptied the box after sending, or when the file holds other questions.
+
+    # Claude learns it from a command, "the command", which runs in the background and ends with one line. The first word
+    # of this line says what has happened. The command looks at the file at its start and then once a second. In the
+    # examples the clock of the command stands still until the example lets a second pass.
+    # "The user sends the answers" means: the user ticks an answer and the done box, and the file is saved.
+    # Pull request 25 of the work "Guided tests" runs in file 1, and its first round is there.
+    Scenario Outline: The user answers while Claude waits
+      Given Claude has handed a round over and has started the command
+      When "<what>"
+      Then after <seconds> seconds the command "<state>"
+
+      Examples:
+        | what                                                                  | seconds | state                   |
+        | the user sends the answers                                            | 1       | has ended with answered |
+        | the user ticks the done box, and the file cannot be saved             | 15      | still waits             |
+        | the user ticks an answer and not the done box                         | 15      | still waits             |
+        | the user adds spaces at the end of the heading, and sends the answers | 1       | has ended with answered |
+        | the file is empty for 2 seconds, and then the user sends the answers  | 1       | has ended with answered |
+
+    Scenario Outline: Something happens after Claude has read the answers
+      Given Claude has read the answers and has started the command again
+      When "<what>"
+      Then after <seconds> seconds the command "<state>"
+
+      Examples:
+        | what                                                | seconds | state                   |
+        | nothing new                                         | 15      | still waits             |
+        | only the first line changes                         | 15      | still waits             |
+        | the user corrects an answer and sends it            | 1       | has ended with answered |
+        | the user empties the done box                       | 2       | has ended with paused   |
+        | the file is empty for 1 second and comes back       | 15      | still waits             |
+        | Claude writes a new round and does not hand it over | 10      | still waits             |
+        | Claude writes a new round and does not hand it over | 11      | has ended with replaced |
+        | Claude finishes the work                            | 1       | has ended with finished |
+
+    # The empty done box of the new round is no pause.
+    Scenario: Claude hands a new round over some seconds after it was written
+      Given Claude has read the answers and has started the command again
+      When "Claude writes a new round and does not hand it over"
+      Then after 5 seconds the command "still waits"
+      When Claude hands the new round over
+      Then after 1 second the command "has ended with replaced"
+
+    Scenario Outline: The user goes on after a pause
+      Given Claude has read the answers and has started the command again
+      And the user has emptied the done box, and the command has ended with "paused"
+      And Claude has started the command that this end names
+      When "<what>"
+      Then after <seconds> seconds the command "<state>"
+
+      Examples:
+        | what                                                  | seconds | state                   |
+        | nothing new                                           | 15      | still waits             |
+        | the user ticks the done box again and changes nothing | 1       | has ended with answered |
+
+    # The bridge keeps everything that it needs on the disk.
+    Scenario Outline: The command was stopped, and Claude starts it again
+      Given Claude has read the answers and has started the command again
+      And the command was stopped
+      When "<what>"
+      And Claude starts the same command again
+      Then after <seconds> seconds the command "<state>"
+
+      Examples:
+        | what                                     | seconds | state                   |
+        | nothing new                              | 15      | still waits             |
+        | the user corrects an answer and sends it | 0       | has ended with answered |
+        | the user empties the done box            | 1       | has ended with paused   |
+
+    # Else Claude would get each answer twice.
+    Scenario: Claude starts the command twice
+      Given Claude has handed a round over and has started the command
+      When Claude starts the same command again
+      And "the user sends the answers"
+      Then after 1 second the command "has ended with answered"
+      And the first command has ended with "replaced"
+
+    # The memory is a small file in which the bridge notes what it has written and read, without the text.
+    Scenario Outline: The command cannot read the memory of the bridge for a moment
+      Given Claude has handed a round over and has started the command
+      When the memory of the bridge is "<state>" for 3 seconds
+      Then after 15 seconds the command "still waits"
+      When "the user sends the answers"
+      Then after 1 second the command "has ended with answered"
+
+      Examples:
+        | state        |
+        | half written |
+        | not there    |
+
+    Scenario: A newer bridge has written the memory
+      Given Claude has handed a round over and has started the command
+      When the memory of the bridge has a form that the command does not know
+      Then the command ends without an answer, and names a new Claude session
+
+    # Real shells and a real process. The command does not know in which folder the bridge keeps its memory, and a shell
+    # would read a part of the name "$hop" as a variable.
+    Scenario Outline: The command runs in a shell
+      Given the home folder "<home>" and the project "<project>"
+      And Claude has handed a round over, and the user has sent the answers
+      When Claude starts the command in "<shell>"
+      Then its last line begins with "answered"
+
+      Examples:
+        | home       | project | shell      |
+        | John Smith | Shop    | Git Bash   |
+        | John Smith | Shop    | PowerShell |
+        | John       | $hop    | Git Bash   |
+        | John       | $hop    | PowerShell |
+
+    # A state line is a first line with ">" and one of the signs ⏳ and ✅.
+    Scenario Outline: The user answers before Claude has handed the round over
+      Given Claude has written a round with "<first>" as its first line, and has not handed it over
+      And the user has sent the answers
+      When Claude reads the answers
+      Then Claude gets the text that the user has sent
+      And the file says in a new first line that the answers were read, "<place>"
+
+      Examples:
+        | first         | place                       |
+        | a state line  | in the place of the old one |
+        | the heading   | in front of its text        |
+        | another quote | in front of its text        |
+
+    Scenario: Claude reads the same answers twice
+      Given Claude has handed a round over, and the user has sent the answers
+      When Claude reads the answers
+      And Claude reads the answers
+      Then Claude gets the text that the user has sent, only with another first line
+
+    Scenario: The user corrects an answer right after Claude has read it
+      Given Claude has handed a round over, and the user has sent the answers
+      When Claude reads the answers
+      And "the user corrects an answer and sends it"
+      Then Claude gets the text that the user has sent
+      When Claude starts the command that the bridge names
+      Then after 0 seconds the command "has ended with answered"
+
+    Scenario: The bridge tells what the user has answered at each step
+      Given Claude has handed over a manual check with three steps
+      And the user has clicked "OK" at step 1, and "Something else" with the remark "It was red." at step 2
+      When Claude reads the answers
+      Then the bridge says "ok" for step 1, "other" with the remark "It was red." for step 2, and "open" for step 3
+
+    # The first line that begins with "# " counts as the heading, also in a code block.
+    Scenario: Another line stands where the bridge looks for the heading
+      Given Claude has asked for the next round of the work "Guided tests", pull request "25"
+      When Claude hands over a file with the line "# Code" in a code block above its heading
+      Then the bridge refuses the round, and the reason names "# PR 25, round 1:"
 
   Rule: Bridge.PlaceKept
     A dialogue is the questions and answers of one piece of work, such as a pull request. It stays in one question file until the work is finished. If several dialogues run in a project, each has a file with a number of its own. A new dialogue gets the free file with the lowest number.
@@ -247,3 +479,192 @@ Feature: Bridge
         | work         | pr   | heading                               | beginning               |
         | Guided tests | 25   | # PR 25, round 4: the 3 open points   | # PR 25, round 3:       |
         | Milestone 3  | none | # Milestone 3: approval of the commit | # Milestone 3, round 3: |
+
+  Rule: Bridge.FinishedOnlyAtEnd
+    Before the bridge writes "finished" into the first line of a file, Claude has to list what the user still has to decide, for example a merge. If the list is not empty, the bridge writes nothing.
+
+    # Pull request 25 of the work "Guided tests" runs in file 1. "The answers were read" means: the user has sent the
+    # answers of round 1, and Claude has read them. A window of VS Code is open, if an example says nothing else. The
+    # sound is the one of finished work, and the window plays it.
+    Scenario: The user has nothing to decide any more
+      Given the answers were read
+      When Claude finishes the work, and "nothing" is open
+      Then the bridge says "finished", and the first line of file 1 is "> ✅ **FINISHED.**"
+      And the window is asked for the sound 1 time
+      When Claude asks for the file of the new work "Icons"
+      Then the bridge gives file 1
+
+    Scenario: The user still has to decide something
+      Given the answers were read
+      When Claude finishes the work, and "the merge" is open
+      Then the bridge refuses it, and the reason names "the merge"
+      And file 1 is as it was, and nobody is asked for the sound
+
+    Scenario: The user has paused
+      Given the answers were read
+      And "the user empties the done box"
+      When Claude finishes the work, and "nothing" is open
+      Then the bridge says "paused", and that Claude needs "wait" now
+      And file 1 is as it was, and nobody is asked for the sound
+
+    Scenario: No window is open
+      Given the answers were read
+      And no window is open
+      When Claude finishes the work, and "nothing" is open
+      Then the bridge says "finished", and the first line of file 1 is "> ✅ **FINISHED.**"
+      And the bridge says that no window has played the sound
+
+  Rule: Bridge.OutcomeShown
+    After the work is finished, the question file shows how it ended, and no old questions. If the user has changed an answer that Claude has not read yet, the file stays as it is.
+
+    # The outcome is a text of Claude. It says how the work ended, and has links to the results.
+    Scenario Outline: The file shows the outcome
+      Given round 2 of the work "Guided tests", pull request "<pr>", is over
+      When Claude finishes the work with the outcome "Merged, see [the notes](notes.md)."
+      Then file 1 holds only the state line "> ✅ **FINISHED.**", the heading "<heading>" and the outcome
+
+      Examples:
+        | pr   | heading        |
+        | 25   | # PR 25        |
+        | none | # Guided tests |
+
+    Scenario Outline: The outcome is empty
+      Given the answers were read
+      When Claude finishes the work with the outcome "<outcome>"
+      Then the bridge refuses it, and the reason names "outcome"
+      And file 1 is as it was, and nobody is asked for the sound
+
+      Examples:
+        | outcome |
+        |         |
+        | \n      |
+
+    Scenario Outline: The user goes on after Claude has read the answers
+      Given the answers were read
+      And "<what>"
+      When Claude finishes the work, and "nothing" is open
+      Then the bridge says "<answer>", and that Claude needs "<step>" now
+      And file 1 is as it was, and nobody is asked for the sound
+
+      Examples:
+        | what                                       | answer   | step  |
+        | the user corrects an answer and sends it   | answered | take  |
+        | the user empties the done box              | paused   | wait  |
+        | the user deletes the line of the done box  | paused   | wait  |
+        | another program writes a round of its own  | replaced | place |
+
+    # The clock of the bridge goes on only while the bridge waits.
+    Scenario: The user has not saved a correction
+      Given the answers were read
+      And a window has a correction that is not saved
+      When Claude finishes the work, and "nothing" is open
+      Then the bridge says "paused", and that Claude needs "wait" now
+      And the bridge has waited 5 seconds for the correction
+      And file 1 is as it was, and nobody is asked for the sound
+      When Claude starts the command that the bridge names
+      Then after 5 seconds the command "still waits"
+      When "the user empties the done box"
+      Then after 2 seconds the command "has ended with paused"
+
+    Scenario: The user saves the correction while the bridge waits for it
+      Given the answers were read
+      And a window has a correction, which the user saves and sends after 3 seconds
+      When Claude finishes the work, and "nothing" is open
+      Then the bridge says "answered", and that Claude needs "take" now
+      And file 1 holds the correction, and nobody is asked for the sound
+
+    # The user has answered in the chat, or the work was dropped.
+    Scenario Outline: The user has never sent the round
+      Given round 1 of the work "Guided tests", pull request "25", waits for the user
+      And "<what>"
+      When Claude finishes the work, and "nothing" is open
+      Then the bridge says "<answer>"
+
+      Examples:
+        | what                                          | answer   |
+        | nothing new                                   | finished |
+        | the user ticks an answer and not the done box | paused   |
+        | the user sends the answers                    | answered |
+
+    # The save comes between the last question of the bridge and its writing.
+    Scenario Outline: The user saves while the bridge finishes the work
+      Given the answers were read
+      And in the moment before the bridge writes, "<what>"
+      When Claude finishes the work, and "nothing" is open
+      Then the bridge says "<answer>"
+      And file 1 holds what was saved in this moment, and nobody is asked for the sound
+
+      Examples:
+        | what                                     | answer   |
+        | the user corrects an answer and sends it | answered |
+        | the user empties the done box            | paused   |
+
+    Scenario: The closing page gives no signal
+      Given Graspmark gives the signal for new questions in file 1
+      And round 1 of the work "Guided tests", pull request "25", waits for the user
+      And the user has heard the signal 1 time
+      When Claude finishes the work, and "nothing" is open
+      Then the user has heard the signal 1 time
+
+  Rule: Bridge.OnlyKeyAccepted
+    Each VS Code window has a secret key, which the bridge reads from a file in the user's home folder. Graspmark opens a file only for a request from this computer with this key. So no web page and no other computer can open a file.
+
+    # "The window" is the part of Graspmark that listens for the bridge. The requests in the examples are real ones.
+    # "questions.md" and "notes.txt" are in a folder of this computer. "missing.md" is not there. The path that begins with
+    # "//server" leads to another computer.
+    # An "Origin" header says that a request comes from a web page. The "Host" header names the address that a request
+    # was sent to. A web page can give this computer a name of its own, and then the name stands there.
+    Scenario: A request with the key opens the file
+      Given a window of VS Code is open
+      When a program with the key asks the window to open "questions.md"
+      Then the window opens the file
+
+    Scenario Outline: The window refuses every other request
+      Given a window of VS Code is open
+      When a program with <sender> asks the window to open "<file>"
+      Then the window refuses it because of "<reason>"
+
+      Examples:
+        | sender                                 | file                        | reason  |
+        | no key                                 | questions.md                | key     |
+        | a wrong key                            | questions.md                | key     |
+        | the key without its last sign          | questions.md                | key     |
+        | the key and the "Origin" of a web page | questions.md                | origin  |
+        | the key and an empty "Origin"          | questions.md                | origin  |
+        | the key and the "Host" "example.com"   | questions.md                | host    |
+        | the key and the "Host" "localhost"     | questions.md                | host    |
+        | the key                                | notes.txt                   | path    |
+        | the key                                | //server/share/questions.md | path    |
+        | the key                                | missing.md                  | missing |
+
+    # Else a stranger would learn the names of the projects, or could make the computer speak.
+    Scenario Outline: Every other request needs the key too
+      Given a window of VS Code is open
+      When a program with no key sends the request "<request>"
+      Then the window refuses it because of "key"
+
+      Examples:
+        | request  |
+        | hello    |
+        | unsaved  |
+        | finished |
+        | signal   |
+
+    Scenario: The key is new at each start
+      Given a window of VS Code is open
+      When the window closes and starts again
+      Then the file of the window holds another key
+      When the old key comes with a request to open "questions.md"
+      Then the window refuses it because of "key"
+
+    Scenario: The file with the key goes away with the window
+      Given a window of VS Code is open
+      Then the file of the window holds the port, the key and the process
+      When the window closes
+      Then the file of the window is gone, and nobody listens any more
+
+    # Windows does not know such rights for a file; there, the rights of the home folder count. The tests run on Windows for
+    # now, so there this example shows only what Graspmark asks the system for. On Linux and macOS it also reads the rights.
+    Scenario: Only the user can read the file with the key
+      When a window of VS Code opens
+      Then only the user may read the file of the window and its folder

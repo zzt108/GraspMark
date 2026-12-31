@@ -2,15 +2,20 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 100 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 105 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## Bridge
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| Bridge.FileChecked | Before a file opens, the bridge checks that the user can answer and send it, for example that it has an empty done box. If not, the file does not open, and Claude learns the reason. | ✅ | 2 | 16 |  | Bridge.feature |
+| Bridge.FileChecked | Before a file opens, the bridge checks that the user can answer and send it, for example that it has an empty done box. If not, the file does not open, and Claude learns the reason. | ✅ | 2 | 18 |  | Bridge.feature |
+| Bridge.PageOpened | The bridge is the small program through which Claude reaches Graspmark. When Claude hands a file to it, the file opens in the VS Code window that has the project of the file open, else in the window that the user used last. If no window is open, Claude learns that at once. | ✅ | 6 | 17 |  | Bridge.feature |
+| Bridge.AnswerNoticed | The bridge tells Claude that the user has sent the answers when the file on the disk has a ticked done box and a text that Claude has not read yet. It also tells Claude when the user has emptied the box after sending, or when the file holds other questions. | ✅ | 14 | 34 |  | Bridge.feature |
 | Bridge.PlaceKept | A dialogue is the questions and answers of one piece of work, such as a pull request. It stays in one question file until the work is finished. If several dialogues run in a project, each has a file with a number of its own. A new dialogue gets the free file with the lowest number. | ✅ | 15 | 22 |  | Bridge.feature |
 | Bridge.RoundCounted | A round is a set of questions that Claude asks at once. The bridge counts the rounds of each pull request, beginning with 1, and refuses a file whose title has another number. | ✅ | 8 | 17 |  | Bridge.feature |
+| Bridge.FinishedOnlyAtEnd | Before the bridge writes "finished" into the first line of a file, Claude has to list what the user still has to decide, for example a merge. If the list is not empty, the bridge writes nothing. | ✅ | 4 | 4 |  | Bridge.feature |
+| Bridge.OutcomeShown | After the work is finished, the question file shows how it ended, and no old questions. If the user has changed an answer that Claude has not read yet, the file stays as it is. | ✅ | 8 | 16 |  | Bridge.feature |
+| Bridge.OnlyKeyAccepted | Each VS Code window has a secret key, which the bridge reads from a file in the user's home folder. Graspmark opens a file only for a request from this computer with this key. So no web page and no other computer can open a file. | ✅ | 6 | 18 |  | Bridge.feature |
 
 ## CodeBlock
 
@@ -95,7 +100,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| Privacy.NoDocumentTextInLogs | Graspmark writes neither the text nor the path of a document into a log, also not if something fails. So the user can pass a log on without showing what they wrote. | ✅ | 4 | 16 |  | Privacy.feature |
+| Privacy.NoDocumentTextInLogs | Graspmark writes neither the text nor the path of a document into a log, also not if something fails. So the user can pass a log on without showing what they wrote. | ✅ | 5 | 23 |  | Privacy.feature |
 | Privacy.NoNetworkRequests | Graspmark sends nothing to the network when the user opens a document, also if the document holds images from the web. So no server learns that the document was opened. | ✅ | 1 | 5 |  | Privacy.feature |
 | Privacy.WebImagesAfterClick | Graspmark loads images from the web only after the user has clicked on the box of one of them, because the server of an image can see who loads it. One click loads the images of all boxes in the document, and also every image from the web that is added later, by the user or by another program, until the user closes the view. | ✅ | 10 | 21 |  | Privacy.feature |
 

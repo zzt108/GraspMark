@@ -1,10 +1,10 @@
 /** Two real processes of the bridge that ask for a question file at the same moment. */
 import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { build } from 'esbuild';
 import type { BridgeOnDisk } from './bridgeOnDisk';
-import { ROOT } from './paths';
+import { bundled } from './bridgeProgram';
 
 /** One moment proves little, so they meet several times, each time in another project. */
 const MEETINGS = 8;
@@ -13,8 +13,8 @@ const MEETINGS = 8;
 const PROGRAM = `
 import { createInterface } from 'readline';
 import { place } from './src/bridge/place';
-const [, , work, home] = process.argv;
-const outside = { environment: process.env, home, now: Date.now };
+const [, program, work, home] = process.argv;
+const outside = { environment: process.env, home, program, now: Date.now, pause: async () => {} };
 createInterface({ input: process.stdin }).on('line', async (folder) => {
 	const placed = await place({ folder, work, isNew: true, headingPattern: '{work}, round {n}' }, outside);
 	console.log(placed.file);
@@ -40,13 +40,7 @@ function startBridge(program: string, work: string, disk: BridgeOnDisk) {
 /** Gives the numbers of the two files for each project. */
 export async function placeAtOnce(disk: BridgeOnDisk): Promise<number[][]> {
 	const program = join(disk.outside.home, 'bridge.cjs');
-	await build({
-		stdin: { contents: PROGRAM, resolveDir: ROOT, loader: 'ts' },
-		outfile: program,
-		bundle: true,
-		platform: 'node',
-		logLevel: 'error',
-	});
+	writeFileSync(program, bundled(PROGRAM));
 	const bridges = ['Guided tests', 'Icons'].map((work) => startBridge(program, work, disk));
 	try {
 		await Promise.all(bridges.map(({ answer }) => answer()));

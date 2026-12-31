@@ -31,7 +31,7 @@ export interface GuidedStep {
 	remark: string;
 	/** Everything that is wrong with the signs. */
 	faults: StepFault[];
-	/** Without its two boxes it has no buttons. A fault of the sign `expect` alone is no damage. */
+	/** Without its two boxes it has no buttons. A fault that only the sign `expect` has is no damage. */
 	isDamaged: boolean;
 }
 
@@ -85,6 +85,11 @@ function tasksIn(lines: Line[]): StepTask[] {
 	});
 }
 
+/** Whether a sign of a step is there at all, also one outside of a task: then the user should get the two buttons. */
+function hasSign(lines: Line[]): boolean {
+	return lines.some(({ text, isCode }) => !isCode && Object.values(STEP_SIGNS).some((sign) => text.includes(sign)));
+}
+
 function answerOf(tasks: StepTask[]): GuidedStep['answer'] {
 	const isTicked = (sign: TaskSign) => tasks.some((task) => task.sign === sign && task.isTicked);
 	if (isTicked('ok')) return isTicked('other') ? 'both' : 'ok';
@@ -119,8 +124,9 @@ function faultsOf(tasks: StepTask[], lines: Line[]): StepFault[] {
 }
 
 function remarkOf(tasks: StepTask[], lines: Line[]): string {
-	const below = lines.slice(tasks[tasks.length - 1]!.line + 1);
-	return below
+	if (tasks.length === 0) return '';
+	return lines
+		.slice(tasks[tasks.length - 1]!.line + 1)
 		.filter(({ isDoneBox }) => !isDoneBox)
 		.map(({ text }) => text)
 		.join('\n')
@@ -130,10 +136,10 @@ function remarkOf(tasks: StepTask[], lines: Line[]): string {
 /** The steps of a text, also the damaged ones. `text` has `\n` as line ending. */
 export function guidedSteps(text: string): GuidedStep[] {
 	// Most texts have no step, and reading the blocks takes a moment.
-	if (!TASK_SIGNS.some((sign) => text.includes(STEP_SIGNS[sign]))) return [];
+	if (!Object.values(STEP_SIGNS).some((sign) => text.includes(sign))) return [];
 	return sectionsOf(text).flatMap(({ heading, lines }) => {
+		if (!hasSign(lines)) return [];
 		const tasks = tasksIn(lines);
-		if (tasks.length === 0) return [];
 		const faults = faultsOf(tasks, lines);
 		const isDamaged = faults.some(({ sign }) => sign !== 'expect');
 		return [{ heading, answer: answerOf(tasks), remark: remarkOf(tasks, lines), faults, isDamaged }];

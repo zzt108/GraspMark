@@ -1,12 +1,18 @@
-/** Runs the scripts of the skill, each with folders of its own, never with those of the user, and without a sound. */
+/**
+ * Runs the scripts of the skill, and the bridge in their place, each with folders of its own, never with those of the
+ * user, and without a sound.
+ */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { bundled } from './bridgeProgram.ts';
 import { ROOT } from './paths.ts';
 
 export type Shell = 'bash' | 'PowerShell';
 export const SHELLS: Shell[] = ['bash', 'PowerShell'];
+/** The bridge knows only `written`, `watch` and `take`, see `bridgeAsScript.ts`. */
+export type Runner = Shell | 'bridge';
 
 const SCRIPTS = join(ROOT, 'claude-plugin', 'skills', 'graspmark', 'scripts');
 
@@ -16,13 +22,17 @@ const SCRIPT: Record<Shell, string> = {
 };
 
 /** By their paths: `bash` alone could be that of WSL, and the skill promises Windows PowerShell 5.1. */
-const START: Record<Shell, [program: string, ...args: string[]]> = {
+const START: Record<Runner, [program: string, ...args: string[]]> = {
 	bash: [join(process.env.ProgramFiles ?? '', 'Git', 'bin', 'bash.exe')],
 	PowerShell: [
 		join(process.env.SystemRoot ?? '', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
 		...['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'],
 	],
+	bridge: [process.execPath],
 };
+
+let bridge: string | undefined;
+const bridgeText = () => (bridge ??= bundled("import './test/support/bridgeAsScript';"));
 
 // The false player takes the place of `New-Object` and, in bash, of `powershell.exe`. The user would hear any other way.
 for (const script of Object.values(SCRIPT)) {
@@ -136,18 +146,19 @@ export class QuestionScript {
 	/** While this file exists, a watching script stays after each of its looks that has no file `hold-<number>`. */
 	private readonly hold = join(this.home, 'hold');
 	private readonly player = join(this.home, 'player.ps1');
-	private readonly hook = join(this.home, 'hook.ps1');
+	private readonly hook: string;
 	/** So many seconds a script waits instead of the time that it asks for. */
 	pause = 0.2;
 	private watching: Promise<unknown> | undefined;
 	private readonly running = new Set<ChildProcess>();
 
-	constructor(readonly shell: Shell) {
+	constructor(readonly shell: Runner) {
+		this.hook = join(this.home, shell === 'bridge' ? 'bridge.js' : 'hook.ps1');
 		for (const folder of [this.project, this.appData, this.temp]) mkdirSync(folder);
 		writeFileSync(this.happenedFile, '');
 		writeFileSync(this.player, FALSE_PLAYER);
 		// Once: several scripts can start at the same time.
-		writeFileSync(this.hook, HOOK[shell] + END[shell]);
+		writeFileSync(this.hook, shell === 'bridge' ? bridgeText() : HOOK[shell] + END[shell]);
 	}
 
 	/** Starts it; the promise ends with it. */
@@ -178,6 +189,8 @@ export class QuestionScript {
 	 * For that, a function takes the place of a command that the script uses in between.
 	 */
 	runWithSave(file: string, text: string, ...args: string[]): Promise<Result> {
+		// The bridge has tests of its own for this, in `bridge.test.ts`.
+		if (this.shell === 'bridge') throw new Error('Nothing can be put into the bridge.');
 		const saved = join(this.home, 'saved.md');
 		writeFileSync(saved, text);
 		const hook = join(this.home, 'hook-save.ps1');
@@ -288,7 +301,8 @@ function global:New-Object {
 			...process.env,
 			...{ APPDATA: this.appData, TEMP: temp, TMP: temp, TMPDIR: temp },
 			...{ HAPPENED: this.happenedFile, FALSE_PLAYER: this.player, STOP: this.stop, HOLD: this.hold, PAUSE: String(this.pause) },
-			...{ SCRIPT: SCRIPT[this.shell], BASH_ENV: hook },
+			...{ GRASPMARK_HOME: join(this.home, 'graspmark') },
+			...(this.shell === 'bridge' ? {} : { SCRIPT: SCRIPT[this.shell], BASH_ENV: hook }),
 			...env,
 		};
 		const file = this.shell === 'bash' ? all.SCRIPT! : hook;

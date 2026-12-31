@@ -20,9 +20,10 @@ Feature: QuestionFile
   # - The answers "are read" when the script gives Claude the text of the file and changes the first line.
   #
   # Every example runs with both scripts of the skill, `question-file.sh` in Git's bash and
-  # `question-file.ps1` in Windows PowerShell 5.1, at the same time and each with files of its own. In the
+  # `question-file.ps1` in Windows PowerShell 5.1, at the same time and each with files of its own. If an example names
+  # the bridge (see `Bridge.feature`), it runs with the bridge too, and "the script" means the bridge as well. In the
   # texts "\n" stands for a line end and "SIGN" for `<!-- graspmark:send -->`. "The question file" holds
-  # "> waiting\n\n# Round 1\n\n- [ ] yes\n\n- [ ] done SIGN\n". Watching "goes on"
+  # "> ⏳ waiting\n\n# Round 1\n\n- [ ] yes\n\n- [ ] done SIGN\n". Watching "goes on"
   # when a script has looked at the file as it is now, and has not ended.
   #
   # No example plays a sound: a false player notes what the user would hear. It refuses the same files as the player
@@ -39,7 +40,7 @@ Feature: QuestionFile
     The script waits until the done box is ticked and something below the first line is new since Claude last wrote or read the file, or until the user pauses (`QuestionFile.PauseNoticed`). If the file holds another round, the script tells Claude so and does not read its answers, because they belong to other questions.
 
     Scenario Outline: Before the answers are read
-      Given both scripts
+      Given both scripts and the bridge
       And the question file was written
       When the user "<does>"
       Then watching "<result>"
@@ -50,7 +51,7 @@ Feature: QuestionFile
         | ticks an answer only                    | goes on               |
 
     Scenario Outline: After the answers were read
-      Given both scripts
+      Given both scripts and the bridge
       And the question file was written
       And the user "ticks the done box"
       And the answers were read
@@ -65,7 +66,7 @@ Feature: QuestionFile
         | adds an invisible sign to an answer | ends with answered |
 
     Scenario Outline: Something happens while the script watches
-      Given both scripts
+      Given both scripts and the bridge
       And the question file was written
       And the scripts watch
       When "<what>"
@@ -96,7 +97,7 @@ Feature: QuestionFile
         | # Round \u00e9              | # Round e\u0301 | ends with replaced |
 
     Scenario: The answers to another round are not read
-      Given both scripts
+      Given both scripts and the bridge
       And the question file was written
       And "another round is written and ticked"
       When the answers are read
@@ -106,7 +107,7 @@ Feature: QuestionFile
     If the user empties or deletes the done box after sending, the script tells Claude so, also when Claude has not read the answers yet. Claude then stops and waits for the next "Send", so that it does not work with answers that the user is changing.
 
     Scenario Outline: After the answers were read
-      Given both scripts
+      Given both scripts and the bridge
       And the question file was written
       And the user "ticks the done box"
       And the answers were read
@@ -119,7 +120,7 @@ Feature: QuestionFile
         | deletes the line of the done box  |
 
     Scenario Outline: Before the answers are read
-      Given both scripts
+      Given both scripts and the bridge
       And the question file was written
       And the user "ticks the done box"
       And the user "<does>"
@@ -132,7 +133,7 @@ Feature: QuestionFile
         | deletes the line of the done box  |
 
     Scenario Outline: The user goes on after a pause
-      Given both scripts
+      Given both scripts and the bridge
       And the question file was written
       And the user "ticks the done box"
       And the answers were read
@@ -147,7 +148,7 @@ Feature: QuestionFile
         | ticks an answer only | goes on            |
 
     Scenario: The file is empty for a moment and comes back as it was
-      Given both scripts
+      Given both scripts and the bridge
       And the question file was written
       And the user "ticks the done box"
       And the answers were read
@@ -155,7 +156,7 @@ Feature: QuestionFile
       Then watching "goes on"
 
     Scenario Outline: New questions whose done box was never ticked
-      Given both scripts
+      Given both scripts and the bridge
       And the question file was written
       When the user "<does>"
       Then watching "goes on"
@@ -166,7 +167,7 @@ Feature: QuestionFile
         | deletes the line of the done box  |
 
     Scenario: Another round after the answers were read
-      Given both scripts
+      Given both scripts and the bridge
       And the question file was written
       And the user "ticks the done box"
       And the answers were read
@@ -177,7 +178,7 @@ Feature: QuestionFile
     While the script reads the answers for Claude, it replaces only the first line of the file, which says whose turn it is. Every other character stays the same, also the line ends, so nothing that the user wrote is changed.
 
     Scenario Outline: Everything below the first line stays the same
-      Given both scripts
+      Given both scripts and the bridge
       And a question file with "<text>"
       When the answers are read
       Then only the first line has changed, and Claude got the text as it was before

@@ -1,10 +1,23 @@
+import { existsSync, promises, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import type { Finished } from '../../../src/bridge/finish';
+import type { HandedOver } from '../../../src/bridge/handOver';
+import { Refusal } from '../../../src/bridge/outside';
 import type { Placed } from '../../../src/bridge/place';
-import { headingBeginning, reasonsAgainst, stateLine, withStateLine } from '../../../src/questionRound';
+import type { Taken } from '../../../src/bridge/take';
+import { runWait } from '../../../src/bridge/wait';
+import { windowsOf } from '../../../src/bridge/windows';
+import { QuestionBell } from '../../../src/questionBell';
+import { PROTOCOL, type WindowFile } from '../../../src/bridgeMessages';
+import { pathForm } from '../../../src/questionPlaces';
 import { registerAllScenarios } from '../../support/allScenarios';
-import { BridgeOnDisk, HOUR_MS, roundText } from '../../support/bridgeOnDisk';
+import { BridgeOnDisk, HOUR_MS, READ, roundText, WAITING } from '../../support/bridgeOnDisk';
+import { runIn, writeBridge } from '../../support/bridgeProgram';
+import { ask, endedProcess, FalseWindow, type Got, rightHeaders, StrangeWindow, SYSTEM_PROCESS } from '../../support/falseWindow';
 import { placeAtOnce } from '../../support/twoBridges';
+import { partsOf, Waiting } from '../../support/waiting';
 
 const feature = await loadFeature('features/Bridge.feature');
 
@@ -24,6 +37,7 @@ const CHECKED_STEP = `## 1. The sound
 Remark:
 `;
 const OTHER_BOX = '- [ ] Something else <!-- graspmark:other -->\n';
+const BOTH_BOXES = `- [ ] OK <!-- graspmark:ok -->\n${OTHER_BOX}`;
 const LABEL = '**You should see:**';
 const EXPECTED = `${LABEL} the text is easy to read. <!-- graspmark:expect -->`;
 const OPEN_STEP = `## 2. The button
@@ -32,8 +46,7 @@ const OPEN_STEP = `## 2. The button
 
 ${EXPECTED}
 
-- [ ] OK <!-- graspmark:ok -->
-${OTHER_BOX}
+${BOTH_BOXES}
 Remark:
 `;
 const HUNGARIAN_STEP = `## 2. A gomb
@@ -64,7 +77,7 @@ const FILES: Record<string, () => string> = {
 	'a correct file with another quote as its first line': () => `> You wrote: ⏳ is a sign.\n\n${TEXT}`,
 	'a correct file with Hungarian steps': () => changed(OPEN_STEP, HUNGARIAN_STEP),
 	'a correct file without steps': () => changed(CHECKED_STEP, '', changed(OPEN_STEP, '- [ ] yes\n')),
-	'a round that was already answered': () => changed(DONE_BOX, DONE_BOX.replace('[ ]', '[x]')),
+	'a round that was already answered': () => CORRECT,
 	'a file with a ticked done box': () => changed(DONE_BOX, DONE_BOX.replace('[ ]', '[x]')),
 	'a file without a heading': () => changed(HEADING, 'The manual check'),
 	'a file with the heading "# PR 25: approval"': () => changed(HEADING, '# PR 25: approval'),
@@ -75,14 +88,32 @@ const FILES: Record<string, () => string> = {
 	'a step with two signs "expect"': () => changedStep(EXPECTED, `${EXPECTED}\n\n${EXPECTED}`),
 	'a step with the sign "expect" behind a label without a text': () =>
 		changedStep(EXPECTED, `${LABEL} <!-- graspmark:expect -->\n\nThe text is easy to read.`),
+	'a step with only the sign "expect"': () => changedStep(BOTH_BOXES, ''),
+	'a step with its signs outside of tick boxes': () =>
+		changedStep(BOTH_BOXES, BOTH_BOXES.replaceAll('- [ ] ', '- ')),
 	'a step checked by Claude without the sign "expect"': () =>
 		changedStep(' <!-- graspmark:expect -->', '', CHECKED_STEP),
 };
 
-const NEW_STATE = stateLine('⏳', 'WAITING FOR YOU.', 'Press Send at the end.')!;
 const PLACES: Record<string, (text: string) => string> = {
-	'in the place of the old one': (text) => changed(OLD_STATE, `${NEW_STATE}\n\n`, text),
-	'in front of its text': (text) => `${NEW_STATE}\n\n${text}`,
+	'in the place of the old one': (text) => changed(OLD_STATE, WAITING, text),
+	'in front of its text': (text) => WAITING + text,
+};
+
+/** A round that Claude has written. "In front" and "in the place" are as in `PLACES`. */
+const FIRST_LINES: Record<string, string> = {
+	'a state line': WAITING,
+	'the heading': '',
+	'another quote': '> You wrote: ⏳ is a sign.\n\n',
+};
+const WITH_READ: Record<string, (text: string) => string> = {
+	'in the place of the old one': (text) => changed(WAITING, READ, text),
+	'in front of its text': (text) => READ + text,
+};
+
+const threeSteps = (heading: string) => {
+	const steps = [1, 2, 3].map((number) => changed('2. The button', `${number}. The button`, OPEN_STEP));
+	return [heading, ...steps, DONE_BOX].join('\n\n');
 };
 
 /** "none" stands for a work without a pull request. */
@@ -106,20 +137,73 @@ const DEEDS: Record<string, (disk: BridgeOnDisk, file: string) => void | Promise
 	},
 };
 
+/** The number of a process that is in this state. */
+const PROCESSES: Record<string, () => number> = {
+	'has ended': endedProcess,
+	runs: () => process.pid,
+	'runs and belongs to an administrator': () => SYSTEM_PROCESS,
+};
+
+/** The headers of a program that asks a window for something. */
+const SENDERS: Record<string, (token: string) => Record<string, string>> = {
+	'the key': rightHeaders,
+	'no key': () => ({ 'Content-Type': 'application/json' }),
+	'a wrong key': (token) => rightHeaders(token.replace(/./g, (sign) => (sign === '0' ? '1' : '0'))),
+	'the key without its last sign': (token) => rightHeaders(token.slice(0, -1)),
+	'the key and the "Origin" of a web page': (token) => ({ ...rightHeaders(token), Origin: 'https://example.com' }),
+	'the key and an empty "Origin"': (token) => ({ ...rightHeaders(token), Origin: '' }),
+	'the key and the "Host" "example.com"': (token) => ({ ...rightHeaders(token), Host: 'example.com' }),
+	'the key and the "Host" "localhost"': (token) => ({ ...rightHeaders(token), Host: 'localhost' }),
+};
+
 // `{any}` stands for a number that comes from a table without quotation marks.
 describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScenario }) => {
 	let text: string;
-	let isRead: boolean;
 	let reasons: string[];
+	/** What the bridge says when Claude hands a round over. */
+	let handed: HandedOver;
+	/** The windows that really listen, by their numbers. */
+	let windows: Map<number, FalseWindow>;
+	let strange: StrangeWindow | undefined;
 	let disk: BridgeOnDisk;
 	let placed: Placed;
 	/** The number of the file that each of two bridges got, for each project. */
 	let together: number[][];
+	/** The last command that the bridge has named for Claude. */
+	let command: string;
+	let waiting: Waiting;
+	let firstWaiting: Waiting | undefined;
+	/** What the file held when the user had sent the answers. */
+	let sent: string;
+	let taken: Taken & { is: 'taken' };
+	let ended: { code: number | null; out: string };
+	/** What the bridge says when Claude finishes the work, or why it refuses. */
+	let finished: Finished | Error;
+	/** What file 1 held before that, or what the user has saved meanwhile. */
+	let kept: string;
+	let bell: QuestionBell | undefined;
+	let signals: number;
+	let window: FalseWindow | undefined;
+	/** What the file of the window holds, or held before it closed. */
+	let held: WindowFile;
+	let got: Got;
+	/** What Graspmark has asked the system for when the window opened. */
+	let rights: { folder: unknown[][]; file: unknown[][] };
 
 	BeforeEachScenario(() => {
 		disk = new BridgeOnDisk();
+		bell = undefined;
+		windows = new Map();
+		strange = undefined;
 	});
-	AfterEachScenario(() => disk.close());
+	AfterEachScenario(() => {
+		vi.restoreAllMocks();
+		window?.end();
+		window = undefined;
+		for (const one of windows.values()) one.end();
+		strange?.end();
+		disk.close();
+	});
 
 	const place = async (work: string, asked: Omit<Parameters<BridgeOnDisk['place']>[0], 'work'> = {}): Promise<void> => {
 		placed = await disk.place({ work, ...asked });
@@ -142,6 +226,72 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	const finishRounds = async (count: number, work: string, pr?: number) => {
 		for (let round = 1; round <= count; round++) await answerAndRead(await handOverNext(work, { pr }));
 	};
+	const commandIn = (answer: Placed | Taken | Finished): string => {
+		if (!('next' in answer) || answer.next !== 'wait') throw new Error('The answer names no command.');
+		return answer.command;
+	};
+	/** The first round, in file 1. */
+	const handOverFirst = async () => {
+		await handOverNext('Guided tests', { pr: 25 });
+		await place('Guided tests');
+		command = commandIn(placed);
+	};
+	const takeAnswers = async () => {
+		sent = disk.text(1);
+		taken = await disk.read(disk.path(1));
+		command = commandIn(taken);
+	};
+	const startWaiting = async () => {
+		waiting = new Waiting(command, disk.outside);
+		await waiting.pass(0);
+	};
+	const finishWork = async (asked: Parameters<BridgeOnDisk['finish']>[1]) => {
+		kept = disk.text(1);
+		finished = await disk.finish(disk.path(1), asked).catch((error: Error) => error);
+		if ('next' in finished && finished.next === 'wait') command = commandIn(finished);
+	};
+	const edit = (part: string, by: string) => disk.write(1, changed(part, by, disk.text(1)));
+	/** What happens while the command runs. */
+	const EVENTS: Record<string, () => unknown> = {
+		'nothing new': () => undefined,
+		'the user sends the answers': () => disk.send(disk.path(1)),
+		'the user ticks the done box, and the file cannot be saved': () => undefined,
+		'the user ticks an answer and not the done box': () => edit('- [ ] yes', '- [x] yes'),
+		'the user adds spaces at the end of the heading, and sends the answers': () => {
+			edit('the questions\n', 'the questions  \n');
+			disk.send(disk.path(1));
+		},
+		'the file is empty for 2 seconds, and then the user sends the answers': async () => {
+			const before = disk.text(1);
+			disk.write(1, '');
+			await waiting.pass(2);
+			disk.write(1, before);
+			disk.send(disk.path(1));
+		},
+		'only the first line changes': () => edit('**ANSWERS READ.**', '**WAITING FOR YOU ELSEWHERE: the terminal.**'),
+		'the user corrects an answer and sends it': () => disk.send(disk.path(1), 'no'),
+		'the user empties the done box': () => disk.pauseAnswer(disk.path(1)),
+		'the user ticks the done box again and changes nothing': () => {
+			edit('- [ ] **Paused**', '- [x] **Paused**');
+			expect(disk.text(1)).toBe(READ + changed(WAITING, '', sent));
+		},
+		'the file is empty for 1 second and comes back': async () => {
+			const before = disk.text(1);
+			disk.write(1, '');
+			await waiting.pass(1);
+			disk.write(1, before);
+		},
+		'Claude writes a new round and does not hand it over': async () => {
+			await place('Guided tests');
+			if (placed.is !== 'free') throw new Error(`The bridge gives no file: ${placed.is}`);
+			disk.write(1, roundText(`${placed.heading}more questions`));
+		},
+		'Claude finishes the work': async () => {
+			expect(await disk.finish(disk.path(1))).toMatchObject({ is: 'finished' });
+		},
+		'the user deletes the line of the done box': () => edit('- [x] **Paused** / **Done, sent** <!-- graspmark:send -->\n', ''),
+		'another program writes a round of its own': () => disk.write(1, roundText('# Icons, round 1: the colours')),
+	};
 	const lowerFile = (number: number) =>
 		placed.is === 'free' && placed.lower.find(({ file }) => file === disk.path(number));
 
@@ -151,24 +301,226 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			for (const keyword of [Given, When, And]) keyword(...definition);
 		};
 
-		Given('Claude has written {string}', (_ctx, file: string) => {
-			text = FILES[file]!();
-			isRead = file === 'a round that was already answered';
+		Given('Claude has written {string}', async (_ctx, file: string) => {
+			await finishRounds(2, 'Guided tests', 25);
+			await place('Guided tests', { pr: 25 });
+			disk.write(1, FILES[file]!());
+			if (file === 'a round that was already answered') {
+				await disk.handOverAsItIs(disk.path(1));
+				await answerAndRead(disk.path(1));
+			}
+			text = disk.text(1);
+			disk.falseWindows.pages.length = 0;
 		});
-		When('Claude hands the file to the bridge', () => {
-			const beginning = headingBeginning('{work}, round {n}', { work: 'Guided tests', pr: 25 }, 3);
-			reasons = reasonsAgainst(text, { beginning, isRead });
+		When('Claude hands the file to the bridge', async () => {
+			handed = await disk.handOverAsItIs(disk.path(1));
 		});
 		Then('the bridge accepts the file', () => {
-			expect(reasons).toEqual([]);
+			expect(handed).toMatchObject({ is: 'opened', file: disk.path(1), round: 3 });
+			expect(disk.falseWindows.pages).toEqual([disk.path(1)]);
 		});
 		And('the file has a new state line, {string}', (_ctx, place: string) => {
-			expect(withStateLine(text, NEW_STATE)).toBe(PLACES[place]!(text));
+			expect(disk.text(1)).toBe(PLACES[place]!(text));
 		});
 		Then('the bridge refuses the file, and its only reason says {string}', (_ctx, reason: string) => {
-			expect(reasons).toHaveLength(1);
+			expect(handed).toEqual({ is: 'refused', file: disk.path(1), reasons: [expect.any(String)] });
 			// The reasons name a sign as it is written in the file.
-			expect(reasons[0]!.replace(/<!-- (.*?) -->/g, '$1')).toContain(reason);
+			expect((handed as HandedOver & { is: 'refused' }).reasons[0]!.replace(/<!-- (.*?) -->/g, '$1')).toContain(reason);
+			expect(disk.text(1)).toBe(text);
+			expect(disk.falseWindows.pages).toEqual([]);
+		});
+
+		Given('Claude has written a round for the project {string}', async (_ctx, project: string) => {
+			disk.close();
+			disk = new BridgeOnDisk({ project: basename(project) });
+			disk.windows = windowsOf(disk.outside);
+			await place('Guided tests');
+			if (placed.is !== 'free') throw new Error(`The bridge gives no file: ${placed.is}`);
+			disk.write(1, roundText(`${placed.heading}the questions`));
+		});
+		/** `folder` as in the examples, with its own slashes and letters. "C:\Git" stands for the folder of the project. */
+		const realFolder = (folder: string) => {
+			const path = dirname(disk.project) + folder.slice('C:\\Git'.length);
+			return folder[0] + (folder.includes('/') ? path.replaceAll('\\', '/') : path).slice(1);
+		};
+		const openWindowWith = async (_ctx: unknown, number: number, folder: string) => {
+			const opened = new FalseWindow(disk.bridgeFolder);
+			windows.set(number, opened);
+			opened.folders = () => [realFolder(folder)];
+			await opened.start();
+			expect(opened.listener).toMatchObject({ isListening: true });
+			disk.windows = windowsOf(disk.outside);
+		};
+		step('window {number} has the folder {string} open', openWindowWith);
+		step('window {number} opens with the folder {string}', openWindowWith);
+		step('the user has used window {any} last', (_ctx, last: string) => {
+			for (const [number, one] of windows) one.lastFocus = () => (number === Number(last) ? 2000 : 1000);
+		});
+		step('a window does not answer, and its process {string}', async (_ctx, process: string) => {
+			strange = await new StrangeWindow({ hello: 'nothing' }).start(disk.bridgeFolder, PROCESSES[process]!());
+			if (process === 'has ended') strange.end();
+			// Nobody will answer, so the example need not wait for a whole second.
+			disk.windows = windowsOf(disk.outside, { answer: 100, page: 100 });
+		});
+		step('a window has a protocol with a {string} number than the bridge', async (_ctx, number: string) => {
+			const protocol = number === 'higher' ? PROTOCOL + 1 : PROTOCOL - 1;
+			strange = await new StrangeWindow({ hello: { protocol, folders: [], lastFocus: 0 } }).start(disk.bridgeFolder);
+		});
+		step('Claude hands the round to the bridge', async () => {
+			handed = await disk.handOverAsItIs(disk.path(1));
+		});
+		Then('the file opens in window {any}, and in no other one', (_ctx, number: string) => {
+			expect(handed).toMatchObject({ is: 'opened', file: disk.path(1) });
+			const pages = [...windows].map(([one, { asked }]) => [one, asked]);
+			const page = `open ${pathForm(disk.path(1))}`;
+			expect(pages).toEqual([...windows.keys()].map((one) => [one, one === Number(number) ? [page] : []]));
+		});
+		const saysNoWindow = () => {
+			expect(handed).toMatchObject({ is: 'no window', file: disk.path(1), round: 1 });
+			expect(disk.text(1).startsWith(WAITING)).toBe(true);
+		};
+		Then('the bridge says that no window is open', saysNoWindow);
+		Then('the bridge says at once that no window is open', () => {
+			saysNoWindow();
+			// The clock of the bridge goes on only while it waits.
+			expect(disk.hasWaited).toBe(false);
+		});
+		And('Claude gets the command with which it waits for the user', async () => {
+			if (!('next' in handed) || handed.next !== 'wait') throw new Error('The answer names no command.');
+			expect(partsOf(handed.command)).toMatchObject({ isAfterPause: false });
+			command = handed.command;
+			await startWaiting();
+			expect(waiting.state).toBe('still waits');
+		});
+		And('the small file of this window {string}', (_ctx, what: string) => {
+			expect(existsSync(strange!.file)).toBe(what === 'stays');
+		});
+		Then('the file does not open, and the bridge says that {string} needs an update', (_ctx, old: string) => {
+			expect(handed).toMatchObject({ is: 'other protocol', update: old });
+			expect(strange!.asked).toEqual(['hello']);
+		});
+
+		step('{string}', async (_ctx, what: string) => {
+			await EVENTS[what]!();
+		});
+		step('Claude has handed a round over and has started the command', async () => {
+			await handOverFirst();
+			await startWaiting();
+		});
+		step('Claude has read the answers and has started the command again', async () => {
+			await handOverFirst();
+			disk.send(disk.path(1));
+			await takeAnswers();
+			await startWaiting();
+		});
+		const stateAfter = async (_ctx: unknown, seconds: string, state: string) => {
+			await waiting.pass(Number(seconds));
+			expect(waiting.state).toBe(state);
+		};
+		Then('after {any} seconds the command {string}', stateAfter);
+		Then('after {any} second the command {string}', stateAfter);
+		step('Claude hands the new round over', async () => {
+			expect(await disk.handOver(disk.path(1), disk.text(1))).toEqual([]);
+		});
+		step('the user has emptied the done box, and the command has ended with "paused"', async () => {
+			disk.pauseAnswer(disk.path(1));
+			await waiting.pass(2);
+			expect(waiting.state).toBe('has ended with paused');
+		});
+		step('Claude has started the command that this end names', () => {
+			command = /node ".*$/.exec(waiting.end!.says)![0];
+			return startWaiting();
+		});
+		// Its clock stands still from now on.
+		step('the command was stopped', () => undefined);
+		step('Claude starts the same command again', () => {
+			firstWaiting = waiting;
+			return startWaiting();
+		});
+		step('Claude starts the command that the bridge names', startWaiting);
+		And('the first command has ended with "replaced"', async () => {
+			await firstWaiting!.pass(1);
+			expect(firstWaiting!.state).toBe('has ended with replaced');
+		});
+		step('the memory of the bridge is {string} for 3 seconds', async (_ctx, state: string) => {
+			const { memory } = partsOf(command);
+			const text = readFileSync(memory, 'utf8');
+			if (state === 'half written') writeFileSync(memory, text.slice(0, text.length / 2));
+			else rmSync(memory);
+			await waiting.pass(3);
+			expect(waiting.state).toBe('still waits');
+			writeFileSync(memory, text);
+		});
+		step('the memory of the bridge has a form that the command does not know', () => {
+			const { memory } = partsOf(command);
+			writeFileSync(memory, changed('"form": 1', '"form": 2', readFileSync(memory, 'utf8')));
+		});
+		Then('the command ends without an answer, and names a new Claude session', async () => {
+			await expect(waiting.pass(1)).rejects.toThrow('Start a new Claude session.');
+			const { line, code } = await runWait([partsOf(command).memory], disk.outside);
+			expect(line).toMatch(/^This is no answer of the user\. .*Start a new Claude session\.$/);
+			expect(code).toBe(1);
+		});
+		Given('the home folder {string} and the project {string}', (_ctx, home: string, project: string) => {
+			disk.close();
+			disk = new BridgeOnDisk({ home, project });
+			writeBridge(disk.outside.program);
+		});
+		step('Claude has handed a round over, and the user has sent the answers', async () => {
+			await handOverFirst();
+			disk.send(disk.path(1));
+		});
+		step('Claude starts the command in {string}', async (_ctx, shell: string) => {
+			ended = await runIn(shell, command, disk.home);
+		});
+		Then('its last line begins with "answered"', () => {
+			expect(ended).toEqual({ code: 0, out: expect.stringMatching(/^answered: .*\r?\n$/) });
+		});
+
+		step('Claude has written a round with {string} as its first line, and has not handed it over', async (_ctx, first: string) => {
+			await place('Guided tests', { pr: 25 });
+			if (placed.is !== 'free') throw new Error(`The bridge gives no file: ${placed.is}`);
+			disk.write(1, `${FIRST_LINES[first]!}${roundText(`${placed.heading}the questions`)}`);
+		});
+		step('the user has sent the answers', () => disk.send(disk.path(1)));
+		step('Claude reads the answers', takeAnswers);
+		Then('Claude gets the text that the user has sent', () => {
+			expect(taken).toMatchObject({ file: disk.path(1), round: 1, text: sent });
+		});
+		And('the file says in a new first line that the answers were read, {string}', (_ctx, place: string) => {
+			expect(disk.text(1)).toBe(WITH_READ[place]!(sent));
+		});
+		Then('Claude gets the text that the user has sent, only with another first line', () => {
+			const text = roundText('# PR 25, round 1: the questions').replace('- [ ] yes', '- [x] yes');
+			expect(taken.text).toBe(READ + changed('- [ ] **Paused**', '- [x] **Paused**', text));
+			expect(disk.text(1)).toBe(taken.text);
+		});
+		step('Claude has handed over a manual check with three steps', async () => {
+			await place('Guided tests', { pr: 25 });
+			expect(await disk.handOver(disk.path(1), threeSteps('# PR 25, round 1: the manual check'))).toEqual([]);
+		});
+		step(
+			'the user has clicked "OK" at step 1, and "Something else" with the remark {string} at step 2',
+			(_ctx, remark: string) => {
+				const [before, one, two, ...rest] = disk.text(1).split('\n## ');
+				const answered = changed('Remark:', `Remark: ${remark}`, changed('[ ] Something', '[x] Something', two!));
+				disk.write(1, [before, changed('[ ] OK', '[x] OK', one!), answered, ...rest].join('\n## '));
+				disk.send(disk.path(1));
+			},
+		);
+		Then(
+			'the bridge says "ok" for step 1, "other" with the remark {string} for step 2, and "open" for step 3',
+			(_ctx, remark: string) => {
+				expect(taken.steps).toEqual([
+					{ heading: '1. The button', answer: 'ok', remark: 'Remark:' },
+					{ heading: '2. The button', answer: 'other', remark: `Remark: ${remark}` },
+					{ heading: '3. The button', answer: 'open', remark: 'Remark:' },
+				]);
+			},
+		);
+		step('Claude hands over a file with the line {string} in a code block above its heading', async (_ctx, line: string) => {
+			const heading = '# PR 25, round 1: the questions';
+			reasons = await disk.handOver(disk.path(1), `\`\`\`\n${line}\n\`\`\`\n\n${roundText(heading)}`);
 		});
 
 		step('the work {string} runs in file {number}', (_ctx, work: string, number: number) => runsIn(work, number));
@@ -178,7 +530,9 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		step('the user has answered in file {number}, and Claude has read it', (_ctx, number: number) =>
 			answerAndRead(disk.path(number)),
 		);
-		step('the work in file {number} is finished', (_ctx, number: number) => disk.finish(disk.path(number)));
+		step('the work in file {number} is finished', async (_ctx, number: number) => {
+			expect(await disk.finish(disk.path(number))).toMatchObject({ is: 'finished' });
+		});
 		step('the user has added a line to file {number}', (_ctx, number: number) =>
 			disk.write(number, `${disk.text(number)}\nBut the icon is still wrong.\n`),
 		);
@@ -292,6 +646,169 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 				expect(placed).toMatchObject({ is: state, file: disk.path(1), round, next });
 			},
 		);
+
+		step('the answers were read', async () => {
+			await handOverFirst();
+			disk.send(disk.path(1));
+			await takeAnswers();
+		});
+		step('no window is open', () => {
+			disk.falseWindows.isOpen = false;
+		});
+		step('a window has a correction that is not saved', () => {
+			disk.falseWindows.unsaved = () => true;
+		});
+		step('a window has a correction, which the user saves and sends after {number} seconds', (_ctx, seconds: number) => {
+			const end = disk.outside.now() + seconds * 1000;
+			disk.falseWindows.unsaved = () => {
+				if (disk.outside.now() < end) return true;
+				if (disk.text(1).includes('- [ ] no')) disk.send(disk.path(1), 'no');
+				return false;
+			};
+		});
+		step('in the moment before the bridge writes, {string}', (_ctx, what: string) => {
+			let isOver = false;
+			disk.falseWindows.unsaved = () => {
+				if (!isOver) EVENTS[what]!();
+				if (!isOver) kept = disk.text(1);
+				isOver = true;
+				return false;
+			};
+		});
+		step('Claude finishes the work, and {string} is open', (_ctx, open: string) =>
+			finishWork({ stillOpen: open === 'nothing' ? [] : [open] }),
+		);
+		step('Claude finishes the work with the outcome {string}', (_ctx, outcome: string) =>
+			finishWork({ outcome: outcome.replace('\\n', '\n') }),
+		);
+		Then('the bridge says {string}', (_ctx, answer: string) => {
+			expect(finished).toMatchObject({ is: answer, file: disk.path(1) });
+		});
+		Then('the bridge says {string}, and that Claude needs {string} now', (_ctx, answer: string, next: string) => {
+			expect(finished).toMatchObject({ is: answer, file: disk.path(1), next });
+		});
+		Then('the bridge says {string}, and the first line of file 1 is {string}', (_ctx, answer: string, line: string) => {
+			expect(finished).toMatchObject({ is: answer, file: disk.path(1) });
+			expect(disk.text(1).split('\n')[0]).toBe(line);
+		});
+		Then('the bridge refuses it, and the reason names {string}', (_ctx, named: string) => {
+			expect(finished).toBeInstanceOf(Refusal);
+			expect((finished as Refusal).message).toContain(named);
+		});
+		And('the window is asked for the sound {number} time', (_ctx, times: number) => {
+			expect(disk.falseWindows.sounds).toEqual(Array<string>(times).fill(disk.path(1)));
+			expect(finished).toMatchObject({ sound: 'asked' });
+		});
+		And('the bridge says that no window has played the sound', () => {
+			expect(finished).toMatchObject({ sound: 'no window' });
+		});
+		for (const what of ['is as it was', 'holds what was saved in this moment']) {
+			And(`file 1 ${what}, and nobody is asked for the sound`, () => {
+				expect(disk.text(1)).toBe(kept);
+				expect(disk.falseWindows.sounds).toEqual([]);
+			});
+		}
+		And('file 1 holds the correction, and nobody is asked for the sound', () => {
+			expect(disk.text(1)).toBe(changed('- [ ] no', '- [x] no', kept));
+			expect(disk.falseWindows.sounds).toEqual([]);
+		});
+		And('the bridge has waited {number} seconds for the correction', (_ctx, seconds: number) => {
+			// The clock runs on by itself for some milliseconds.
+			expect(Math.floor((disk.outside.now() - Date.now()) / 1000)).toBe(seconds);
+		});
+		Then(
+			'file 1 holds only the state line {string}, the heading {string} and the outcome',
+			(_ctx, line: string, heading: string) => {
+				expect(disk.text(1)).toBe(`${line}\n\n${heading}\n\nMerged, see [the notes](notes.md).\n`);
+			},
+		);
+		step('Graspmark gives the signal for new questions in file 1', () => {
+			signals = 0;
+			bell = new QuestionBell({
+				file: disk.path(1),
+				read: async () => disk.text(1),
+				memory: { has: async () => false, add: async () => 'added' },
+				wait: async () => undefined,
+				sounds: () => 'once',
+				play: async () => void signals++,
+			});
+		});
+		for (const keyword of [And, Then]) {
+			keyword('the user has heard the signal {number} time', async (_ctx, times: number) => {
+				await bell!.report();
+				expect(signals).toBe(times);
+			});
+		}
+
+		const openWindow = async () => {
+			window ??= new FalseWindow();
+			await window.start();
+			expect(window.listener).toMatchObject({ isListening: true });
+			held = window.file;
+		};
+		const askToOpen = async (headers: Record<string, string>, file: string) => {
+			window!.write('questions.md');
+			window!.write('notes.txt');
+			const path = file.startsWith('//') ? file : window!.path(file);
+			got = await ask(window!.file.port, 'open', { headers, body: JSON.stringify({ path }) });
+		};
+		Given('a window of VS Code is open', openWindow);
+		When('a window of VS Code opens', async () => {
+			const chmod = vi.spyOn(promises, 'chmod');
+			const writeFile = vi.spyOn(promises, 'writeFile');
+			await openWindow();
+			// Copied, because the calls are forgotten after each step.
+			rights = { folder: [...chmod.mock.calls], file: [...writeFile.mock.calls] };
+		});
+		When('a program with {any} asks the window to open {string}', (_ctx, sender: string, file: string) =>
+			askToOpen(SENDERS[sender]!(held.token), file),
+		);
+		When('a program with no key sends the request {string}', async (_ctx, name: string) => {
+			const body = JSON.stringify({ path: window!.write('questions.md') });
+			got = await ask(held.port, name, { headers: SENDERS['no key']!(''), body });
+		});
+		Then('the window opens the file', () => {
+			expect(got.answer).toEqual({ is: 'opened' });
+			expect(window!.asked).toEqual([`open ${pathForm(window!.path('questions.md'))}`]);
+		});
+		Then('the window refuses it because of {string}', (_ctx, reason: string) => {
+			expect(got.answer).toEqual({ refused: reason });
+			expect(got.status).toBeGreaterThanOrEqual(400);
+			expect(window!.asked).toEqual([]);
+		});
+		When('the window closes and starts again', async () => {
+			window!.closeWindow();
+			await window!.start();
+		});
+		Then('the file of the window holds another key', () => {
+			expect(window!.windowFiles()).toHaveLength(1);
+			expect(window!.file.token).not.toBe(held.token);
+		});
+		When('the old key comes with a request to open {string}', (_ctx, file: string) =>
+			askToOpen(rightHeaders(held.token), file),
+		);
+		Then('the file of the window holds the port, the key and the process', async () => {
+			expect(window!.windowFiles()).toHaveLength(1);
+			expect(held).toEqual({ port: expect.any(Number), token: expect.stringMatching(/^[0-9a-f]{64}$/), pid: process.pid });
+			expect((await ask(held.port, 'hello', { headers: rightHeaders(held.token) })).status).toBe(200);
+		});
+		When('the window closes', () => window!.closeWindow());
+		Then('the file of the window is gone, and nobody listens any more', async () => {
+			expect(window!.windowFiles()).toEqual([]);
+			await expect(ask(held.port, 'hello', { headers: rightHeaders(held.token) })).rejects.toMatchObject({ code: 'ECONNREFUSED' });
+		});
+		Then('only the user may read the file of the window and its folder', () => {
+			const { path } = window!.windowFiles()[0]!;
+			const folder = dirname(path);
+			expect(rights.folder).toEqual([[folder, 0o700]]);
+			// The file gets its rights when it is created, under its first name.
+			expect(rights.file).toEqual([
+				[expect.stringContaining(folder), expect.any(String), { flag: 'wx', mode: 0o600 }],
+			]);
+			if (process.platform === 'win32') return;
+			expect(statSync(folder).mode & 0o777).toBe(0o700);
+			expect(statSync(path).mode & 0o777).toBe(0o600);
+		});
 	});
 
 	registerAllScenarios(feature, Rule);

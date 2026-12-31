@@ -5,7 +5,7 @@
 import { createHash } from 'crypto';
 import { findDoneBox } from '../doneBox';
 import { withPlainLineEnds } from '../headings';
-import { hasStateLine, headingOf } from '../questionRound';
+import { hasStateLine, headingOf, type RoundToCheck } from '../questionRound';
 
 /** The number for the form of `Dialogue` on the disk. A change that an older bridge cannot read needs a new one. */
 export const FORM = 1;
@@ -85,11 +85,13 @@ function lookAtNew({ known, next }: Dialogue, now: TextFacts | undefined, isFres
 	return isOldText ? 'over' : undefined;
 }
 
-function lookAtRound({ state, known }: Dialogue, now: TextFacts | undefined): Look | undefined {
+function lookAtRound({ state, round, known }: Dialogue, now: TextFacts | undefined): Look | undefined {
 	if (!now) return 'over';
 	const isRead = state === 'read';
 	if (now.checksum === known?.checksum) return isRead ? 'due' : 'waiting';
-	if (now.heading === known?.heading && now.box !== 'ticked') return isRead ? 'paused' : 'waiting';
+	// The user can have changed the topic too.
+	const isSameRound = isOf(round, now) || now.heading === known?.heading;
+	if (isSameRound && now.box !== 'ticked') return isRead ? 'paused' : 'waiting';
 	return undefined;
 }
 
@@ -101,6 +103,56 @@ export function lookAt(dialogue: Dialogue, now: TextFacts | undefined, time: num
 	if (look) return look;
 	// Another round, or an answer that nobody has read.
 	return now!.box === 'ticked' ? 'answered' : now!.box === 'empty' ? 'written' : 'due';
+}
+
+/**
+ * What `hand_over` has to know of the round that Claude has written. `now` is what the file holds. While it holds the round
+ * before, whose answers were read, Claude must not repair it, because the user may be changing them.
+ */
+export function roundToCheck(dialogue: Dialogue, now: TextFacts): RoundToCheck {
+	const { state, round, next, known } = dialogue;
+	const isRoundBefore = !next || (!isOf(next, now) && lookAtRound(dialogue, now) !== undefined);
+	const isCorrection = now.box === 'ticked' && now.checksum !== known?.checksum;
+	return { beginning: (next ?? round)!.beginning, isRead: state === 'read' && isRoundBefore && !isCorrection };
+}
+
+/** Whether the file names another round than these. A file without a heading names none, so it is no other round. */
+export const isOtherRound = (now: TextFacts, rounds: (Round | undefined)[]) =>
+	now.heading !== undefined && !rounds.some((round) => isOf(round, now));
+
+/** What the file says when Claude wants to finish the work. */
+export type EndLook =
+	/** The text is the one that Claude has read, or a round that was handed over and that nobody has touched. */
+	| 'due'
+	| 'answered'
+	| 'paused'
+	/** No round was handed over, or a newer one is in the file. */
+	| 'written'
+	| 'replaced';
+
+export function lookAtEnd({ state, round, next, known }: Dialogue, now: TextFacts): EndLook {
+	const isSent = now.box === 'ticked';
+	// The known text is an older one then, so nothing says whether the user has touched the file.
+	if (state === 'new') return isSent && isOf(next, now) ? 'answered' : 'written';
+	if (now.checksum === known?.checksum) return 'due';
+	if (isOtherRound(now, [round, next])) return 'replaced';
+	if (isSent) return 'answered';
+	return isOf(next, now) ? 'written' : 'paused';
+}
+
+/** What one look of the command `wait` gives. */
+export type Glance = 'waiting' | 'answered' | 'paused' | 'otherRound';
+
+/**
+ * `now` is what the file holds; nothing when it cannot be read. After a pause every ticked box is an answer, also one
+ * with the same text as before, and the same pause is not told again.
+ */
+export function glanceAt({ round, known }: Dialogue, now: TextFacts | undefined, isAfterPause: boolean): Glance {
+	if (!now) return 'waiting';
+	// First, because the empty box of another round is no pause.
+	if (isOtherRound(now, [round])) return 'otherRound';
+	if (now.box === 'ticked') return isAfterPause || now.checksum !== known?.checksum ? 'answered' : 'waiting';
+	return known?.box === 'ticked' && !isAfterPause ? 'paused' : 'waiting';
 }
 
 /** The round that is in the file. */

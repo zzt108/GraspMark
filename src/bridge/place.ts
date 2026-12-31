@@ -2,6 +2,7 @@
 import { promises } from 'fs';
 import { keyOf } from '../questionPlaces';
 import { headingBeginning } from '../questionRound';
+import { waitStep, type WaitStep } from './command';
 import {
 	type Dialogue,
 	factsOf,
@@ -13,8 +14,9 @@ import {
 	type TextFacts,
 } from './dialogue';
 import { type Memory, projectMemory, type Snapshot } from './memory';
-import { ifThere, type Outside, pause, Refusal } from './outside';
+import { ifThere, type Outside, Refusal } from './outside';
 import { Project } from './project';
+import { readQuestions } from './questionFile';
 
 export interface Asked {
 	/** A folder of the project, also one of a linked working tree. */
@@ -53,15 +55,8 @@ export interface RunningDialogue {
 export type Placed =
 	/** Claude can write this round. `heading` is how its heading has to begin. */
 	| { is: 'free'; file: string; round: number; heading: string; lower: TakenFile[] }
-	/** The last round is not over. `next` is the tool or the command that Claude needs now. */
-	| {
-			is: 'waiting' | 'answered' | 'paused';
-			file: string;
-			round: number;
-			next: 'hand_over' | 'wait' | 'take';
-			/** The path of the memory, for the command `wait`. */
-			memory: string;
-	  }
+	/** The last round is not over. `next` is the tool that Claude needs now, or how it waits. */
+	| ({ is: 'waiting' | 'answered' | 'paused'; file: string; round: number } & ({ next: 'hand_over' | 'take' } | WaitStep))
 	/** Other dialogues run, and none has this name. No file was taken. */
 	| { is: 'unknown'; running: RunningDialogue[] };
 
@@ -78,22 +73,17 @@ interface Seen extends Memory {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** A program can empty a file for a moment while it saves. */
-const EMPTY_MS = 1000;
 
-async function readNow(file: string): Promise<FileNow | undefined> {
-	const read = () => ifThere(promises.readFile(file, 'utf8'));
-	let text = await read();
-	if (text === '') {
-		await pause(EMPTY_MS);
-		text = await read();
-	}
+/** `isExpected`: a dialogue runs in this file. */
+async function readNow(file: string, outside: Outside, isExpected = false): Promise<FileNow | undefined> {
+	const text = (await readQuestions(file, outside.pause, isExpected))?.toString('utf8');
+	if (text === undefined) return undefined;
 	const is = await ifThere(promises.stat(file));
-	if (text === undefined || !is) return undefined;
 	return {
 		facts: factsOf(text),
 		hasWaitingSign: /^\uFEFF?> ⏳/.test(text),
-		changed: is.mtimeMs,
+		// Another program replaces it just now.
+		changed: is?.mtimeMs ?? outside.now(),
 	};
 }
 
@@ -102,10 +92,10 @@ async function lookAtFile(
 	file: string,
 	project: Project,
 	seen: Seen[],
-	time: number,
+	outside: Outside,
 ): Promise<{ taken?: TakenFile; now?: FileNow }> {
 	const last = seen.find(({ dialogue }) => keyOf(dialogue.file) === keyOf(file));
-	const now = last ? last.now : await readNow(file);
+	const now = last ? last.now : await readNow(file, outside);
 	const by = (reason: TakenFile['by']) => ({ taken: { file, by: reason, changed: now?.changed } });
 	if (last && last.look !== 'over') {
 		const { work, pr, changed } = last.dialogue;
@@ -117,21 +107,21 @@ async function lookAtFile(
 	if (known?.checksum === now.facts.checksum) return { now };
 	// With a done box it is a round that did not come through the bridge.
 	if (known && now.facts.box === 'none') return by('remark');
-	const isNeeded = now.facts.box === 'empty' || now.hasWaitingSign || time - now.changed < DAY_MS;
+	const isNeeded = now.facts.box === 'empty' || now.hasWaitingSign || outside.now() - now.changed < DAY_MS;
 	return isNeeded ? by('unknown') : { now };
 }
 
 /** A dialogue with the free file that has the lowest number. It is not in the memory yet. */
-async function newDialogue({ work, pr }: Asked, project: Project, seen: Seen[], time: number): Promise<Dialogue> {
+async function newDialogue({ work, pr }: Asked, project: Project, seen: Seen[], outside: Outside): Promise<Dialogue> {
 	for (let number = 1; ; number++) {
 		const file = project.fileOf(number);
-		const { taken, now } = await lookAtFile(file, project, seen, time);
-		if (!taken) return { file, work, pr, state: 'new', known: now?.facts, earlier: [], changed: time };
+		const { taken, now } = await lookAtFile(file, project, seen, outside);
+		if (!taken) return { file, work, pr, state: 'new', known: now?.facts, earlier: [], changed: outside.now() };
 	}
 }
 
-async function takenBelow(file: string, project: Project, seen: Seen[], time: number): Promise<TakenFile[]> {
-	const below = await Promise.all(project.filesBelow(file).map((one) => lookAtFile(one, project, seen, time)));
+async function takenBelow(file: string, project: Project, seen: Seen[], outside: Outside): Promise<TakenFile[]> {
+	const below = await Promise.all(project.filesBelow(file).map((one) => lookAtFile(one, project, seen, outside)));
 	return below.flatMap(({ taken }) => (taken ? [taken] : []));
 }
 
@@ -140,12 +130,13 @@ function runningDialogue({ dialogue, now }: Seen): RunningDialogue {
 	return { file, work, pr, round: (next ?? roundIn(dialogue, now?.facts))!.number };
 }
 
-function notOver({ path, dialogue, now, look }: Seen): Placed {
+function notOver({ path, dialogue, now, look }: Seen, outside: Outside): Placed {
 	const { file } = dialogue;
 	const round = roundIn(dialogue, now?.facts)!.number;
-	if (look === 'answered') return { is: 'answered', file, round, next: 'take', memory: path };
-	if (look === 'written') return { is: 'waiting', file, round, next: 'hand_over', memory: path };
-	return { is: look === 'paused' ? 'paused' : 'waiting', file, round, next: 'wait', memory: path };
+	if (look === 'answered') return { is: 'answered', file, round, next: 'take' };
+	if (look === 'written') return { is: 'waiting', file, round, next: 'hand_over' };
+	const isPaused = look === 'paused';
+	return { is: isPaused ? 'paused' : 'waiting', file, round, ...waitStep(path, outside, isPaused) };
 }
 
 function checked({ work, headingPattern, ...asked }: Asked): Asked {
@@ -163,11 +154,12 @@ async function tryPlace(
 	project: Project,
 	memory: ReturnType<typeof projectMemory>,
 	{ all, last, begin }: Snapshot,
-	time: number,
+	outside: Outside,
 ): Promise<Placed | undefined> {
+	const time = outside.now();
 	const seen = await Promise.all(
 		last.map(async (one): Promise<Seen> => {
-			const now = await readNow(one.dialogue.file);
+			const now = await readNow(one.dialogue.file, outside, one.dialogue.state !== 'finished');
 			return { ...one, now, look: lookAt(one.dialogue, now?.facts, time) };
 		}),
 	);
@@ -182,10 +174,10 @@ async function tryPlace(
 		// The number counts from the next round on, but the pull request belongs to the dialogue from now on.
 		const isOpened = pr !== undefined && found.dialogue.pr === undefined;
 		if (isOpened) await memory.save({ path: found.path, dialogue: { ...found.dialogue, pr } });
-		return notOver(found);
+		return notOver(found, outside);
 	}
 
-	const dialogue = found?.dialogue ?? (await newDialogue(asked, project, seen, time));
+	const dialogue = found?.dialogue ?? (await newDialogue(asked, project, seen, outside));
 	const { file } = dialogue;
 	const named = { work: dialogue.work, pr: pr ?? dialogue.pr };
 	const number = nextNumber(all, named);
@@ -194,7 +186,7 @@ async function tryPlace(
 	await project.keepOutOfGit(file);
 	if (found) await memory.save({ path: found.path, dialogue: given });
 	else if (!(await begin(given))) return undefined;
-	return { is: 'free', file, round: number, heading, lower: await takenBelow(file, project, seen, time) };
+	return { is: 'free', file, round: number, heading, lower: await takenBelow(file, project, seen, outside) };
 }
 
 export async function place(asked: Asked, outside: Outside): Promise<Placed> {
@@ -202,7 +194,7 @@ export async function place(asked: Asked, outside: Outside): Promise<Placed> {
 	const project = await Project.of(asked.folder, outside);
 	const memory = projectMemory(project.main, outside);
 	for (;;) {
-		const placed = await tryPlace(wanted, project, memory, await memory.read(), outside.now());
+		const placed = await tryPlace(wanted, project, memory, await memory.read(), outside);
 		if (placed) return placed;
 	}
 }

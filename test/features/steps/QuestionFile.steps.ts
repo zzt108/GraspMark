@@ -5,13 +5,17 @@ import { expect, vi } from 'vitest';
 import { SEND_SIGN } from '../../../src/doneBox';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { WITH_DONE_BOX, WITHOUT_DONE_BOX } from '../../support/doneBoxExamples';
-import { QuestionScript, type Result, SHELLS, SOUND } from '../../support/questionScripts';
+import { QuestionScript, type Result, type Runner, SHELLS, SOUND } from '../../support/questionScripts';
 
 const feature = await loadFeature('features/QuestionFile.feature');
 
 const HEADING = '# Round 1';
-const WRITTEN = `> waiting\n\n${HEADING}\n\n- [ ] yes\n\n- [ ] done ${SEND_SIGN}\n`;
+// With the sign by which the bridge knows a state line.
+const WAITING_LINE = '> ⏳ waiting';
+const WRITTEN = `${WAITING_LINE}\n\n${HEADING}\n\n- [ ] yes\n\n- [ ] done ${SEND_SIGN}\n`;
 const STATE_LINE = '> ✅ **ANSWERED**, é';
+/** The scripts write the line that Claude gives them, and the bridge a line of its own. */
+const stateLineOf = (runner: Runner) => (runner === 'bridge' ? '> ✅ **ANSWERS READ.** Claude works on them.' : STATE_LINE);
 const FINISHED_LINE = '> ✅ **FINISHED**, é';
 const BOM = '\ufeff';
 
@@ -25,7 +29,7 @@ const decoded = (text: string) => JSON.parse(`"${text}"`) as string;
 const CHANGES: Record<string, (text: string) => string> = {
 	'ticks the done box': tickDone,
 	'ticks an answer only': tickAnswer,
-	'changes the first line only': (text) => text.replace('> waiting', '> changed'),
+	'changes the first line only': (text) => text.replace(/^.*/, '> ⏳ changed'),
 	'does nothing': (text) => text,
 	'empties the done box': (text) => text.replace('- [x] done', '- [ ] done'),
 	'deletes the line of the done box': (text) => text.replace(/^- \[.\] done.*\n/m, ''),
@@ -83,7 +87,7 @@ function heardOf(happened: string[]): string {
 	return said.join(', ') || 'nothing';
 }
 
-/** One script with its question file. */
+/** One script, or the bridge, with its question file. */
 class Round {
 	readonly script: QuestionScript;
 	watching: Promise<string> | undefined;
@@ -92,7 +96,7 @@ class Round {
 	before = '';
 	private heading = HEADING;
 
-	constructor(shell: (typeof SHELLS)[number]) {
+	constructor(shell: Runner) {
 		this.script = new QuestionScript(shell);
 	}
 
@@ -165,15 +169,20 @@ let rounds: Round[] = [];
 let settingName = '';
 let text = '';
 
-/** Does the same with both scripts at the same time. */
+/** Does the same with both scripts at the same time, and with the bridge if the example names it. */
 const both = async (action: (round: Round) => unknown) => {
 	await Promise.all(rounds.map(action));
 };
 
-/** Expects the same of both scripts, and names them when it is not so. */
+/** Expects the same of all of them, and names them when it is not so. */
 async function expectOfBoth<T>(look: (round: Round) => T | Promise<T>, expected: T): Promise<void> {
+	await expectOfEach(look, () => expected);
+}
+
+async function expectOfEach<T>(look: (round: Round) => T | Promise<T>, expected: (runner: Runner) => T): Promise<void> {
 	const seen = await Promise.all(rounds.map(async (round) => ({ shell: round.script.shell, seen: await look(round) })));
-	expect(seen).toEqual(SHELLS.map((shell) => ({ shell, seen: expected })));
+	expect(rounds.length).toBeGreaterThan(1);
+	expect(seen).toEqual(rounds.map(({ script: { shell } }) => ({ shell, seen: expected(shell) })));
 }
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -191,6 +200,9 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 	defineSteps(({ Given, When, Then, And }) => {
 		Given('both scripts', () => {
 			rounds = SHELLS.map((shell) => new Round(shell));
+		});
+		Given('both scripts and the bridge', () => {
+			rounds = [...SHELLS, 'bridge' as const].map((runner) => new Round(runner));
 		});
 		Then('for every text in the list `doneBoxExamples.ts` they say the same as Graspmark: no done box, an empty one or a ticked one', async () => {
 			const examples = [
@@ -287,9 +299,9 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			await both((round) => round.write(text));
 		});
 		Then('only the first line has changed, and Claude got the text as it was before', () =>
-			expectOfBoth(
+			expectOfEach(
 				(round) => ({ code: round.result!.code, printed: round.result!.out.toString(), text: round.read() }),
-				{ code: 0, printed: text, text: text.replace('> waiting', STATE_LINE) },
+				(runner) => ({ code: 0, printed: text, text: text.replace(WAITING_LINE, stateLineOf(runner)) }),
 			),
 		);
 

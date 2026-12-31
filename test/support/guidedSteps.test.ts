@@ -69,11 +69,23 @@ describe('guidedSteps', () => {
 	});
 
 	it.each([
+		[SEES, []],
+		[`${SEES}\n- [x] OK\n- [ ] Something else\nRemark: b`, []],
+		[`${SEES}\na ${ok}\na ${other}`, []],
+		[`${SEES}\na ${checked}`, []],
+		[`a ${ok}`, ['expect missing']],
+		// The sign in the code block does not count, the other one does.
+		[`\`\`\`\n${boxes}\n\`\`\`\n${SEES}`, []],
+	])('finds the step that has lost both buttons in %j', (lines, faults) => {
+		const text = `# Title\n\n## a\n${lines}\n\n## b\n`;
+		expect(faultsOf(text)).toEqual(['ok missing', 'other missing', ...faults]);
+		expect(guidedSteps(text)[0]).toMatchObject({ heading: 'a', answer: 'open', remark: '', isDamaged: true });
+	});
+
+	it.each([
 		'# a',
-		`# a\n${SEES}`,
-		`# a\na ${ok}\na ${other}`,
 		`# a\n\`\`\`\n${SEES}\n${boxes}\n\`\`\``,
-		`# a\n\n    ${ok}\n\n${sees}`,
+		`# a\n\n    ${ok}\n\n    ${sees}`,
 		'# a\n- [ ] yes\n- [ ] done <!-- graspmark:send -->',
 	])('finds no step in %j', (text) => {
 		expect(guidedSteps(text)).toEqual([]);

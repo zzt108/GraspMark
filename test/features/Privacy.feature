@@ -51,6 +51,27 @@ Feature: Privacy
         | reading the code of a block | the colours of the code blocks failed |
         | loading a grammar       | the grammar json could not be loaded |
 
+    # The bridge is the small program through which Claude opens a page. The error that each part of the window gets holds
+    # the text and the path of the document, as a real one could. The bridge can pass the answer of the window on, so
+    # the answer counts as a log line here.
+    Scenario Outline: A request of the bridge that fails writes nothing of the document into a log
+      Given a document "secret-4711.md" with the text "secret-4711"
+      When the bridge sends the request "<request>" for it, and <failure>
+      Then the window answers "<answer>"
+      And a harmless line was found in the log
+      And no log line contains the text "secret-4711"
+      And no log line contains the key of the window
+
+      Examples:
+        | request  | failure                     | answer  |
+        | open     | the page does not come      | failed  |
+        | unsaved  | the window makes a mistake  | failed  |
+        | finished | the sound cannot be played  | asked   |
+        | signal   | the sound cannot be played  | asked   |
+        | open     | the request is not whole    | request |
+        | open     | the request has a wrong key | key     |
+        | open     | the document is deleted     | missing |
+
     # PlantUML and the browser log names of their own accord, for example of a library that is missing.
     Scenario Outline: A diagram with a mistake writes nothing of the document into a log
       Given a document with a diagram that has <mistake>, with the source "<source>"

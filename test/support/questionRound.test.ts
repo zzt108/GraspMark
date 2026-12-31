@@ -80,6 +80,14 @@ describe('the checks of a file', () => {
 		expect(reasonsAgainst(text, round)).toHaveLength(4);
 	});
 
+	it('give one reason for a step without both buttons, and one for each other fault', () => {
+		const text = `# PR 25, round 3: a\n\n## b\n\na <!-- graspmark:ok -->\n\n# c\n\n${DONE}\n`;
+		expect(reasonsAgainst(text, round)).toEqual([
+			expect.stringContaining('The step "b" has no buttons'),
+			expect.stringContaining('"b" does not say what the user sees'),
+		]);
+	});
+
 	it('say only that the user has answered, whatever else is wrong', () => {
 		const text = '# a\n\n- [ ] OK <!-- graspmark:ok -->\n- [x] done <!-- graspmark:send -->\nb';
 		expect(reasonsAgainst(text, round)).toEqual([expect.stringContaining('already answered')]);
