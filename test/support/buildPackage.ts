@@ -1,12 +1,13 @@
 /**
  * Builds the `.vsix` with `npm run package`, which is also the only webpack build of a test run,
- * and records the files, the versions and the licence file in it.
+ * and records the files, the versions and the licence files in it.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
 	OUT,
+	PACKAGE_BRIDGE_LICENCES_PATH,
 	PACKAGE_FILES_PATH,
 	PACKAGE_LICENCES_PATH,
 	PACKAGE_PATH,
@@ -38,6 +39,7 @@ export function buildPackage(): void {
 	rmSync(PACKAGE_FILES_PATH, { force: true });
 	rmSync(PACKAGE_VERSIONS_PATH, { force: true });
 	rmSync(PACKAGE_LICENCES_PATH, { force: true });
+	rmSync(PACKAGE_BRIDGE_LICENCES_PATH, { force: true });
 	rmSync(join(ROOT, 'dist'), { recursive: true, force: true });
 	mkdirSync(OUT, { recursive: true });
 	const sourceBefore = readFileSync(ROOT_PACKAGE_JSON);
@@ -49,6 +51,7 @@ export function buildPackage(): void {
 	writeFileSync(PACKAGE_FILES_PATH, `${JSON.stringify(files, null, '\t')}\n`);
 
 	writeFileSync(PACKAGE_LICENCES_PATH, run(tar, ['-xOf', PACKAGE_PATH, 'extension/dist/editor.LICENSE.txt'], false));
+	writeFileSync(PACKAGE_BRIDGE_LICENCES_PATH, run(tar, ['-xOf', PACKAGE_PATH, 'extension/dist/bridge.LICENSE.txt'], false));
 
 	const packaged = run(tar, ['-xOf', PACKAGE_PATH, 'extension/package.json'], false);
 	const manifest = run(tar, ['-xOf', PACKAGE_PATH, 'extension.vsixmanifest'], false);

@@ -95,20 +95,33 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (Claude, approved by the user, 2026-12-31):** to open a page in a group that is there already, Graspmark uses the undocumented command `_workbench.openWith` of VS Code, and the documented one if that fails. **Why:** the documented one makes the group of Claude the active one, so Ctrl+S would save the page of Claude while the user types in another one.
 
-**Decision (Claude, 2026-12-31):** the sound of finished work never speaks. **Why:** the spoken text says that questions wait.
+**Decision (Claude, 2026-12-31):** the sound of finished work never speaks. **Why:** the spoken text says that questions wait. Replaced by the next decision.
+
+**Decision (user, 2026-12-31):** for finished work the voice says "GraspMark finished". **Why:** the user hears which project is ready, and does not take it for a question.
 
 - [x] **13. Through VS Code.** New `src/vsCodeBridge.ts`, with `src/extension.ts`, `src/markdownEditor.ts` and `src/vsCodeLinks.ts`: the start of the listener, the opening of the page, the last focus, unsaved text, the sound for finished work. Slow rows of `Bridge.PageOpened`, also for the keyboard. Fault caught: the page takes the keyboard, or covers the page of the user.
   **From task 10:** implement `BridgeWindow`, and close the listener also if the extension stops during the start. `open` has 10 seconds; check that with a slow start of VS Code.
   **From task 12:** the request `signal` plays nothing when the setting `sound` is `off`; this needs an example of its own. `hasUnsaved` can get a network path and may only compare it. The `GRASPMARK_HOME` of the test copies (task 15) comes already here, because from now on each window writes its small file.
   **Verification:** `npm run lint` and `npm run webpack` without errors; the slow rows run in task 15.
-**Note on the slow tests of task 13:** the full run is green. "PlantUML did not finish in 10 seconds" in `Diagram.feature` can still come now and then, because the tests run about 18 copies of VS Code at once. Alone, the first drawing takes 0.8 s.
-
 **Decision (user, 2026-12-31):** a drawing that is too slow only under this load of the tests is not a fault of the product, and nobody looks for one there. **Why:** nobody uses so many copies of VS Code at once.
 
-- [ ] **14. The program of the bridge.** The MCP server with the tools, their descriptions, the next step in each answer, and the instructions below 4,096 characters. `webpack.config.js`, `scripts/`, `.vscodeignore`, `package.json`, `package-lock.json`: `dist/bridge.js` with its licences. `Package.OnlyNeededFiles`, `Package.LicencesIncluded`, `Package.EditorUpToDate`. A check of the length of the instructions. Fault caught: the package lacks the bridge or a licence, or Claude Code cuts the instructions.
+**Decision (user, 2026-12-31):** at most 3 programs of the tests draw diagrams at once. **Why:** beside 18 other copies of VS Code, a good drawing sometimes needed more than its 10 seconds.
+
+**Decision (Claude, 2026-12-31):** if a tool of the bridge fails, Claude reads only the code of the error, calls the tool once more, and then asks in the chat. **Why:** the text of an error can hold a path, and Claude Code may keep errors in a log.
+
+**Decision (Claude, 2026-12-31):** if a question file with a lower number is taken, Claude tells the user which one, and that deleting it frees the number. **Why:** else the numbers only grow, and nobody knows why.
+
+**Decision (Claude, 2026-12-31):** if `finish` finds a change that is not saved, Claude asks the user to save or undo it. **Why:** the outcome would replace text that the user is still writing.
+
+**Decision (Claude, 2026-12-31):** if the window and the bridge do not fit together, Claude says whether a new Claude session or an update of Graspmark is needed. **Why:** else the page does not open, and the user does not know the reason.
+
+**Decision (Claude, 2026-12-31):** the bridge is built with esbuild in `scripts/bridgeBuild.ts`, not with webpack. **Why:** the build of the editor already does it so, and its check of the licences can be used again.
+
+- [x] **14. The program of the bridge.** The MCP server with the tools, their descriptions, the next step in each answer, and the instructions below 4,096 characters. `webpack.config.js`, `scripts/`, `.vscodeignore`, `package.json`, `package-lock.json`: `dist/bridge.js` with its licences. `Package.OnlyNeededFiles`, `Package.LicencesIncluded`, `Package.EditorUpToDate`. A check of the length of the instructions. Fault caught: the package lacks the bridge or a licence, or Claude Code cuts the instructions.
   **From task 9:** `paused` of `finish` can also mean that a window holds unsaved text, so the words for Claude have to cover both.
   **From task 12:** the answer `written` of `elsewhere` names no next step. The words for Claude have to say that the running `wait` goes on, and that the task also goes into the chat.
   **Verification:** `npm run package` writes the `.vsix` with the bridge; `npm test` green.
+  **For task 15:** a `package.json` with `"type": "module"` in the user's home folder would stop the copy from running, and the copy needs its licence file beside it. The skill and the instructions of the server have to say the same before Claude Code is connected.
 - [ ] **15. Copy and connect.** The copy in the user's home folder, the command "Graspmark: Connect Claude Code". `Bridge.OwnCopyKept`, and the slow examples with a real bridge and a real window on the hidden desktop. `test/support/portableVsCode.ts` gives each test copy a `GRASPMARK_HOME` of its own. Fault caught: an older Graspmark replaces a newer copy, or a test changes the user's bridge.
   **Verification:** `npm run test:all` green (3 to 4 minutes, no window on the user's screen).
 

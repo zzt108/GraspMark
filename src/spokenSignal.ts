@@ -1,4 +1,4 @@
-/** What a voice says when a question file has new questions. Knows no VS Code. */
+/** What a voice says when a question file has new questions, or when its work is finished. Knows no VS Code. */
 import { win32 } from 'path';
 
 /** A longer name would hold up the user, and the end of a name says little. */
@@ -12,7 +12,14 @@ export function spokenName(file: string): string {
 	return `${[...words].slice(0, LONGEST_NAME).join('').trim()} ${number}`.trim();
 }
 
+/** `new`: questions wait in the file. `finished`: the work is done. */
+export type News = 'new' | 'finished';
+
+/** Must differ from a question, so that the user does not come for nothing. A first file needs no number here. */
+const spokenEnd = (file: string) => `${spokenName(file).replace(/ 1$/, '')} finished`;
+
 /** The text for the signal of a file; nothing when the user wants the sound file. Any other value counts as `spoken`. */
-export function spokenSignal(setting: unknown, file: string): string {
-	return setting === 'soundFile' ? '' : spokenName(file);
+export function spokenSignal(setting: unknown, file: string, news: News = 'new'): string {
+	if (setting === 'soundFile') return '';
+	return news === 'new' ? spokenName(file) : spokenEnd(file);
 }

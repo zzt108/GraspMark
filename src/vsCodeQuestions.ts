@@ -7,7 +7,8 @@ import { type BellMemory, isQuestionFile, QuestionBell } from './questionBell';
 import { diskMemory } from './questionMemory';
 import { addressOfTab, claudeListFile, Look, LOOK_MS, rememberedFiles, soundChoice } from './questionPlaces';
 import { soundsOf, thisSoundSystem, type SoundSystem } from './questionSound';
-import { giveSounds, type News, playPlace, type ReadSetting } from './soundSettings';
+import { giveSounds, playPlace, type ReadSetting } from './soundSettings';
+import type { News } from './spokenSignal';
 
 /**
  * Also other names, which `isQuestionFile` leaves out. Each letter in both cases: the search for files minds them, the

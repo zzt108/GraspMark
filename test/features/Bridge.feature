@@ -640,22 +640,24 @@ Feature: Bridge
       And the window is asked for the signal 1 time
 
     # The window plays what it would play for a new question in this file, and nothing when the user has turned the sounds
-    # off. For finished work it plays the same sounds, but no voice speaks. A false player notes the sounds of Windows, and
-    # "12 seconds" is measured on a false clock.
+    # off. For finished work the voice says so, because the user does not have to come then. A false player notes the sounds
+    # of Windows, and "12 seconds" is measured on a false clock.
     Scenario Outline: What the window plays when Claude asks for a sound
       Given the setting "sound" is "<sound>", and the setting "signal" is "<signal>"
-      When Claude asks the window for the "<asked>" sound for "Shop-dialogue-2.md"
+      When Claude asks the window for the "<asked>" sound for "<file>"
       Then the window plays "<played>"
 
       Examples:
-        | sound | signal    | asked         | played                                              |
-        | once  | spoken    | signal        | voice: Shop 2                                       |
-        | once  | soundFile | signal        | Ring01.wav                                          |
-        | twice | spoken    | signal        | chimes.wav, 12 seconds after its end, voice: Shop 2 |
-        | off   | spoken    | signal        | nothing                                             |
-        | once  | spoken    | finished work | Ring01.wav                                          |
-        | twice | spoken    | finished work | chimes.wav, 12 seconds after its end, Ring01.wav    |
-        | off   | spoken    | finished work | nothing                                             |
+        | sound | signal    | asked         | file               | played                                                       |
+        | once  | spoken    | signal        | Shop-dialogue-2.md | voice: Shop 2                                                |
+        | once  | soundFile | signal        | Shop-dialogue-2.md | Ring01.wav                                                   |
+        | twice | spoken    | signal        | Shop-dialogue-2.md | chimes.wav, 12 seconds after its end, voice: Shop 2          |
+        | off   | spoken    | signal        | Shop-dialogue-2.md | nothing                                                      |
+        | once  | spoken    | finished work | Shop-dialogue.md   | voice: Shop finished                                         |
+        | once  | spoken    | finished work | Shop-dialogue-2.md | voice: Shop 2 finished                                       |
+        | once  | soundFile | finished work | Shop-dialogue-2.md | Ring01.wav                                                   |
+        | twice | spoken    | finished work | Shop-dialogue-2.md | chimes.wav, 12 seconds after its end, voice: Shop 2 finished |
+        | off   | spoken    | finished work | Shop-dialogue-2.md | nothing                                                      |
 
     Scenario: The question file is in Hungarian
       Given the answers of a Hungarian round were read

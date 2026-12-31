@@ -7,7 +7,7 @@ import { promises } from 'fs';
 import { AFTER_PAUSE, waitStep } from './command';
 import { type Dialogue, factsOf, type Glance, glanceAt, type Round, type TextFacts } from './dialogue';
 import { glanceAtMemory } from './memory';
-import { type Outside, Refusal } from './outside';
+import { codeOf, type Outside, Refusal } from './outside';
 
 const LOOK_MS = 1000;
 /** So many looks a memory may be impossible to read before the command has ever read it. */
@@ -106,8 +106,7 @@ export async function runWait(args: string[], outside: Outside): Promise<{ line:
 		const { is, says } = await waitForUser(paths[0]!, args.includes(AFTER_PAUSE), outside);
 		return { line: `${is}: ${says}`, code: 0 };
 	} catch (error) {
-		// The text of a system error can hold a path, and its code says enough.
-		const why = error instanceof Refusal ? error.message : `The command has failed: ${(error as NodeJS.ErrnoException).code ?? 'unknown'}.`;
+		const why = error instanceof Refusal ? error.message : `The command has failed: ${codeOf(error)}.`;
 		return { line: `This is no answer of the user. ${why}`, code: 1 };
 	}
 }

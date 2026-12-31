@@ -2306,8 +2306,6 @@ interface WindowPlan {
 	/** Files that the first start opens, each on a tab of its own. */
 	opened?: string[];
 	betweenStarts?: (work: string) => void;
-	/** A VS Code that starts when this one has ended. */
-	next?: WindowPlan;
 }
 /** Shows the buttons of a tab also in a group that is not active. */
 const BUTTONS_EVERYWHERE = { 'workbench.editor.alwaysShowEditorActions': true };
@@ -2365,12 +2363,6 @@ const WINDOWS: WindowPlan[] = [
 		opened: [TAB_QUESTIONS, IN_FRONT],
 	},
 	{ steps: [ringForQuestions], settings: { 'files.exclude': { [WAITING_FOLDER]: true } }, prepare: writeWaitingQuestions },
-	// The only window that uses the clipboard.
-	{
-		steps: [pastePlain, drawDiagrams, copyError, drawEndless],
-		// Not side by side with the others: with one VS Code more, the first drawing took over 10 seconds in 2 of 4 runs.
-		next: { steps: [openPages], settings: PAGE_SETTINGS, prepare: writePageFiles },
-	},
 	{ steps: [sendQuestions] },
 	{ steps: [sendWhileWritten, revertFile, closeAfterRefusal] },
 	{
@@ -2402,6 +2394,16 @@ const WINDOWS: WindowPlan[] = [
 		project: BRACKETS_FOLDER,
 		changeEnvironment: withoutPowerShell7,
 	},
+];
+
+/**
+ * They start when the others have ended. PlantUML stops a drawing after 10 seconds, and beside 18 other copies of VS Code
+ * the first one took longer now and then. At most 3 copies may run here, with the one of `runProbe.ts`.
+ */
+const DRAWING_WINDOWS: WindowPlan[] = [
+	// The only window that uses the clipboard.
+	{ steps: [pastePlain, drawDiagrams, copyError, drawEndless] },
+	{ steps: [openPages], settings: PAGE_SETTINGS, prepare: writePageFiles },
 ];
 
 async function useWindow(executable: string, temporary: string, plan: WindowPlan): Promise<WindowObservations> {
@@ -2518,12 +2520,16 @@ function isInHistoryOfUser(text: string): boolean {
 
 /** Failures are written into the observations; the steps that ask then turn red. */
 export async function observeRealVsCode(executable: string, temporary: string): Promise<void> {
-	const useInTurn = async (plan: WindowPlan, name: string): Promise<WindowObservations[]> => {
-		const seen = await useWindow(executable, join(temporary, name), plan);
-		if (seen.harnessError) seen.harnessError = `${name}: ${seen.harnessError}`;
-		return plan.next ? [seen, ...(await useInTurn(plan.next, `${name}-next`))] : [seen];
-	};
-	const all = (await Promise.all(WINDOWS.map((plan, index) => useInTurn(plan, `window-${index + 1}`)))).flat();
+	const useAtOnce = (plans: WindowPlan[], kind: string) =>
+		Promise.all(
+			plans.map(async (plan, index) => {
+				const name = `${kind}-${index + 1}`;
+				const seen = await useWindow(executable, join(temporary, name), plan);
+				if (seen.harnessError) seen.harnessError = `${name}: ${seen.harnessError}`;
+				return seen;
+			}),
+		);
+	const all = [...(await useAtOnce(WINDOWS, 'window')), ...(await useAtOnce(DRAWING_WINDOWS, 'drawing'))];
 	const errors = all.flatMap(({ harnessError }) => (harnessError ? [harnessError] : []));
 	if (isInHistoryOfUser(basename(temporary))) errors.push('A terminal of the tests wrote into the history of the user.');
 	const seen: WindowObservations = Object.assign({}, ...all, {

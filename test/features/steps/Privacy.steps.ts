@@ -1,10 +1,12 @@
-import { rmSync } from 'node:fs';
+import { chmodSync, rmSync, writeFileSync } from 'node:fs';
 import { format } from 'node:util';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { afterAll, expect, vi } from 'vitest';
 import { closeBrowser, type EditorPage, type Kept, openEditorPage, type Part } from '../../browser/editorPage';
 import { CONTROL_LINE, type LoggedAction, type LoggedActions } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
+import { BridgeClient } from '../../support/bridgeClient';
+import { BridgeOnDisk, roundText } from '../../support/bridgeOnDisk';
 import { builtPageHtml } from '../../support/builtPage';
 import { ask, FalseWindow, type Got, rightHeaders } from '../../support/falseWindow';
 import { readObservations, readWindowObservations } from '../../support/observed';
@@ -44,6 +46,16 @@ let action: LoggedAction;
 let pageLines: string[];
 let hostLines: string[];
 let window: FalseWindow | undefined;
+let disk: BridgeOnDisk | undefined;
+let claude: BridgeClient | undefined;
+
+/** Runs in the bridge first. It proves that the test reads what the bridge prints. */
+const HARMLESS = `console.error(${JSON.stringify(CONTROL_LINE)});`;
+/** Reading the question file ends in an error that nobody catches, and its text holds the path. */
+const MISTAKE = `import fs from 'node:fs';
+const { readFile } = fs.promises;
+const fail = (path) => new Promise(() => setImmediate(() => { throw new Error(path); }));
+fs.promises.readFile = (path, ...how) => (String(path).endsWith('.md') ? fail(path) : readFile(path, ...how));`;
 
 afterAll(closeBrowser);
 
@@ -54,6 +66,9 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		vi.restoreAllMocks();
 		window?.end();
 		window = undefined;
+		await claude?.close();
+		disk?.close();
+		claude = disk = undefined;
 	});
 
 	defineSteps(({ Given, When, Then, And }) => {
@@ -220,6 +235,33 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		});
 		And('no log line contains the key of the window', () => {
 			expect(hostLines.filter((line) => line.includes(key)).length).toBe(0);
+		});
+		let questions: string;
+		Given('a question file with the text {string} that Claude has written', async (_ctx, text: string) => {
+			// The name of the project is a part of the path.
+			disk = new BridgeOnDisk({ project: text });
+			const placed = await disk.place({ work: text });
+			if (placed.is !== 'free') throw new Error(placed.is);
+			questions = placed.file;
+			writeFileSync(questions, roundText(`${placed.heading}${text}`));
+		});
+		When('Claude calls the tool {string} of the bridge for it, and {any}', async (_ctx, tool: string, failure: string) => {
+			const isMistake = failure === 'the program makes a mistake';
+			if (tool === 'take') disk!.send(questions);
+			claude = await new BridgeClient().start(disk!, isMistake ? HARMLESS + MISTAKE : HARMLESS);
+			if (!isMistake) chmodSync(questions, 0o444);
+			// The program that has stopped gives no answer.
+			const answer = await claude.call(tool, { file: questions }).catch((error: Error) => ({ says: error.message, texts: [] }));
+			chmodSync(questions, 0o666);
+			pageLines = [answer.says, ...answer.texts];
+			hostLines = [];
+		});
+		Then('the bridge says {string}', async (_ctx, line: string) => {
+			await expect.poll(() => [...pageLines, claude!.errors].some((text) => text.includes(line))).toBe(true);
+		});
+		And('a harmless line of the bridge was found in the log', () => {
+			hostLines = claude!.errors.split('\n');
+			expect(hostLines.filter((line) => line === CONTROL_LINE)).toHaveLength(1);
 		});
 		Given('a document with the text {string}', (_ctx, text: string) => {
 			documentText = text;

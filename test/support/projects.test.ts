@@ -24,8 +24,10 @@ it.each(loadFeatures().map(({ relativePath }) => relativePath.replace('.feature'
 		const kinds = new Set(projects.map(({ name }) => name.split('-')[0]));
 		expect([['meta'], ['skill'], ['page', 'rules']]).toContainEqual([...kinds]);
 		for (const kind of kinds) {
-			const parts = projects.filter(({ name }) => name.split('-')[0] === kind).map(({ env }) => env?.[PART_VARIABLE]);
-			expect([[undefined], Array.from({ length: partCount(kind) }, (_part, part) => `${part}/${partCount(kind)}`)]).toContainEqual(parts);
+			const ofKind = projects.filter(({ name }) => name.split('-')[0] === kind);
+			const parts = ofKind.map(({ env }) => env?.[PART_VARIABLE]);
+			const count = partCount(ofKind[0]!.name);
+			expect([[undefined], Array.from({ length: count }, (_part, part) => `${part}/${count}`)]).toContainEqual(parts);
 		}
 	},
 );

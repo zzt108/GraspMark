@@ -72,6 +72,21 @@ Feature: Privacy
         | open     | the request has a wrong key | key     |
         | open     | the document is deleted     | missing |
 
+    # Claude Code keeps what the bridge prints as an error, and the answer of a tool that has failed. So both count as log
+    # lines here. The text stands in the question file, in its heading and in its path.
+    Scenario Outline: If the bridge itself fails, it writes nothing of the document into a log
+      Given a question file with the text "secret-4711" that Claude has written
+      When Claude calls the tool "<tool>" of the bridge for it, and <failure>
+      Then the bridge says "<line>"
+      And a harmless line of the bridge was found in the log
+      And no log line contains the text "secret-4711"
+
+      Examples:
+        | tool      | failure                        | line                                                   |
+        | hand_over | the system refuses the writing | The bridge has failed: EPERM.                          |
+        | take      | the system refuses the writing | The bridge has failed: EPERM.                          |
+        | take      | the program makes a mistake    | The bridge has stopped, because it has made a mistake. |
+
     # PlantUML and the browser log names of their own accord, for example of a library that is missing.
     Scenario Outline: A diagram with a mistake writes nothing of the document into a log
       Given a document with a diagram that has <mistake>, with the source "<source>"

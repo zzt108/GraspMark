@@ -67,7 +67,8 @@ The `dev-workflow` skill lies in another repository. Its text about the manual c
 - `graspmark.questions.sound` stays as it is. With `once` the spoken signal is the only sound. With `twice` the wake-up sound comes first, and the spoken signal about 12 seconds later. With `off` nothing is heard.
 - The signs `-`, `_` and `.` in the name are spoken as a space. The name is cut after 60 letters.
 - The speech of Windows speaks (`System.Speech` through PowerShell), without a network. The text goes to PowerShell in an environment variable, never as a part of the command. If the speech fails, the sound file is played.
-- The sounds for finished work and for a new session do not change: they are sound files. So finished work sounds different from a question.
+- When the bridge finishes the work, the voice says so: "GraspMark finished", for a second file "GraspMark 2 finished". So finished work sounds different from a question. With `soundFile` it is the sound file.
+- The script's sounds for finished work and for a new session do not change: they are sound files.
 
 ### Bridge
 

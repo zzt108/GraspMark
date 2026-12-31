@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { buildSync, type StdinOptions } from 'esbuild';
+import { bundleBridge } from '../../scripts/bridgeBuild.ts';
 import { ROOT } from './paths';
 
 /** The bundled script that begins with `contents`, a text with imports from the root of the repository. */
@@ -12,11 +13,15 @@ export function bundled(contents: string): string {
 	return outputFiles[0]!.text;
 }
 
+/** The version that the bridge of the tests names. */
+export const VERSION = '4.7.11';
+
 let bridge: string | undefined;
 
+/** Writes the program as the package has it. In a temporary folder it finds no `node_modules`. */
 export function writeBridge(path: string): void {
 	mkdirSync(dirname(path), { recursive: true });
-	writeFileSync(path, (bridge ??= bundled("import './src/bridge/main';")));
+	writeFileSync(path, (bridge ??= bundleBridge(ROOT, VERSION).text));
 }
 
 const SHELLS: Record<string, [program: string, ...args: string[]]> = {

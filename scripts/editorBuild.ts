@@ -132,6 +132,7 @@ function hashInputs(root: string): string {
 		...sources,
 		// What the editor takes from the host's folder.
 		'src/doneBox.ts',
+		'src/guidedSteps.ts',
 		'src/outsideChange.ts',
 		'src/textChange.ts',
 		'src/headings.ts',

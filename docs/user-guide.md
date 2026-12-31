@@ -332,7 +332,7 @@ In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plug
 | Folder | Another folder for the question file, relative to the project. Its name may hold letters, digits, spaces and `.`, `_`, `-`, `/`; with any other sign the setting does not count. |
 | Diagrams | `plantuml`, `images` or `none`. |
 | Sound | `once`: one sound, the signal. `twice`: a short wake-up sound, and about 12 seconds after it the signal, for a Bluetooth speaker that sleeps. `off`: no sound. On Windows only. |
-| Signal | `spoken`: for new questions, a voice says the name of the project and the number of the question file, such as "Shop 2". `soundFile`: you hear the sound file. If the voice cannot speak, you hear the sound file too. |
+| Signal | `spoken`: for new questions, a voice says the name of the project and the number of the question file, such as "Shop 2". When Claude has finished the work through the bridge, the voice says "Shop finished", or "Shop 2 finished" for the second question file. `soundFile`: you hear the sound file. If the voice cannot speak, you hear the sound file too. |
 | Sound File | Your own signal for finished work, and for new questions when "Signal" is `soundFile`: the absolute path of a `.wav` file on a drive of your computer. If the file cannot be played, you hear the usual sound. The same holds for the next three. |
 | Wake Sound File | Your own wake-up sound for a question. Take a short one, because the signal waits for its end. |
 | Handoff Sound File | Your own signal when the work goes on in a new session. |

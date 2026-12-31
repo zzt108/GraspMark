@@ -1,15 +1,23 @@
-/** The licence file of the editor: the text of each library in `dist/editor.js` and of each grammar in the package. */
+/**
+ * The licence files of the editor and of the bridge: the text of each library in `dist/editor.js` and of each grammar in
+ * the package, and the text of each library in `dist/bridge.js`.
+ */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CodeGrammar } from './codeGrammars.ts';
 
 /** From the main folder. */
 export const LICENCE_FILE = 'dist/editor.LICENSE.txt';
+export const BRIDGE_LICENCE_FILE = 'dist/bridge.LICENSE.txt';
 
 const GRAMMAR_LIBRARY = 'node_modules/tm-grammars';
 
 const INTRODUCTION = `The formatted view of Graspmark contains the libraries and the grammars below. Each belongs to its authors, who
 allow its use under the terms that stand below its name.
+`;
+
+const BRIDGE_INTRODUCTION = `The bridge between Claude and Graspmark contains the libraries below. Each belongs to its authors, who allow its use
+under the terms that stand below its name.
 `;
 
 /** One licence text, with the names of all parts that have exactly this one. */
@@ -66,7 +74,8 @@ function withoutRepeats(licences: readonly Licence[]): Licence[] {
 		if (same) same.parts.push(...parts);
 		else byText.set(text, { parts: [...parts], text });
 	}
-	return [...byText.values()];
+	// The bridge has two copies of one library.
+	return [...byText.values()].map(({ parts, text }) => ({ parts: [...new Set(parts)], text }));
 }
 
 /** `files` are those that are in `dist/editor.js`, from the main folder. Stops if a text is missing. */
@@ -78,8 +87,18 @@ export function collectLicences(root: string, files: readonly string[], grammars
 
 const SEPARATOR = '='.repeat(100);
 
-export function writeLicences(root: string, files: readonly string[], grammars: readonly CodeGrammar[]): void {
-	const entries = collectLicences(root, files, grammars).map(({ parts, text }) => `${SEPARATOR}\n${parts.join('\n')}\n\n${text}\n`);
+function writeFile(root: string, file: string, introduction: string, licences: readonly Licence[]): void {
+	const entries = licences.map(({ parts, text }) => `${SEPARATOR}\n${parts.join('\n')}\n\n${text}\n`);
 	mkdirSync(join(root, 'dist'), { recursive: true });
-	writeFileSync(join(root, LICENCE_FILE), [INTRODUCTION, ...entries].join('\n'));
+	writeFileSync(join(root, file), [introduction, ...entries].join('\n'));
+}
+
+export function writeLicences(root: string, files: readonly string[], grammars: readonly CodeGrammar[]): void {
+	writeFile(root, LICENCE_FILE, INTRODUCTION, collectLicences(root, files, grammars));
+}
+
+/** `files` are those that are in `dist/bridge.js`, from the main folder. Stops if a text is missing. */
+export function writeBridgeLicences(root: string, files: readonly string[]): void {
+	const licences = libraryFolders(files).map((folder) => libraryLicence(root, folder));
+	writeFile(root, BRIDGE_LICENCE_FILE, BRIDGE_INTRODUCTION, withoutRepeats(licences));
 }
