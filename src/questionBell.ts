@@ -3,6 +3,7 @@
  * player come from outside. No text of a question file goes into a log or into the memory.
  */
 import { findDoneBox } from './doneBox';
+import { headingOf } from './questionRound';
 import type { Place, Sounds } from './questionSound';
 
 /** The last round of each question file that needs no sound any more. */
@@ -46,7 +47,7 @@ interface Round {
 /** The round of a text; nothing without a heading or a done box. */
 export function roundOf(text: string): Round | undefined {
 	const lines = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-	const heading = /^# .*$/m.exec(lines)?.[0].replace(/[ \t]+$/, '');
+	const heading = headingOf(lines);
 	const box = findDoneBox(lines);
 	return heading && box ? { heading, ticked: box.ticked } : undefined;
 }

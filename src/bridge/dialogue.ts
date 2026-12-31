@@ -1,0 +1,153 @@
+/**
+ * One dialogue: the questions and answers of one piece of work, in one question file. Only facts about its text are
+ * kept, never the text. Knows neither the disk nor Git.
+ */
+import { createHash } from 'crypto';
+import { findDoneBox } from '../doneBox';
+import { withPlainLineEnds } from '../headings';
+import { hasStateLine, headingOf } from '../questionRound';
+
+/** The number for the form of `Dialogue` on the disk. A change that an older bridge cannot read needs a new one. */
+export const FORM = 1;
+
+/** So long a file stays taken that was given to Claude and is not written yet. */
+const GIVEN_MS = 60 * 60 * 1000;
+
+/** What the bridge remembers of a text. */
+export interface TextFacts {
+	heading?: string;
+	box: 'none' | 'empty' | 'ticked';
+	/** Of the text without its state line. */
+	checksum: string;
+}
+
+export interface Round {
+	number: number;
+	pr?: number;
+	/** How the heading has to begin. */
+	beginning: string;
+}
+
+export interface Dialogue {
+	/** The path of the question file. */
+	file: string;
+	work: string;
+	pr?: number;
+	/**
+	 * `new`: no round was handed over yet. `waiting`: the last round was handed over, and its answers were not read.
+	 * `read`: they were read. `finished`: the file holds the closing page.
+	 */
+	state: 'new' | 'waiting' | 'read' | 'finished';
+	/** The last round that was handed over or read. */
+	round?: Round;
+	/** The round that `place` has given last, and the time. It is not handed over yet. */
+	next?: Round & { given: number };
+	/** The text of the file when the bridge wrote or read it last. In the state `new`, what the file held before. */
+	known?: TextFacts;
+	/** The last rounds of the pull requests, or of the work without one, that this dialogue had before. */
+	earlier: { number: number; pr?: number }[];
+	/** The time of the last change of this memory. */
+	changed: number;
+}
+
+/** What a dialogue says about its file, seen together with the text that is there now. */
+export type Look =
+	/** The next round can be written. */
+	| 'due'
+	| 'waiting'
+	/** A round is in the file that was not handed over. */
+	| 'written'
+	| 'answered'
+	| 'paused'
+	/** The file does not belong to the dialogue any more. */
+	| 'over';
+
+export function factsOf(text: string): TextFacts {
+	const plain = withPlainLineEnds(text.replace(/^\uFEFF/, ''));
+	// Without the empty lines too: one can come with a state line that is put in front.
+	const own = (hasStateLine(plain) ? plain.replace(/^.*/, '') : plain).replace(/^\n+/, '');
+	const box = findDoneBox(plain);
+	return {
+		heading: headingOf(plain),
+		box: !box ? 'none' : box.ticked ? 'ticked' : 'empty',
+		checksum: createHash('sha256').update(own).digest('hex'),
+	};
+}
+
+const isOf = (round: Round | undefined, { heading }: TextFacts) =>
+	round !== undefined && heading !== undefined && heading.startsWith(round.beginning);
+
+/** Whether the file holds what `place` has found there, and Claude has written nothing. */
+function lookAtNew({ known, next }: Dialogue, now: TextFacts | undefined, isFresh: boolean): Look | undefined {
+	if (!now || now.checksum === known?.checksum) return isFresh ? 'due' : 'over';
+	// The user has written into the text that was there before.
+	const isOldText = known && !isOf(next, now) && (now.heading === known.heading || now.box === 'none');
+	return isOldText ? 'over' : undefined;
+}
+
+function lookAtRound({ state, known }: Dialogue, now: TextFacts | undefined): Look | undefined {
+	if (!now) return 'over';
+	const isRead = state === 'read';
+	if (now.checksum === known?.checksum) return isRead ? 'due' : 'waiting';
+	if (now.heading === known?.heading && now.box !== 'ticked') return isRead ? 'paused' : 'waiting';
+	return undefined;
+}
+
+/** `now` is what the file holds; nothing when it was deleted. */
+export function lookAt(dialogue: Dialogue, now: TextFacts | undefined, time: number): Look {
+	if (dialogue.state === 'finished') return 'over';
+	const isFresh = time - (dialogue.next?.given ?? 0) < GIVEN_MS;
+	const look = dialogue.state === 'new' ? lookAtNew(dialogue, now, isFresh) : lookAtRound(dialogue, now);
+	if (look) return look;
+	// Another round, or an answer that nobody has read.
+	return now!.box === 'ticked' ? 'answered' : now!.box === 'empty' ? 'written' : 'due';
+}
+
+/** The round that is in the file. */
+export function roundIn({ round, next }: Dialogue, now: TextFacts | undefined): Round | undefined {
+	return now && isOf(next, now) ? next : (round ?? next);
+}
+
+function withText(dialogue: Dialogue, state: Dialogue['state'], text: string): Dialogue {
+	const known = factsOf(text);
+	const { round: before, next, earlier } = dialogue;
+	if (!next || !isOf(next, known)) return { ...dialogue, state, known };
+	const { given: _given, ...round } = next;
+	const isOtherPr = before !== undefined && before.pr !== round.pr;
+	return {
+		...dialogue,
+		...{ state, known, round, next: undefined },
+		earlier: isOtherPr ? [...earlier, { number: before.number, pr: before.pr }] : earlier,
+	};
+}
+
+/** After `hand_over`. `text` is what the file holds then. */
+export const handedOver = (dialogue: Dialogue, text: string) => withText(dialogue, 'waiting', text);
+
+/** After `take`, also for a round that was never handed over. */
+export const answersRead = (dialogue: Dialogue, text: string) => withText(dialogue, 'read', text);
+
+/** After `finish`. `text` is the closing page. */
+export const finished = (dialogue: Dialogue, text: string): Dialogue => ({
+	...dialogue,
+	...{ state: 'finished', known: factsOf(text), next: undefined },
+});
+
+/** Names of works are the same without large and small letters and without spaces at the ends. */
+export const isSameWork = (one: string, other: string) => one.trim().toLowerCase() === other.trim().toLowerCase();
+
+/** The rounds of a dialogue that count, the newest last. A round whose answers were not read can come again. */
+function countedRounds({ work, state, round, earlier }: Dialogue) {
+	const last = round && { ...round, number: state === 'waiting' ? round.number - 1 : round.number };
+	return [...earlier, ...(last ? [last] : [])].map(({ number, pr }) => ({ work, number, pr }));
+}
+
+/** The number of the next round. `dialogues` are all of the project, also the finished ones. */
+export function nextNumber(dialogues: Dialogue[], { work, pr }: { work: string; pr?: number }): number {
+	const rounds = [...dialogues].sort((a, b) => a.changed - b.changed).flatMap(countedRounds);
+	const ofPr = rounds.filter((round) => pr !== undefined && round.pr === pr);
+	// The count goes on when the pull request is opened, but not from one pull request to another.
+	const ofWork = rounds.filter((round) => isSameWork(round.work, work)).slice(-1);
+	const goesOn = ofWork.filter((round) => pr === undefined || round.pr === undefined || round.pr === pr);
+	return Math.max(0, ...[...ofPr, ...goesOn].map(({ number }) => number)) + 1;
+}

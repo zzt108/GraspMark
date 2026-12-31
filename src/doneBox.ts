@@ -18,7 +18,8 @@ interface Place {
 	to: number;
 }
 
-const TASK = /^ {0,3}[-*+] \[([ xX])\] /;
+/** The beginning of a task, up to its text. The letter between the brackets is its group. */
+export const TASK = /^ {0,3}[-*+] \[([ xX])\] /;
 /** What stands between the box and the sign when it is two labels: `**first** / **second**`. */
 const LABELS = /^( *)(\*\*(?!\s)[^*]+(?<!\s)\*\*) \/ (\*\*(?!\s)[^*]+(?<!\s)\*\*) *$/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/s;

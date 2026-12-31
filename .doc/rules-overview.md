@@ -2,7 +2,15 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 97 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 100 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+
+## Bridge
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| Bridge.FileChecked | Before a file opens, the bridge checks that the user can answer and send it, for example that it has an empty done box. If not, the file does not open, and Claude learns the reason. | ✅ | 2 | 16 |  | Bridge.feature |
+| Bridge.PlaceKept | A dialogue is the questions and answers of one piece of work, such as a pull request. It stays in one question file until the work is finished. If several dialogues run in a project, each has a file with a number of its own. A new dialogue gets the free file with the lowest number. | ✅ | 15 | 22 |  | Bridge.feature |
+| Bridge.RoundCounted | A round is a set of questions that Claude asks at once. The bridge counts the rounds of each pull request, beginning with 1, and refuses a file whose title has another number. | ✅ | 8 | 17 |  | Bridge.feature |
 
 ## CodeBlock
 

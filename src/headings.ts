@@ -22,10 +22,12 @@ interface Source {
 }
 
 const HEADING = /^(ATX|Setext)Heading/;
+const CODE = /^(FencedCode|CodeBlock)$/;
 /** Blocks that hold neither a heading nor the definition of a label. */
 const LEAF = /^(Paragraph|FencedCode|CodeBlock|HTMLBlock|CommentBlock|ProcessingInstructionBlock|Table)$/;
 
-const withPlainLineEnds = (text: string) => text.replace(/\r\n?/g, '\n');
+/** The text with `\n` as its only line end. */
+export const withPlainLineEnds = (text: string) => text.replace(/\r\n?/g, '\n');
 
 /** Where the text behind the front matter begins, or 0. The same lines count as front matter as in the view. */
 function behindFrontMatter(text: string): number {
@@ -125,19 +127,43 @@ const comparable = (name: string) => name.replace(/[\uFE0F\u200D]/g, '').toLower
 /** As GitHub does it: letters, their marks, digits, `_` and `-` stay, and each space becomes a `-`. */
 const nameOf = (heading: string) => comparable(heading.replace(/[^\p{L}\p{M}\p{Nd}_ -]/gu, '').replace(/ /g, '-'));
 
-/** Where the heading with this name begins. `text` has `\n` as line ending. */
-function findHeading(text: string, wanted: string): number | undefined {
+/** The headings and the code blocks of a text, as nodes. Their places are counted from `start`. */
+function readBlocks(text: string) {
 	const start = behindFrontMatter(text);
 	const source: Source = { text: text.slice(start), labels: new Set() };
 	const headings: SyntaxNode[] = [];
+	const code: SyntaxNode[] = [];
 	markdown.parse(source.text).iterate({
 		enter: ({ name, node }) => {
 			if (HEADING.test(name)) headings.push(node);
+			if (CODE.test(name)) code.push(node);
 			const label = name === 'LinkReference' && node.getChild('LinkLabel');
 			if (label) source.labels.add(labelOf(source.text.slice(label.from, label.to)));
 			return !HEADING.test(name) && !LEAF.test(name);
 		},
 	});
+	return { start, source, headings, code };
+}
+
+/** Where the headings and the code blocks of a text are. */
+export interface Outline {
+	/** `text` is what a reader sees of the heading. */
+	headings: { from: number; text: string }[];
+	code: { from: number; to: number }[];
+}
+
+/** `text` has `\n` as line ending. */
+export function outlineOf(text: string): Outline {
+	const { start, source, headings, code } = readBlocks(text);
+	return {
+		headings: headings.map((heading) => ({ from: start + heading.from, text: textOfHeading(source, heading) })),
+		code: code.map(({ from, to }) => ({ from: start + from, to: start + to })),
+	};
+}
+
+/** Where the heading with this name begins. `text` has `\n` as line ending. */
+function findHeading(text: string, wanted: string): number | undefined {
+	const { start, source, headings } = readBlocks(text);
 	/** How often each name came already, without the numbers that were added. */
 	const times = new Map<string, number>();
 	for (const heading of headings) {
