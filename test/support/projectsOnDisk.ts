@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { QuestionBell } from '../../src/questionBell';
 import { diskMemory } from '../../src/questionMemory';
-import { Look, rememberedFiles } from '../../src/questionPlaces';
+import { Look, rememberedFiles, soundChoice } from '../../src/questionPlaces';
 import { soundsOf } from '../../src/questionSound';
 
 export class Projects {
@@ -102,6 +102,15 @@ export class Projects {
 		rmSync(this.folder, { recursive: true, force: true });
 	}
 
+	/** What was heard until now was the preparation of an example. */
+	forgetSounds(): void {
+		this.heard.length = 0;
+	}
+
+	private choiceFor(file: string) {
+		return soundChoice(!this.isOpened(file), this.projectSound, this.userSound);
+	}
+
 	private isOpened(file: string): boolean {
 		return this.opened.some((name) => file.toLowerCase().startsWith(`${this.folderOf(name)}\\`.toLowerCase()));
 	}
@@ -120,8 +129,8 @@ export class Projects {
 			read: async () => readFileSync(file, 'utf8'),
 			memory: diskMemory(join(this.folder, 'memory')),
 			wait: () => new Promise((end) => this.waiting.push(end)),
-			sounds: () => soundsOf(this.isOpened(file) ? this.projectSound : this.userSound),
-			remembersSilent: () => this.isOpened(file),
+			sounds: () => soundsOf(this.choiceFor(file).sound),
+			remembersSilent: () => this.choiceFor(file).remembersSilent,
 			play: async (place) => void this.heard.push(place === 'wake' ? 'wake-up sound' : 'signal'),
 		});
 	}

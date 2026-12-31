@@ -42,7 +42,7 @@ Decided by the user on 2026-12-31:
 
 Outside the opened folders Graspmark looks every 3 seconds: which question files are there, and whether their time or size has changed. It does not watch these folders, because a watcher on `.doc` stops Windows from renaming the project. The first find of a file counts as "at the start", whenever it happens. Only a changed file counts as a change.
 
-A remembered file is forgotten at the start when its folder does not exist any more. A remembered file that cannot be read is tried less often.
+A remembered file is forgotten at the start when its folder does not exist any more. A remembered file that cannot be read is tried again each second, as any question file (backlog).
 
 Every path gets the same form before it is compared or remembered: that of `Uri.file(path).fsPath`, compared in small letters.
 
@@ -59,7 +59,9 @@ The memory of rounds does not change, so a round gives one signal, also with sev
 - **Several windows:** all watch the same places. One signal; with `twice` every window can play the wake-up sound.
 - **`.claude.json` is missing or has another form:** source 4 gives nothing, silently. The others work.
 - **`.claude.json` cannot be read for a moment:** the last good list holds.
-- **The project has `off`, the user does not:** a second window without this project still rings.
+- **The project and the user have different values of `sound`, in two windows:** the window that sees the round first decides. With `off` in the project the round is usually silent everywhere. With `twice` in the project and `once` for the user, the signal of the other window can come first, and the 12 seconds are lost.
+- **A drive that is not connected at the start:** its files stay remembered.
+- **Not on Windows, or in a remote window:** Graspmark does not look outside the opened folders, because no sound can come there.
 - **`.claude.json` changes often:** only the set of project folders is compared.
 - **A path that begins with two slashes or backslashes**, in either list: ignored. A question file there rings while it is on a tab, and is not remembered. A network drive with a letter cannot be told from another drive.
 - **A project without a `.doc` folder yet:** the folder can come later, with its first question.
@@ -96,7 +98,7 @@ Rule: Sound.WatchedFiles
 | a project of Claude Code on a network share | no sound |
 | a project that the user has not trusted in Claude Code | no sound |
 | `.claude.json` is broken, the file is on a tab | sound |
-| a seen file does not exist any more | no sound, it is forgotten |
+| a seen file whose folder is gone | no sound, it is forgotten |
 | outside, `sound` is `off` for the user | no sound |
 | a project joins the list while VS Code runs, then its first question comes | sound |
 | `.doc` comes later, together with the first question | sound |

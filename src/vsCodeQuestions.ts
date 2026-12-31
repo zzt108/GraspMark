@@ -5,7 +5,7 @@ import { join } from 'path';
 import * as vscode from 'vscode';
 import { type BellMemory, isQuestionFile, QuestionBell } from './questionBell';
 import { diskMemory } from './questionMemory';
-import { claudeListFile, Look, LOOK_MS, rememberedFiles } from './questionPlaces';
+import { addressOfTab, claudeListFile, Look, LOOK_MS, rememberedFiles, soundChoice } from './questionPlaces';
 import { playSound, soundsOf, thisSoundSystem, type SoundSystem } from './questionSound';
 
 /**
@@ -26,13 +26,9 @@ async function textOf(path: string): Promise<string | undefined> {
 
 const isOutside = (file: vscode.Uri) => vscode.workspace.getWorkspaceFolder(file) === undefined;
 
-/**
- * For a file outside the opened folders only the value of the user counts: VS Code would give the one of the project of
- * this window, which is another project.
- */
-function soundOf(file: vscode.Uri): unknown {
+function choiceFor(file: vscode.Uri) {
 	const settings = vscode.workspace.getConfiguration(SETTINGS, file);
-	return isOutside(file) ? settings.inspect('sound')?.globalValue : settings.get('sound');
+	return soundChoice(isOutside(file), settings.get('sound'), settings.inspect('sound')?.globalValue);
 }
 
 function bellOf(file: vscode.Uri, memory: BellMemory, system: SoundSystem): QuestionBell {
@@ -42,8 +38,8 @@ function bellOf(file: vscode.Uri, memory: BellMemory, system: SoundSystem): Ques
 		memory,
 		wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
 		// Read each time: the user can change them at any moment.
-		sounds: () => soundsOf(soundOf(file)),
-		remembersSilent: () => !isOutside(file),
+		sounds: () => soundsOf(choiceFor(file).sound),
+		remembersSilent: () => choiceFor(file).remembersSilent,
 		play: (place) => {
 			const name = place === 'wake' ? 'wakeSoundFile' : 'soundFile';
 			return playSound(system, place, vscode.workspace.getConfiguration(SETTINGS).get(name));
@@ -55,10 +51,7 @@ function bellOf(file: vscode.Uri, memory: BellMemory, system: SoundSystem): Ques
 function tabFiles(): string[] {
 	return vscode.window.tabGroups.all
 		.flatMap((group) => group.tabs)
-		.map(({ input }) => {
-			if (input instanceof vscode.TabInputText || input instanceof vscode.TabInputCustom) return input.uri;
-			return input instanceof vscode.TabInputTextDiff ? input.modified : undefined;
-		})
+		.map(({ input }) => addressOfTab<vscode.Uri>(input))
 		.flatMap((uri) => (uri?.scheme === 'file' ? [uri.fsPath] : []));
 }
 
@@ -109,7 +102,8 @@ export function watchQuestionFiles(context: vscode.ExtensionContext): vscode.Dis
 		await look.look().catch(() => undefined);
 		if (!isDisposed) next = setTimeout(lookAgain, LOOK_MS);
 	}
-	void lookAgain();
+	// Elsewhere no sound can come, so there is nothing to look for.
+	if (system.platform === 'win32' && !system.isRemote) void lookAgain();
 
 	return new vscode.Disposable(() => {
 		isDisposed = true;

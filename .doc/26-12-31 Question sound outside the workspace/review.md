@@ -41,7 +41,7 @@ Two findings of medium severity should be repaired before the merge:
 
 ## Findings
 
-### F1 (medium, open): Three faults in `vsCodeQuestions.ts` pass all tests
+### F1 (medium, fixed): Three faults in `vsCodeQuestions.ts` pass all tests
 
 - **Where:** `src/vsCodeQuestions.ts:33-36` (the user's value of `sound`), `:46` (`remembersSilent`), `:59` (`TabInputCustom`).
 - **Proof:** each fault alone passed the fast tests. All three together passed the Sound tests with the slow examples in VS Code, 239 of 239.
@@ -59,34 +59,34 @@ Two findings of medium severity should be repaired before the merge:
 - **Proposal:** add `.version/pr-<N>` with the number of this PR.
 - **Not checked:** the number and the state of the PR on GitHub.
 
-### F3 (low, open): With different values of `sound` in two windows, the order decides
+### F3 (low, fixed): With different values of `sound` in two windows, the order decides
 
 - **Where:** `src/questionBell.ts:116`, `:126`, `:171`; `spec.md` section 4.
 - **Input 1:** the project has `off`, the user `once`. Window A has the project open, window B does not. The specification says that B still rings. In a trial with the test helper: if A sees the round first, it writes it into the shared memory, and B stays silent. If B is first, B rings. A usually is first, because its watcher reports at once and B looks every 3 seconds. So the same setting is mostly silent and sometimes not.
 - **Input 2:** the project has `twice`, the user `once`. In a trial with a false clock: wake-up sound of A after 1 second, signal of B after 3 seconds, and A leaves its signal out. The 12 seconds in which the user can answer before the signal are lost. Before this change, B did not know the file.
 - **Proposal:** correct the sentence in the specification and name both cases as known limits. The silence of input 1 is probably what the user wants.
 
-### F4 (low, open): A drive that is not connected at the start makes Graspmark forget its files
+### F4 (low, fixed): A drive that is not connected at the start makes Graspmark forget its files
 
 - **Where:** `src/questionPlaces.ts:79`: any error of `stat` counts as "the folder is gone", also a missing drive or a refused access.
 - **Input:** a remembered file on `Q:`, and `Q:` is not there when VS Code starts. In a trial the entry was deleted at the first look.
 - **What goes wrong:** when the drive comes back, the file is found only on a tab or in a listed project. A second window that starts at this moment also deletes the entry for the first one, which does not write it again, because its bell exists already (`src/vsCodeQuestions.ts:79-82`).
 - **Proposal:** forget only on `ENOENT`, and only when the root of the drive is there.
 
-### F5 (low, open): A file that cannot be read is tried each second, without an end
+### F5 (low, backlog): A file that cannot be read is tried each second, without an end
 
 - **Where:** `src/questionBell.ts:89-100` and `src/vsCodeQuestions.ts:18-25`. `spec.md` section 3 says that a remembered file that cannot be read is tried less often.
 - **Input:** a remembered or listed question file whose time and size can be read, but not its text (`EACCES`, `EPERM`). The look reports it once, then the bell reads it once a second: 3600 times an hour in a trial with a false clock, in each window.
 - **Proposal:** longer waits after several failed reads, or a changed sentence in the specification.
 
-### F6 (low, open): The look also runs where no sound can come
+### F6 (low, fixed): The look also runs where no sound can come
 
 - **Where:** `src/vsCodeQuestions.ts:112` starts it always. `src/questionSound.ts:47` plays nothing outside of Windows and in a remote window.
 - **Input:** VS Code on macOS or Linux, or a WSL or SSH window.
 - **What goes wrong:** every 3 seconds Graspmark reads the list of Claude Code and the folders of all projects for nothing. On macOS, reading a project in `Documents` or `Desktop` can bring up the question of the system for access (not tried).
 - **Proposal:** start the look only on Windows and not in a remote window.
 
-### F7 (low, open): Some faults in `questionPlaces.ts` pass the fast tests
+### F7 (low, fixed): Some faults in `questionPlaces.ts` pass the fast tests
 
 Each fault was put in alone, and the 243 fast tests of the bell and the places stayed green:
 
@@ -99,14 +99,14 @@ Each fault was put in alone, and the 243 fast tests of the bell and the places s
 
 - **Proposal:** one line for the network path in the test of `trustedProjects`, one example for the old tick, one for the project that leaves the list. The last fault is hard to meet in practice and needs no test.
 
-### F8 (low, open): Two rows of the examples say something else than the specification
+### F8 (low, fixed): Two rows of the examples say something else than the specification
 
 - **Where:** `test/features/Sound.feature`, rows "a seen file whose folder is gone" → `signal` and "outside, not on a tab, seen before" → `signal, signal`; `spec.md` section 5 has "no sound, it is forgotten" and "sound".
 - **What goes wrong:** the heard sounds contain the one of the preparation. The first row now reads as the opposite of the rule. `todo.md` has no Decision for the changed values.
 - **Also:** the row in `spec.md` says "a seen file does not exist any more", but section 3 forgets a file only when its folder is gone.
 - **Proposal:** let the steps count only what is heard after the preparation, and correct the row in `spec.md`.
 
-### F9 (low, open): A comment in the window tests is wrong
+### F9 (low, fixed): A comment in the window tests is wrong
 
 - `test/window/observations.ts:332` says that `outsideBells` tells "whether each round got into the memory". It tells whether the file is among the remembered files (`test/window/realVsCode.ts`, `isRemembered`).
 - `test/window/realVsCode.ts:6`: `writeFileSync , rmSync` has a wrong space.
@@ -179,3 +179,21 @@ A -> A : no signal
 - macOS, Linux, WSL and SSH, real network drives and drives that do not answer. By reading: one hanging folder holds up the whole look, also for the files on tabs.
 - Two real windows of VS Code at the same time. F3 comes from the bells with a false clock and a false player.
 - Older than this change: a folder that is added to a workspace with several folders is not searched for waiting rounds (`src/vsCodeQuestions.ts:92`, only at the start), and the look leaves its files to the watcher. Such a round is silent until the file changes.
+
+## Re-review after follow-ups
+
+2026-12-31, scope: the uncommitted fixes on `3ce55b0` and the code that calls them. **Verdict: good.** Seven of the eight accepted findings are fixed, no new finding. F2 stays open until the pull request has a number.
+
+| Finding | What shows that it is resolved |
+| --- | --- |
+| F1 | `soundChoice` and `addressOfTab` (`src/questionPlaces.ts:60`, `:68`) are used by the extension (`src/vsCodeQuestions.ts:29-32`, `:54`), `soundChoice` also by the test helper. Each of the three faults alone now turns fast tests red. The slow window opens the question file in the formatted view (`test/window/realVsCode.ts:2137`) |
+| F3 | `spec.md` section 4 names both cases as known limits |
+| F4 | `isGone` (`src/questionPlaces.ts:74`) needs `ENOENT` and a root that is there. Without either condition, or if a folder never counts as gone, a fast test turns red |
+| F6 | The look starts only on Windows and not in a remote window (`src/vsCodeQuestions.ts:106`), the same condition as in `src/questionSound.ts:47`. By reading, no test |
+| F7 | The first three faults of the table now turn fast tests red. The fourth has no test, as proposed |
+| F8 | The steps drop the sounds of the preparation; both rows and `spec.md` say the same |
+| F9 | The comment and the space are corrected |
+
+**Test runs:** nine faults, each put in alone, against the fast tests of the bell and the places: all nine red, the clean code green (241 passed). `src/questionPlaces.ts` is restored byte for byte. Lint, type check, `npm test` (6125 passed) and `npm run test:all` (7333 of 7333) were green before this review and did not run again.
+
+**Not checked:** the slow tests with the faults, so it is not measured that the slow window turns red when tabs of the formatted view are missed. The three lines in `choiceFor` that take the values from VS Code are checked by reading only. macOS, Linux, WSL and SSH.

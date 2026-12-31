@@ -312,6 +312,7 @@ const ELSEWHERE: Record<string, (made: Projects) => Promise<void>> = {
 		made.tabs.push(file);
 		await made.look();
 		// VS Code starts again, and the tab is closed.
+		made.forgetSounds();
 		made.start();
 		made.tabs.length = 0;
 		made.write('Shop', otherRound(WAITING));
@@ -354,6 +355,7 @@ const ELSEWHERE: Record<string, (made: Projects) => Promise<void>> = {
 		made.tabs.push(file);
 		await made.look();
 		made.tabs.length = 0;
+		made.forgetSounds();
 		made.remove('Shop');
 		made.start();
 		await made.look();

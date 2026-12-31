@@ -221,14 +221,14 @@ Feature: Sound
       Examples:
         | where                                                                                    | heard                 |
         | outside the opened folders, on a tab                                                     | signal                |
-        | outside, not on a tab, seen before                                                       | signal, signal        |
+        | outside, not on a tab, seen before                                                       | signal                |
         | outside, never seen, in a project of Claude Code                                         | signal                |
         | outside, never seen, in no project of Claude Code                                        | nothing               |
         | in an opened folder, on a tab and in a project of Claude Code                            | signal                |
         | a project of Claude Code on a network share                                              | nothing               |
         | a project that the user has not trusted in Claude Code                                   | nothing               |
         | the list of Claude Code is broken, the file is on a tab                                  | signal                |
-        | a seen file whose folder is gone                                                         | signal                |
+        | a seen file whose folder is gone                                                         | nothing                |
         | outside, the sound is off for the user                                                   | nothing               |
         | a project joins the list while VS Code runs, then its first question comes               | signal                |
         | the .doc folder comes later, together with the first question                            | signal                |

@@ -3,7 +3,7 @@
  * Playwright use it as a person would: open a file, switch the views, type and save.
  */
 import { exec, spawn, spawnSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync , rmSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { _electron, type ElectronApplication, type FrameLocator, type Locator, type Page } from 'playwright';
@@ -2133,6 +2133,8 @@ const WINDOWS: WindowPlan[] = [
 		stepsAfterRestart: [ringRestored],
 		betweenStarts: forgetWhileClosed,
 		prepare: writeOutsideQuestions,
+		// The formatted view, the one with the Send button: its tab is of another kind than one of plain text.
+		settings: { 'workbench.editorAssociations': { '*-dialogue.md': 'graspmark.formattedView' } },
 		opened: [TAB_QUESTIONS, IN_FRONT],
 	},
 	{ steps: [ringForQuestions], settings: { 'files.exclude': { [WAITING_FOLDER]: true } }, prepare: writeWaitingQuestions },

@@ -5,7 +5,7 @@
  */
 import { createHash } from 'crypto';
 import { promises } from 'fs';
-import { dirname, join, normalize } from 'path';
+import { dirname, join, normalize, parse } from 'path';
 import { isQuestionFile } from './questionBell';
 
 /** From the end of one look to the next. */
@@ -52,6 +52,33 @@ export function folderInProject(value: unknown): string | undefined {
 	return folder && isHarmless && !folder.startsWith('/') && !folder.split('/').includes('..') ? folder : undefined;
 }
 
+/**
+ * The value of the setting `sound` that counts for a file, and whether a round that stays silent is kept from the
+ * other windows. For a file outside the opened folders only the value of the user counts: the other one belongs to the
+ * project of this window, and this window must not silence the one that has the project of the file open.
+ */
+export function soundChoice(isOutside: boolean, here: unknown, ofUser: unknown) {
+	return { sound: isOutside ? ofUser : here, remembersSilent: !isOutside };
+}
+
+/**
+ * The address of the file of a tab: of a text, of a view such as the formatted one, and of the changed side of a
+ * comparison. Nothing for a tab without a file.
+ */
+export function addressOfTab<Address>(input: unknown): Address | undefined {
+	const { uri, modified } = (input ?? {}) as { uri?: Address; modified?: Address };
+	return uri ?? modified;
+}
+
+/** Whether a folder is gone for good: a drive that is not connected may come back. */
+async function isGone(folder: string): Promise<boolean> {
+	const code = await promises.stat(folder).then(
+		() => undefined,
+		(error: NodeJS.ErrnoException) => error.code,
+	);
+	return code === 'ENOENT' && (await promises.stat(parse(folder).root).then(() => true, () => false));
+}
+
 /** One small file for each question file that had a bell, with its path. All windows share them. */
 export function rememberedFiles(folder: string) {
 	const entryOf = (file: string) => join(folder, createHash('sha256').update(keyOf(file)).digest('hex').slice(0, 32));
@@ -76,7 +103,7 @@ export function rememberedFiles(folder: string) {
 				const entry = join(folder, name);
 				const file = await promises.readFile(entry, 'utf8').catch(() => '');
 				if (!isQuestionFile(file) || isNetworkPath(file)) continue;
-				if (forget && !(await promises.stat(dirname(file)).catch(() => undefined))) {
+				if (forget && (await isGone(dirname(file)))) {
 					await promises.unlink(entry).catch(() => undefined);
 				} else {
 					files.push(file);

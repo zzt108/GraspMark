@@ -24,5 +24,15 @@
   Technical repair of the test (2026-12-31): the slow examples look at the remembered files, not at the memory of rounds, because with `sound` `off` a round of a file outside stays out of that memory.
 - [x] **7. Documents.** `docs/user-guide.md`, `NOTES.md`, `.doc/rules-overview.md`, the layout in `CLAUDE.md` of the main folder.
   **Verification:** `npm test` green, `npm --prefix test run typecheck` without errors.
+
+**Decision (user, 2026-12-31):** the QA findings F1, F2, F3, F4, F6, F7, F8 and F9 are repaired now, F5 goes to the backlog; no test review and no DRY/SOLID analysis. **Why:** the QA review has shown the weak tests already.
+
+- [x] **9. Tests that check the real logic (review.md F1, F7, F8).** `soundChoice` and `addressOfTab` in `questionPlaces.ts`, used by the extension and the test helper; the slow window opens the formatted view. Fault caught: another project's `sound` value counts, or the tab of the formatted view is missed.
+  **Verification:** `npm test` and `npm run test:all` green.
+- [x] **10. Small repairs (review.md F3, F4, F6, F9).** A drive that is not connected keeps its files; no look where no sound can come; two known limits in the spec.
+  **Verification:** `npm test` green.
+- [ ] **11. Version marker (review.md F2).** `.version/pr-<N>` with the number of the pull request, after it is opened. No test: the build reads the marker.
+  **Verification:** `npm run package` writes a higher version.
+
 - [x] **8. Guided manual check** in the test copy of VS Code, with a test `.claude.json`: (1) a round in a question file of another folder, on a tab; (2) a first round in a listed project, the file not open. Both give the signal.
   **Verification:** the user hears both signals; recorded in `manual-check.md`.
