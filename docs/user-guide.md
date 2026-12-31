@@ -297,11 +297,13 @@ The sign works in the line of a task, not inside a code block. With several, the
 **Sound for new questions.** On Windows, Graspmark gives a sound once for each new round of questions, so you do not have to look whether an AI waits for you. It needs no skill: the AI only writes the file.
 
 - A question file is a file whose name ends with `-dialogue.md`, or `-dialogue-2.md`, `-dialogue-3.md` and so on, with a heading and an empty "done" box. It does not have to be open.
-- VS Code has to run with the folder that holds the file. When VS Code starts and a round waits that had no sound yet, you hear it then.
+- VS Code has to run. Graspmark finds the question files of the opened folders, the files on a tab, the files that it has seen before, and those of the projects that you trust in Claude Code (in the main folder of the project, in `.doc`, and in the folder of the setting "Folder"). When VS Code starts and a round waits that had no sound yet, you hear it then. So the first start after an update can give several sounds at once.
+- Outside the opened folders Graspmark looks every 3 seconds, so the sound can come a moment later. There only your own value of "Sound" counts, not the one of that project. It does not watch those folders, so you can still rename them.
+- To find new projects, Graspmark reads the list of Claude Code (`.claude.json` in your home folder, or in the folder of `CLAUDE_CONFIG_DIR` when VS Code has that variable). It takes only the folders of the projects from it. It keeps the paths of the question files that it has seen in its own storage, and no text of them.
 - If you answer before the signal, it is left out. A changed heading counts as a new round.
 - The setting "Sound" chooses one sound, two sounds or none, and "Sound File" and "Wake Sound File" choose your own files. See [the settings](#the-skill-for-claude-code).
 - A sound for new questions stops after 60 seconds, also when your file is longer.
-- There is no sound while VS Code is closed, on macOS and Linux, when VS Code works on another computer (WSL, SSH), and in a folder that you have not trusted. A linked Git worktree does not hold the question file of the main folder. If you have turned off the watching of files (`files.watcherExclude`), you hear it only at the start.
+- There is no sound while VS Code is closed, on macOS and Linux, when VS Code works on another computer (WSL, SSH), and when the window of VS Code is in Restricted Mode. A project without Claude Code rings only when its folder is opened, or its question file is on a tab or was seen before. If you have turned off the watching of files (`files.watcherExclude`) for an opened folder, you hear it only at the start.
 
 ## The skill for Claude Code
 
