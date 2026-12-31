@@ -8,6 +8,24 @@
   - The first version has a bridge, not only the file. The remark "MCP = bridge?" shows that the word was not explained well.
   - "Something else" does not send by itself. The user writes a comment and presses "Send", at any step.
   - The feature branch starts from commit `5de5e7d` (branch `bug/send-pause-gap`).
+- Answers of the user, 2026-12-31, round 2:
+  - The critics look at three sketches: C (direct connection), D (shared folder as a mailbox) and E (the extension itself is the MCP server). The user took the tick off B, although it was recommended.
+  - Claude carries out in advance the steps that it can. They show as done ("checked by Claude"), and the user can repeat them. Buttons only on steps that need a person.
+  - The bridge also carries question files. The watching script stays as a reserve.
+- Answers of the user, 2026-12-31, round 3:
+  - The bridge is option C, the direct connection.
+  - The bridge also waits for "Send". The script is only a reserve. (The user did not take the recommendation that the script does the waiting.)
+  - The proposed form of a step is accepted.
+  - `spec.md` gets rules with examples.
+  - Remark: can the "TTS task in the backlog" be a part of this? And which functions does the MCP server touch, "it could be very many"? On 2026-12-31 no entry about TTS or reading aloud was found in the backlog of this repository or of the others in `C:\Git`.
+- Answers of the user, 2026-12-31, round 4:
+  - The first version of the bridge has all four functions: opening a page, waiting for "Send", checking a question file, state line and sound.
+  - Remark, translated: "There is a problem with the finished line now, it is very confusing. It sets the file to finished before the merge, although the merge is still a pending question."
+  - The spoken signal is a part of this feature. Remark, translated: "The last sound for a new question (it can be the first or the second) could be the project's name and the number of the dialogue, with TTS. Configurable, default TTS." This replaces the decision in `26-12-31 Question sound outside the workspace/spec.md` that it is a feature of its own.
+- Answers of the user, 2026-12-31, round 5:
+  - The signal says the number of the question file. Remark, translated: "The number of the round should begin again with each PR. The file contains the PR number and the round number."
+  - Accepted: the steps are a round in the question file, and hidden signs mark the buttons.
+  - The specification is not approved yet, because of the remark. Two fresh AI readers check the rules and the brief.
 - Long-term goal of the user: a supercharged chat window with comments and MCP (Milestone 3 of `project-starting-spec.md` plans a bridge with six tools for comments).
 
 ## How it works today
@@ -37,3 +55,63 @@ From <https://code.claude.com/docs/en/mcp.md>, read on 2026-12-30:
 - A call without a response or a sign of progress fails after 30 minutes on `stdio` and after 5 minutes on `http`. The total limit is about 28 hours.
 - If an `http` server cannot be reached at the start of a session, Claude Code tries again up to three times and then marks it as failed.
 - A server that pushes messages to Claude by itself (channels) is a research preview and needs a special start flag.
+
+## The planned bridge
+
+From `.doc/project-starting-spec.md`, "The bridge" and "File safety and privacy". Nothing of it is built.
+
+- One bridge for Claude Code and Claude Desktop, a local process over `stdio`, started by the Claude app. Milestone 3 adds tools such as `read_document` (with unsaved text), `reply` and `suggest_edit`.
+- It finds the VS Code windows through small files in the home folder, each with a random port and a token, readable only by the user.
+- The extension listens on `127.0.0.1` only. It rejects requests without the token or with a browser `Origin` header.
+- Without a window, every tool answers "Open the document in VS Code first".
+- Bridge and extension compare their version numbers.
+- The bridge script is copied to a fixed folder, so that an update of the extension does not break the connection.
+- The bridge is off in a workspace that VS Code does not trust.
+
+## More about the code
+
+- `package.json`: VS Code 1.150 or newer. The extension registers no URI handler and opens no server today.
+- `src/vsCodeQuestions.ts`: a file watcher of VS Code for `*-dialogue*.md`, and a repeated look at files outside the open folders. Each window has its own watcher.
+- `claude-plugin/` is a Claude Code plugin with the `graspmark` skill. It has no MCP server yet.
+- The user's own `Code.exe` is marked "run as administrator" and does not start from a Claude session (`CLAUDE.md`).
+
+## Waiting in the bridge
+
+From <https://code.claude.com/docs/en/mcp.md>, read on 2026-12-31:
+
+- An MCP task is a job that the server runs by itself. The tool call returns at once, and Claude Code follows the job by asking for its state. It has no time limit by default. A `stdio` server can offer tasks.
+- Needed: Claude Code 2.1.304 in the terminal, 2.1.331 in VS Code and in the desktop app, protocol revision 2026-07-28, and a session that fetches feature flags.
+- When the task ends, a line appears in the transcript, and the page says "Ask Claude for the result". So it is not clear whether Claude goes on by itself. This needs a trial.
+- Without tasks, a call in the main conversation goes to the background after 2 minutes, and Claude gets the result when it ends. Calls from subagents do not go to the background.
+
+What the script remembers (`question-file.sh`): the text without its first line, at `written` and at `take`. "Answered" means a ticked box and a text that differs from the remembered one. The bridge needs the same memory, on the disk, so that it also works after a restart.
+
+## Voices
+
+Checked on the user's computer on 2026-12-31. The speech of Windows that PowerShell reaches (`System.Speech`) has three voices: Hazel (British), David and Zira (American). The Hungarian voice Szabolcs exists only in the newer speech of Windows, which `System.Speech` does not list. Both work without a network.
+
+## Answers of round 7 (2026-12-31)
+
+- The signal may come some seconds before the page.
+- All findings of `spec-review.md` are repaired as proposed there, and Phase 2 follows.
+- Principle of the user: every deterministic task is done by the bridge and the extension.
+- Where the page opens while the user types: not answered, asked again in round 8 with sketches.
+
+## Answers of round 8 (2026-12-31)
+
+- While the user types, a new page opens beside the page of the user.
+- The bridge writes the state line, counts the rounds, returns the answers and lists the steps.
+- The user: the skill is the weak link, because the AI has to interpret it. The MCP server and the extension are deterministic. They tell the AI how they work, and the AI uses them that way.
+- Question of the user: what happens later with two question files, and where does the dialogue go on? Proposal: `spec.md`, "The place of a dialogue".
+
+## Answers of round 9 (2026-12-31)
+
+- A dialogue belongs to a piece of work and stays in its file. No file is the main one.
+- A finished file says clearly how the work ended: no stale, obsolete content.
+- The specification is approved. Its new parts are reviewed before Phase 2.
+
+## Answers of round 10 (2026-12-31)
+
+- A question file that is already open on a covered tab opens a second time beside the page in which the user types.
+- Claude may finish a round that was never sent, if the user has not touched the file. The closing page says why.
+- All findings of the second review are repaired as proposed. The repaired specification is approved, and Phase 2 follows. No third review.
