@@ -8,6 +8,7 @@ import { SEND_SIGN } from '../../../src/doneBox';
 import { isQuestionFile, QuestionBell } from '../../../src/questionBell';
 import { diskMemory } from '../../../src/questionMemory';
 import { type Place, playSound, soundsOf, type SoundSystem, thisSoundSystem } from '../../../src/questionSound';
+import { Projects } from '../../support/projectsOnDisk';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { readWindowObservations } from '../../support/observed';
 import { FALSE_PLAYER, SOUND } from '../../support/questionScripts';
@@ -300,6 +301,125 @@ const HAPPENS: Record<string, (desk: Desk) => Promise<void>> = {
 	},
 };
 
+/** Where a question can wait, as the examples say it. */
+const ELSEWHERE: Record<string, (made: Projects) => Promise<void>> = {
+	'outside the opened folders, on a tab': async (made) => {
+		made.tabs.push(made.write('Shop', WAITING));
+		await made.look();
+	},
+	'outside, not on a tab, seen before': async (made) => {
+		const file = made.write('Shop', WAITING);
+		made.tabs.push(file);
+		await made.look();
+		// VS Code starts again, and the tab is closed.
+		made.forgetSounds();
+		made.start();
+		made.tabs.length = 0;
+		made.write('Shop', otherRound(WAITING));
+		await made.look();
+	},
+	'outside, never seen, in a project of Claude Code': async (made) => {
+		made.list(['Shop']);
+		made.write('Shop', WAITING);
+		await made.look();
+	},
+	'outside, never seen, in no project of Claude Code': async (made) => {
+		made.list(['Other']);
+		made.write('Shop', WAITING);
+		await made.look();
+	},
+	'in an opened folder, on a tab and in a project of Claude Code': async (made) => {
+		made.list(['Shop']);
+		made.opened.push('Shop');
+		const file = made.write('Shop', WAITING);
+		made.tabs.push(file);
+		made.report(file);
+		await made.look();
+	},
+	'a project of Claude Code on a network share': async (made) => {
+		made.listPaths({ '//server/share/Shop': true });
+		await made.look();
+	},
+	'a project that the user has not trusted in Claude Code': async (made) => {
+		made.listPaths({ [made.folderOf('Shop')]: false });
+		made.write('Shop', WAITING);
+		await made.look();
+	},
+	'the list of Claude Code is broken, the file is on a tab': async (made) => {
+		made.breakList();
+		made.tabs.push(made.write('Shop', WAITING));
+		await made.look();
+	},
+	'a seen file whose folder is gone': async (made) => {
+		const file = made.write('Shop', WAITING);
+		made.tabs.push(file);
+		await made.look();
+		made.tabs.length = 0;
+		made.forgetSounds();
+		made.remove('Shop');
+		made.start();
+		await made.look();
+		// Forgotten: the same folder, made again, is not looked into.
+		made.write('Shop', otherRound(WAITING));
+		await made.look();
+	},
+	'outside, the sound is off for the user': async (made) => {
+		made.userSound = 'off';
+		made.tabs.push(made.write('Shop', WAITING));
+		await made.look();
+	},
+	'a project joins the list while VS Code runs, then its first question comes': async (made) => {
+		made.list([]);
+		await made.look();
+		made.list(['Shop']);
+		made.write('Shop', WAITING);
+		await made.look();
+	},
+	'the .doc folder comes later, together with the first question': async (made) => {
+		made.list(['Shop']);
+		await made.look();
+		made.write('Shop', WAITING, '.doc');
+		await made.look();
+	},
+	'the list of Claude Code breaks while VS Code runs, then a listed project gets a question': async (made) => {
+		made.list(['Shop']);
+		await made.look();
+		made.breakList();
+		made.write('Shop', WAITING);
+		await made.look();
+	},
+	'a project stands in the list twice, with other letters': async (made) => {
+		const folder = made.folderOf('Shop');
+		made.listPaths({ [folder]: true, [folder.toUpperCase()]: true });
+		made.write('Shop', WAITING);
+		await made.look();
+	},
+	'in the folder that the user has set, in a listed project': async (made) => {
+		made.userFolder = 'notes';
+		made.list(['Shop']);
+		made.write('Shop', WAITING, 'notes');
+		await made.look();
+	},
+	'an answered file is found later, then the user empties the done box': async (made) => {
+		await made.look();
+		made.tabs.push(made.write('Shop', tick(WAITING)));
+		await made.look();
+		made.write('Shop', WAITING);
+		await made.look();
+	},
+	'the user has off, the project twice, and a second window is open': async (made) => {
+		made.userSound = 'off';
+		made.projectSound = 'twice';
+		made.tabs.push(made.write('Shop', WAITING));
+		// The second window does not have the project open, and is the first to see the round.
+		await made.look();
+		made.opened.push('Shop');
+		made.start();
+		made.report(made.tabs[0]!);
+		await made.look();
+	},
+};
+
 const BEFORE: Record<string, (desk: Desk) => Promise<void> | void> = {
 	'a round without a sound waits': (desk) => {
 		desk.text = WAITING;
@@ -318,6 +438,8 @@ let desk: Desk | undefined;
 const at = () => (desk ??= new Desk());
 let letGoAt = 0;
 
+let several: Projects | undefined;
+
 let computer: Computer | undefined;
 const here = () => (computer ??= new Computer());
 
@@ -328,6 +450,8 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		computer?.close();
 		computer = undefined;
 		desk?.close();
+		several?.close();
+		several = undefined;
 		desk = undefined;
 	});
 
@@ -385,6 +509,32 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			await at().write(WAITING);
 			await at().write(otherRound(WAITING));
 			await at().write(WAITING);
+		});
+
+		for (const [given, then, which] of [
+			['VS Code runs with a question file of another folder on a tab', 'the file on the tab is remembered', 'tab'],
+			[
+				'VS Code starts again, and a question file is on a tab that is not loaded',
+				'the file of the restored tab is remembered',
+				'restored',
+			],
+			[
+				'VS Code runs, and a question file waits in a project of Claude Code',
+				'the file of the listed project is remembered',
+				'listed',
+			],
+		] as const) {
+			let outside: boolean | undefined;
+			Given(given, () => {
+				outside = readWindowObservations().outsideBells?.[which];
+			});
+			Then(then, () => {
+				expect(outside).toBe(true);
+			});
+		}
+		When('a question waits {string}', (_ctx, where: string) => ELSEWHERE[where]!((several = new Projects())));
+		Then('the user of several projects hears {string}', (_ctx, heard: string) => {
+			expect(several!.said).toBe(heard);
 		});
 
 		// What happened in the real VS Code, see `ringForQuestions`.

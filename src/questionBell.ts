@@ -21,6 +21,8 @@ export interface BellSystem {
 	memory: BellMemory;
 	wait(milliseconds: number): Promise<void>;
 	sounds(): Sounds;
+	/** Whether a round that stays silent is kept from the other windows. Nothing means yes. */
+	remembersSilent?(): boolean;
 	/** Plays a sound to its end. */
 	play(place: Place): Promise<void>;
 }
@@ -120,16 +122,17 @@ export class QuestionBell {
 			if (isStarting) await this.finish(heading);
 		} else {
 			const sounds = this.system.sounds();
-			if (sounds === 'off') await this.finish(heading);
+			// A window that does not have the project open must not silence the one that has.
+			if (sounds === 'off') await this.finish(heading, this.system.remembersSilent?.() ?? true);
 			else return this.ring(job, sounds);
 		}
 		if (this.job === job) this.job = undefined;
 	}
 
-	private async finish(heading: string): Promise<void> {
+	private async finish(heading: string, isShared = true): Promise<void> {
 		this.job = undefined;
 		this.finished = heading;
-		await this.system.memory.add(this.system.file, heading);
+		if (isShared) await this.system.memory.add(this.system.file, heading);
 	}
 
 	private async ring(job: { heading: string }, sounds: Sounds): Promise<void> {

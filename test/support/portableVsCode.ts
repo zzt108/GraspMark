@@ -40,6 +40,9 @@ export function portableVsCode(folder: string, settings: Record<string, unknown>
 	delete env.ELECTRON_RUN_AS_NODE;
 	// Claude Code sets it. With it, `cmd` does not look for a program in the project folder first, as it does for the user.
 	delete env.NoDefaultCurrentDirectoryInExePath;
+	// Else the extension of a test copy would look into the projects of the user.
+	env.CLAUDE_CONFIG_DIR = join(folder, 'claude');
+	mkdirSync(env.CLAUDE_CONFIG_DIR, { recursive: true });
 	return {
 		env,
 		args: [

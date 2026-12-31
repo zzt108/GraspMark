@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 95 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 96 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## CodeBlock
 
@@ -131,6 +131,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 |---|---|---|---|---|---|---|
 | Sound.Chosen | The settings say whether new questions give one sound, two sounds or none, and which files are played. If a file cannot be used, the usual sound is played, so that no question is missed. | ✅ | 5 | 16 |  | Sound.feature |
 | Sound.NewQuestions | Graspmark gives a sound once for each new round of questions that waits in a question file, so that the user does not have to look whether an AI waits for them. The AI only writes the file. If the user answers before the signal, the signal is left out. | ✅ | 12 | 44 |  | Sound.feature |
+| Sound.WatchedFiles | Graspmark gives the sound for a question file in an opened folder, on a tab, in a project of Claude Code, or one that it has seen before, so that no question of another project is missed. | ✅ | 4 | 20 |  | Sound.feature |
 
 ## View
 

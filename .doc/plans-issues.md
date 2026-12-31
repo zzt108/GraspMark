@@ -225,6 +225,10 @@ High priority (user, 2026-12-29). A panel shows the phase, the progress, the nex
 - The source of its data does not exist yet.
 - Graspmark is a public product, and `dev-workflow` is the user's own process. So the panel can be turned off, or is an extension of its own. To decide in Phase 1.
 
+### Find new projects without Claude Code (2026-12-31)
+
+The sound for question files outside the opened folders finds new projects in the project list of Claude Code (`~/.claude.json`). In the long run Graspmark must not depend on Claude Code: it has to work with other AI tools too. To decide: other project lists, or a way for any tool to announce a question file. See [the specification](<26-12-31 Question sound outside the workspace/spec.md>). (Decided by the user on 2026-12-31: later.)
+
 ## Issues
 
 ### A typed letter can get lost in a very rare order of saves (2026-12-29)
@@ -431,3 +435,7 @@ Found while the rules of `Package` were reworded. Read in the code, not tried ou
 
 - `npm run check:page` checks only the messages of `src/markdownEditorInitScript.js`. The files in `src/editor/` send messages too (for example `openSettings`), and a mistyped name there is not found.
 - `npm run webpack` does not notice that `package.json` names another version of an editor library, if `package-lock.json` has not changed too, `npm ci` has not run and no source has changed: `package.json` is not in the list of inputs in `scripts/editorBuild.ts`. `npm run package` notices it.
+
+## From reviews
+
+- [ ] A file that cannot be read is tried each second, without an end (26-12-31 Question sound outside the workspace, review.md F5, low)

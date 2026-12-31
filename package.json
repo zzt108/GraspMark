@@ -114,7 +114,7 @@
 					"default": "once",
 					"scope": "resource",
 					"order": 4,
-					"markdownDescription": "The sound when an AI waits for you. Graspmark gives it for new questions in a question file, while VS Code has the project open. The graspmark skill gives it when the work for an answer is finished, and when the work goes on in a new session. On Windows only."
+					"markdownDescription": "The sound when an AI waits for you. Graspmark gives it for new questions in a question file, while VS Code runs and finds the file: in an opened folder, on a tab, among the files it has seen before, or in a trusted project of Claude Code. For a file outside the opened folders, only the value of the user counts. The graspmark skill gives it when the work for an answer is finished, and when the work goes on in a new session. On Windows only."
 				},
 				"graspmark.questions.soundFile": {
 					"type": "string",
