@@ -31,6 +31,7 @@ export interface BridgeWindow {
 	lastFocus(): number;
 	/** Shows the file as a formatted view. It fails when the page does not come. */
 	open(file: string): Promise<void>;
+	/** The path can lead to a server, so it may only be compared: asking the system for it would contact the server. */
 	hasUnsaved(file: string): boolean;
 	/** Plays the sound of finished work, as the settings of the user say. */
 	playFinished(file: string): Promise<void>;
@@ -69,13 +70,13 @@ const hashOf = (text: string) => createHash('sha256').update(text).digest();
 /** Takes the same time wherever the first wrong sign is. The hashes have the same length, as `timingSafeEqual` needs it. */
 const isSame = (one: string, other: string) => timingSafeEqual(hashOf(one), hashOf(other));
 
+/** Whether it is the whole path of a Markdown file, also of one on a server. */
+export const isWholePath = (path: string, platform: string) =>
+	(platform === 'win32' ? /^([a-z]:[\\/]|[\\/]{2})/i : /^\//).test(path) && /\.md$/i.test(path);
+
 /** Whether the path can be one of a page. It looks at the text alone: only asking Windows for a server contacts it. */
-export function isPagePath(path: unknown, platform: string): path is string {
-	if (typeof path !== 'string') return false;
-	const windows = platform === 'win32';
-	const isWhole = windows ? /^[a-z]:[\\/]/i.test(path) : path.startsWith('/');
-	return isWhole && !isUnsafe(path, windows) && /\.md$/i.test(path);
-}
+export const isPagePath = (path: string, platform: string) =>
+	isWholePath(path, platform) && !isUnsafe(path, platform === 'win32');
 
 const isFile = (path: string) => promises.stat(path).then((is) => is.isFile(), () => false);
 
@@ -92,7 +93,7 @@ async function bodyOf(request: IncomingMessage): Promise<string | undefined> {
 	return Buffer.concat(parts).toString('utf8');
 }
 
-function pathIn(body: string | undefined): string {
+function pathIn(name: RequestName, body: string | undefined): string {
 	let path: unknown;
 	try {
 		path = (JSON.parse(body ?? '') as { path?: unknown } | null)?.path;
@@ -100,7 +101,9 @@ function pathIn(body: string | undefined): string {
 		throw new RefusedRequest('request');
 	}
 	if (typeof path !== 'string') throw new RefusedRequest('request');
-	if (!isPagePath(path, process.platform)) throw new RefusedRequest('path');
+	// `unsaved` only compares the path. A refusal would mean for the bridge that the file may have unsaved changes.
+	const isRight = name === 'unsaved' ? isWholePath : isPagePath;
+	if (!isRight(path, process.platform)) throw new RefusedRequest('path');
 	return pathForm(path);
 }
 
@@ -131,7 +134,7 @@ function begin(play: () => Promise<void>): { is: 'asked' } {
 async function answerOf(name: RequestName, body: string | undefined, window: BridgeWindow): Promise<Answers[RequestName]> {
 	// Whatever the body holds, so that a bridge of another version gets the number.
 	if (name === 'hello') return { protocol: PROTOCOL, folders: window.folders(), lastFocus: window.lastFocus() };
-	const file = pathIn(body);
+	const file = pathIn(name, body);
 	switch (name) {
 		case 'open':
 			if (!(await isFile(file))) throw new RefusedRequest('missing');

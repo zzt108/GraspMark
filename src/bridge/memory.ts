@@ -88,6 +88,14 @@ export async function memoryOfFile(file: string, outside: Outside): Promise<Memo
 	return dialogue && { path, dialogue };
 }
 
+/** The memory of a question file whose work goes on. */
+export async function runningMemory(file: string, outside: Outside): Promise<Memory> {
+	const memory = await memoryOfFile(file, outside);
+	if (!memory) throw new Refusal('The bridge does not know this file. Call "place" first.');
+	if (memory.dialogue.state === 'finished') throw new Refusal('The work of this file is finished. Call "place" for a new round.');
+	return memory;
+}
+
 /** One look at the memory of a project. */
 export interface Snapshot {
 	/** Also the finished ones. */

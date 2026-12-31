@@ -1,6 +1,6 @@
 /** The search for a window of VS Code and the requests to it, where the rules in Bridge.feature do not show them. */
-import { existsSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, promises, rmSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bridgeFolder, type Outside } from '../../src/bridge/outside.ts';
 import { openWindows, windowFor, type OpenWindow } from '../../src/bridge/openWindows.ts';
@@ -76,6 +76,21 @@ describe('a text that is not saved', () => {
 		expect(await windows().hasUnsaved(file)).toBe(true);
 	});
 
+	// Else `finish` would say for ever that the user has not saved a correction.
+	it('is noticed for a file on a server, and nobody contacts the server', async () => {
+		await window.start();
+		// It never asks the system, also not when the listener is broken.
+		const stat = vi.spyOn(promises, 'stat').mockRejectedValue(new Error());
+		const path = `${sep}${sep}server${sep}share${sep}questions.md`;
+		expect(await windows().hasUnsaved(path)).toBe(false);
+		window.reaction = () => true;
+		expect(await windows().hasUnsaved(path)).toBe(true);
+		expect(window.asked).toEqual(Array(2).fill(`unsaved ${pathForm(path)}`));
+		expect(await windows().open(path)).toEqual({ is: 'failed' });
+		expect(stat).not.toHaveBeenCalled();
+		expect(window.asked).toHaveLength(2);
+	});
+
 	it('is not there without a window, also when one has just ended', async () => {
 		expect(await windows().hasUnsaved(file)).toBe(false);
 		(await strange({}, endedProcess())).end();
@@ -98,19 +113,26 @@ describe('a text that is not saved', () => {
 	});
 });
 
-describe('the sound of finished work', () => {
+describe.each([
+	['the sound of finished work', 'playFinished', 'finished'],
+	['the signal of a new question', 'playSignal', 'signal'],
+] as const)('%s', (_what, play, name) => {
 	it('is asked of the one window that has the project', async () => {
 		await window.start();
-		const other = await strange({ hello: { ...HELLO, lastFocus: 9999 }, finished: { is: 'asked' } });
-		expect(await windows().playFinished(file)).toBe(true);
-		await vi.waitFor(() => expect(window.asked).toEqual([`finished ${pathForm(file)}`]));
+		const other = await strange({ hello: { ...HELLO, lastFocus: 9999 }, [name]: { is: 'asked' } });
+		expect(await windows()[play](file)).toBe(true);
+		await vi.waitFor(() => expect(window.asked).toEqual([`${name} ${pathForm(file)}`]));
 		expect(other.asked).toEqual(['hello']);
 	});
 
-	it('is not there without a window, or when the window refuses', async () => {
-		expect(await windows().playFinished(file)).toBe(false);
-		await strange({ hello: HELLO, finished: { refused: 'request' } });
-		expect(await windows().playFinished(file)).toBe(false);
+	it('is not there without a window', async () => {
+		expect(await windows()[play](file)).toBe(false);
+	});
+
+	it.each(['cut', 'null', 'half', 'nothing', { refused: 'request' }])('is not there when the window answers %j', async (answer) => {
+		await strange({ hello: HELLO, [name]: answer });
+		// Long enough for the greeting, also on a slow computer.
+		expect(await windows(500)[play](file)).toBe(false);
 	});
 });
 

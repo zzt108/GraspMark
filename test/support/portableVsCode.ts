@@ -25,6 +25,9 @@ function ownHome(folder: string): Record<string, unknown> {
 	return { 'terminal.integrated.env.windows': { HOME: home, USERPROFILE: home } };
 }
 
+/** Where the windows of the test copy tell the bridge how to reach them, in place of `~/.graspmark`. */
+export const graspmarkHome = (folder: string) => join(folder, 'graspmark');
+
 /** Makes the folder, because VS Code is only portable when it exists. */
 export function portableVsCode(folder: string, settings: Record<string, unknown> = {}): PortableVsCode {
 	const userData = join(folder, 'user-data');
@@ -43,6 +46,8 @@ export function portableVsCode(folder: string, settings: Record<string, unknown>
 	// Else the extension of a test copy would look into the projects of the user.
 	env.CLAUDE_CONFIG_DIR = join(folder, 'claude');
 	mkdirSync(env.CLAUDE_CONFIG_DIR, { recursive: true });
+	// Else a bridge of the user would find the test copy, and could open a page there.
+	env.GRASPMARK_HOME = graspmarkHome(folder);
 	return {
 		env,
 		args: [

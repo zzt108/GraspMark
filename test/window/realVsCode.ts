@@ -4,16 +4,18 @@
  */
 import { exec, spawn, spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync, rmSync } from 'node:fs';
+import { request } from 'node:http';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { _electron, type ElectronApplication, type FrameLocator, type Locator, type Page } from 'playwright';
+import { addressOf, HOST, keyHeader, type RequestName, WINDOW_FILE_END, type WindowFile, WINDOWS_FOLDER } from '../../src/bridgeMessages.ts';
 import { SEND_SIGN } from '../../src/doneBox.ts';
 import { diskMemory } from '../../src/questionMemory.ts';
 import { PAGE_READY_LINE, SECRET } from '../probe/observations.ts';
 import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
 import { picture } from '../support/picture.ts';
-import { PORTABLE_VARIABLE, type PortableVsCode, portableVsCode } from '../support/portableVsCode.ts';
-import type { CrossedState, GroupState, JoinedFile, LinkState, NewerText, OpenedLink, SavedBy, ScriptRun, SwitchWith, ToolbarState, View, WindowObservations } from './observations.ts';
+import { graspmarkHome, PORTABLE_VARIABLE, type PortableVsCode, portableVsCode } from '../support/portableVsCode.ts';
+import type { CrossedState, GroupState, JoinedFile, LinkState, NewerText, OpenedLink, PageOpened, SavedBy, ScriptRun, SwitchWith, TabsInGroups, ToolbarState, View, WindowObservations } from './observations.ts';
 
 const RUN_LIMIT_MS = 300000;
 const START_LIMIT_MS = 60000;
@@ -1878,6 +1880,229 @@ async function openLinks({ app, page, work, seen }: Window, cases: LinkCase[]): 
 	}
 }
 
+/** For the pages that Claude opens. `ASKED_FILE` is the question file. */
+const ASKED_FILE = 'questions.md';
+/** Another question file, in which the user answers. */
+const ANSWERED_FILE = 'questions-2.md';
+const NOTES_FILE = 'notes.md';
+const PLAIN_NOTES_FILE = 'notes.txt';
+const OTHER_FILE = 'other.md';
+/** Each Markdown file opens at once in the formatted view, on a tab of its own. */
+const PAGE_SETTINGS = {
+	'workbench.editor.enablePreview': false,
+	'workbench.editorAssociations': { '*.md': 'graspmark.formattedView' },
+};
+const KEYS_MEANWHILE = 'bcdefghijk';
+const KEYS_LATER = 'z';
+
+function writePageFiles(work: string): void {
+	writeFileSync(join(work, ASKED_FILE), `# Round 1\n\n- [ ] done ${SEND_SIGN}\n`);
+	for (const name of [ANSWERED_FILE, NOTES_FILE, PLAIN_NOTES_FILE, OTHER_FILE]) writeFileSync(join(work, name), `${OPENED_TEXT}\n`);
+}
+
+/** The groups, the left one first. */
+async function groupsInOrder(page: Page): Promise<Locator[]> {
+	const groups = await page.locator('.editor-group-container').all();
+	const places = await Promise.all(groups.map(async (group) => ({ group, x: (await group.boundingBox())?.x ?? 0 })));
+	return places.sort((one, other) => one.x - other.x).map(({ group }) => group);
+}
+
+/** The place of the active group, counted from the left. */
+async function activeGroup(page: Page): Promise<number> {
+	const groups = await groupsInOrder(page);
+	const active = await Promise.all(groups.map((group) => group.evaluate((element) => element.classList.contains('active'))));
+	return active.indexOf(true);
+}
+
+const frontTab = async (group: Locator) => (await group.locator('.tab.active .label-name').allInnerTexts()).join();
+
+async function tabsInGroups(page: Page): Promise<TabsInGroups> {
+	const groups = await Promise.all(
+		(await groupsInOrder(page)).map((group) =>
+			group.locator('.tabs-container .tab').evaluateAll((tabs) =>
+				tabs
+					.map((tab) => {
+						const name = tab.querySelector('.label-name')?.textContent ?? '';
+						return tab.classList.contains('active') ? `[${name}]` : name;
+					})
+					.join(', '),
+			),
+		),
+	);
+	if (groups.length > 2) throw new Error(`There are ${groups.length} groups.`);
+	return [groups[0] ?? '', groups[1] ?? ''];
+}
+
+/** The text that this group shows. VS Code lays the page of a view over the group, outside of its elements. */
+async function textOfGroup(page: Page, at: number): Promise<Locator> {
+	const { x, width } = (await (await groupsInOrder(page))[at]!.boundingBox())!;
+	const frames = page.locator('iframe.webview:visible');
+	const middles = await frames.evaluateAll((all) =>
+		all.map((frame) => frame.getBoundingClientRect()).map((box) => box.x + box.width / 2),
+	);
+	const frame = middles.findIndex((middle) => middle > x && middle < x + width);
+	if (frame < 0) return (await groupsInOrder(page))[at]!.locator('.monaco-editor .view-lines').first();
+	return frames.nth(frame).contentFrame().frameLocator('iframe#active-frame').locator('.cm-content');
+}
+
+/** Clicks into the text of the file that this group has in front, so that the user is there. */
+async function goInto(page: Page, at: number): Promise<void> {
+	const end = Date.now() + STEP_LIMIT_MS;
+	for (;;) {
+		// The page of the file before can still be there for a moment.
+		const line = (await textOfGroup(page, at)).getByText(OPENED_TEXT);
+		if (await line.isVisible().catch(() => false)) {
+			await line.click();
+			break;
+		}
+		if (Date.now() > end) throw new Error(`The text of group ${at + 1} did not come.`);
+		await page.waitForTimeout(50);
+	}
+	// VS Code hears of a click in a view about 0.2 seconds later. Until then the next file would open in the other group.
+	while ((await activeGroup(page)) !== at) {
+		if (Date.now() > end) throw new Error(`Group ${at + 1} did not become the active one.`);
+		await page.waitForTimeout(20);
+	}
+	await page.keyboard.press('End');
+}
+
+/** Opens a file in the group that is active, which is this one. */
+async function openInGroup(page: Page, at: number, name: string): Promise<void> {
+	await (await explorerItem(page, name)).click();
+	const end = Date.now() + STEP_LIMIT_MS;
+	while ((await frontTab((await groupsInOrder(page))[at]!)) !== name) {
+		if (Date.now() > end) throw new Error(`"${name}" did not open in group ${at + 1}.`);
+		await page.waitForTimeout(50);
+	}
+}
+
+/** Two groups, both with `OTHER_FILE`. The right one is active. */
+async function openTwoGroups(page: Page): Promise<void> {
+	await openInGroup(page, 0, OTHER_FILE);
+	await goInto(page, 0);
+	await page.getByRole('button', { name: /^Split Editor Right/ }).first().click();
+	await expectCount(page.locator('.editor-group-container'), 2);
+	await goInto(page, 1);
+}
+
+/** What is open before the question comes. The user types in `typedIn`. */
+const PAGE_CASES: { typedIn: string; at: 0 | 1; open(page: Page): Promise<void> }[] = [
+	...[NOTES_FILE, PLAIN_NOTES_FILE].map((typedIn) => ({
+		typedIn,
+		at: 0 as const,
+		open: (page: Page) => openInGroup(page, 0, typedIn),
+	})),
+	{
+		typedIn: ANSWERED_FILE,
+		at: 0,
+		async open(page) {
+			await openInGroup(page, 0, ASKED_FILE);
+			await openInGroup(page, 0, ANSWERED_FILE);
+		},
+	},
+	{
+		typedIn: NOTES_FILE,
+		at: 0,
+		async open(page) {
+			await openTwoGroups(page);
+			await openInGroup(page, 1, ASKED_FILE);
+			await openInGroup(page, 1, OTHER_FILE);
+			await goInto(page, 0);
+			await openInGroup(page, 0, NOTES_FILE);
+		},
+	},
+	{
+		// In plain text VS Code does not give the group back by itself, as it does in a view after about 0.1 seconds.
+		typedIn: PLAIN_NOTES_FILE,
+		at: 0,
+		async open(page) {
+			await openTwoGroups(page);
+			await goInto(page, 0);
+			await openInGroup(page, 0, PLAIN_NOTES_FILE);
+		},
+	},
+	{
+		typedIn: NOTES_FILE,
+		at: 1,
+		async open(page) {
+			await openTwoGroups(page);
+			await openInGroup(page, 1, NOTES_FILE);
+		},
+	},
+];
+
+/** Asks the window in the way of the bridge. The bridge itself comes later: its program is no part of the package yet. */
+function askWindow({ port, token }: WindowFile, name: RequestName, path?: string): Promise<unknown> {
+	const body = JSON.stringify({ path });
+	const headers = {
+		Host: addressOf(port),
+		Authorization: keyHeader(token),
+		'Content-Type': 'application/json',
+		'Content-Length': Buffer.byteLength(body),
+	};
+	return new Promise((resolve, reject) => {
+		const asked = request({ host: HOST, port, path: `/${name}`, method: 'POST', agent: false, headers }, (response) => {
+			let text = '';
+			response.setEncoding('utf8').on('data', (part: string) => (text += part));
+			response.on('error', reject);
+			response.on('end', () => resolve(JSON.parse(text)));
+		});
+		asked.on('error', reject);
+		asked.end(body);
+	});
+}
+
+/** The small file that the window writes for the bridge when it listens. */
+async function windowFileOf(page: Page, folder: string): Promise<WindowFile> {
+	const windows = join(graspmarkHome(folder), WINDOWS_FOLDER);
+	const end = Date.now() + STEP_LIMIT_MS;
+	for (;;) {
+		const names = existsSync(windows) ? readdirSync(windows).filter((name) => name.endsWith(WINDOW_FILE_END)) : [];
+		if (names[0]) return JSON.parse(readFileSync(join(windows, names[0]), 'utf8')) as WindowFile;
+		if (Date.now() > end) throw new Error('The window does not listen for the bridge.');
+		await page.waitForTimeout(100);
+	}
+}
+
+/** Lets a question file open in each case while the user types. */
+async function openPages({ page, work, folder, seen }: Window): Promise<void> {
+	seen.pagesOpened = [];
+	const window = await windowFileOf(page, folder);
+	for (const { typedIn, at, open } of PAGE_CASES) {
+		const path = join(work, typedIn);
+		writeFileSync(path, `${OPENED_TEXT}\n`);
+		await open(page);
+		await goInto(page, at);
+		const before = await tabsInGroups(page);
+		const { lastFocus } = (await askWindow(window, 'hello')) as { lastFocus: number };
+		const hasFocus = Date.now() - lastFocus < 1000;
+		const asked = askWindow(window, 'open', join(work, ASKED_FILE));
+		await page.keyboard.type(KEYS_MEANWHILE, { delay: 100 });
+		const answer = await asked;
+		// A page that still loads could take the keyboard a moment later.
+		await page.waitForTimeout(2000);
+		await page.keyboard.type(KEYS_LATER);
+		await page.waitForTimeout(ANSWER_DELAY_MS);
+		await page.keyboard.press('Control+S');
+		await page.waitForTimeout(1000);
+		const after = await tabsInGroups(page);
+		seen.pagesOpened.push({
+			typedIn,
+			group: at === 0 ? 'left' : 'right',
+			file: ASKED_FILE,
+			hasFocus,
+			before,
+			after,
+			answer,
+			activeGroup: (await activeGroup(page)) === 0 ? 'left' : 'right',
+			openedText: OPENED_TEXT,
+			typedKeys: KEYS_MEANWHILE + KEYS_LATER,
+			savedText: readFileSync(path, 'utf8'),
+		});
+		await dropTabs(page);
+	}
+}
+
 const ACCENTS = 'tűrő';
 const SCRIPT_WORD = `${SECRET} ${ACCENTS}`;
 /** Each writes the word into a file with accents in its name. The empty line would end the `if` in a terminal. */
@@ -2081,6 +2306,8 @@ interface WindowPlan {
 	/** Files that the first start opens, each on a tab of its own. */
 	opened?: string[];
 	betweenStarts?: (work: string) => void;
+	/** A VS Code that starts when this one has ended. */
+	next?: WindowPlan;
 }
 /** Shows the buttons of a tab also in a group that is not active. */
 const BUTTONS_EVERYWHERE = { 'workbench.editor.alwaysShowEditorActions': true };
@@ -2139,7 +2366,11 @@ const WINDOWS: WindowPlan[] = [
 	},
 	{ steps: [ringForQuestions], settings: { 'files.exclude': { [WAITING_FOLDER]: true } }, prepare: writeWaitingQuestions },
 	// The only window that uses the clipboard.
-	{ steps: [pastePlain, drawDiagrams, copyError, drawEndless] },
+	{
+		steps: [pastePlain, drawDiagrams, copyError, drawEndless],
+		// Not side by side with the others: with one VS Code more, the first drawing took over 10 seconds in 2 of 4 runs.
+		next: { steps: [openPages], settings: PAGE_SETTINGS, prepare: writePageFiles },
+	},
 	{ steps: [sendQuestions] },
 	{ steps: [sendWhileWritten, revertFile, closeAfterRefusal] },
 	{
@@ -2287,10 +2518,13 @@ function isInHistoryOfUser(text: string): boolean {
 
 /** Failures are written into the observations; the steps that ask then turn red. */
 export async function observeRealVsCode(executable: string, temporary: string): Promise<void> {
-	const all = await Promise.all(
-		WINDOWS.map((plan, index) => useWindow(executable, join(temporary, `window-${index + 1}`), plan)),
-	);
-	const errors = all.flatMap(({ harnessError }, index) => (harnessError ? [`VS Code ${index + 1}: ${harnessError}`] : []));
+	const useInTurn = async (plan: WindowPlan, name: string): Promise<WindowObservations[]> => {
+		const seen = await useWindow(executable, join(temporary, name), plan);
+		if (seen.harnessError) seen.harnessError = `${name}: ${seen.harnessError}`;
+		return plan.next ? [seen, ...(await useInTurn(plan.next, `${name}-next`))] : [seen];
+	};
+	const all = (await Promise.all(WINDOWS.map((plan, index) => useInTurn(plan, `window-${index + 1}`)))).flat();
+	const errors = all.flatMap(({ harnessError }) => (harnessError ? [harnessError] : []));
 	if (isInHistoryOfUser(basename(temporary))) errors.push('A terminal of the tests wrote into the history of the user.');
 	const seen: WindowObservations = Object.assign({}, ...all, {
 		switches: all.flatMap(({ switches }) => switches),

@@ -9,6 +9,7 @@ import type { EnginePart, MessageFromPage, MessageToPage } from './messages';
 import { OpenDocument } from './openDocument';
 import { openLink, warnNoHeading } from './openLink';
 import { pageHtml } from './pageHtml';
+import { keyOf } from './questionPlaces';
 import { runPlace, runScript, thisSystem } from './runScript';
 import { FORMATTED_VIEW } from './switchView';
 import { smallestChange, withLineEndings } from './textChange';
@@ -80,6 +81,13 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 	/** To be called when the extension stops. No file may keep the old time that was set for a save. */
 	async stop(): Promise<void> {
 		await Promise.all([...this.openDocuments.values()].map((opened) => opened.stop()));
+	}
+
+	/** Whether a view of this file has something that is not in the file yet. It only compares the paths. */
+	hasUnsaved(path: string): boolean {
+		return [...this.openDocuments].some(
+			([{ uri }, opened]) => uri.scheme === 'file' && keyOf(uri.fsPath) === keyOf(path) && opened.hasUnsaved,
+		);
 	}
 
 	// Called when our custom editor is opened.

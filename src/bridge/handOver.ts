@@ -2,7 +2,7 @@
 import { reasonsAgainst, stateLine } from '../questionRound';
 import { waitStep, type WaitStep } from './command';
 import { factsOf, handedOver, roundToCheck } from './dialogue';
-import { memoryOfFile, saveMemory } from './memory';
+import { runningMemory, saveMemory } from './memory';
 import { type Outside, Refusal } from './outside';
 import { readQuestions, writeStateLine } from './questionFile';
 import type { Opening, Windows } from './windows';
@@ -16,11 +16,8 @@ export type HandedOver =
 	| { is: 'refused'; file: string; reasons: string[] };
 
 export async function handOver(asked: string, windows: Windows, outside: Outside): Promise<HandedOver> {
-	const memory = await memoryOfFile(asked, outside);
-	if (!memory) throw new Refusal('The bridge does not know this file. Call "place" first.');
-	const { path, dialogue } = memory;
+	const { path, dialogue } = await runningMemory(asked, outside);
 	const { file } = dialogue;
-	if (dialogue.state === 'finished') throw new Refusal('The work of this file is finished. Call "place" for a new round.');
 	for (;;) {
 		const found = await readQuestions(file, outside.pause);
 		if (!found) throw new Refusal('The question file does not exist. If you have written it already, the user has deleted it: call "place".');

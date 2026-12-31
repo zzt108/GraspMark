@@ -126,6 +126,26 @@ Feature: Bridge
         | higher | bridge    |
         | lower  | Graspmark |
 
+    # In a real VS Code with the installed Graspmark. The test asks the window in the same way as the bridge does. VS Code
+    # can show two groups of tabs side by side. The tab in brackets is the one in front. The question file is
+    # "questions.md". The user types without a pause and without another click until the page is there, and then goes on.
+    @slow
+    Scenario Outline: The user types in another page of the window
+      Given the left group has the tabs "<left>", and the right group has "<right>"
+      And the user types in "<file>"
+      When Claude hands "questions.md" to the bridge
+      Then the left group has the tabs "<left then>", and the right group has "<right then>"
+      And every letter is in "<file>", and Ctrl+S saves this file
+
+      Examples:
+        | file           | left                           | right                    | left then                      | right then               |
+        | notes.md       | [notes.md]                     | nothing                  | [notes.md]                     | [questions.md]           |
+        | notes.txt      | [notes.txt]                    | nothing                  | [notes.txt]                    | [questions.md]           |
+        | questions-2.md | questions.md, [questions-2.md] | nothing                  | questions.md, [questions-2.md] | [questions.md]           |
+        | notes.md       | other.md, [notes.md]           | [other.md], questions.md | other.md, [notes.md]           | other.md, [questions.md] |
+        | notes.txt      | other.md, [notes.txt]          | [other.md]               | other.md, [notes.txt]          | other.md, [questions.md] |
+        | notes.md       | [other.md]                     | other.md, [notes.md]     | other.md, [questions.md]       | other.md, [notes.md]     |
+
   Rule: Bridge.AnswerNoticed
     The bridge tells Claude that the user has sent the answers when the file on the disk has a ticked done box and a text that Claude has not read yet. It also tells Claude when the user has emptied the box after sending, or when the file holds other questions.
 
@@ -605,6 +625,140 @@ Feature: Bridge
       And the user has heard the signal 1 time
       When Claude finishes the work, and "nothing" is open
       Then the user has heard the signal 1 time
+
+  Rule: Bridge.OtherPlaceTold
+    If Claude tells the bridge that it needs the user outside of the question file, for example in the chat or in a terminal, the first line of the file says where and what to do, and the user hears the signal. Otherwise the user would read there that Claude is working.
+
+    # Pull request 25 of the work "Guided tests" runs in file 1. "The answers were read" means: the user has sent the
+    # answers of round 1, and Claude has read them. A window of VS Code is open, if an example says nothing else. The bridge
+    # asks it for the signal of a new question, and the settings of the user say what the window plays then.
+    Scenario: Claude needs the user in the terminal
+      Given the answers were read
+      When Claude needs the user in "the terminal" for the task "start the trial"
+      Then the bridge says "written", and the first line of file 1 is "> ⏳ **WAITING FOR YOU ELSEWHERE: the terminal.** One task: start the trial."
+      And nothing else in file 1 has changed
+      And the window is asked for the signal 1 time
+
+    # The window plays what it would play for a new question in this file, and nothing when the user has turned the sounds
+    # off. For finished work it plays the same sounds, but no voice speaks. A false player notes the sounds of Windows, and
+    # "12 seconds" is measured on a false clock.
+    Scenario Outline: What the window plays when Claude asks for a sound
+      Given the setting "sound" is "<sound>", and the setting "signal" is "<signal>"
+      When Claude asks the window for the "<asked>" sound for "Shop-dialogue-2.md"
+      Then the window plays "<played>"
+
+      Examples:
+        | sound | signal    | asked         | played                                              |
+        | once  | spoken    | signal        | voice: Shop 2                                       |
+        | once  | soundFile | signal        | Ring01.wav                                          |
+        | twice | spoken    | signal        | chimes.wav, 12 seconds after its end, voice: Shop 2 |
+        | off   | spoken    | signal        | nothing                                             |
+        | once  | spoken    | finished work | Ring01.wav                                          |
+        | twice | spoken    | finished work | chimes.wav, 12 seconds after its end, Ring01.wav    |
+        | off   | spoken    | finished work | nothing                                             |
+
+    Scenario: The question file is in Hungarian
+      Given the answers of a Hungarian round were read
+      When Claude needs the user in "the chat" for the task "approve the commit"
+      Then the bridge says "written", and the first line of file 1 is "> ⏳ **WAITING FOR YOU ELSEWHERE: the chat.** One task: approve the commit."
+      And nothing else in file 1 has changed
+
+    Scenario: The user has a second task
+      Given the answers were read
+      And Claude needs the user in "the terminal" for the task "start the trial"
+      When Claude needs the user in "the chat" for the task "say what you have seen"
+      Then the bridge says "written", and the first line of file 1 is "> ⏳ **WAITING FOR YOU ELSEWHERE: the chat.** One task: say what you have seen."
+      And nothing else in file 1 has changed
+      And the window is asked for the signal 2 times
+
+    Scenario Outline: Claude does not need the user in the other place any more
+      Given the answers were read
+      And Claude needs the user in "the terminal" for the task "start the trial"
+      When "<what>"
+      Then the first line of file 1 is "<line>"
+
+      Examples:
+        | what                             | line                                                         |
+        | Claude reads the answers again   | > ✅ **ANSWERS READ.** Claude works on them.                 |
+        | Claude hands over the next round | > ⏳ **WAITING FOR YOU.** Press Send when you have finished. |
+        | Claude finishes the work         | > ✅ **FINISHED.**                                           |
+
+    # A line break stands as "\n" in the examples.
+    Scenario Outline: The bridge cannot write such a line
+      Given the answers were read
+      When Claude needs the user in "<where>" for the task "<task>"
+      Then the bridge refuses it, and the reason names "<named>"
+      And file 1 is as it was, and nobody is asked for the signal
+
+      Examples:
+        | where        | task                          | named |
+        | the terminal |                               | task  |
+        | the terminal | .                             | task  |
+        | the terminal | start the trial\nand stop it  | task  |
+        | the terminal | <!-- graspmark:send --> start | task  |
+        |              | start the trial               | where |
+        | the\nchat    | start the trial               | where |
+
+    # Else the user would not learn from the file that Claude waits for the answers there.
+    Scenario: The user has not answered yet
+      Given round 1 of the work "Guided tests", pull request "25", waits for the user
+      When Claude needs the user in "the terminal" for the task "start the trial"
+      Then the bridge refuses it, and the reason names "has not read the answers"
+      And file 1 is as it was, and nobody is asked for the signal
+
+    Scenario: The user has sent the answers, and Claude has not read them
+      Given round 1 of the work "Guided tests", pull request "25", waits for the user
+      And "the user sends the answers"
+      When Claude needs the user in "the terminal" for the task "start the trial"
+      Then the bridge says "answered", and that Claude needs "take" now
+      And file 1 is as it was, and nobody is asked for the signal
+
+    Scenario Outline: The user goes on after Claude has read the answers
+      Given the answers were read
+      And "<what>"
+      When Claude needs the user in "the terminal" for the task "start the trial"
+      Then the bridge says "<answer>", and that Claude needs "<step>" now
+      And file 1 is as it was, and nobody is asked for the signal
+
+      Examples:
+        | what                                      | answer   | step  |
+        | the user corrects an answer and sends it  | answered | take  |
+        | the user empties the done box             | paused   | wait  |
+        | the user deletes the line of the done box | paused   | wait  |
+        | another program writes a round of its own | replaced | place |
+
+    Scenario Outline: The command that waits for a correction goes on
+      Given Claude has read the answers and has started the command again
+      When Claude needs the user in "the terminal" for the task "start the trial"
+      Then after 5 seconds the command "still waits"
+      When "<what>"
+      Then after 2 seconds the command "<state>"
+
+      Examples:
+        | what                                     | state                   |
+        | the user corrects an answer and sends it | has ended with answered |
+        | the user empties the done box            | has ended with paused   |
+
+    Scenario: No window is open
+      Given the answers were read
+      And no window is open
+      When Claude needs the user in "the terminal" for the task "start the trial"
+      Then the bridge says "written", and the first line of file 1 is "> ⏳ **WAITING FOR YOU ELSEWHERE: the terminal.** One task: start the trial."
+      And the bridge says that no window has given the signal
+
+    # "The bell" is the part of Graspmark that watches the question file. It must not take the new first line for a new
+    # question, because the signal that the bridge asks for would then come twice.
+    Scenario Outline: The new first line gives no signal by itself
+      Given the setting for the sound is "<sound>"
+      And the bell has rung <times> times for the questions in file 1
+      When Claude needs the user in "the terminal" for the task "start the trial"
+      Then the bridge says "written"
+      And the bell has still rung <times> times
+
+      Examples:
+        | sound | times |
+        | once  | 1     |
+        | off   | 0     |
 
   Rule: Bridge.OnlyKeyAccepted
     Each VS Code window has a secret key, which the bridge reads from a file in the user's home folder. Graspmark opens a file only for a request from this computer with this key. So no web page and no other computer can open a file.

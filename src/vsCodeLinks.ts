@@ -12,7 +12,7 @@ export function linkFoldersOf({ uri }: vscode.TextDocument): LinkFolders {
 	return { document: dirname(uri.fsPath), workspace: vscode.workspace.getWorkspaceFolder(uri)?.uri.fsPath };
 }
 
-function fileTabOf({ input, group }: vscode.Tab): FileTab | undefined {
+export function fileTabOf({ input, group }: vscode.Tab): FileTab | undefined {
 	const isPlain = input instanceof vscode.TabInputText;
 	const isCustom = input instanceof vscode.TabInputCustom;
 	// A comparison has other inputs, and so has VS Code's preview of Markdown.

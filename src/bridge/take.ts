@@ -4,7 +4,7 @@ import { withPlainLineEnds } from '../headings';
 import { stateLine } from '../questionRound';
 import { waitStep, type WaitStep } from './command';
 import { answersRead, factsOf, isOtherRound, roundIn } from './dialogue';
-import { memoryOfFile, saveMemory } from './memory';
+import { runningMemory, saveMemory } from './memory';
 import { type Outside, Refusal } from './outside';
 import { readQuestions, writeStateLine } from './questionFile';
 
@@ -31,11 +31,8 @@ function stepsIn(text: string) {
 }
 
 export async function take(asked: string, outside: Outside): Promise<Taken> {
-	const memory = await memoryOfFile(asked, outside);
-	if (!memory) throw new Refusal('The bridge does not know this file. Call "place" first.');
-	const { path, dialogue } = memory;
+	const { path, dialogue } = await runningMemory(asked, outside);
 	const { file } = dialogue;
-	if (dialogue.state === 'finished') throw new Refusal('The work of this file is finished. Call "place" for a new round.');
 	for (;;) {
 		const sent = await readQuestions(file, outside.pause);
 		if (!sent) throw new Refusal('The question file does not exist. If the user has deleted it, call "place".');

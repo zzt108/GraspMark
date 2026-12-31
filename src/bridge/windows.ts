@@ -23,6 +23,8 @@ export interface Windows {
 	hasUnsaved(file: string): Promise<boolean>;
 	/** Asks one window for the sound of finished work. It gives `false` when no window has answered. */
 	playFinished(file: string): Promise<boolean>;
+	/** The same for the signal of a new question. */
+	playSignal(file: string): Promise<boolean>;
 }
 
 /** How long the bridge waits for an answer, in milliseconds. */
@@ -37,6 +39,12 @@ const PATIENCE: Patience = { answer: 1000, page: 15_000 };
 
 export function windowsOf(outside: Outside, patience = PATIENCE): Windows {
 	const now = () => openWindows(outside, patience.answer);
+	/** Asks the one window that the page would go to. Whether it plays, it decides by the settings of the user. */
+	async function play(sound: 'finished' | 'signal', path: string): Promise<boolean> {
+		const window = windowFor(path, await now());
+		const answer = window && (await ask(window.file, sound, { path }, patience.answer));
+		return answer?.is === 'asked';
+	}
 	return {
 		async open(path) {
 			const window = windowFor(path, await now());
@@ -54,10 +62,7 @@ export function windowsOf(outside: Outside, patience = PATIENCE): Windows {
 			return answers.some((answer) => answer?.isUnsaved !== false);
 		},
 
-		async playFinished(path) {
-			const window = windowFor(path, await now());
-			const answer = window && (await ask(window.file, 'finished', { path }, patience.answer));
-			return answer?.is === 'asked';
-		},
+		playFinished: (path) => play('finished', path),
+		playSignal: (path) => play('signal', path),
 	};
 }

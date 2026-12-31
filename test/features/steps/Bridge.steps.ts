@@ -2,6 +2,7 @@ import { existsSync, promises, readFileSync, rmSync, statSync, writeFileSync } f
 import { basename, dirname } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect, vi } from 'vitest';
+import type { Told } from '../../../src/bridge/elsewhere';
 import type { Finished } from '../../../src/bridge/finish';
 import type { HandedOver } from '../../../src/bridge/handOver';
 import { Refusal } from '../../../src/bridge/outside';
@@ -12,12 +13,16 @@ import { windowsOf } from '../../../src/bridge/windows';
 import { QuestionBell } from '../../../src/questionBell';
 import { PROTOCOL, type WindowFile } from '../../../src/bridgeMessages';
 import { pathForm } from '../../../src/questionPlaces';
+import { type Sounds, soundsOf } from '../../../src/questionSound';
+import { giveSounds, playPlace } from '../../../src/soundSettings';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { BridgeOnDisk, HOUR_MS, READ, roundText, WAITING } from '../../support/bridgeOnDisk';
 import { runIn, writeBridge } from '../../support/bridgeProgram';
 import { ask, endedProcess, FalseWindow, type Got, rightHeaders, StrangeWindow, SYSTEM_PROCESS } from '../../support/falseWindow';
+import { readWindowObservations } from '../../support/observed';
 import { placeAtOnce } from '../../support/twoBridges';
 import { partsOf, Waiting } from '../../support/waiting';
+import type { PageOpened, TabsInGroups } from '../../window/observations';
 
 const feature = await loadFeature('features/Bridge.feature');
 
@@ -165,6 +170,9 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	/** The windows that really listen, by their numbers. */
 	let windows: Map<number, FalseWindow>;
 	let strange: StrangeWindow | undefined;
+	/** What a real VS Code did with a question file while the user typed. */
+	let inVsCode: PageOpened;
+	let tabs: TabsInGroups;
 	let disk: BridgeOnDisk;
 	let placed: Placed;
 	/** The number of the file that each of two bridges got, for each project. */
@@ -177,12 +185,16 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	let sent: string;
 	let taken: Taken & { is: 'taken' };
 	let ended: { code: number | null; out: string };
-	/** What the bridge says when Claude finishes the work, or why it refuses. */
-	let finished: Finished | Error;
+	/** What the bridge says when Claude finishes the work or needs the user in another place, or why it refuses. */
+	let answered: Finished | Told | Error;
 	/** What file 1 held before that, or what the user has saved meanwhile. */
 	let kept: string;
 	let bell: QuestionBell | undefined;
 	let signals: number;
+	let sounds: Sounds;
+	/** The setting "signal", and what a false player has played. */
+	let spoken: string;
+	let played: string[];
 	let window: FalseWindow | undefined;
 	/** What the file of the window holds, or held before it closed. */
 	let held: WindowFile;
@@ -193,6 +205,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	BeforeEachScenario(() => {
 		disk = new BridgeOnDisk();
 		bell = undefined;
+		sounds = 'once';
 		windows = new Map();
 		strange = undefined;
 	});
@@ -226,7 +239,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	const finishRounds = async (count: number, work: string, pr?: number) => {
 		for (let round = 1; round <= count; round++) await answerAndRead(await handOverNext(work, { pr }));
 	};
-	const commandIn = (answer: Placed | Taken | Finished): string => {
+	const commandIn = (answer: Placed | Taken | Finished | Told): string => {
 		if (!('next' in answer) || answer.next !== 'wait') throw new Error('The answer names no command.');
 		return answer.command;
 	};
@@ -247,8 +260,14 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	};
 	const finishWork = async (asked: Parameters<BridgeOnDisk['finish']>[1]) => {
 		kept = disk.text(1);
-		finished = await disk.finish(disk.path(1), asked).catch((error: Error) => error);
-		if ('next' in finished && finished.next === 'wait') command = commandIn(finished);
+		answered = await disk.finish(disk.path(1), asked).catch((error: Error) => error);
+		if ('next' in answered && answered.next === 'wait') command = commandIn(answered);
+	};
+	const needUser = async (where: string, task: string) => {
+		kept = disk.text(1);
+		const lines = (text: string) => text.replaceAll('\\n', '\n');
+		answered = await disk.elsewhere(disk.path(1), { where: lines(where), task: lines(task) }).catch((error: Error) => error);
+		if ('next' in answered && answered.next === 'wait') command = commandIn(answered);
 	};
 	const edit = (part: string, by: string) => disk.write(1, changed(part, by, disk.text(1)));
 	/** What happens while the command runs. */
@@ -289,8 +308,22 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		'Claude finishes the work': async () => {
 			expect(await disk.finish(disk.path(1))).toMatchObject({ is: 'finished' });
 		},
+		'Claude reads the answers again': () => takeAnswers(),
+		'Claude hands over the next round': () => handOverNext('Guided tests', { pr: 25 }),
 		'the user deletes the line of the done box': () => edit('- [x] **Paused** / **Done, sent** <!-- graspmark:send -->\n', ''),
 		'another program writes a round of its own': () => disk.write(1, roundText('# Icons, round 1: the colours')),
+	};
+	/** The part of Graspmark that watches file 1 for new questions. */
+	const startBell = () => {
+		signals = 0;
+		bell = new QuestionBell({
+			file: disk.path(1),
+			read: async () => disk.text(1),
+			memory: { has: async () => false, add: async () => 'added' },
+			wait: async () => undefined,
+			sounds: () => sounds,
+			play: async () => void signals++,
+		});
 	};
 	const lowerFile = (number: number) =>
 		placed.is === 'free' && placed.lower.find(({ file }) => file === disk.path(number));
@@ -398,6 +431,54 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		Then('the file does not open, and the bridge says that {string} needs an update', (_ctx, old: string) => {
 			expect(handed).toMatchObject({ is: 'other protocol', update: old });
 			expect(strange!.asked).toEqual(['hello']);
+		});
+
+		Given('the setting "sound" is {string}, and the setting "signal" is {string}', (_ctx, sound: string, signal: string) => {
+			sounds = soundsOf(sound);
+			spoken = signal;
+		});
+		When('Claude asks the window for the {string} sound for {string}', async (_ctx, asked: string, name: string) => {
+			played = [];
+			const system = {
+				platform: 'win32',
+				environment: { SystemRoot: 'C:\\Windows' },
+				isRemote: false,
+				run: async (_program: string, _args: string[], { env }: { env: NodeJS.ProcessEnv }) =>
+					void played.push(env.SPOKEN_TEXT ? `voice: ${env.SPOKEN_TEXT}` : env.USUAL_SOUND!),
+			};
+			const read = (setting: string) => (setting === 'signal' ? spoken : '');
+			await giveSounds(
+				sounds,
+				(place) => playPlace(system, read, `C:\\Shop\\${name}`, place, asked === 'signal' ? 'new' : 'finished'),
+				async (milliseconds) => void played.push(`${milliseconds / 1000} seconds after its end`),
+			);
+		});
+		Then('the window plays {string}', (_ctx, names: string) => {
+			expect(played.join(', ') || 'nothing').toBe(names);
+		});
+
+		const tabsOf = (left: string, right: string) => [left, right].map((names) => (names === 'nothing' ? '' : names)) as TabsInGroups;
+		Given('the left group has the tabs {string}, and the right group has {string}', (_ctx, left: string, right: string) => {
+			tabs = tabsOf(left, right);
+		});
+		And('the user types in {string}', (_ctx, file: string) => {
+			const seen = readWindowObservations().pagesOpened ?? [];
+			const found = seen.filter(({ typedIn, before }) => typedIn === file && before.join('|') === tabs.join('|'));
+			expect(found, 'the observation with these tabs').toHaveLength(1);
+			inVsCode = found[0]!;
+			expect(inVsCode.hasFocus, 'VS Code knows that the user is in this window').toBe(true);
+		});
+		When('Claude hands "questions.md" to the bridge', () => {
+			expect(inVsCode).toMatchObject({ file: 'questions.md', answer: { is: 'opened' } });
+		});
+		Then('the left group has the tabs {string}, and the right group has {string}', (_ctx, left: string, right: string) => {
+			expect(inVsCode.after).toEqual(tabsOf(left, right));
+		});
+		And('every letter is in {string}, and Ctrl+S saves this file', (_ctx, file: string) => {
+			const { typedIn, openedText, typedKeys, savedText, activeGroup, group } = inVsCode;
+			expect(typedIn).toBe(file);
+			expect(savedText.trimEnd()).toBe(openedText + typedKeys);
+			expect(activeGroup).toBe(group);
 		});
 
 		step('{string}', async (_ctx, what: string) => {
@@ -682,25 +763,25 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			finishWork({ outcome: outcome.replace('\\n', '\n') }),
 		);
 		Then('the bridge says {string}', (_ctx, answer: string) => {
-			expect(finished).toMatchObject({ is: answer, file: disk.path(1) });
+			expect(answered).toMatchObject({ is: answer, file: disk.path(1) });
 		});
 		Then('the bridge says {string}, and that Claude needs {string} now', (_ctx, answer: string, next: string) => {
-			expect(finished).toMatchObject({ is: answer, file: disk.path(1), next });
+			expect(answered).toMatchObject({ is: answer, file: disk.path(1), next });
 		});
 		Then('the bridge says {string}, and the first line of file 1 is {string}', (_ctx, answer: string, line: string) => {
-			expect(finished).toMatchObject({ is: answer, file: disk.path(1) });
+			expect(answered).toMatchObject({ is: answer, file: disk.path(1) });
 			expect(disk.text(1).split('\n')[0]).toBe(line);
 		});
 		Then('the bridge refuses it, and the reason names {string}', (_ctx, named: string) => {
-			expect(finished).toBeInstanceOf(Refusal);
-			expect((finished as Refusal).message).toContain(named);
+			expect(answered).toBeInstanceOf(Refusal);
+			expect((answered as Refusal).message).toContain(named);
 		});
 		And('the window is asked for the sound {number} time', (_ctx, times: number) => {
 			expect(disk.falseWindows.sounds).toEqual(Array<string>(times).fill(disk.path(1)));
-			expect(finished).toMatchObject({ sound: 'asked' });
+			expect(answered).toMatchObject({ sound: 'asked' });
 		});
 		And('the bridge says that no window has played the sound', () => {
-			expect(finished).toMatchObject({ sound: 'no window' });
+			expect(answered).toMatchObject({ sound: 'no window' });
 		});
 		for (const what of ['is as it was', 'holds what was saved in this moment']) {
 			And(`file 1 ${what}, and nobody is asked for the sound`, () => {
@@ -722,17 +803,55 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 				expect(disk.text(1)).toBe(`${line}\n\n${heading}\n\nMerged, see [the notes](notes.md).\n`);
 			},
 		);
-		step('Graspmark gives the signal for new questions in file 1', () => {
-			signals = 0;
-			bell = new QuestionBell({
-				file: disk.path(1),
-				read: async () => disk.text(1),
-				memory: { has: async () => false, add: async () => 'added' },
-				wait: async () => undefined,
-				sounds: () => 'once',
-				play: async () => void signals++,
-			});
+
+		step('the answers of a Hungarian round were read', async () => {
+			await place('Vezetett tesztek', { headingPattern: '{work}, {n}. kör' });
+			const text = roundText('# Vezetett tesztek, 1. kör: a kérdések');
+			expect(await disk.handOver(disk.path(1), changed('- [ ] yes\n- [ ] no', '- [ ] igen\n- [ ] nem', text))).toEqual([]);
+			disk.send(disk.path(1), 'igen');
+			await takeAnswers();
 		});
+		step('Claude needs the user in {string} for the task {string}', (_ctx, where: string, task: string) => needUser(where, task));
+		And('nothing else in file 1 has changed', () => {
+			const rest = (text: string) => text.slice(text.indexOf('\n'));
+			expect(rest(disk.text(1))).toBe(rest(kept));
+		});
+		Then('the first line of file 1 is {string}', (_ctx, line: string) => {
+			expect(disk.text(1).split('\n')[0]).toBe(line);
+		});
+		for (const times of ['time', 'times']) {
+			And(`the window is asked for the signal {number} ${times}`, (_ctx, count: number) => {
+				expect(disk.falseWindows.signals).toEqual(Array<string>(count).fill(disk.path(1)));
+				// The sound of finished work would tell the user the opposite.
+				expect(disk.falseWindows.sounds).toEqual([]);
+				expect(answered).toMatchObject({ signal: 'asked' });
+			});
+		}
+		And('file 1 is as it was, and nobody is asked for the signal', () => {
+			expect(disk.text(1)).toBe(kept);
+			expect(disk.falseWindows.signals).toEqual([]);
+		});
+		And('the bridge says that no window has given the signal', () => {
+			expect(answered).toMatchObject({ signal: 'no window' });
+		});
+		step('the setting for the sound is {string}', (_ctx, value: string) => {
+			sounds = soundsOf(value);
+		});
+		step('the bell has rung {any} times for the questions in file 1', async (_ctx, times: string) => {
+			startBell();
+			await handOverFirst();
+			await bell!.report();
+			disk.send(disk.path(1));
+			await takeAnswers();
+			await bell!.report();
+			expect(signals).toBe(Number(times));
+		});
+		And('the bell has still rung {any} times', async (_ctx, times: string) => {
+			await bell!.report();
+			expect(signals).toBe(Number(times));
+		});
+
+		step('Graspmark gives the signal for new questions in file 1', startBell);
 		for (const keyword of [And, Then]) {
 			keyword('the user has heard the signal {number} time', async (_ctx, times: number) => {
 				await bell!.report();

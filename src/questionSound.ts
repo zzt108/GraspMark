@@ -42,6 +42,9 @@ foreach ($path in $env:OWN_SOUND, ($env:SystemRoot + '\\Media\\' + $env:USUAL_SO
 	try { (New-Object Media.SoundPlayer $path).PlaySync(); break } catch { }
 }`;
 
+/** From the end of the wake-up sound to the signal. */
+export const DELAY_MS = 12_000;
+
 /** A sound that lasts longer is stopped. */
 const LONGEST_MS = 60_000;
 

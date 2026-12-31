@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { elsewhere, type OtherPlace, type Told } from '../../src/bridge/elsewhere';
 import { type Ending, finish, type Finished } from '../../src/bridge/finish';
 import { type HandedOver, handOver } from '../../src/bridge/handOver';
 import { type Memory, projectMemory } from '../../src/bridge/memory';
@@ -31,6 +32,8 @@ class FalseWindows implements Windows {
 	readonly pages: string[] = [];
 	/** The files for which the bridge has asked for the sound of finished work. */
 	readonly sounds: string[] = [];
+	/** The files for which the bridge has asked for the signal of a new question. */
+	readonly signals: string[] = [];
 
 	async open(file: string): Promise<Opening> {
 		if (this.isOpen) this.pages.push(file);
@@ -43,6 +46,11 @@ class FalseWindows implements Windows {
 
 	async playFinished(file: string): Promise<boolean> {
 		if (this.isOpen) this.sounds.push(file);
+		return this.isOpen;
+	}
+
+	async playSignal(file: string): Promise<boolean> {
+		if (this.isOpen) this.signals.push(file);
 		return this.isOpen;
 	}
 }
@@ -202,6 +210,11 @@ export class BridgeOnDisk {
 		const taken = await this.take(file);
 		if (taken.is !== 'taken') throw new Error(`The answers cannot be read: ${taken.is}`);
 		return taken;
+	}
+
+	/** Claude needs the user in another place. */
+	elsewhere(file: string, { where = 'the terminal', task = 'start the trial' }: Partial<OtherPlace> = {}): Promise<Told> {
+		return elsewhere({ file, where, task }, this.windows, this.outside);
 	}
 
 	finish(file: string, { outcome = 'Merged.', stillOpen = [] }: Partial<Ending> = {}): Promise<Finished> {

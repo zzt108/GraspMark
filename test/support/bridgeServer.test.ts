@@ -5,7 +5,8 @@ import { connect, Server, type Socket } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PROTOCOL } from '../../src/bridgeMessages.ts';
-import { isPagePath } from '../../src/bridgeServer.ts';
+import { isPagePath, isWholePath } from '../../src/bridgeServer.ts';
+import { FocusTime, listenUntilStopped } from '../../src/bridgeWindow.ts';
 import { ask, FalseWindow, rightHeaders, type Sent } from './falseWindow.ts';
 
 /** Long enough for each request here, and short enough to wait for. */
@@ -75,25 +76,26 @@ describe('the answers of a window', () => {
 	});
 });
 
-describe('the path of a page', () => {
+describe('a path', () => {
 	it.each([
-		['C:\\Shop\\a.md', 'win32', true],
-		['c:/Shop/A.MD', 'win32', true],
-		['/home/me/a.md', 'linux', true],
-		['a.md', 'win32', false],
-		['\\Shop\\a.md', 'win32', false],
-		['C:a.md', 'win32', false],
-		['C:\\Shop\\a.txt', 'win32', false],
-		['C:\\Shop\\a.txt:b.md', 'win32', false],
-		['C:\\Shop\\a.txt\0.md', 'win32', false],
-		['\\\\server\\share\\a.md', 'win32', false],
-		['//server/share/a.md', 'win32', false],
-		['\\\\?\\UNC\\server\\share\\a.md', 'win32', false],
-		['//server/share/a.md', 'linux', false],
-		['a.md', 'linux', false],
-		['file:///C:/Shop/a.md', 'win32', false],
-	])('%j on %s: %s', (path, platform, isRight) => {
-		expect(isPagePath(path, platform)).toBe(isRight);
+		['C:\\Shop\\a.md', 'win32', true, true],
+		['c:/Shop/A.MD', 'win32', true, true],
+		['/home/me/a.md', 'linux', true, true],
+		['a.md', 'win32', false, false],
+		['\\Shop\\a.md', 'win32', false, false],
+		['C:a.md', 'win32', false, false],
+		['C:\\Shop\\a.txt', 'win32', false, false],
+		['C:\\Shop\\a.txt:b.md', 'win32', false, true],
+		['C:\\Shop\\a.txt\0.md', 'win32', false, true],
+		['\\\\server\\share\\a.md', 'win32', false, true],
+		['//server/share/a.md', 'win32', false, true],
+		['\\\\?\\UNC\\server\\share\\a.md', 'win32', false, true],
+		['//server/share/a.md', 'linux', false, true],
+		['a.md', 'linux', false, false],
+		['file:///C:/Shop/a.md', 'win32', false, false],
+	])('%j on %s: a page is %s, to compare is %s', (path, platform, isPage, isWhole) => {
+		expect(isPagePath(path, platform)).toBe(isPage);
+		expect(isWholePath(path, platform)).toBe(isWhole);
 	});
 });
 
@@ -177,6 +179,64 @@ describe('a connection', () => {
 		const socket = connect(window.file.port, '127.0.0.2');
 		const [error] = await once(socket, 'error');
 		expect(error).toMatchObject({ code: 'ECONNREFUSED' });
+	});
+});
+
+describe('the listener of the extension', () => {
+	const start = () => {
+		const log = vi.fn<(line: string) => void>();
+		return { log, ...listenUntilStopped(window, window.folder, log) };
+	};
+
+	it('listens until the extension stops', async () => {
+		const { started, stop, log } = start();
+		await started;
+		const { port } = window.file;
+		expect(await askFor('hello', {})).toMatchObject({ status: 200 });
+		stop();
+		expect(window.windowFiles()).toEqual([]);
+		await expect(ask(port, 'hello', {})).rejects.toMatchObject({ code: 'ECONNREFUSED' });
+		expect(log).not.toHaveBeenCalled();
+	});
+
+	it('is closed also when the extension stops during the start', async () => {
+		const listen = vi.spyOn(Server.prototype, 'listen');
+		const { started, stop } = start();
+		stop();
+		await started;
+		expect(window.windowFiles()).toEqual([]);
+		expect(listen.mock.contexts.map((server) => (server as Server).listening)).toEqual([false]);
+	});
+
+	it('that cannot start ends nothing, and the log names no path', async () => {
+		writeFileSync(window.folder, '');
+		const { started, stop, log } = start();
+		await started;
+		stop();
+		expect(log.mock.calls).toEqual([[expect.stringMatching(/^Graspmark: Claude cannot open pages here \((EEXIST|ENOTDIR)\)$/)]]);
+	});
+});
+
+describe('the last focus of a window', () => {
+	beforeEach(() => void vi.useFakeTimers({ now: 1000 }));
+	afterEach(() => void vi.useRealTimers());
+
+	it('is now while the window has it, and then the time at which it lost it', () => {
+		const focus = new FocusTime(true);
+		vi.setSystemTime(2000);
+		expect(focus.last).toBe(2000);
+		focus.changed(false);
+		vi.setSystemTime(3000);
+		focus.changed(false);
+		expect(focus.last).toBe(2000);
+		focus.changed(true);
+		expect(focus.last).toBe(3000);
+	});
+
+	it('is 0 when the window never had it', () => {
+		const focus = new FocusTime(false);
+		focus.changed(false);
+		expect(focus.last).toBe(0);
 	});
 });
 

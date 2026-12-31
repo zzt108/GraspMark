@@ -137,6 +137,31 @@ export interface OpenedLink {
 	writtenByProgram?: string[];
 }
 
+/** The tabs of the left and of the right group, such as "a.md, [b.md]". The one in brackets is in front. */
+export type TabsInGroups = [string, string];
+
+/** A question file that was handed to the window while the user typed, see `PAGE_CASES`. */
+export interface PageOpened {
+	/** The name of the file in which the user typed, and the group that shows it. */
+	typedIn: string;
+	group: 'left' | 'right';
+	/** The name of the question file. */
+	file: string;
+	/** Whether the window told the bridge that it has the focus. Without it, nobody types there. */
+	hasFocus: boolean;
+	before: TabsInGroups;
+	after: TabsInGroups;
+	/** The answer of the window. */
+	answer: unknown;
+	/** The group that VS Code took for the active one afterwards. */
+	activeGroup: 'left' | 'right';
+	openedText: string;
+	/** Typed while the page opened, and then once more, without a click in between. */
+	typedKeys: string;
+	/** The file of the user after Ctrl+S. */
+	savedText: string;
+}
+
 /** A script that was run with two clicks on "Run". */
 export interface ScriptRun {
 	/** The file that the script writes into the main folder of the project, and its text; nothing if it is not there. */
@@ -298,6 +323,7 @@ export interface WindowObservations {
 	crossedFiles?: { answer: string; how: NewerText; written: string; after: CrossedState }[];
 	joinedFiles?: JoinedFile[];
 	openedLinks?: OpenedLink[];
+	pagesOpened?: PageOpened[];
 	/** The toolbar of two views of one file, side by side. */
 	toolbar?: {
 		before: ToolbarState;

@@ -4,7 +4,7 @@
  */
 import { findDoneBox } from './doneBox';
 import { headingOf } from './questionRound';
-import type { Place, Sounds } from './questionSound';
+import { DELAY_MS, type Place, type Sounds } from './questionSound';
 
 /** The last round of each question file that needs no sound any more. */
 export interface BellMemory {
@@ -30,8 +30,6 @@ export interface BellSystem {
 
 /** A program can write a file in several steps, so the text has to stay the same for so long. */
 const STILL_MS = 1000;
-/** From the end of the wake-up sound to the signal. */
-const DELAY_MS = 12_000;
 
 /** Whether the bell watches a file of this path. */
 export function isQuestionFile(path: string): boolean {

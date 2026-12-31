@@ -441,6 +441,131 @@ describe('take', () => {
 	});
 });
 
+describe('elsewhere', () => {
+	const lineOf = (words: string) => `> ⏳ **WAITING FOR YOU ELSEWHERE: ${words}`;
+	const TRIAL = lineOf('the terminal.** One task: start the trial.');
+
+	/** Claude has read the answers of the first round. It gives the path of the file. */
+	async function answersRead(): Promise<string> {
+		const file = await handOver();
+		disk.send(file);
+		await disk.read(file);
+		return file;
+	}
+
+	it('loses no correction that is saved between its reading and its writing', async () => {
+		const file = await answersRead();
+		let saved = '';
+		saveAfterReading(file, () => {
+			disk.send(file, 'no');
+			saved = disk.text(1);
+		});
+		expect(await disk.elsewhere(file)).toEqual({ is: 'answered', file, next: 'take' });
+		expect(disk.text(1)).toBe(saved);
+		expect(disk.falseWindows.signals).toEqual([]);
+		expect((await disk.read(file)).text).toBe(saved);
+	});
+
+	it('notices a pause between its reading and its writing', async () => {
+		const file = await answersRead();
+		saveAfterReading(file, () => disk.pauseAnswer(file));
+		const command = expect.stringMatching(/ --after-pause$/);
+		expect(await disk.elsewhere(file)).toEqual({ is: 'paused', file, next: 'wait', command });
+		expect(disk.text(1).startsWith(READ)).toBe(true);
+	});
+
+	it('writes when only the first line was changed meanwhile, also when it is gone', async () => {
+		const file = await answersRead();
+		const rest = disk.text(1).slice(READ.length);
+		saveAfterReading(file, () => disk.write(1, rest));
+		expect(await disk.elsewhere(file)).toEqual({ is: 'written', file, signal: 'asked' });
+		expect(disk.text(1)).toBe(`${TRIAL}\n\n${rest}`);
+		expect(disk.falseWindows.signals).toEqual([file]);
+	});
+
+	it.each([
+		['the terminal.', 'start the trial.', 'the terminal.** One task: start the trial.'],
+		[' the terminal ', ' Start the trial!.. ', 'the terminal.** One task: Start the trial.'],
+		['the terminal `pwsh`', 'run `npm test **`, see [notes](a.md)', 'the terminal `pwsh`.** One task: run `npm test **`, see [notes](a.md).'],
+		['a*', '*b', 'a\\*.** One task: *b.'],
+		['a `', '` b', 'a \\`.** One task: ` b.'],
+		['a <b c="', '">', 'a \\<b c=".** One task: ">.'],
+		['a [b', '](c.md)', 'a \\[b.** One task: ](c.md).'],
+		['C:\\Git\\', 'start', 'C:\\Git\\\\.** One task: start.'],
+		['> ✅', '- [x] done', '> ✅.** One task: - [x] done.'],
+		['# a', '```', '# a.** One task: ```.'],
+		['the chat -->', '$& $1', 'the chat -->.** One task: $& $1.'],
+	])('writes one line that every part of the bridge knows, for %j and %j', async (where, task, words) => {
+		const file = await answersRead();
+		const rest = disk.text(1).slice(READ.length);
+		expect(await disk.elsewhere(file, { where, task })).toMatchObject({ is: 'written' });
+		expect(disk.text(1)).toBe(`${lineOf(words)}\n\n${rest}`);
+		// The text counts as read all the same, with its own done box and its own heading.
+		expect(await disk.place({ work: 'Icons' })).toMatchObject({ is: 'free', round: 2 });
+		await disk.read(file);
+		expect(disk.text(1)).toBe(READ + rest);
+	});
+
+	it.each([
+		['a\u2028# b', 'c', 'where'],
+		['a', 'b\r', 'task'],
+		['a', 'b\0', 'task'],
+		['...', 'b', 'where'],
+		['a <!-- graspmark:send -->', 'b', 'where'],
+		['a', 'b <!-- c', 'task'],
+	])('is refused for %j and %j', async (where, task, named) => {
+		const file = await answersRead();
+		const before = disk.text(1);
+		const refused = disk.elsewhere(file, { where, task });
+		await expect(refused).rejects.toBeInstanceOf(Refusal);
+		await expect(refused).rejects.toThrow(`"${named}"`);
+		expect(disk.text(1)).toBe(before);
+		expect(disk.falseWindows.signals).toEqual([]);
+	});
+
+	it('is refused for a file that is unknown, not handed over, deleted or finished', async () => {
+		await expect(disk.elsewhere(disk.path(2))).rejects.toThrow('does not know this file');
+		await disk.place({ work: 'Icons' });
+		disk.write(1, roundText('# Icons, round 1: the colours'));
+		const file = disk.path(1);
+		await expect(disk.elsewhere(file)).rejects.toThrow('only after "take"');
+		await disk.handOverAsItIs(file);
+		const text = disk.text(1);
+		disk.remove(1);
+		await expect(disk.elsewhere(file)).rejects.toThrow('does not exist');
+		disk.write(1, text);
+		await disk.finish(file);
+		await expect(disk.elsewhere(file)).rejects.toThrow('is finished');
+	});
+
+	it('works while Claude has the next round and has not written it, and not after that', async () => {
+		const file = await answersRead();
+		await disk.place({ work: 'Icons' });
+		expect(await disk.elsewhere(file)).toMatchObject({ is: 'written' });
+		const next = roundText('# Icons, round 2: the sizes');
+		disk.write(1, next);
+		await expect(disk.elsewhere(file)).rejects.toThrow('"hand_over"');
+		expect(disk.text(1)).toBe(next);
+	});
+
+	it('asks for no signal when the file cannot be written', async () => {
+		const file = await answersRead();
+		chmodSync(file, 0o444);
+		const error = await disk.elsewhere(file).catch((reason: unknown) => reason);
+		chmodSync(file, 0o666);
+		expect(error).toMatchObject({ code: 'EPERM' });
+		expect(disk.falseWindows.signals).toEqual([]);
+	});
+
+	it('does not write the memory', async () => {
+		const file = await answersRead();
+		const { path } = await disk.memoryOf(file);
+		const before = readFileSync(path, 'utf8');
+		await disk.elsewhere(file);
+		expect(readFileSync(path, 'utf8')).toBe(before);
+	});
+});
+
 describe('finish', () => {
 	const stateNow = async () => (await disk.memoryOf(disk.path(1))).dialogue.state;
 	const page = (heading: string) => `> ✅ **FINISHED.**\n\n${heading}\n\nMerged.\n`;

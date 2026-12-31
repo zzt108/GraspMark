@@ -10,7 +10,7 @@ describe('the state line', () => {
 		expect(stateLine('⏳', 'WAITING')).toBe('> ⏳ **WAITING**');
 	});
 
-	it.each([['a\nb', ''], ['a', 'b\r\nc'], ['a', 'b\r'], ['\na', '']])('is refused with a line break: %j, %j', (bold, text) => {
+	it.each([['a\nb', ''], ['a', 'b\r\nc'], ['a', 'b\r'], ['\na', ''], ['a\u2028b', ''], ['a', 'b\u2029'], ['a\0', '']])('is refused with a line break or a control sign: %j, %j', (bold, text) => {
 		expect(stateLine('⏳', bold, text)).toBeUndefined();
 	});
 

@@ -124,6 +124,11 @@ export class OpenDocument {
 		};
 	}
 
+	/** Whether the user has done something in the page that is not in the file yet. */
+	get hasUnsaved(): boolean {
+		return this.document.isDirty() || this.sync.hasWaitingEdit || this.pause.isReported;
+	}
+
 	/** To be called for every change of the text, whoever made it. */
 	textChanged(): void {
 		const hadTickedBox = this.hasTickedBox;

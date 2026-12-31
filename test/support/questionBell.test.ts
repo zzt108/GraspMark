@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 import { expect, it } from 'vitest';
 import { ROOT } from './paths.ts';
 import { portableVsCode } from './portableVsCode.ts';
+import { bridgeFolder } from '../../src/bridge/outside.ts';
 import { diskMemory } from '../../src/questionMemory.ts';
 import { playSound, thisSoundSystem } from '../../src/questionSound.ts';
 
@@ -33,6 +34,13 @@ it('the test copies of VS Code are silent', () => {
 	const settings = JSON.parse(readFileSync(join(folder, 'user-data', 'User', 'settings.json'), 'utf8'));
 	rmSync(folder, { recursive: true, force: true });
 	expect(settings['graspmark.questions.sound']).toBe('off');
+});
+
+it('the test copies of VS Code leave the folder of the bridge alone that belongs to the user', () => {
+	const folder = mkdtempSync(join(tmpdir(), 'graspmark-home-'));
+	const { env } = portableVsCode(folder);
+	rmSync(folder, { recursive: true, force: true });
+	expect(bridgeFolder({ environment: env, home: 'C:\\Users\\Ada' })).toBe(join(folder, 'graspmark'));
 });
 
 it('the memory holds no path and no text, only hashes', async () => {

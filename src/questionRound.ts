@@ -11,9 +11,15 @@ export type StateSign = '⏳' | '✅';
 
 const STATE_LINE = /^> [⏳✅]/;
 
+/**
+ * Whether the text has neither a line break nor another control sign. The last two are line breaks for JavaScript, so a
+ * search for the first line would end there.
+ */
+export const isOneLine = (text: string) => !/[\p{Cc}\u2028\u2029]/u.test(text);
+
 /** The state line; nothing when one of the texts has a line break, because the line would end there. */
 export function stateLine(sign: StateSign, bold: string, text = ''): string | undefined {
-	if (/[\r\n]/.test(bold + text)) return undefined;
+	if (!isOneLine(bold + text)) return undefined;
 	return `> ${sign} **${bold}**${text && ` ${text}`}`;
 }
 
