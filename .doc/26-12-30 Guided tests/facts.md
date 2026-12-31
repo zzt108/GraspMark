@@ -115,3 +115,19 @@ Checked on the user's computer on 2026-12-31. The speech of Windows that PowerSh
 - A question file that is already open on a covered tab opens a second time beside the page in which the user types.
 - Claude may finish a round that was never sent, if the user has not touched the file. The closing page says why.
 - All findings of the second review are repaired as proposed. The repaired specification is approved, and Phase 2 follows. No third review.
+
+## Trial of the bridge (2026-12-31)
+
+- **SDK:** `@modelcontextprotocol/sdk` 1.32.3 with zod 4.6.7. `npm install` reported no known vulnerabilities.
+- **TypeScript 4.5.4** of the root cannot read the types of zod 4: syntax errors, also with `skipLibCheck`. TypeScript 5.9.3 of `test/` accepts them with `module` `node16`.
+- **esbuild** 0.28.2 of the root bundles the trial server into one file of 1.3 MB, not minified. The server answers over stdio.
+- **Window of an administrator:** from a process without these rights, `process.kill(pid, 0)` gives `EPERM` for each VS Code window of the user, and `ESRCH` for a process that does not exist. A file in the storage folder of Graspmark that belongs to the group Administrators can be read.
+- **Terminal:** `claude` is not on the PATH. The VS Code extension of Claude Code 2.1.358 brings the program along.
+
+**Waiting, from the log of the trial** (Claude Code 2.1.358, plain calls with progress every minute; the client declares no support for MCP tasks):
+
+- **Desktop app, finished:** a call never went to the background, also not after 35 minutes. Claude is held until the call ends, so two calls cannot run at the same time. After 3, 5 and 35 minutes Claude went on by itself 3 to 6 seconds after the end. Nobody typed anything. Not tried: what happens if the user writes a message during the wait.
+- **Terminal, finished:** each call went to the background after 2 minutes. Claude worked while two waits ran, and went on by itself 2 seconds after the end, also after 35 minutes. After the end of an old wait (`replaced`) it wrote nothing into the log, as told.
+- **What follows:** in the desktop app a waiting tool holds Claude, so Claude could not notice a correction while it works. A command in the background, as the script is started today, does not hold it.
+
+The problems of the user during this trial, their causes and the proposed repairs: [problems.md](problems.md).

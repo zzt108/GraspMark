@@ -72,6 +72,8 @@ Remark:
 - **Leave room for a remark** under each question.
 - **Tick your recommendation in advance,** and mark it as recommended. Leave the boxes of what cannot be undone empty, such as a deletion or a merge.
 - **An approval shows exactly what a yes covers.** For a commit: the full message, the branch and the list of files.
+- **Do not promise what a tick cannot start.** A tick reaches you as an automatic event, not as a message of the user. The Claude desktop app starts a new session only after the user asks for it in the chat. Say so in the question.
+- **"Not found" names where you have looked.** Look at the usual places before you ask the user to install something.
 - **Give a quoted text the language that Graspmark colours,** never `text`: a commit message `git-commit`, the text of a pull request `pull-request`, a BDD rule `gherkin`.
 - **The done box is the last line,** with the sign `<!-- graspmark:send -->`. Never tick it yourself.
 - **The done box has two labels,** and Graspmark shows only the one that holds: the first while the box is empty, the second while it is ticked. Translate both into the user's language, such as "Szünetel, Claude vár" and "Kész, elküldve" in Hungarian. Keep the form exactly: both in bold, ` / ` between them, no `*` inside a label, and no other text in the line.
@@ -92,7 +94,7 @@ Before you write a new round, read the file. If the user has changed something s
 When the script ends, look at its output:
 
 - **`answered: <file>`**: read the answers. This also writes the new state line:
-  `bash "${CLAUDE_SKILL_DIR}/scripts/question-file.sh" take "<file>" '<heading>' '> ✅ **ANSWERED, in progress.** Nothing for you to do.'`
+  `bash "${CLAUDE_SKILL_DIR}/scripts/question-file.sh" take "<file>" '<heading>' '> ✅ **ANSWERS READ.** Claude works on them.'`
   Do this before any other work. Then start `watch` again, so that you notice a later correction. Do not write into the file until the next round, because the user may be typing in it. The only exception is the command `finish`, see section 5.
 - **`paused: <file>`**: the user has emptied or deleted the done box after sending, to change something. The answers do not count until the next Send:
   1. Finish the command that is running, and start nothing new.
@@ -120,6 +122,16 @@ The watching ends with your session. After that, or where neither script can run
 - **When the work for the answers is finished,** and no new round of questions follows at once, say so in the state line. Run this **in the background**, because it also plays the sound:
   `bash "${CLAUDE_SKILL_DIR}/scripts/question-file.sh" finish "<file>" '<heading>' '> ✅ **FINISHED.** The results are in the chat.'`
   Keep the script that watches running: it still notices a correction. If `finish` ends with `replaced` (code 3) or `paused` (code 4), it has changed nothing and played nothing. The script that watches ends with the same word. Do what section 4 says for it, but only once: start one new `watch`, not two.
+
+**When you need the user in another place,** such as the chat, a terminal or an app, the first line must say so. Otherwise the file says that you work, while you wait for the user. Run `take` again with a new state line that names the place and the task:
+`bash "${CLAUDE_SKILL_DIR}/scripts/question-file.sh" take "<file>" '<heading>' '> ⏳ **WE WAIT FOR YOU IN THE CHAT.** One task: start the trial in the terminal.'`
+Run it once more with the right text as soon as that has changed. The state line never says that there is nothing to do, unless that is true until the next round.
+
+**When the user has to run or click something,** also outside of a question file:
+
+- Try a command yourself before you hand it over, in the same folder and with the same parameters. If you cannot try it, say so.
+- Give one step at a time, in a message of its own: what to do, what the user sees when it has worked, and what comes next.
+- Afterwards check yourself whether it has worked, and say it.
 
 `check "<file>"` says whether the done box is `ticked`, `empty` or missing (`none`).
 
