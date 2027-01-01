@@ -334,6 +334,14 @@ Feature: Bridge
         | guided tests  | none |
         | The bridge    | 25   |
 
+    Scenario: The pull request fits one file and the name another one, and the pull request counts
+      Given pull request 25 of the work "Test guide" runs in file 1
+      And the work "Guided tests" runs in file 2
+      And the user has answered in file 1, and Claude has read it
+      And the user has answered in file 2, and Claude has read it
+      When a new session asks for the file of the work "Guided tests", pull request "25"
+      Then the bridge gives file 1
+
     Scenario: A finished work frees its file, and the other work stays where it is
       Given the work "Guided tests" runs in file 1
       And the work "Icons" runs in file 2
@@ -825,6 +833,177 @@ Feature: Bridge
         | sound | times |
         | once  | 1     |
         | off   | 0     |
+
+  Rule: Bridge.ProgressKept
+    The bridge is the small program through which Claude reaches Graspmark. Through it, Claude can tell where a work stands, its pull request and its file with tasks. If Claude tells only one of these, the bridge keeps the others as they were. If Claude says that the work has ended, the bridge deletes all three, and the page does not show the work any more. If a question of this work still waits for the user, the page goes on showing the work until Claude finishes it, or until the file with the question is deleted.
+
+    # A record is what the bridge keeps of one work: its stage, its pull request and its file with tasks. The page "Work"
+    # shows the records. If an example names no work, it is about "Guided tests". The project "Shop" has a file "todo.md"
+    # with tasks.
+    Scenario: The pull request comes later
+      Given Claude has told the stage "Planning"
+      When Claude tells the pull request 25
+      Then the record has the stage "Planning", the pull request "25" and the tasks "none"
+
+    Scenario Outline: Claude tells only one thing
+      Given Claude has told the stage "Planning", the pull request 25 and the tasks "todo.md"
+      When Claude tells only the <what> "<value>"
+      Then the record has the stage "<stage>", the pull request "<pr>" and the tasks "<tasks>"
+
+      Examples:
+        | what         | value         | stage    | pr | tasks         |
+        | stage        | Building      | Building | 25 | todo.md       |
+        | pull request | 26            | Planning | 26 | todo.md       |
+        | tasks        | docs/tasks.md | Planning | 25 | docs/tasks.md |
+
+    Scenario: No window of VS Code is open
+      Given no window is open
+      When Claude tells the stage "Planning"
+      Then the record has the stage "Planning", the pull request "none" and the tasks "none"
+
+    # The stage in the first example has 61 characters.
+    Scenario Outline: The bridge cannot record what Claude tells
+      Given Claude has told the stage "Planning", the pull request 25 and the tasks "todo.md"
+      When Claude tells only the <what> "<value>"
+      Then the bridge refuses it, and the reason names "<reason>"
+      And the record has the stage "Planning", the pull request "25" and the tasks "todo.md"
+
+      Examples:
+        | what  | value                                                         | reason                     |
+        | stage | Building the page, the command, the status bar and its tests. | only 60                    |
+        | stage | Building\nand testing                                         | in one line                |
+        | stage |                                                               | in one line                |
+        | tasks | ../Other/todo.md                                              | neither in the main folder |
+        | tasks | missing.md                                                    | does not exist             |
+        | tasks | todo.txt                                                      | does not end with          |
+
+    Scenario: The file with the tasks lies in a linked working tree
+      Given the project has Git
+      And the session works in a linked working tree of the project
+      When Claude tells the tasks "todo.md" of this working tree
+      Then the record has the tasks "todo.md" of this working tree
+
+    Scenario: The session moves from the main folder to a linked working tree
+      Given Claude has told the stage "Planning"
+      And the project has Git
+      And the session works in a linked working tree of the project
+      When Claude tells the pull request 25
+      Then the record has the stage "Planning", the pull request "25" and the tasks "none"
+
+    Scenario: Claude uses a second name for the same work
+      Given Claude has told the stage "Planning"
+      When Claude tells the stage "Building" of the work "Test guide"
+      Then the answer names the other work "Guided tests"
+
+    Scenario: The pull request shows that a second name is the same work
+      Given Claude has told the stage "Planning" and the pull request 25
+      When Claude tells the stage "Building" and the pull request 25 of the work "Test guide"
+      Then the record has the stage "Building", the pull request "25" and the tasks "none"
+      And the record has the name "Guided tests"
+
+    Scenario: The work has ended
+      Given Claude has told the stage "Planning", the pull request 25 and the tasks "todo.md"
+      When Claude tells that the work has ended
+      Then there is no record
+      When Claude tells it a second time
+      Then the bridge accepts it, and there is no record
+
+    Scenario: The work has ended, and a question still waits
+      Given the work "Guided tests" runs in file 1
+      And Claude has told the stage "Planning"
+      When Claude tells that the work has ended
+      Then there is no record
+      And the question in file 1 still waits for the user
+
+    Scenario Outline: The work has ended, and its question file is not finished
+      Given the answers were read
+      And Claude has told the stage "Planning"
+      And since then, <what>
+      When Claude tells that the work has ended
+      Then the bridge refuses it, and the reason names "finish"
+      And the record has the stage "Planning", the pull request "none" and the tasks "none"
+
+      Examples:
+        | what                                                     |
+        | nothing has happened                                     |
+        | the user has sent other answers                          |
+        | Claude has written the next round and not handed it over |
+
+    Scenario: The work has ended, and Claude needs the user in another place
+      Given the answers were read
+      And Claude has told the stage "Planning"
+      And Claude needs the user in "the terminal" for the task "start the trial"
+      When Claude tells that the work has ended
+      Then there is no record
+
+    Scenario: The work has ended, and only one of its two question files waits for the user
+      Given Claude has read the answers of a round without a pull request
+      And pull request 25 of the work "Test guide" runs in file 2
+      And Claude has told the stage "Planning" and the pull request 25
+      When Claude tells that the work has ended
+      Then the bridge refuses it, and the reason names "finish"
+      And the number of records is 1
+
+    # The record got its name from "Guided tests", and its pull request belongs to "Other".
+    Scenario: The work has ended, and its record has the name of another work that goes on
+      Given Claude has told the stage "Planning" and the pull request 26
+      And pull request 25 of the work "Guided tests" runs in file 1
+      And the user has answered in file 1, and Claude has read it
+      And pull request 26 of the work "Other" runs in file 2
+      When Claude tells that the work "Other" with the pull request 26 has ended
+      Then there is no record
+
+    Scenario: The work has ended, and the user has deleted its question file
+      Given the answers were read
+      And Claude has told the stage "Planning"
+      And the user has deleted file 1
+      When Claude finishes the work without its file
+      Then the bridge refuses it, and the reason names "progress"
+      When Claude tells that the work has ended
+      Then there is no record
+
+    Scenario Outline: Claude finishes the work in its question file
+      Given the answers were read
+      And Claude has told the stage "Planning"
+      When Claude finishes the work, and "<open>" is open
+      Then the number of records is <number>
+
+      Examples:
+        | open      | number |
+        | nothing   | 0      |
+        | the merge | 1      |
+
+    # Two sessions have written at the same moment, so there are two records of one work.
+    Scenario: The work has ended, and a second record has its pull request
+      Given Claude has told the stage "Planning"
+      And there is a second record "Test guide", and both have the pull request 25
+      When Claude tells that the work has ended
+      Then there is no record
+      And the answer names no other work
+
+    Scenario: Claude finishes the work, and a second record has its pull request
+      Given Claude has read the answers of a round without a pull request
+      And Claude has told the stage "Planning"
+      And there is a second record "Test guide", and both have the pull request 25
+      When Claude finishes the work, and "nothing" is open
+      Then there is no record
+
+    Scenario: The work has ended, and another program has written into its question file
+      Given the answers were read
+      And Claude has told the stage "Planning"
+      And "another program writes a round of its own"
+      When Claude finishes the work, and "nothing" is open
+      Then the bridge says "replaced", and how Claude can end the work with "progress"
+      And the number of records is 1
+      When the user has deleted file 1
+      And Claude tells that the work has ended
+      Then there is no record
+
+    Scenario: Claude tells a stage and finishes the work at the same moment
+      Given the answers were read
+      And Claude has told the stage "Planning"
+      When Claude tells the stage "Merging" and finishes the work at the same moment
+      Then there is no record
 
   Rule: Bridge.OnlyKeyAccepted
     Each VS Code window has a secret key, which the bridge reads from a file in the user's home folder. Graspmark opens a file only for a request from this computer with this key. So no web page and no other computer can open a file.

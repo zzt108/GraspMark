@@ -87,6 +87,20 @@ Feature: Privacy
         | take      | the system refuses the writing | The bridge has failed: EPERM: operation not permitted  |
         | take      | the program makes a mistake    | The bridge has stopped, because it has made a mistake: |
 
+    # The page "Work" shows where each work of Claude stands. For it, Graspmark reads the question files and the files with
+    # tasks. The error that the system gives holds the text, as a real one could.
+    Scenario Outline: The page "Work" cannot read something, and writes nothing of it into a log
+      Given a question file and a file with tasks, both with the text "secret-4711"
+      When Graspmark looks at them for the page "Work", and the system refuses to read <what>
+      Then the page "Work" says "<line>"
+      And a harmless line was found in the log
+      And no log line contains the text "secret-4711"
+
+      Examples:
+        | what        | line                                     |
+        | these files | The file with the tasks cannot be read.  |
+        | the folders | nothing                                  |
+
     # PlantUML and the browser log names of their own accord, for example of a library that is missing.
     Scenario Outline: A diagram with a mistake writes nothing of the document into a log
       Given a document with a diagram that has <mistake>, with the source "<source>"

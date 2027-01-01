@@ -6,10 +6,13 @@ import { createHash } from 'crypto';
 import { findDoneBox } from '../doneBox';
 import { withPlainLineEnds } from '../headings';
 import { headingOf, type RoundToCheck } from '../questionRound';
-import { hasStateLine } from '../stateLine';
+import { hasStateLine, PAUSED, stateLineOf } from '../stateLine';
 
 /** The number for the form of `Dialogue` on the disk. A change that an older bridge cannot read needs a new one. */
 export const FORM = 1;
+
+/** How the state line begins while the user has the turn. */
+const FOR_USER = '> ⏳';
 
 /** So long a file stays taken that was given to Claude and is not written yet. */
 const GIVEN_MS = 60 * 60 * 1000;
@@ -106,6 +109,49 @@ export function lookAt(dialogue: Dialogue, now: TextFacts | undefined, time: num
 	return now!.box === 'ticked' ? 'answered' : now!.box === 'empty' ? 'written' : 'due';
 }
 
+/** Who has to do something for a dialogue, as the page "Work" shows it. */
+export type Stand =
+	/** The user: has emptied the done box after sending. */
+	| 'paused'
+	/** The user: has a round that was not sent. */
+	| 'waiting'
+	/** The user: has something to do in another place, which the first line names. */
+	| 'elsewhere'
+	/** Claude: has not read the answers that were sent. */
+	| 'answered'
+	/** Claude: has written a round and not handed it over. */
+	| 'written'
+	/** Claude: a round was handed over before, and nothing waits. */
+	| 'read'
+	/** The question file says nothing about the work. */
+	| 'none';
+
+/** Whose turn each of them is. A new one does not compile without an entry. */
+export const TURN: Record<Stand, 'user' | 'claude' | undefined> = {
+	...{ paused: 'user', waiting: 'user', elsewhere: 'user' },
+	...{ answered: 'claude', written: 'claude', read: 'claude' },
+	none: undefined,
+};
+
+/** What a question file says by itself, also without a memory: whether the user has the turn in it. */
+export function standInText(text: string): 'paused' | 'waiting' | undefined {
+	const line = stateLineOf(text);
+	if (!line?.startsWith(FOR_USER) || factsOf(text).box !== 'empty') return undefined;
+	return line.startsWith(PAUSED) ? 'paused' : 'waiting';
+}
+
+/** `text` is what the question file holds now; nothing when it was deleted. The first line that fits counts. */
+export function standOf(dialogue: Dialogue, text: string | undefined, time: number): Stand {
+	const look = lookAt(dialogue, text === undefined ? undefined : factsOf(text), time);
+	const inText = text === undefined ? undefined : standInText(text);
+	if (look === 'paused' || inText === 'paused') return 'paused';
+	if (inText || look === 'waiting') return 'waiting';
+	if (look === 'answered' || look === 'written') return look;
+	if (look !== 'due') return 'none';
+	if (dialogue.state === 'read' && stateLineOf(text!)?.startsWith(FOR_USER)) return 'elsewhere';
+	return dialogue.round ? 'read' : 'none';
+}
+
 /**
  * What `hand_over` has to know of the round that Claude has written. `now` is what the file holds. While it holds the round
  * before, whose answers were read, Claude must not repair it, because the user may be changing them.
@@ -194,6 +240,17 @@ export const finished = (dialogue: Dialogue, text: string): Dialogue => ({
 
 /** Names of works are the same without large and small letters and without spaces at the ends. */
 export const isSameWork = (one: string, other: string) => one.trim().toLowerCase() === other.trim().toLowerCase();
+
+/**
+ * Out of these dialogues of one project, those of a piece of work, which can have several names. The first one counts: the
+ * pull request comes before the name.
+ */
+export function dialoguesOfWork<T extends { dialogue: Dialogue }>(ofProject: T[], { names, pr }: { names: string[]; pr?: number }): T[] {
+	const isOfPr = ({ dialogue }: T) => pr !== undefined && dialogue.pr === pr;
+	return ofProject
+		.filter((one) => isOfPr(one) || names.some((name) => isSameWork(name, one.dialogue.work)))
+		.sort((a, b) => Number(isOfPr(b)) - Number(isOfPr(a)));
+}
 
 /** The rounds of a dialogue that count, the newest last. A round whose answers were not read can come again. */
 function countedRounds({ work, state, round, earlier }: Dialogue) {

@@ -570,6 +570,29 @@ Feature: Diagram
         | dark  | rectangle "Import" as a #FFD9D9;text:111111                                                         | Import | #111111 |
         | dark  | rectangle "Import" as a #FFD9D9;text:FFFF00                                                         | Import | #000000 |
 
+    # Nothing in a covered view has a size, so Graspmark could not find the box behind the text. PlantUML draws the text white.
+    Scenario Outline: The diagram arrives while another tab covers the view
+      Given the theme is "dark", and another tab covers the formatted view so that nothing in it has a size
+      When another program writes a diagram with the source "<source>" into the file
+      And the user looks at the view again
+      Then the text "Import" of the drawing has the colour "<colour>"
+
+      Examples:
+        | source                                      | colour  |
+        | rectangle "Import" as a #FFD9D9             | #000000 |
+        | rectangle "Import" as a #FFD9D9;text:111111 | #111111 |
+
+    Scenario: Another tab covers the view before PlantUML has drawn the diagram
+      Given the theme is "dark", and PlantUML is still loading for a diagram that has the text "Import" in a light red box
+      When another tab covers the view so that nothing in it has a size, and PlantUML arrives
+      And the user looks at the view again
+      Then the text "Import" of the drawing has the colour "#000000"
+
+    Scenario: Another tab covers the view only while Graspmark checks the colours
+      Given the theme is "dark", and PlantUML is still loading for a diagram that has the text "Import" in a light red box
+      When PlantUML arrives, and another tab covers the view until the colours are checked
+      Then the text "Import" of the drawing has the colour "#000000"
+
     Scenario: An error of PlantUML stays an error in a dark theme
       Given the theme is "dark", and the formatted view holds a diagram with the source "@startuml\nAlice -> Bob: Hi\nfoo bar baz\n@enduml"
       Then the view shows the source, and below it the message "Line 3: Syntax Error? (Assumed diagram type: sequence)"

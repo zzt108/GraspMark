@@ -9,6 +9,7 @@ import type { Told } from './elsewhere';
 import type { Finished } from './finish';
 import type { HandedOver } from './handOver';
 import type { Placed, RunningDialogue, TakenFile } from './place';
+import type { Recorded } from './progress';
 import type { QuestionSettings } from './settings';
 import type { Taken } from './take';
 import type { Opening } from './windows';
@@ -78,7 +79,7 @@ export function placeAnswer(placed: Placed): string {
 		return answer(
 			'free',
 			[...facts, `The heading begins with exactly "${heading}", and your topic follows it.`, ...others],
-			`Replace the whole text of the file with this round, from the heading on. Then call "hand_over".${tell}`,
+			`Replace the whole text of the file with this round, from the heading on. If the stage of the work has changed, tell it with "progress". Then call "hand_over".${tell}`,
 		);
 	}
 	if (placed.is === 'answered') return answer('answered', facts, 'The user has sent answers that nobody has read. Call "take" now.');
@@ -144,7 +145,7 @@ export function takeAnswer(taken: Taken): string[] {
 		return [answer('paused', [`file: ${file}`, 'The done box is not ticked, so the user has not sent the answers.'], `${PAUSED} ${waiting(taken)}`)];
 	}
 	const facts = [`file: ${file}`, ...(taken.round === undefined ? [] : [`round: ${taken.round}`]), ...stepLines(taken.steps)];
-	const next = `${waiting(taken, 'after a correction')}\nIt tells you of a correction. Then work on the answers. Do not write into the file until "place" gives you the next round.`;
+	const next = `${waiting(taken, 'after a correction')}\nIt tells you of a correction. Then work on the answers. If a new stage of the work begins with them, tell it with "progress". Do not write into the file until "place" gives you the next round.`;
 	return [answer('taken', facts, `${next}\n\nThe text of the file follows, as the user has sent it:`), taken.text];
 }
 
@@ -166,7 +167,13 @@ export function elsewhereAnswer(told: Told): string {
 
 export function finishAnswer(finished: Finished): string {
 	const facts = [`file: ${finished.file}`];
-	if (finished.is === 'replaced') return answer('replaced', facts, REPLACED);
+	if (finished.is === 'replaced') {
+		return answer(
+			'replaced',
+			facts,
+			`${REPLACED} But if the work has ended, ask the user in the chat whether the file can be deleted. When the user has deleted it, call "progress" with the name of the work and with "done" set to true.`,
+		);
+	}
 	if (finished.is === 'answered') return answer('answered', facts, 'The user has sent a correction that you have not read, so the file stays as it is. Call "take" now, and "finish" after the work with it.');
 	if (finished.is === 'paused') {
 		return answer(
@@ -181,4 +188,19 @@ export function finishAnswer(finished: Finished): string {
 		[...facts, 'The file shows the outcome, and it is free for other questions.', sound],
 		'Give the results in the chat. A command that still waits for this file ends by itself, and then you do nothing.',
 	);
+}
+
+export function progressAnswer(told: Recorded): string {
+	const others = told.others.length === 0 ? [] : ['Other works that are recorded for this project:', ...told.others.map((other) => `- ${workOf(other)}`)];
+	if (told.is === 'ended') {
+		const next = 'Go on with what is left. If you have meant one of the other works, call "progress" again with its name.';
+		return answer('ended', [`${workOf(told)} has no record any more.`, ...others], others.length === 0 ? 'Go on with what is left.' : next);
+	}
+	const { work, pr, stage, tasks } = told.record;
+	const facts = [`work: ${work}`, ...(pr === undefined ? [] : [`pr: ${pr}`]), ...(stage ? [`stage: ${stage.text}`] : []), ...(tasks === undefined ? [] : [`tasks: ${tasks}`])];
+	const same =
+		others.length === 0
+			? ''
+			: ` If one of the other works is the same piece of work under another name, call "progress" with the name "${work}" and "done", and then again with the other name.`;
+	return answer('recorded', [...facts, ...others], `Go on with the work, and call "progress" again when its stage changes.${same}`);
 }

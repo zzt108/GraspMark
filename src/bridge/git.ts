@@ -7,6 +7,8 @@ import { ifThere, type Outside, Refusal } from './outside';
 export interface Repository {
 	/** The folder of the main working tree, also when the session works in a linked one. */
 	main: string;
+	/** The folders of all working trees: the main one and the linked ones. */
+	trees(): Promise<string[]>;
 	isTracked(file: string): Promise<boolean>;
 	/** Whether Git ignores each of these files, also one that it tracks. */
 	ignoresAll(files: string[]): Promise<boolean>;
@@ -40,11 +42,11 @@ async function hasGitFolder(folder: string): Promise<boolean> {
 	return parent !== folder && hasGitFolder(parent);
 }
 
-/** The first working tree in the list of Git is the main one. A bare repository has none, so there the first linked one counts. */
-async function mainOfLinked(git: Git): Promise<string | undefined> {
+/** The working trees in the list of Git. The main one is the first. A bare repository has none, so there the first linked one counts. */
+async function treesOf(git: Git): Promise<string[]> {
 	const { out } = await git('worktree', 'list', '--porcelain');
 	const trees = out.split(/\r?\n\r?\n/).map(linesOf);
-	return trees.find((lines) => !lines.includes('bare'))?.[0]?.replace(/^worktree /, '');
+	return trees.flatMap(([first, ...lines]) => (first && !lines.includes('bare') ? [first.replace(/^worktree /, '')] : []));
 }
 
 /** The repository that holds a folder; nothing when none does. */
@@ -53,7 +55,7 @@ export async function repositoryOf(folder: string, outside: Outside): Promise<Re
 	const places = ['--show-toplevel', '--git-dir', '--git-common-dir', '--git-path', 'info/exclude'];
 	const { code, out } = await gitHere('rev-parse', '--path-format=absolute', ...places);
 	const [top, own, common, excludeFile] = linesOf(out);
-	const main = code === 0 ? (own === common ? top : await mainOfLinked(gitHere)) : undefined;
+	const main = code === 0 ? (own === common ? top : (await treesOf(gitHere))[0]) : undefined;
 	if (!main || !excludeFile) {
 		if (!(await hasGitFolder(folder))) return undefined;
 		throw new Refusal('Git does not answer for this project, so the bridge cannot keep the question file out of Git.');
@@ -61,6 +63,7 @@ export async function repositoryOf(folder: string, outside: Outside): Promise<Re
 	const git = gitIn(main, outside);
 	return {
 		main,
+		trees: () => treesOf(git),
 		async isTracked(file) {
 			const path = relative(main, file).replace(/\\/g, '/');
 			const found = await git('ls-files', '--', `:(literal,icase)${path}`);

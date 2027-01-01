@@ -2,11 +2,13 @@ import { existsSync, mkdirSync, promises, readdirSync, readFileSync, rmSync, sta
 import { basename, dirname, join } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect, vi } from 'vitest';
+import { finishAnswer } from '../../../src/bridge/answers';
 import type { Told } from '../../../src/bridge/elsewhere';
 import type { Finished } from '../../../src/bridge/finish';
 import type { HandedOver } from '../../../src/bridge/handOver';
 import { Refusal } from '../../../src/bridge/outside';
 import type { Placed } from '../../../src/bridge/place';
+import type { Progress, Recorded } from '../../../src/bridge/progress';
 import type { Taken } from '../../../src/bridge/take';
 import { runWait } from '../../../src/bridge/wait';
 import { windowsOf } from '../../../src/bridge/windows';
@@ -17,6 +19,7 @@ import { pathForm } from '../../../src/questionPlaces';
 import { type Sounds, soundsOf } from '../../../src/questionSound';
 import { giveSounds, playPlace } from '../../../src/soundSettings';
 import { PAUSED, withStateLine } from '../../../src/stateLine';
+import { readRecord, type WorkRecord } from '../../../src/workRecord';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { BridgeClient } from '../../support/bridgeClient';
 import { BridgeOnDisk, HOUR_MS, READ, roundText, WAITING } from '../../support/bridgeOnDisk';
@@ -201,7 +204,9 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	let taken: Taken & { is: 'taken' };
 	let ended: { code: number | null; out: string };
 	/** What the bridge says when Claude finishes the work or needs the user in another place, or why it refuses. */
-	let answered: Finished | Told | Error;
+	let answered: Finished | Told | Error | undefined;
+	/** What the bridge says when Claude tells where a work stands. */
+	let recorded: Recorded | undefined;
 	/** What file 1 held before that, or what the user has saved meanwhile. */
 	let kept: string;
 	let bell: QuestionBell | undefined;
@@ -278,13 +283,33 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	const finishWork = async (asked: Parameters<BridgeOnDisk['finish']>[1]) => {
 		kept = disk.text(1);
 		answered = await disk.finish(disk.path(1), asked).catch((error: Error) => error);
-		if ('next' in answered && answered.next === 'wait') command = commandIn(answered);
+		if (answered && 'next' in answered && answered.next === 'wait') command = commandIn(answered);
+	};
+	/** Claude tells where a work stands. A refusal is kept as an answer. */
+	const tell = async (told: Omit<Partial<Progress>, 'folder'>) => {
+		recorded = undefined;
+		answered = undefined;
+		const answer = await disk.progress({ work: 'Guided tests', ...told }).catch((error: Error) => error);
+		if (answer instanceof Error) answered = answer;
+		else recorded = answer;
+	};
+	const theRecord = (): WorkRecord => {
+		const [only, ...others] = disk.records();
+		expect(others).toEqual([]);
+		const read = readRecord(only!.text);
+		if (read.is !== 'whole') throw new Error(`The record is ${read.is}.`);
+		return read.record;
+	};
+	const taskFile = (path: string) => {
+		const file = disk.path(path);
+		if (path !== 'missing.md') disk.write(path, '- [ ] **1. The first task.**\n');
+		return file;
 	};
 	const needUser = async (where: string, task: string) => {
 		kept = disk.text(1);
 		const lines = (text: string) => text.replaceAll('\\n', '\n');
 		answered = await disk.elsewhere(disk.path(1), { where: lines(where), task: lines(task) }).catch((error: Error) => error);
-		if ('next' in answered && answered.next === 'wait') command = commandIn(answered);
+		if (answered && 'next' in answered && answered.next === 'wait') command = commandIn(answered);
 	};
 	const edit = (part: string, by: string) => disk.write(1, changed(part, by, disk.text(1)));
 	/** What happens while the command runs. */
@@ -1032,6 +1057,101 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			if (process.platform === 'win32') return;
 			expect(statSync(folder).mode & 0o777).toBe(0o700);
 			expect(statSync(path).mode & 0o777).toBe(0o600);
+		});
+
+		step('Claude has told the stage {string}', (_ctx, stage: string) => tell({ stage }));
+		step('Claude has told the stage {string} and the pull request {number}', (_ctx, stage: string, pr: number) => tell({ stage, pr }));
+		step('Claude has told the stage {string}, the pull request {number} and the tasks {string}', (_ctx, stage: string, pr: number, tasks: string) =>
+			tell({ stage, pr, tasks: taskFile(tasks) }),
+		);
+		When('Claude tells the stage {string}', (_ctx, stage: string) => tell({ stage }));
+		When('Claude tells the pull request {number}', (_ctx, pr: number) => tell({ pr }));
+		When('Claude tells only the {any} {string}', (_ctx, what: string, value: string) =>
+			tell(what === 'stage' ? { stage: value.replace('\\n', '\n') } : what === 'tasks' ? { tasks: taskFile(value) } : { pr: Number(value) }),
+		);
+		When('Claude tells the tasks {string} of this working tree', (_ctx, tasks: string) => {
+			writeFileSync(disk.sessionPath(tasks), '- [ ] **1. The first task.**\n');
+			return tell({ tasks: disk.sessionPath(tasks) });
+		});
+		When('Claude tells the stage {string} of the work {string}', (_ctx, stage: string, work: string) => tell({ work, stage }));
+		When('Claude tells the stage {string} and the pull request {number} of the work {string}', (_ctx, stage: string, pr: number, work: string) =>
+			tell({ work, stage, pr }),
+		);
+		step('Claude has read the answers of a round without a pull request', async () => {
+			await handOverNext('Guided tests', {});
+			disk.send(disk.path(1));
+			await takeAnswers();
+		});
+		step('there is a second record {string}, and both have the pull request {number}', async (_ctx, work: string, pr: number) => {
+			await disk.progress({ work, stage: 'Planning' });
+			for (const { path, text } of disk.records()) writeFileSync(path, JSON.stringify({ ...JSON.parse(text), pr }));
+			expect(disk.records()).toHaveLength(2);
+		});
+		step('Claude tells that the work has ended', () => tell({ done: true }));
+		When('Claude tells that the work {string} with the pull request {number} has ended', (_ctx, work: string, pr: number) =>
+			tell({ work, pr, done: true }),
+		);
+		Then('the bridge says "replaced", and how Claude can end the work with "progress"', () => {
+			expect(answered).toMatchObject({ is: 'replaced' });
+			expect(finishAnswer(answered as Finished)).toMatch(/has ended.*"progress".*"done"/);
+		});
+		When('Claude tells it a second time', () => tell({ done: true }));
+		When('Claude finishes the work without its file', async () => {
+			answered = await disk.finish(disk.path(1)).catch((error: Error) => error) as Error;
+		});
+		When('Claude tells the stage {string} and finishes the work at the same moment', async (_ctx, stage: string) => {
+			const claude = await new BridgeClient().connect(disk);
+			const answers = await Promise.all([
+				claude.call('progress', { folder: disk.project, work: 'Guided tests', stage }),
+				claude.call('finish', { file: disk.path(1), outcome: 'Merged.', stillOpen: [] }),
+			]);
+			await claude.close();
+			expect(answers.map(({ is }) => is)).toEqual(['recorded', 'finished']);
+		});
+		for (const keyword of [Then, And]) {
+			keyword('the record has the stage {string}, the pull request {string} and the tasks {string}', (_ctx, stage: string, pr: string, tasks: string) => {
+				const { stage: told, ...record } = theRecord();
+				expect(told?.text).toBe(stage);
+				expect(record.pr).toBe(prOf(pr));
+				expect(record.tasks).toBe(tasks === 'none' ? undefined : disk.path(tasks));
+			});
+		}
+		Then('the record has the tasks {string} of this working tree', (_ctx, tasks: string) => {
+			expect(theRecord().tasks).toBe(disk.sessionPath(tasks));
+			expect(disk.sessionPath(tasks)).not.toBe(disk.path(tasks));
+		});
+		And('the record has the name {string}', (_ctx, work: string) => {
+			expect(theRecord().work).toBe(work);
+		});
+		Then('the answer names the other work {string}', (_ctx, work: string) => {
+			expect(recorded?.others.map((other) => other.work)).toEqual([work]);
+		});
+		And('the answer names no other work', () => {
+			expect(recorded?.others).toEqual([]);
+		});
+		And('since then, {any}', async (_ctx, what: string) => {
+			if (what.startsWith('the user')) disk.send(disk.path(1), 'no');
+			if (!what.startsWith('Claude')) return;
+			await place('Guided tests');
+			if (placed.is !== 'free') throw new Error(`The bridge gives no file: ${placed.is}`);
+			writeFileSync(disk.path(1), roundText(`${placed.heading}the questions`));
+		});
+		Then('the bridge accepts it, and there is no record', () => {
+			expect(recorded).toMatchObject({ is: 'ended' });
+			expect(disk.records()).toEqual([]);
+		});
+		Then('there is no record', () => {
+			expect(disk.records()).toEqual([]);
+		});
+		for (const keyword of [Then, And]) {
+			keyword('the number of records is {any}', (_ctx, number: string) => {
+				expect(disk.records()).toHaveLength(Number(number));
+			});
+		}
+		And('the question in file {number} still waits for the user', async (_ctx, number: number) => {
+			expect(disk.text(number).startsWith(WAITING)).toBe(true);
+			await place('Guided tests');
+			expect(placed).toMatchObject({ is: 'waiting', file: disk.path(number) });
 		});
 	});
 

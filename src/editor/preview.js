@@ -141,6 +141,11 @@ function inline(className, markName) {
 	};
 }
 
+/** The sign behind the backslash stays. */
+function escaped(drawing, { from, to }) {
+	if (!drawing.touched(from, to)) drawing.add(hidden, from, from + 1);
+}
+
 const bold = inline('cm-strong', 'EmphasisMark');
 
 /** Of the two labels of the done box only the one that holds now is shown, unless the cursor touches one of them. */
@@ -320,6 +325,7 @@ const elements = {
 	Emphasis: inline('cm-emphasis', 'EmphasisMark'),
 	Strikethrough: inline('cm-strike', 'StrikethroughMark'),
 	InlineCode: inline('cm-code', 'CodeMark'),
+	Escape: escaped,
 	Link: link,
 	URL: bareUrl,
 	ATXHeading1: atxHeading(1),

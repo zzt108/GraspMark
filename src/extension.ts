@@ -5,16 +5,20 @@ import { FORMATTED_VIEW, switchView } from './switchView';
 import { isToolbarShown, setToolbarShown } from './toolbarSetting';
 import { listenForBridge, setUpClaudeCode, updateParts } from './vsCodeBridge';
 import { watchQuestionFiles } from './vsCodeQuestions';
+import { showWorks } from './vsCodeWork';
 
 let formattedViews: MarkdownEditorProvider | undefined;
 let bridge: vscode.Disposable | undefined;
+let works: vscode.Disposable | undefined;
 
 export function activate(context: vscode.ExtensionContext) {
 	// Register our custom editor providers
 	formattedViews = MarkdownEditorProvider.register(context);
 	// Nothing waits for it, and it never fails.
 	void removeOldRuns(thisSystem());
-	context.subscriptions.push(watchQuestionFiles(context));
+	const questions = watchQuestionFiles(context);
+	context.subscriptions.push(questions);
+	works = showWorks(() => questions.files());
 	// Nothing waits for this one either.
 	bridge = listenForBridge(formattedViews);
 	updateParts(context);
@@ -51,5 +55,6 @@ export function activate(context: vscode.ExtensionContext) {
 export function deactivate(): Promise<void> | undefined {
 	// First: Claude must find no window that closes, and the rest can take longer than VS Code waits.
 	bridge?.dispose();
+	works?.dispose();
 	return formattedViews?.stop();
 }

@@ -19,7 +19,7 @@ npm --prefix test run typecheck
 code --install-extension graspmark-<version>.vsix
 ```
 
-The version of the package is `0.<milestone>.<N>`, for example `0.2.16` for pull request 16 in Milestone 2. The first two numbers come from `package.json`, and `<N>` is the highest pull request number among the empty files `.version/pr-<N>`. Each pull request adds its own file.
+The version of the package is `0.3.<N>`, for example `0.3.26` for pull request 26. The first two numbers come from `package.json`, and `<N>` is the highest pull request number among the empty files `.version/pr-<N>`. Each pull request adds its own file.
 
 The editor of the formatted view is built from `src/editor/` into `dist/editor.js` and `dist/editor.css`. The build also makes `dist/diagramEngine.js`, `dist/diagramEmoji.js` and `dist/diagramEngine.LICENSE.txt` from `@plantuml/core`, one script for each language of code in `dist/code/` from `tm-grammars`, and a file with the licence texts. None of them is in Git. `npm run webpack`, `npm run package` and `npm test` build it when needed. Do not run them at the same time: they write the same files.
 
@@ -27,7 +27,7 @@ The editor packages (`@codemirror/*`, `@lezer/*`), `@plantuml/core`, `@shikijs/*
 
 ## Architecture
 
-- `src/extension.ts` registers the custom editor and the five commands.
+- `src/extension.ts` registers the custom editor and five of the six commands, and starts the page "Work", which registers "Show work".
 - `src/markdownEditor.ts` (`MarkdownEditorProvider`) is the host side: it shows the webview and writes its text into the document. `src/vsCodeDisk.ts` reads and watches the file of the document, `src/documentImages.ts` watches the images. `src/includeFiles.ts` decides which files a diagram may include, and reads them. `src/clipboard.ts` copies a text and checks that it is there. For links, `src/linkTarget.ts` decides what an address means, `src/openLink.ts` the steps that open it, `src/vsCodeLinks.ts` carries them out, and `src/formattedViews.ts` sends a view to a heading.
 - `src/fileSync.ts` joins unsaved text with newer text of the file: `src/fileJoin.ts` decides what the text is, `src/lostTexts.ts` which text has to come back after a save, and `src/fileOnDisk.ts` touches the file.
 - For the button "Run", `src/script.ts` decides which shell a language means and whether a text may run, for the host and the page. `src/scriptStart.ts` decides what the script file holds and what starts it, `src/runScript.ts` the steps of a run, and `src/vsCodeTerminal.ts` carries them out.
@@ -44,6 +44,7 @@ The editor packages (`@codemirror/*`, `@lezer/*`), `@plantuml/core`, `@shikijs/*
 - In a window of VS Code, `src/bridgeServer.ts` listens for the bridge, `src/bridgeWindow.ts` starts and ends the listening, `src/bridgeMessages.ts` lists the requests and answers of both sides, and `src/pageOpening.ts` decides where a page opens.
 - `src/questionRound.ts` finds the heading of a round, and tells whether the user can answer and send it.
 - `src/bridgeCopy.ts` keeps a copy of the bridge in the home folder, and `src/skillCopy.ts` keeps the skill in the folder of Claude Code. `src/wholeFile.ts` holds what both need to write a file that nobody finds half. `src/setUpClaude.ts` has the steps of the command "Set up Claude Code", and `src/vsCodeBridge.ts` carries all this out through VS Code.
+- For the page "Work", the bridge writes a record for each work that Claude tells about: `src/bridge/progress.ts` is the tool `progress`, `src/bridge/works.ts` reads, writes and deletes the records, and `src/workRecord.ts` has their form and which one belongs to a work. The host only reads: `src/works.ts` collects the works of all projects, `src/knownFiles.ts` reads a file again only when it has changed, and `src/taskList.ts` counts the tasks. `src/workPage.ts` writes the Markdown of the page and the text of the status bar, `src/workPicture.ts` the picture, `src/workWatch.ts` looks only while the status bar or the page needs it, and `src/vsCodeWork.ts` carries this out through VS Code: the page is a file in memory with the scheme `graspmark-work`.
 - `claude-plugin/` is the `graspmark` skill for Claude Code, listed in `.claude-plugin/marketplace.json`. The package of the extension holds the skill too, and the command "Set up Claude Code" installs it. Its two scripts are for a session without the bridge (`references/scripts.md`). They do the same in bash and in PowerShell, and `src/doneBox.ts` has the same definition of a done box; `QuestionFile.feature` compares all three.
 - `src/textChange.ts` finds the smallest change between two texts, for the host and the page: only that range of the document is replaced.
 - `src/stateLine.ts` knows the first line of a question file, which says whose turn it is, and what a pause after "Send" makes of it. The bridge, the host and the page use it.

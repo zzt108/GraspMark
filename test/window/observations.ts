@@ -171,6 +171,9 @@ export interface ScriptRun {
 	terminals: string[];
 }
 
+/** The line of the next task in the file with the tasks. Far down, so that only a jump can bring it into the window. */
+export const NEXT_TASK_LINE = 150;
+
 export interface WindowObservations {
 	/** The view that opened when the file was clicked in the Explorer. */
 	openedFromExplorer?: { file: string; view: View };
@@ -415,6 +418,26 @@ export interface WindowObservations {
 	inBrackets?: ScriptRun & { folder: string };
 	/** What a `cmd` script wrote, one line for each run: before VS Code was closed, and after it had started again. */
 	afterRestart?: { before: string | undefined; after: string | undefined; terminals: string[] };
+	/** The page "Work". A real bridge has told two stages of one work, the second one while the page was open. */
+	workPage?: {
+		/** How many texts of Graspmark the status bar had before Claude used the bridge. */
+		statusBefore: number;
+		/** After a click on the text in the status bar. */
+		opened: { tab: string; view: View; text: string };
+		/** Around one typed letter. */
+		typed: { before: string; after: string; unsaved: number; messages: string[] };
+		/** The text of the page after the second stage. */
+		later: string;
+		/** After Ctrl+click on the link to the next task. */
+		link: { tabs: string[]; topLine: string; messages: string[] };
+		/** The command "Graspmark: Show work" while another tab is in front. */
+		byCommand: { isOffered: boolean; text: string; pages: number };
+		/** The text of the page after a file with a question, which no bridge knows, was written into the opened folder. */
+		withQuestion: string;
+		stages: [string, string];
+	};
+	/** The text of the page after VS Code was closed and started again. */
+	workPageAfterRestart?: string;
 	/** Set when the harness failed; never a result of the code under test. */
 	harnessError?: string;
 }

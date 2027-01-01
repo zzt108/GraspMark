@@ -70,6 +70,17 @@ Finished:
 1. "A panel with the state of the workflow". Its data can come from `dwf status --json`.
 2. The rest of Milestone 2. Its icon libraries have a low priority.
 
+### Graspmark on the VS Code Marketplace (2027-01-01)
+
+The user's wish: everybody can find and install Graspmark from VS Code, with an impressive presentation. Wanted after the repair of "Set up Claude Code can fail in the terminal of VS Code", so that the first users get the good version. The same holds for a `.vsix` to download from the GitHub releases.
+
+Checked in the documentation of VS Code on 2027-01-01:
+
+- **Needed:** a publisher, made by the user with a Microsoft account. The package can be uploaded by hand on the page of the publisher, without an access token. Global access tokens of Azure DevOps end on 2027-01-27, so a later automatic way is "Trusted Publishing" from GitHub Actions.
+- **The page** is the `README.md`. Its images need `https` addresses and must not be SVG. A PNG icon of at least 128x128 pixels is missing, and so are `repository`, `keywords` (30 at most) and the colour of the banner in `package.json`.
+- **Cannot be undone:** the name of a removed extension can never be used again, and neither can the number of a deleted version.
+- **Not found there:** the price, and whether a GIF or a video is allowed.
+
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
 Left out of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send/spec.md>): the formatted view knows only Ctrl+K as the first key of a shortcut. For a shortcut of the user's own with another first key, the second key is typed into the text.
@@ -216,11 +227,28 @@ High priority (user, 2026-12-29). A panel shows the phase, the progress, the nex
 - Source of the data (checked 2026-12-30): `dwf status --json` gives the feature, the phase, the tasks with the next one, the open findings and the PR. It does not give the question that waits. That could come from the first line of the question file.
 - Graspmark is a public product, and `dev-workflow` is the user's own process. So the panel can be turned off, or is an extension of its own. To decide in Phase 1.
 
+### Merge `dwf` into Graspmark (2027-01-01)
+
+An idea of the user from Phase 1 of the page "Work". Decided on 2027-01-01: not now. `dwf` stays a program of its own, and the page does not use it. Facts: [facts.md](<27-01-01 Workflow panel/facts.md>).
+
+- For it: one installation, and `dwf commit` already reads the question files of Graspmark.
+- Against it: `dev-wf-cli` is private and has no licence. Inside Graspmark its code becomes public under the GPLv3, and that cannot be undone.
+- Against it: `dwf` holds the rules of the user's own process. In Graspmark, each change of a rule needs a release of a general product.
+- Against it: about 6060 lines of source and 8230 lines of tests. The part for `dwf status` alone has about 1240 lines, but `dwf lint` and `dwf close` use the same rules, so a copy has to be kept in step by hand.
+- Against it: `dwf` has to work on the command line, without VS Code.
+
 ### Find new projects without Claude Code (2026-12-31)
 
 The sound for question files outside the opened folders finds new projects in the project list of Claude Code (`~/.claude.json`). In the long run Graspmark must not depend on Claude Code: it has to work with other AI tools too. To decide: other project lists, or a way for any tool to announce a question file. See [the specification](<26-12-31 Question sound outside the workspace/spec.md>). (Decided by the user on 2026-12-31: later.)
 
 ## Issues
+
+### "Set up Claude Code" can fail in the terminal of VS Code (bug, 2027-01-01)
+
+The user ran "Graspmark: Set up Claude Code" of version 0.2.25 in the daily VS Code. The skill and the bridge were copied, but the line `claude mcp add ...` did not work in the terminal that the command opened (PowerShell 7). Copied by hand into a PowerShell window, the same line worked. The error message is gone.
+
+- **Hint, not a proof:** the history of PowerShell holds the line only once. So it probably did not start in the terminal of VS Code.
+- **To do:** try to reproduce it in the test copy with the same terminal profile, without touching the user's Claude settings. If that does not work, the command should at least say what to do when the line fails.
 
 ### A typed letter can get lost in a very rare order of saves (2026-12-29)
 
@@ -441,13 +469,30 @@ Found by the random test `test/support/sendOrder.test.ts`, which mixes typing, u
 - A typed letter is lost while another program writes the file again and again during saves and reloads. One of these runs happens with one view too (run 5344). The order of events in runs 10624 and 16739 is not known.
 - A save is left out (run 13633, order not known), or a tick is in the document and not in the file. With one view this was 3 of 40,000 runs, and the bar then offers "Save".
 
+### The tools of the bridge send Claude in a circle after a strange round (2027-01-01)
+
+Found by the QA review of "Workflow panel" (F4). Low.
+
+- After Claude has read the answers, another program writes a round with another heading into the question file. Then `place` names `hand_over`, and `hand_over` refuses the file and names `place`. With a ticked done box, `place` names `take`, and `take` names `place`.
+- Since "Workflow panel", `finish` names a way out if the work has ended: the user deletes the file. If the work goes on, no tool names one.
+- Seen in use on 2027-01-01 in the project dev-wf-cli: Claude itself wrote the round into the file before it called `place`. The way out was to take the draft out of the file, call `place`, and then write the round again.
+- Wanted: `place` says how the file gets free, or takes the strange round over.
+
 ### One stuck test window turns all slow tests red (2027-01-01)
 
 In the slow run of the review of "Guided tests", one window got stuck in the preparation of a link test: a tab did not move into a second group within the time limit (`openLinks` in `test/window/realVsCode.ts`). 392 tests were red, and they hid a test that was red for a reason of its own.
 
-- **Cause of the stuck window:** not known. If it comes back at the same place, look for it there.
+- **Cause of the stuck window:** not proven. It came back at the same place in a slow run of "Workflow panel" (407 red). The keys that move the tab did nothing, probably because the view was still opening. Since then the test presses them again while there is no second group (`moveToNewGroup`).
 - **To change:** an error of one window turns only the tests red that need this window (`test/support/observed.ts`).
 
 ### TypeScript 7 when the lint supports it (2027-01-01)
 
 The project stays on TypeScript 6.0.3, because `typescript-eslint` does not support version 7 yet. Look again when it does.
+
+## From reviews
+
+- [ ] Two checks wait a fixed time and can pass on a slow computer (27-01-01 Workflow panel, test-quality.md F6, low)
+  - Wanted by the user: if the time is over and there is no result, the test ends as inconclusive, not green.
+- [ ] A slow example does not check which tab is in front (27-01-01 Workflow panel, test-quality.md F8, low)
+- [ ] Memories and records are read by different rules (27-01-01 Workflow panel, dry-solid.md F5, low)
+- [ ] `works.ts` has several duties (27-01-01 Workflow panel, dry-solid.md F6, low)

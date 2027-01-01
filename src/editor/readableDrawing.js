@@ -64,6 +64,8 @@ export function readableDrawing(svg, dark) {
 		};
 		copy = copyOf(drawing.documentElement);
 		document.body.append(copy);
+		// Out of the layout nothing has a size, so nothing would be found behind a text.
+		if (!copy.getBoundingClientRect().width) return svg;
 
 		/** The shapes so far: the place of each in the drawing, and its colour. */
 		const shapes = [];

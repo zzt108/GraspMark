@@ -11,10 +11,12 @@ What the user says in the chat, in a `CLAUDE.md` or in another skill wins over t
 
 ## 1. The bridge, or the scripts
 
-- **The bridge** is the MCP server `graspmark` with the tools `settings`, `place`, `hand_over`, `take`, `elsewhere` and `finish`. Use it whenever you have it. If your tools load on demand, search for `graspmark` first. Begin with `settings`: it says whether a question goes into a file or into the chat. Each answer says what you do next. Where this skill says something else, the tools win.
+- **The bridge** is the MCP server `graspmark` with the tools `settings`, `place`, `hand_over`, `take`, `elsewhere`, `finish` and `progress`. Use it whenever you have it. If your tools load on demand, search for `graspmark` first. Begin with `settings`: it says whether a question goes into a file or into the chat. Each answer says what you do next. Where this skill says something else, the tools win.
 - **The scripts** are the reserve for a session without these tools. Only then read `${CLAUDE_SKILL_DIR}/references/scripts.md`, before you ask. It says what you do in the place of each tool.
 
 Do not change from one to the other while a round waits: each remembers the text for itself.
+
+`progress` tells the user where a piece of work stands, also when you have no questions. Call it when a work begins, when its stage changes, and with `done` when a work ends without `finish`. Name the file with its tasks too, if there is one. The scripts have nothing for this.
 
 If a question belongs in the chat, ask it there, and leave out sections 2 to 4.
 

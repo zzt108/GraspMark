@@ -10,12 +10,15 @@ import { keyOf } from '../questionPlaces';
 import { type Dialogue, FORM } from './dialogue';
 import { bridgeFolder, ifThere, type Outside, pause, Refusal, withPatience } from './outside';
 
+/** The folder of the memories, inside the one of the bridge. */
+export const ROUNDS_FOLDER = 'rounds';
+
 /** So long a memory may be half written. Its first text goes directly into the file. */
 const HALF_MS = 250;
 const STEP_MS = 50;
 
 /** The name consists of harmless signs, because it becomes a part of a command. */
-const hashOf = (path: string) => createHash('sha256').update(keyOf(path)).digest('hex').slice(0, 16);
+export const hashOfPath = (path: string) => createHash('sha256').update(keyOf(path)).digest('hex').slice(0, 16);
 
 export interface Memory {
 	/** The path of the memory. */
@@ -23,7 +26,7 @@ export interface Memory {
 	dialogue: Dialogue;
 }
 
-const patiently = <T>(work: () => Promise<T>) =>
+export const patiently = <T>(work: () => Promise<T>) =>
 	withPatience(work, () => new Refusal('Another program holds the memory of the bridge. Call the tool again.'));
 
 function parsed(text: string): { form?: unknown } | undefined {
@@ -35,8 +38,8 @@ function parsed(text: string): { form?: unknown } | undefined {
 	}
 }
 
-/** The dialogue in the text of a memory; nothing when the text is not whole. */
-function dialogueIn(text: string): Dialogue | undefined {
+/** The dialogue in the text of a memory; nothing when the text is not whole. It throws a `Refusal` for a newer form. */
+export function dialogueIn(text: string): Dialogue | undefined {
 	const { form, ...dialogue } = parsed(text) ?? {};
 	if (form === FORM) return dialogue as Dialogue;
 	if (form === undefined) return undefined;
@@ -61,10 +64,10 @@ export async function glanceAtMemory(path: string): Promise<Dialogue | undefined
 const textOf = (dialogue: Dialogue, outside: Outside) =>
 	JSON.stringify({ form: FORM, ...dialogue, changed: outside.now() }, null, '\t');
 
-/** Writes a memory that is there. Who reads it at this moment gets the old text or the new one, both whole. */
-export async function saveMemory({ path, dialogue }: Memory, outside: Outside): Promise<void> {
+/** Writes a whole file. Who reads it at this moment gets the old text or the new one, both whole. */
+export async function replaceMemory(path: string, text: string): Promise<void> {
 	const temporary = join(dirname(path), `new-${randomUUID()}`);
-	await promises.writeFile(temporary, textOf(dialogue, outside));
+	await promises.writeFile(temporary, text);
 	try {
 		await patiently(() => promises.rename(temporary, path));
 	} catch (error) {
@@ -73,15 +76,18 @@ export async function saveMemory({ path, dialogue }: Memory, outside: Outside): 
 	}
 }
 
+/** Writes a memory that is there. */
+export const saveMemory = ({ path, dialogue }: Memory, outside: Outside) => replaceMemory(path, textOf(dialogue, outside));
+
 /** The names of the memories: which project, which question file, and which dialogue of this file. */
-const NAME = /^([0-9a-f]+)-([0-9a-f]+)-(\d+)$/;
+export const MEMORY_NAME = /^([0-9a-f]+)-([0-9a-f]+)-(\d+)$/;
 
 /** The last dialogue of a question file, whatever its project is; nothing when the bridge does not know the file. */
 export async function memoryOfFile(file: string, outside: Outside): Promise<Memory | undefined> {
-	const folder = join(bridgeFolder(outside), 'rounds');
+	const folder = join(bridgeFolder(outside), ROUNDS_FOLDER);
 	const names = (await ifThere(promises.readdir(folder))) ?? [];
-	const numberOf = (name: string) => Number(NAME.exec(name)![3]);
-	const [last] = names.filter((name) => NAME.exec(name)?.[2] === hashOf(file)).sort((a, b) => numberOf(b) - numberOf(a));
+	const numberOf = (name: string) => Number(MEMORY_NAME.exec(name)![3]);
+	const [last] = names.filter((name) => MEMORY_NAME.exec(name)?.[2] === hashOfPath(file)).sort((a, b) => numberOf(b) - numberOf(a));
 	if (last === undefined) return undefined;
 	const path = join(folder, last);
 	const dialogue = await readMemory(path);
@@ -107,8 +113,8 @@ export interface Snapshot {
 }
 
 export function projectMemory(project: string, outside: Outside) {
-	const folder = join(bridgeFolder(outside), 'rounds');
-	const beginningFor = (file: string) => `${hashOf(project)}-${hashOf(file)}-`;
+	const folder = join(bridgeFolder(outside), ROUNDS_FOLDER);
+	const beginningFor = (file: string) => `${hashOfPath(project)}-${hashOfPath(file)}-`;
 
 	/** Only one bridge can create the file, and that decides who gets the question file. */
 	async function create(name: string, dialogue: Dialogue): Promise<boolean> {
@@ -128,8 +134,8 @@ export function projectMemory(project: string, outside: Outside) {
 			const last = new Map<string, { number: number; path: string; dialogue?: Dialogue }>();
 			const all: Dialogue[] = [];
 			for (const name of (await ifThere(promises.readdir(folder))) ?? []) {
-				const [, ofProject, ofFile, digits] = NAME.exec(name) ?? [];
-				if (ofProject !== hashOf(project)) continue;
+				const [, ofProject, ofFile, digits] = MEMORY_NAME.exec(name) ?? [];
+				if (ofProject !== hashOfPath(project)) continue;
 				const beginning = `${ofProject}-${ofFile}-`;
 				const path = join(folder, name);
 				const dialogue = await readMemory(path);

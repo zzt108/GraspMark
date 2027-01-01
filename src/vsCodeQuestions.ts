@@ -64,14 +64,20 @@ function tabFiles(): string[] {
 		.flatMap((uri) => (uri?.scheme === 'file' ? [uri.fsPath] : []));
 }
 
+/** Also tells which question files it has found so far, opened in VS Code or not. */
+export interface QuestionFileWatch extends vscode.Disposable {
+	files(): string[];
+}
+
 /** Rings for each new round of questions until it is disposed. */
-export function watchQuestionFiles(context: vscode.ExtensionContext): vscode.Disposable {
+export function watchQuestionFiles(context: vscode.ExtensionContext): QuestionFileWatch {
 	const storage = context.globalStorageUri.fsPath;
 	const memory = diskMemory(join(storage, 'questions'));
 	// A folder of its own: the memory deletes files in `questions` by the beginning of their name.
 	const remembered = rememberedFiles(join(storage, 'question-files'));
 	const system = thisSoundSystem(vscode.env.remoteName !== undefined);
 	const bells = new Map<string, QuestionBell>();
+	const files = new Map<string, string>();
 	let isDisposed = false;
 
 	function report(file: vscode.Uri, atStart = false): void {
@@ -80,6 +86,7 @@ export function watchQuestionFiles(context: vscode.ExtensionContext): vscode.Dis
 		let bell = bells.get(name);
 		if (!bell) {
 			bells.set(name, (bell = bellOf(file, memory, system)));
+			files.set(name, file.fsPath);
 			void remembered.add(file.fsPath);
 		}
 		// A failed round must not end the extension, and no text of a file goes into a message.
@@ -114,10 +121,13 @@ export function watchQuestionFiles(context: vscode.ExtensionContext): vscode.Dis
 	// Elsewhere no sound can come, so there is nothing to look for.
 	if (system.platform === 'win32' && !system.isRemote) void lookAgain();
 
-	return new vscode.Disposable(() => {
-		isDisposed = true;
-		if (next) clearTimeout(next);
-		watcher.dispose();
-		bells.forEach((bell) => bell.stop());
-	});
+	return {
+		files: () => [...files.values()],
+		dispose: () => {
+			isDisposed = true;
+			if (next) clearTimeout(next);
+			watcher.dispose();
+			bells.forEach((bell) => bell.stop());
+		},
+	};
 }

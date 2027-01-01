@@ -54,6 +54,10 @@ export interface EditorPage {
 	type(keys: string): Promise<void>;
 	/** Inserts the text at the cursor as it is, as pasting does. */
 	insert(text: string): Promise<void>;
+	/** Pastes the text at the cursor. The clipboard of the computer stays as it is. */
+	paste(text: string): Promise<void>;
+	/** What copying puts into the clipboard, which stays as it is. */
+	copySelection(): Promise<string>;
 	/** Presses one key or key combination, with the cursor placed as for `type`. */
 	press(key: string): Promise<void>;
 	/** Puts the cursor behind the given number of characters. */
@@ -74,8 +78,12 @@ export interface EditorPage {
 	/** Drags the selected text with the mouse to the right end of the line that holds `word`. */
 	drag(selected: string, word: string): Promise<void>;
 	clickFirstCheckbox(): Promise<void>;
-	/** Clicks the button of the toolbar with this name; an entry of the heading menu opens the menu first. */
-	clickButton(name: string): Promise<void>;
+	/**
+	 * Clicks the button of the toolbar with this name; an entry of the heading menu opens the menu first. With
+	 * `evenIfDisabled` it does not wait until the button can be pressed.
+	 */
+	clickButton(name: string, evenIfDisabled?: boolean): Promise<void>;
+	isButtonDisabled(name: string): Promise<boolean>;
 	/** Types without giving the text the focus. */
 	typeWhereTheFocusIs(keys: string): Promise<void>;
 	/** Drags the selection as a person does: the browser takes a first long move for a new selection. */
@@ -117,6 +125,8 @@ export interface EditorPage {
 	cursor(): Promise<number>;
 	/** The host sends the page to a place in its document. */
 	receiveGoTo(fragment: string): Promise<void>;
+	/** The host tells the page that its text can only be read. To be called before the first text. */
+	receiveOnlyRead(): Promise<void>;
 	/** The lines that got a colour after a jump since the page was opened, in this order. */
 	colouredLines(): Promise<string[]>;
 	/** Those that have it now. */
@@ -792,6 +802,21 @@ export async function openEditorPage(
 			await page.keyboard.insertText(text);
 			await failOnPageError();
 		},
+		async paste(text) {
+			await opened.type('');
+			await editable.evaluate((element, pasted) => {
+				const clipboardData = new DataTransfer();
+				clipboardData.setData('text/plain', pasted);
+				element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+			}, text);
+			await failOnPageError();
+		},
+		copySelection: () =>
+			editable.evaluate((element) => {
+				const clipboardData = new DataTransfer();
+				element.dispatchEvent(new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }));
+				return clipboardData.getData('text/plain');
+			}),
 		async sendBar() {
 			await failOnPageError();
 			return page.evaluate(() => {
@@ -981,6 +1006,7 @@ export async function openEditorPage(
 				return view.state.selection.main.head;
 			}),
 		receiveGoTo: (fragment) => send({ type: 'goTo', fragment }),
+		receiveOnlyRead: () => send({ type: 'onlyRead' }),
 		colouredLines: () => page.evaluate(() => (window as unknown as PageWindow).colouredLines),
 		jumps: () => page.evaluate(() => (window as unknown as PageWindow).jumps),
 		linesWithColour: async () => (await editable.locator('.cm-arrived').allTextContents()).map((text) => text.replace(/^#+ /, '')),
@@ -1255,13 +1281,14 @@ export async function openEditorPage(
 				}) as typeof document.createElement;
 			});
 		},
-		async clickButton(name) {
+		isButtonDisabled: (name) => page.getByRole('button', { name, exact: true }).isDisabled(),
+		async clickButton(name, evenIfDisabled = false) {
 			const button = (wanted: string) => page.getByRole('button', { name: wanted, exact: true });
 			if (/^(Paragraph|Heading \d)$/.test(name)) {
 				await button('Heading').click();
 				await page.getByRole('menuitem', { name, exact: true }).click();
 			} else {
-				await button(name).click();
+				await button(name).click({ force: evenIfDisabled });
 			}
 			await failOnPageError();
 		},

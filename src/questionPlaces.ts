@@ -5,14 +5,14 @@
  */
 import { createHash } from 'crypto';
 import { promises } from 'fs';
-import { dirname, join, normalize, parse } from 'path';
+import { dirname, join, normalize, parse, sep } from 'path';
 import { isQuestionFile } from './questionBell';
 
 /** From the end of one look to the next. */
 export const LOOK_MS = 3000;
 
 /** A server that does not answer would hold up the look, and a list must not make Graspmark contact one. */
-const isNetworkPath = (path: string) => /^[\\/]{2}/.test(path);
+export const isNetworkPath = (path: string) => /^[\\/]{2}/.test(path);
 
 /** The form in which VS Code gives a path, so that one file has one name. */
 export function pathForm(path: string): string {
@@ -22,6 +22,13 @@ export function pathForm(path: string): string {
 
 /** The form in which two paths are compared. */
 export const keyOf = (path: string) => pathForm(path).toLowerCase();
+
+/** Whether a path is this folder or lies in it. */
+export function liesIn(path: string, folder: string): boolean {
+	const [inner, outer] = [keyOf(path), keyOf(folder)];
+	// The folder of a drive ends with the sign.
+	return inner === outer || inner.startsWith(outer.endsWith(sep) ? outer : outer + sep);
+}
 
 export function claudeListFile(environment: NodeJS.ProcessEnv, home: string): string {
 	return join(environment.CLAUDE_CONFIG_DIR || home, '.claude.json');

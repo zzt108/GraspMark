@@ -8,32 +8,41 @@ import { Decoration, EditorView, WidgetType } from '@codemirror/view';
 import { drawings, drawsAgain, editing, sourceShows } from './drawnBlocks.js';
 import { bareAddress, hasOwnAddress, isFootnote, linkAddress, linkAttributes } from './links.js';
 
-/** For each text of a drawn table: where it begins, counted from the start of the table, and its source. */
+/**
+ * For each text of a drawn table: where its source begins, counted from the start of the table, and the places in the
+ * source where its letters begin, with the end as the last one.
+ */
 const texts = new WeakMap();
 /** For each cell: the place of the cursor when the cell has no text. */
 const cellPlaces = new WeakMap();
 
-/** The length in the source of the first `letters` letters: a bar is written as `\|`. */
-function sourceLength(source, letters) {
-	let length = 0;
-	for (let i = 0; i < letters; i++) length += source.startsWith('\\|', length) ? 2 : 1;
-	return length;
-}
-
 /** The place in front of a letter of a drawn text, counted from the start of the table. */
 export function placeOfLetter(node, letters) {
 	const text = texts.get(node);
-	return text && text.at + sourceLength(text.source, letters);
+	return text && text.at + text.places[letters];
 }
 
 /** How many letters of a drawn text begin before this place, counted from the start of the table. */
 export function letterAt(node, place) {
-	const { at, source } = texts.get(node);
-	if (place <= at) return 0;
-	if (place >= at + source.length) return node.data.length;
-	let letters = 0;
-	while (at + sourceLength(source, letters) < place) letters++;
-	return letters;
+	const { at, places } = texts.get(node);
+	const letters = places.findIndex((begin) => at + begin >= place);
+	return letters < 0 ? node.data.length : letters;
+}
+
+/**
+ * The text that a source shows, and the places of its letters. `escapes` are the places of the backslashes that only
+ * escape the next sign. A bar is always written as `\|` in a table, also in code, where the parser sees no escape.
+ */
+function shownText(source, escapes) {
+	const places = [];
+	let text = '';
+	for (let i = 0; i < source.length; i++) {
+		places.push(i);
+		if (escapes.has(i) || source.startsWith('\\|', i)) i++;
+		text += source[i];
+	}
+	places.push(source.length);
+	return { text, places };
 }
 
 export const placeOfCell = (cell) => cellPlaces.get(cell);
@@ -102,19 +111,21 @@ function innerOf(node, children) {
 
 /**
  * Puts the text between `from` and `to` into `into`, formatted as the nodes inside say. Text nodes only.
- * `found.sources` gets the source of each and where it begins, `found.addresses` where the links lead.
+ * `found.texts` gets where the source of each begins and the places of its letters, `found.addresses` where the links lead.
  */
 function write(into, state, from, to, nodes, found, isInLink = false) {
 	let done = from;
+	const drawn = [...drawable(state, nodes)];
+	const escapes = drawn.filter((node) => node.name === 'Escape').map((node) => node.from);
 	const plain = (until) => {
 		if (until > done) {
-			const source = state.sliceDoc(done, until);
-			found.sources.push({ at: done, source });
-			into.append(document.createTextNode(source.replaceAll('\\|', '|')));
+			const { text, places } = shownText(state.sliceDoc(done, until), new Set(escapes.map((at) => at - done)));
+			found.texts.push({ at: done, places });
+			into.append(document.createTextNode(text));
 		}
 		done = Math.max(done, until);
 	};
-	for (const node of drawable(state, nodes)) {
+	for (const node of drawn) {
 		if (node.from < from || node.to > to) continue;
 		const className = FORMATS[node.name];
 		// An address in the text of a link belongs to that link.
@@ -147,7 +158,7 @@ function editAt(view, anchor) {
 
 class Table extends WidgetType {
 	/**
-	 * `rows` hold the cells of each line and its end. A cell has the element's content, the sources of
+	 * `rows` hold the cells of each line and its end. A cell has the element's content, the places of
 	 * its texts and the place of the cursor. All places count from the start of the table. `links` tells apart
 	 * two drawings of the same source: a definition outside of the table can change what is a link.
 	 */
@@ -176,7 +187,7 @@ class Table extends WidgetType {
 					if (content) {
 						cell.append(content.content.cloneNode(true));
 						const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-						for (const source of content.sources) texts.set(walker.nextNode(), source);
+						for (const text of content.texts) texts.set(walker.nextNode(), text);
 					}
 					row.append(cell);
 				});
@@ -212,17 +223,17 @@ function tableOf(state, node, from, to) {
 		if (number !== 1) {
 			const cells = cellsOf(line).map((cell) => {
 				const content = document.createDocumentFragment();
-				const sources = [];
+				const shown = [];
 				const found = cellNodes.find((n) => n.from >= lineStart + cell.at && n.to <= lineStart + line.length);
 				if (!cell.empty && found) {
-					const inside = { sources, addresses };
+					const inside = { texts: shown, addresses };
 					write(content, state, lineStart + cell.from, lineStart + cell.to, childrenOf(found), inside);
 				}
 				// Behind the text of the cell; in an empty one behind the space after the bar.
 				const cursor = cell.empty ? Math.min(cell.at + 1, line.length) : cell.to;
 				return {
 					content,
-					sources: sources.map(({ at, source }) => ({ at: at - from, source })),
+					texts: shown.map((text) => ({ ...text, at: text.at - from })),
 					cursor: lineStart + cursor - from,
 				};
 			});

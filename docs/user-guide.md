@@ -23,6 +23,7 @@ This guide describes what works today. Comments in the text are planned, not bui
 - [Code blocks: copy and run](#code-blocks-copy-and-run)
 - [Question files and the Send button](#question-files-and-the-send-button)
 - [Set up Claude Code](#set-up-claude-code)
+- [The page Work](#the-page-work)
 - [Changes from outside](#changes-from-outside)
 - [Getting an older text back](#getting-an-older-text-back)
 - [Privacy](#privacy)
@@ -407,6 +408,7 @@ The skill is in the folder `.claude/skills/graspmark` of your home folder. Claud
 - `windows`: a small file for each open VS Code window, with a key. Only a program that can read this key can open a page. The file goes away when the window closes.
 - `skill.json`: which version of the skill Graspmark has installed, and a checksum of each of its files.
 - `rounds`: for each question file its path, the name of the work, the number of the pull request, the number and the heading of the round, whether it is answered, times, and a checksum. It holds no other text of the file.
+- `works`: for [the page Work](#the-page-work), a small file for each piece of work that Claude has told about: the main folder of the project, the name of the work, the number of the pull request, the stage and the time when Claude told it, the path of the file with the tasks, and the time of the last change. It holds no text of a document. The bridge deletes it when Claude finishes the work or says that it has ended. Else it stays, also when the page does not show the work any more.
 
 If Git would see the question files, the bridge adds a line to `.git/info/exclude` of the project.
 
@@ -432,6 +434,39 @@ claude mcp add --scope user graspmark -- node "<home folder>/.graspmark/bridge/b
 ### Remove it from Claude Code
 
 Run `claude mcp remove --scope user graspmark`, and delete the folder `.claude/skills/graspmark` of your home folder. Then you can delete the folder `.graspmark`.
+
+## The page Work
+
+Claude can work on several projects at once. The page "Work" shows in one place where each work stands, for all projects on your computer. A work is one job that Claude does in a project, such as "Export to PDF".
+
+**Open it** with a click on the text in the status bar of VS Code, or with the command "Graspmark: Show work". The text is "Waiting for you: 2" when two works wait for you, and "Work" when none waits. It appears only after Claude has used the bridge for the first time on this computer. To turn it off, set `graspmark.work.statusBar` to `false`. The command still opens the page then.
+
+The page has up to three lists. The works of the opened folder come first.
+
+| List | Which works it shows |
+| --- | --- |
+| ⏳ Waiting for you | Claude has a question for you, waits for your next "Send" after a pause, or needs you in another place. A work stays here, however old it is. It leaves when you send your answers, when Claude goes on, or when you delete the question file. |
+| 🛠️ Claude's turn | Claude has no open question for you. |
+| 💤 No progress for more than 7 days | It is Claude's turn, and the last activity is more than 7 days old. |
+
+After 30 days without activity, a work under "Claude's turn" or "No progress" leaves the page. It comes back with a new activity. An activity is: Claude asks, reads answers or tells something about the work, you send answers, or the file with the tasks changes. A finished work leaves the page at once.
+
+For a work under "Waiting for you" or "Claude's turn", the page shows what it knows of these:
+
+- the name of the project and of the work
+- a link to the question file, if the work waits for you, else the time of the last activity
+- the stage, such as "Phase 3, implementation", and the time when Claude told it
+- how many tasks are ticked, if Claude has named a file with tasks, and a link to the first open one
+- the number of the pull request
+
+A work without progress has one line with its name and the time of the last activity. At the top of the page, a picture gives an overview: at most 12 works that wait for you or are Claude's turn, and only the number of the works without progress.
+
+- **The page is only for reading.** Links, search, copying and the switch to the plain text work. It is not saved as a file, and it adds nothing to your projects.
+- **While it is open, it refreshes itself** every few seconds.
+- **A stage can be out of date,** because Claude can forget to tell a new one. So the page shows when Claude told it.
+- **Claude sessions that ran before the update of Graspmark** do not tell stages or tasks. Start a new session.
+- **With the scripts of the skill instead of the bridge,** the page shows only the works that wait for you.
+- **If the data of a work cannot be read,** one line says how many works are left out. An update of Graspmark can help.
 
 ## Changes from outside
 

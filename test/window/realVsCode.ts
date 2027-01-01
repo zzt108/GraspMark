@@ -18,6 +18,7 @@ import { runsOfClaude, writeFalseClaude } from '../support/falseClaude.ts';
 import { ROOT } from '../support/paths.ts';
 import { graspmarkHome, PORTABLE_VARIABLE, type PortableVsCode, portableVsCode } from '../support/portableVsCode.ts';
 import { startBridge } from './realBridge.ts';
+import { NEXT_TASK_LINE } from './observations.ts';
 import type { CrossedState, GroupState, JoinedFile, LinkState, NewerText, OpenedLink, PageOpened, SavedBy, ScriptRun, SwitchWith, TabsInGroups, ToolbarState, View, WindowObservations } from './observations.ts';
 
 const RUN_LIMIT_MS = 300000;
@@ -535,6 +536,9 @@ const QUESTION_TEXT = 'question\r\n\r\n- [ ] done <!-- graspmark:send -->\r\n';
 
 const shownMessages = (page: Page) => page.locator('.notifications-toasts .notification-list-item').allInnerTexts();
 
+/** For what may not come: the observation then shows that it is not there. */
+const maybe = (waiting: Promise<unknown>) => waiting.catch(() => undefined);
+
 /** What the active formatted view shows after some time in which nothing more should happen. */
 async function crossedState(page: Page, path: string): Promise<CrossedState> {
 	await page.waitForTimeout(1500);
@@ -682,7 +686,6 @@ const HELD_FILE = 'held.md';
 async function joinUnsaved({ page, work, seen }: Window, cases: typeof JOIN_CASES): Promise<void> {
 	seen.joinedFiles = [];
 	await chooseCommand(page, 'Notifications: Clear All Notifications');
-	const maybe = (waiting: Promise<unknown>) => waiting.catch(() => undefined);
 	const isSaved = () => maybe(page.locator('.editor-group-container.active .tab.active:not(.dirty)').waitFor({ timeout: JOIN_LIMIT_MS }));
 	const isUnsaved = () => page.locator('.tabs-container .tab.active.dirty').waitFor();
 	const content = formatted(page).locator('.cm-content');
@@ -1827,6 +1830,19 @@ async function linkInView(page: Page, text: string): Promise<Locator> {
 	}
 }
 
+/**
+ * Moves the tab in front into a second group. In two slow runs the first press did nothing, probably because the view
+ * was still opening. So the keys are pressed again, but only while there is no second group.
+ */
+async function moveToNewGroup(page: Page): Promise<void> {
+	const second = page.locator('.editor-group-container').nth(1);
+	for (let press = 1; press <= 3; press++) {
+		await pressKeys(page, ['Control', 'Alt', 'ArrowRight']);
+		if (await second.waitFor({ timeout: 5000 }).then(() => true, () => false)) break;
+	}
+	await expectCount(page.locator('.editor-group-container'), 2);
+}
+
 /** Opens links with Ctrl+click. Each case begins with an empty window. */
 async function openLinks({ app, page, work, seen }: Window, cases: LinkCase[]): Promise<void> {
 	seen.openedLinks = [];
@@ -1861,8 +1877,7 @@ async function openLinks({ app, page, work, seen }: Window, cases: LinkCase[]): 
 		}
 		if (open?.group === 'other') {
 			await openIn(LINKED_FILE, open.as);
-			await pressKeys(page, ['Control', 'Alt', 'ArrowRight']);
-			await expectCount(page.locator('.editor-group-container'), 2);
+			await moveToNewGroup(page);
 			// A view that has just moved can take the focus back a moment later.
 			await settledLinkState(page, work);
 			// Else the right group would have the focus already, and a host that names no group would seem to work.
@@ -2178,6 +2193,84 @@ async function handOverByBridge({ page, work, folder, seen }: Window): Promise<v
 	}
 }
 
+const TASKS_FILE = 'work-tasks.md';
+const FIRST_STAGE = 'Planning';
+const LATER_STAGE = 'Implementation';
+
+function writeTasks(work: string): void {
+	const lines = Array.from({ length: 300 }, (_line, index) => `text ${index + 1}`);
+	lines[0] = '- [x] One';
+	lines[NEXT_TASK_LINE - 1] = '- [ ] Two';
+	writeFileSync(join(work, TASKS_FILE), `${lines.join('\n')}\n`);
+}
+
+const workStatus = (page: Page) => page.locator('.statusbar-item', { hasText: /^Work$/ });
+
+/** The text of the page "Work" in front when it holds this. If it never does, the text that is there. */
+async function workPageWith(page: Page, text: string): Promise<string> {
+	const content = formatted(page).locator('.cm-content');
+	// The source of the picture holds it too, and is there until the picture is drawn.
+	await maybe(content.getByText(text).last().waitFor());
+	await maybe(content.locator('.cm-diagram img').waitFor());
+	return (await textIfThere(page, viewText(content))) ?? '';
+}
+
+/** Claude tells how far it is, and the user looks at it on the page "Work". VS Code saves changed files by itself here. */
+async function useWorkPage({ page, work, folder, seen }: Window): Promise<void> {
+	const program = join(copyFolder(folder), 'bridge.js');
+	const end = Date.now() + STEP_LIMIT_MS;
+	while (!existsSync(program) && Date.now() < end) await page.waitForTimeout(100);
+	const before = await workStatus(page).count();
+	const claude = await startBridge(program, graspmarkHome(folder));
+	try {
+		const tell = (stage: string) => claude.call('progress', { folder: work, work: 'Icons', stage, tasks: join(work, TASKS_FILE) });
+		await tell(FIRST_STAGE);
+		await workStatus(page).click();
+		const text = await workPageWith(page, FIRST_STAGE);
+		const opened = { tab: await frontTab(page.locator('.editor-group-container')), view: await viewAfterWaiting(page, 'formatted view'), text };
+
+		const content = formatted(page).locator('.cm-content');
+		await content.getByText(FIRST_STAGE).click();
+		const shown = await viewText(content);
+		await page.keyboard.type('x');
+		// Longer than VS Code waits before it saves by itself.
+		await page.waitForTimeout(WORK_SAVE_MS + 1000);
+		const typed = {
+			before: shown,
+			after: await viewText(content),
+			unsaved: await page.locator('.tab.dirty').count(),
+			messages: await shownMessages(page),
+		};
+
+		await tell(LATER_STAGE);
+		const later = await workPageWith(page, LATER_STAGE);
+
+		await content.getByText('Two', { exact: true }).click({ modifiers: ['Control'] });
+		await maybe(page.locator('.tab.active', { hasText: TASKS_FILE }).waitFor());
+		const { groups, messages } = await settledLinkState(page, work);
+		const link = { tabs: groups.flatMap(({ tabs }) => tabs.map(({ name }) => name)), topLine: groups[0]?.topLine ?? '', messages: messages.map(({ text: message }) => message) };
+
+		const isOffered = await chooseCommand(page, 'Graspmark: Show work');
+		const byCommand = {
+			isOffered,
+			text: await workPageWith(page, LATER_STAGE),
+			pages: await page.locator('.tabs-container .tab', { hasText: 'Work.md' }).count(),
+		};
+		// As the scripts do: the bridge knows nothing of it.
+		writeFileSync(join(work, 'Colours-dialogue.md'), `> ⏳ **Your turn.**\n\n# Which colour?\n\n- [ ] red\n\n- [ ] done ${SEND_SIGN}\n`);
+		const withQuestion = await workPageWith(page, 'Which colour?');
+		seen.workPage = { statusBefore: before, opened, typed, later, link, byCommand, withQuestion, stages: [FIRST_STAGE, LATER_STAGE] };
+	} finally {
+		await claude.close();
+	}
+}
+
+/** The page was in front when VS Code was closed. */
+async function seeWorkPageAgain({ page, seen }: Window): Promise<void> {
+	// The page comes back at once, and the files of the folder are found a little later.
+	seen.workPageAfterRestart = await workPageWith(page, 'Which colour?');
+}
+
 const SET_UP_COMMAND = 'Graspmark: Set up Claude Code';
 const falseClaudeFolder = (portable: string) => join(portable, 'programs');
 
@@ -2450,6 +2543,8 @@ const BUTTONS_EVERYWHERE = { 'workbench.editor.alwaysShowEditorActions': true };
  * `joinUnsaved` reads the file at most 5.5 seconds after the other program wrote it.
  */
 const SAVES_BY_ITSELF = { 'files.autoSave': 'afterDelay', 'files.autoSaveDelay': 3000 };
+/** How long VS Code waits before it saves by itself in the window with the page "Work". */
+const WORK_SAVE_MS = 500;
 const inHalves = <T>(cases: T[]): T[][] => {
 	const half = Math.ceil(cases.length / 2);
 	return [cases.slice(0, half), cases.slice(half)];
@@ -2504,6 +2599,12 @@ const WINDOWS: WindowPlan[] = [
 		settings: { 'files.exclude': { [WAITING_FOLDER]: true }, ...CONNECT_SETTINGS },
 		prepare: writeWaitingQuestions,
 		changeEnvironment: withFalseClaude,
+	},
+	{
+		steps: [useWorkPage],
+		stepsAfterRestart: [seeWorkPageAgain],
+		prepare: writeTasks,
+		settings: { 'files.autoSave': 'afterDelay', 'files.autoSaveDelay': WORK_SAVE_MS },
 	},
 	{ steps: [sendQuestions, answerStep] },
 	{ steps: [sendWhileWritten, revertFile, closeAfterRefusal] },
