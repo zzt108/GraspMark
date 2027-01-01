@@ -2,6 +2,7 @@
  * Decides what a PlantUML block shows: its drawing or its source, and the message below it. Knows what
  * draws only as a function from the source and the theme to a result, see `diagramFrame.js`.
  */
+import { textScale, widthInText } from './textSize.js';
 import { syntaxTree } from '@codemirror/language';
 import { Facet, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
@@ -126,7 +127,7 @@ class Drawing extends WidgetType {
 		return other.picture.address === this.picture.address;
 	}
 	get estimatedHeight() {
-		return this.picture.height;
+		return this.picture.height * (textScale() ?? 1);
 	}
 	toDOM() {
 		const box = document.createElement('div');
@@ -147,6 +148,7 @@ class Drawing extends WidgetType {
 		const { address, width, height } = this.picture;
 		image.width = width;
 		image.height = height;
+		image.style.width = widthInText(width);
 		image.src = address;
 	}
 }
@@ -168,7 +170,7 @@ class Note extends WidgetType {
 	}
 	/** Of one line of text. */
 	get estimatedHeight() {
-		return 32;
+		return 32 * (textScale() ?? 1);
 	}
 	toDOM(view) {
 		const box = document.createElement('div');

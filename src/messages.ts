@@ -25,6 +25,8 @@ export type MessageFromPage =
 	| { type: 'openSettings' }
 	/** "Hide toolbar" or "Show toolbar" was clicked. The page waits for `toolbar`, which comes when the setting is written. */
 	| { type: 'setToolbar'; shown: boolean }
+	/** Ctrl with the wheel, or "A-" or "A+": one pixel smaller or larger. The page waits for `textSize`. */
+	| { type: 'stepTextSize'; step: 1 | -1 }
 	/** The first diagram was found, or one that needs the pictures of the emoji codes. */
 	| { type: 'needEngine'; part: EnginePart }
 	/** `from` is the `file` of the `include` that holds this path; without it the document holds it. */
@@ -95,6 +97,8 @@ export type MessageToPage =
 	| { type: 'onlyRead' }
 	/** The setting `graspmark.view.keywordStyle`, as it is written. Comes like `toolbar`. */
 	| { type: 'keywordStyle'; style: unknown }
+	/** The size of the text of this document, in pixels. Comes like `toolbar`. */
+	| { type: 'textSize'; px: number }
 	| ({ type: 'saveState' } & SaveStateSeen)
 	| { type: 'sendEnded'; result: SendEnd }
 	/** The answer to `needEngine`. No `code` if the file cannot be read. */

@@ -1,6 +1,6 @@
 import { randomBytes } from 'crypto';
 import * as vscode from 'vscode';
-import { viewLeft, viewStateChanged } from './activeView';
+import { activePanelNow, viewLeft, viewStateChanged } from './activeView';
 import { copyText } from './clipboard';
 import { type DocumentFolders, foldersOf, watchImages } from './documentImages';
 import { FormattedViews } from './formattedViews';
@@ -13,6 +13,8 @@ import { keyOf } from './questionPlaces';
 import { runPlace, runScript, thisSystem } from './runScript';
 import { FORMATTED_VIEW } from './switchView';
 import { smallestChange, withLineEndings } from './textChange';
+import type { TextSizes } from './textSize';
+import { textSizes } from './vsCodeTextSize';
 import { isToolbarShown, onToolbarSettingChanged, setToolbarShown } from './toolbarSetting';
 import { diskOf, readIncludeOf, watchFile } from './vsCodeDisk';
 import { fileOf, linkFoldersOf, linkWindow } from './vsCodeLinks';
@@ -69,6 +71,8 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 
 	private readonly formattedViews = new FormattedViews(process.platform);
 	private readonly linkWindow = linkWindow(this.formattedViews);
+	private readonly textSizes: TextSizes<vscode.TextDocument>;
+	private readonly documentsOfPanels = new Map<vscode.WebviewPanel, vscode.TextDocument>();
 
 	// The tests replace the two functions, to refuse an edit and to see the message.
 	constructor(
@@ -77,7 +81,16 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 			vscode.workspace.applyEdit(edit),
 		private readonly showError = (message: string): Thenable<unknown> =>
 			vscode.window.showErrorMessage(message)
-	) {}
+	) {
+		this.textSizes = textSizes(context);
+	}
+
+	/** For the command: takes away the text size that counts for the document of the active view. */
+	resetTextSize(): void {
+		const panel = activePanelNow();
+		const document = panel && this.documentsOfPanels.get(panel);
+		if (document) this.textSizes.reset(document);
+	}
 
 	/** To be called when the extension stops. No file may keep the old time that was set for a save. */
 	async stop(): Promise<void> {
@@ -142,7 +155,12 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		const sendRunPlace = () => send(runPlace(runWindow, thisSystem(), pathOf(document)));
 		const workspaceFolders = vscode.workspace.onDidChangeWorkspaceFolders(sendRunPlace);
 
+		this.documentsOfPanels.set(webviewPanel, document);
+		const textSize = this.textSizes.addPage(document, (px) => send({ type: 'textSize', px }));
+
 		webviewPanel.onDidDispose(() => {
+			textSize.close();
+			this.documentsOfPanels.delete(webviewPanel);
 			page.close();
 			view.closed();
 			toolbarSetting.dispose();
@@ -162,6 +180,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				return;
 			}
 			if (message.type === 'setToolbar') return void setToolbarShown(message.shown);
+			if (message.type === 'stepTextSize') return this.textSizes.step(document, message.step);
 			if (message.type === 'keepOpen') return keepTabOpen(document, webviewPanel);
 			if (message.type === 'openLink') {
 				const column = webviewPanel.viewColumn ?? vscode.ViewColumn.Active;
@@ -177,6 +196,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				// Before the first text, so that nothing jumps while the page opens.
 				sendToolbar();
 				sendKeywordStyle();
+				textSize.send();
 				sendRunPlace();
 				// What was sent before had no listener.
 				isShown = true;

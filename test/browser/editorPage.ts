@@ -261,6 +261,11 @@ export interface EditorPage {
 	laterLoads(): Promise<number>;
 	/** Tells the page that image files have changed, and gives the pictures time to arrive again. */
 	reportChangedImageFiles(): Promise<void>;
+	/** The host tells the size of the text. */
+	receiveTextSize(px: number): Promise<void>;
+	/** Turns the wheel over the text while the key is held. */
+	wheelWithKey(delta: number, times: number, key: string): Promise<void>;
+	textHeight(): Promise<number>;
 	toolbarIsInView(): Promise<boolean>;
 	/** The names of the buttons of the toolbar that are in view, from left to right, and how far the last one is from its right edge, in pixels. */
 	toolbarButtons(): Promise<{ names: string[]; fromRight: number }>;
@@ -1090,6 +1095,18 @@ export async function openEditorPage(
 			await page.evaluate((value) => window.postMessage({ type: 'toolbar', shown: value }, '*'), shown);
 			await failOnPageError();
 		},
+		async receiveTextSize(px) {
+			await page.evaluate((value) => window.postMessage({ type: 'textSize', px: value }, '*'), px);
+			await failOnPageError();
+		},
+		async wheelWithKey(delta, times, key) {
+			await page.locator('.cm-scroller').hover();
+			await page.keyboard.down(key);
+			for (let turn = 0; turn < times; turn++) await page.mouse.wheel(0, delta);
+			await page.keyboard.up(key);
+			await failOnPageError();
+		},
+		textHeight: () => page.locator('.cm-content').evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),
 		async receiveKeywordStyle(style) {
 			await page.evaluate((value) => window.postMessage({ type: 'keywordStyle', style: value }, '*'), style);
 			await failOnPageError();

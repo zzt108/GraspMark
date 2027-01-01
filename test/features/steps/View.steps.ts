@@ -4,6 +4,7 @@ import { closeBrowser, type EditorPage, openEditorPage, type ColouredPart } from
 import type { ChangedOutside, OpenedAndClosed } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { SEND_SIGN } from '../../../src/doneBox';
+import { FakeSizes } from '../../support/fakeSizes';
 import { builtPageHtml } from '../../support/builtPage';
 import { readObservations, readWindowObservations } from '../../support/observed';
 import { QuestionFile } from '../../support/questionFile';
@@ -1041,6 +1042,77 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		};
 		Then('the text {string} is within 2 pixels of the height of the mouse', underMouse);
 		And('the text {string} is within 2 pixels of the height of the mouse', underMouse);
+	});
+
+	defineSteps(({ Given, When, Then, And }) => {
+		let sizes: FakeSizes;
+		Given('the source of the text size is {string}, the code editor has {string} and the own size is {string}', (_ctx, source: string, editor: string, own: string) => {
+			sizes = new FakeSizes({ source, editor: { globalValue: editor }, own: { globalValue: own } });
+		});
+		Given('the code editor has the text size {string}', (_ctx, size: string) => {
+			sizes = new FakeSizes({ editor: { globalValue: Number(size) } });
+		});
+		Given('the code editor has the text size 16 at {string}', (_ctx, levels: string) => {
+			sizes = new FakeSizes({ editor: Object.fromEntries(levels.split(', ').map((level) => [level, 16])) });
+		});
+		Given(
+			"the code editor has the user's size {string} and the workspace's size {string}",
+			(_ctx, user: string, workspace: string) => {
+				sizes = new FakeSizes({
+					editor: { globalValue: Number(user), ...(workspace && { workspaceValue: Number(workspace) }) },
+				});
+			},
+		);
+		And('the writing of the settings takes a while', () => {
+			sizes.isSlow = true;
+		});
+		And('the settings cannot be written', () => {
+			sizes.isSlow = true;
+			sizes.isRefused = true;
+		});
+		When('the size is stepped {string}', async (_ctx, direction: string) => {
+			sizes.sizes.step('a', direction === 'up' ? 1 : -1);
+			await sizes.settle();
+		});
+		When('the size is stepped {string} {number} times while the first write runs', async (_ctx, direction: string, times: number) => {
+			for (let step = 0; step < times; step++) sizes.sizes.step('a', direction === 'up' ? 1 : -1);
+			await sizes.settle();
+		});
+		When('the text size is reset', async () => {
+			sizes.sizes.reset('a');
+			await sizes.settle();
+		});
+		Then('the formatted view of a document gets {string} pixels', (_ctx, size: string) => {
+			expect(sizes.sizes.sizeOf('a')).toBe(Number(size));
+		});
+		And('the formatted view of a document gets {string} pixels', (_ctx, size: string) => {
+			expect(sizes.sizes.sizeOf('a')).toBe(Number(size));
+		});
+		Then('the value {number} is written to {string}', (_ctx, value: number, level: string) => {
+			expect(sizes.writes).toEqual([{ level, value }]);
+		});
+		Then('the view got these sizes: {number}, {number}, {number}, {number}', (_ctx, a: number, b: number, c: number, d: number) => {
+			expect(sizes.sent).toEqual([a, b, c, d]);
+		});
+		And('the values {number} and {number} were written', (_ctx, first: number, last: number) => {
+			expect(sizes.writes.map(({ value }) => value)).toEqual([first, last]);
+		});
+		Then('one message about the text size is shown', () => {
+			expect(sizes.messages).toBe(1);
+		});
+
+		When('the host tells the text size {number}', (_ctx, size: number) => page!.receiveTextSize(size));
+		Then('the text is {number} pixels high', async (_ctx, size: number) => {
+			expect(await page!.textHeight()).toBe(size);
+		});
+		When(
+			'the wheel is turned by {string} over the text, {string} times, with the key {string}',
+			(_ctx, delta: string, times: string, key: string) => page!.wheelWithKey(Number(delta), Number(times), key),
+		);
+		Then('the page asked for the steps {string}', async (_ctx, steps: string) => {
+			const asked = (await page!.postedMessages()).filter(({ type }) => type === 'stepTextSize');
+			expect(asked.map((message) => (message as { step?: number }).step).join(' ')).toBe(steps);
+		});
 	});
 
 	registerAllScenarios(feature, Rule);

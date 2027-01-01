@@ -699,3 +699,23 @@ Feature: Diagram
       And the second diagram was not drawn before the message
       And the message came after 10 seconds and says "PlantUML did not finish in 10 seconds."
       And then the window shows a drawing with the text "second"
+
+  Rule: Diagram.FollowsTextSize
+    A diagram grows and shrinks with the text, and is never wider than the window.
+
+    Scenario Outline: A diagram has the size of the text
+      Given the formatted view holds a diagram of the kind sequence with the source "Alice -> Bob: hi"
+      And the width of the drawing is noted
+      When the host tells the text size "<size>" to the diagram view
+      Then the drawing is "<factor>" times as wide as noted
+
+      Examples:
+        | size | factor |
+        | 14   | 1      |
+        | 21   | 1.5    |
+        | 7    | 0.5    |
+
+    Scenario: A wide diagram stays inside the window
+      Given the formatted view holds a diagram that is 2 times as wide as the text
+      When the host tells the text size "30" to the diagram view
+      Then the drawing is as wide as the text

@@ -109,6 +109,8 @@ From the design of Milestone 1a: editing a table in its cells, tables drawn insi
 
 ### Zoom of the formatted view (2026-12-24)
 
+Done by the feature "Text size" (PR 28), see [its spec](<27-01-01 Text size/spec.md>).
+
 The user's wish after the manual check of Milestone 1a: change the text size of the formatted view with Ctrl+mouse wheel and/or toolbar buttons. Today the view has no size control of its own, and its text does not follow `editor.fontSize`; only the zoom of the whole VS Code window (Ctrl+= and Ctrl+-) changes it.
 
 ### Rare cases of the Send button (2026-12-26)

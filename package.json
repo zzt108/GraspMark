@@ -59,6 +59,10 @@
 				"title": "Graspmark: Show or hide the toolbar"
 			},
 			{
+				"command": "graspmark.resetTextSize",
+				"title": "Graspmark: Reset text size"
+			},
+			{
 				"command": "graspmark.setUpClaudeCode",
 				"title": "Graspmark: Set up Claude Code"
 			},
@@ -184,6 +188,28 @@
 					"order": 11,
 					"description": "Show the toolbar of the formatted view."
 				},
+				"graspmark.view.fontSizeSource": {
+					"type": "string",
+					"enum": [
+						"editor",
+						"graspmark"
+					],
+					"enumDescriptions": [
+						"The size of the code editor, the setting editor.fontSize. A change of the size changes this setting.",
+						"A size of its own, the setting graspmark.view.fontSize."
+					],
+					"default": "editor",
+					"scope": "application",
+					"description": "Where the text size of the formatted view comes from."
+				},
+				"graspmark.view.fontSize": {
+					"type": "number",
+					"default": 14,
+					"minimum": 6,
+					"maximum": 100,
+					"scope": "application",
+					"description": "The text size of the formatted view in pixels, if graspmark.view.fontSizeSource is \"graspmark\"."
+				},
 				"graspmark.view.keywordStyle": {
 					"type": "string",
 					"enum": [
@@ -212,6 +238,10 @@
 			"commandPalette": [
 				{
 					"command": "graspmark.toggleToolbar",
+					"when": "graspmark.formattedViewActive"
+				},
+				{
+					"command": "graspmark.resetTextSize",
 					"when": "graspmark.formattedViewActive"
 				}
 			],

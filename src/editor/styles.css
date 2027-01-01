@@ -130,6 +130,8 @@ body {
 }
 
 .cm-item-sign input {
+	width: 1em;
+	height: 1em;
 	margin: 0;
 	vertical-align: middle;
 }
@@ -430,7 +432,7 @@ body {
 	box-sizing: border-box;
 	min-height: 32px;
 	padding: 4px 6px;
-	font: 13px var(--vscode-font-family, sans-serif);
+	font: 1em var(--vscode-font-family, sans-serif);
 	/* Room for the button even beside a message that is one long word. */
 	overflow-wrap: anywhere;
 }
