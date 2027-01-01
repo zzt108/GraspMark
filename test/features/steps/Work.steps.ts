@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { afterAll, expect } from 'vitest';
 import { OLD_TIME } from '../../../src/fileOnDisk';
+import { SEND_SIGN } from '../../../src/doneBox';
 import { STEP_SIGNS } from '../../../src/guidedSteps';
 import { linkTarget } from '../../../src/linkTarget';
 import type { MessageFromPage } from '../../../src/messages';
@@ -359,6 +360,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		for (const action of [
 			'Claude tells the next stage through the real bridge',
 			'VS Code is closed and started again',
+			'a script writes a question file into the real folder',
 			'the user types a letter into the real page',
 			'the user clicks with Ctrl at the next task on the real page',
 			'the user clicks at the text in the status bar',
@@ -371,6 +373,11 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			expect(real().later).not.toContain(real().stages[0]);
 		});
 		checks('the real page shows the works again', () => expect(readWindowObservations().workPageAfterRestart).toContain(real().stages[1]));
+		checks('the real page shows its question under "Waiting for you", also after VS Code was started again', () => {
+			for (const text of [real().withQuestion, readWindowObservations().workPageAfterRestart]) {
+				expect(text).toMatch(/Waiting for you[^]*Which colour\?[^]*Claude's turn[^]*Icons/);
+			}
+		});
 		checks('the real page has the same text, and VS Code shows no unsaved file and no message', () => {
 			const { before, after, unsaved, messages } = real().typed;
 			expect(before).toContain(real().stages[0]);
@@ -468,7 +475,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		};
 		does('the page is open in the formatted view', async () => openOnlyRead(workPage(await scene.look())));
 		does('a page that can only be read has {any}', (_ctx, part: string) =>
-			openOnlyRead(part === 'a task' ? '- [ ] one\n' : `# One\n\n- [ ] OK ${STEP_SIGNS.ok}\n- [ ] Other ${STEP_SIGNS.other}\n`),
+			openOnlyRead(part === 'a task' ? `- [ ] one\n\n- [ ] **Paused** / **Sent** ${SEND_SIGN}\n` : `# One\n\n- [ ] OK ${STEP_SIGNS.ok}\n- [ ] Other ${STEP_SIGNS.other}\n`),
 		);
 		does('the user has sent the answers, and the open view shows it', async () => {
 			send();
@@ -489,14 +496,16 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			else if (action === 'presses') await view!.press(value);
 			else await view!.clickButton(value, true);
 		});
+		checks('the button {string} is grey', async (_ctx, name: string) => expect(await view!.isButtonDisabled(name)).toBe(true));
 		does('the user clicks at it', async () => {
 			if (onlyRead!.text.startsWith('#')) await view!.clickStepButton('One', 'OK');
 			else await view!.clickFirstCheckbox();
 		});
 		does('the page asks VS Code to change, to send and to save the text', () => {
+			// First, because the page would have to wait until its refused change is there.
+			askGraspmark({ type: 'send', edit: 0, outside: 0 });
 			askGraspmark({ type: 'webviewChanged', text: '- [x] one\n', edit: 1, outside: 0 });
 			for (const type of ['saveAnswer', 'save', 'merge'] as const) askGraspmark({ type });
-			askGraspmark({ type: 'send', edit: 1, outside: 0 });
 		});
 		checks('the text of the page stays as it was, and nothing is saved', async () => {
 			// As long as a change would need.

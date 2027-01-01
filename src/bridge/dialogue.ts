@@ -126,6 +126,13 @@ export type Stand =
 	/** The question file says nothing about the work. */
 	| 'none';
 
+/** Whose turn each of them is. A new one does not compile without an entry. */
+export const TURN: Record<Stand, 'user' | 'claude' | undefined> = {
+	...{ paused: 'user', waiting: 'user', elsewhere: 'user' },
+	...{ answered: 'claude', written: 'claude', read: 'claude' },
+	none: undefined,
+};
+
 /** What a question file says by itself, also without a memory: whether the user has the turn in it. */
 export function standInText(text: string): 'paused' | 'waiting' | undefined {
 	const line = stateLineOf(text);
@@ -233,6 +240,17 @@ export const finished = (dialogue: Dialogue, text: string): Dialogue => ({
 
 /** Names of works are the same without large and small letters and without spaces at the ends. */
 export const isSameWork = (one: string, other: string) => one.trim().toLowerCase() === other.trim().toLowerCase();
+
+/**
+ * Out of these dialogues of one project, those of a piece of work, which can have several names. The first one counts: the
+ * pull request comes before the name.
+ */
+export function dialoguesOfWork<T extends { dialogue: Dialogue }>(ofProject: T[], { names, pr }: { names: string[]; pr?: number }): T[] {
+	const isOfPr = ({ dialogue }: T) => pr !== undefined && dialogue.pr === pr;
+	return ofProject
+		.filter((one) => isOfPr(one) || names.some((name) => isSameWork(name, one.dialogue.work)))
+		.sort((a, b) => Number(isOfPr(b)) - Number(isOfPr(a)));
+}
 
 /** The rounds of a dialogue that count, the newest last. A round whose answers were not read can come again. */
 function countedRounds({ work, state, round, earlier }: Dialogue) {

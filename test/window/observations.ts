@@ -432,6 +432,8 @@ export interface WindowObservations {
 		link: { tabs: string[]; topLine: string; messages: string[] };
 		/** The command "Graspmark: Show work" while another tab is in front. */
 		byCommand: { isOffered: boolean; text: string; pages: number };
+		/** The text of the page after a file with a question, which no bridge knows, was written into the opened folder. */
+		withQuestion: string;
 		stages: [string, string];
 	};
 	/** The text of the page after VS Code was closed and started again. */

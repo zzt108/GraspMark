@@ -10,7 +10,7 @@ import { handOver } from './handOver';
 import { INSTRUCTIONS } from './instructions';
 import { fullError, type Outside, Refusal } from './outside';
 import { place } from './place';
-import { progress } from './progress';
+import { LONGEST_STAGE, progress } from './progress';
 import { settings } from './settings';
 import { take } from './take';
 import type { Windows } from './windows';
@@ -155,7 +155,7 @@ export function bridgeServer(windows: Windows, outside: Outside, version: string
 				folder,
 				work: z.string().describe('The name of the piece of work, the same as in "place".'),
 				pr: z.int().positive().optional().describe('The number of its pull request, as soon as there is one.'),
-				stage: z.string().optional().describe('What you do now, as one line of up to 60 characters in the user\'s language, for example "Implementation".'),
+				stage: z.string().optional().describe(`What you do now, as one line of up to ${LONGEST_STAGE} characters in the user's language, for example "Implementation".`),
 				tasks: z.string().optional().describe('The absolute path of a Markdown file of the project with the tasks as tick boxes.'),
 				done: z.boolean().optional().describe('true when the work has ended. If it has a question file, call "finish" instead.'),
 			}),

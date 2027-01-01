@@ -4,13 +4,18 @@ Feature: Work
   #   through it.
   # - Round: a set of questions that Claude asks at once.
   # - Look: Graspmark checks all works and makes the page again.
+  # - Stage: one line in which Claude tells where a work stands.
+  # - Record and memory: what the bridge keeps of a work on the disk. The record holds the stage, the pull request and the
+  #   file with the tasks. The memory holds the rounds.
+  # - Done box: the last box of a question file. "Send" ticks it. While it is empty, the answers are not sent.
+  # - Script: the older way, without the bridge, in which Claude asks in a question file.
   #
   # If an example names no work, it is about "Export to PDF" in the project "Shop", and the folder of "Shop" is opened in
   # VS Code. The clock begins on 2027-03-01 at 09:00. The tests write links without their long beginning:
   # "[Open](Shop/a.md)" leads to the file "a.md" of the project "Shop". "\n" stands for a line end, and "¦" for the sign "|".
 
   Rule: Work.WaitingShown
-    A work is one job that Claude does in a project, for example "Export to PDF". The page "Work" lists the works of all projects on this computer. If a question of Claude waits for the user, the page shows the work under "Waiting for you", with a link to the file with the questions. It waits until the user sends the answers. So the user does not have to look for this file.
+    A work is one job that Claude does in a project, for example "Export to PDF". The page "Work" lists the works of all projects on this computer. If a question of Claude waits for the user, the page shows the work under "Waiting for you", with a link to the file with the questions. It waits until the user sends the answers. So the user does not have to look for this file. The works of the folder that is opened in VS Code come first, then those with the latest activity.
 
     Scenario Outline: A question waits, whether its project is opened or not
       Given the folder of "<opened>" is opened in VS Code
@@ -121,7 +126,7 @@ Feature: Work
         | none   | Shop: Icons, Chess: Opening book |
 
   Rule: Work.ClaudeTurnShown
-    If Claude has no open question to the user in a work, the page shows the work under "Claude's turn". It also shows the time of the last activity: when Claude last asked, read answers or told something about the work, when the user sent answers that Claude has not read yet, or when the file with its tasks last changed. So the user notices a work that does not go on.
+    If Claude has no open question to the user in a work, the page shows the work under "Claude's turn". It also shows the time of the last activity. The latest of these counts: Claude asked, read answers or told something about the work, the user sent answers that Claude has not read yet, or the file with its tasks changed. So the user notices a work that does not go on.
 
     Scenario: The user has sent the answers
       Given Claude has asked about "the page size"
@@ -195,6 +200,9 @@ Feature: Work
       Then the page shows "Shop: Export to PDF" under "Waiting for you"
       And the details are "none"
 
+  Rule: Work.OneWorkOneEntry
+    The page shows each work once. Two names in one project are the same work if they differ only in capital letters, or if they have the same pull request. If Claude has told two pull requests for a work, the later one counts. If a stage fits two question files, the one with its pull request gets it, and the name counts only after that.
+
     Scenario: Claude writes the name of the work in two ways
       Given Claude has asked in the work "Guided tests" of "Shop"
       When Claude tells the stage "Planning" of the work "guided tests" of "Shop"
@@ -245,6 +253,18 @@ Feature: Work
         | Guided tests | none     | Test guide   | 25        |
         | Test guide   | 25       | Guided tests | none      |
 
+    Scenario Outline: The name of a stage fits one work and its pull request another one, and the pull request counts
+      Given Claude has told the stage "Planning" of the work "Guided tests" of "Shop", with the pull request 26
+      And Claude has told the stage "Building" of the work "Test guide" of "Shop", with the pull request 25
+      And Claude has asked in the new work "<first>" of "Shop", with the pull request <first pr>
+      And Claude has asked in the new work "<second>" of "Shop", with the pull request <second pr>
+      Then only the work "Shop: Other" shows the stage "Planning"
+
+      Examples:
+        | first        | first pr | second       | second pr |
+        | Guided tests | 25       | Other        | 26        |
+        | Other        | 26       | Guided tests | 25        |
+
     Scenario: Two projects have a work with the same name
       Given Claude has told the stage "Planning" of the work "Icons" of "Shop"
       When an hour later Claude has told the stage "Building" of the work "Icons" of "Chess"
@@ -292,7 +312,7 @@ Feature: Work
       Then the open page shows "Shop: Export to PDF" under "No progress for more than 7 days"
 
   Rule: Work.TasksCounted
-    Claude can name a Markdown file with a list of tasks for a work. The page then shows how many tasks are ticked and how many there are, for example "4 of 11", and the first task without a tick, with a link to its line.
+    Claude can name a Markdown file with a list of tasks for a work. The page then shows how many tasks are ticked and how many there are, for example "4 of 11", and the first task without a tick, with a link to its line. Only a tick box at the beginning of a line counts, and none in a code block.
 
     Scenario: Some tasks are ticked
       Given the file "todo.md" of "Shop" has 4 ticked and 7 open tasks
@@ -348,7 +368,7 @@ Feature: Work
         | gets larger than 1 MB |
 
   Rule: Work.OverviewDrawn
-    At the top of the page, a picture shows which works wait for the user and which are Claude's turn, with the stage, the pull request and the ticked tasks of each work. Of the works without progress it shows only the number. So the user sees at a glance where everything stands.
+    At the top of the page, a picture shows which works wait for the user and which are Claude's turn, with the stage, the pull request and the ticked tasks of each work. Of the works without progress it shows only the number. It shows at most 12 works by name. If no work waits for the user or for Claude, there is no picture. So the user sees at a glance where everything stands.
 
     # "→" stands for the arrows from a box to other boxes.
     Scenario: Works are in every section
@@ -510,8 +530,11 @@ Feature: Work
         | presses "Control+b"           |
         | pastes "x"                    |
         | clicks the button "Bold"      |
-        | clicks the button "Table"     |
-        | clicks the button "Task list" |
+
+    Scenario: The buttons that change the text are grey
+      Given Claude has asked about "the page size"
+      When the page is open in the formatted view
+      Then the button "Bold" is grey
 
     Scenario: The user presses Ctrl+Z after the page has changed
       Given Claude has asked about "the page size"
@@ -646,7 +669,6 @@ Feature: Work
       And the page is shown in the formatted view
       Then the drawing shows this name and this stage: <text>
       And the view has 0 links and no image
-      And PlantUML has asked for no file
 
       Examples:
         | text                                   |
@@ -659,6 +681,13 @@ Feature: Work
         | ~a ~~b~~ **c** //d// ""e"" __f__       |
         | a\nb \l \t C:\\new                     |
         | 🚀 👩‍💻 ⏳ 🛠️ ``` #red; 'g' é Ű 漢字     |
+
+    Scenario: A name has a line that would make PlantUML read a file
+      Given Claude has told the stage "Planning"
+      When the record has the name and the stage "one\n!include a.puml\ntwo"
+      And the page is shown in the formatted view
+      Then the view shows the line "Shop: one !include a.puml two"
+      And PlantUML has asked for no file
 
     # "\uE100" stands for the sign with this number. PlantUML cannot draw these signs: a control sign, half an emoji, a
     # sign that means a new line to PlantUML, and one that no drawing may hold.
@@ -676,7 +705,7 @@ Feature: Work
         | \uFFFE | a\uFFFDb |
 
   Rule: Work.RestShown
-    If the data of one work is broken or comes from a newer Graspmark, the page still shows all other works. One line says how many are left out.
+    If Graspmark cannot read the data of a work, or if the data comes from a newer Graspmark, the page still shows all other works. One line says how many are left out. It never opens a file on a server in the network.
 
     Scenario Outline: One file cannot be used
       Given Claude has told the stage "Planning" of the work "Icons" of "Shop"
@@ -791,6 +820,12 @@ Feature: Work
       Given the status bar had no text of Graspmark before Claude used the real bridge
       When the user clicks at the text in the status bar
       Then the real page is open in the formatted view and shows the stage of the work
+
+    @slow
+    Scenario: A question file of the scripts lies in the opened folder in the real VS Code
+      Given the real page "Work" is open
+      When a script writes a question file into the real folder
+      Then the real page shows its question under "Waiting for you", also after VS Code was started again
 
     @slow
     Scenario: The user opens the page with the command

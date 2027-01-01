@@ -827,7 +827,7 @@ Feature: Bridge
         | off   | 0     |
 
   Rule: Bridge.ProgressKept
-    The bridge is the small program through which Claude reaches Graspmark. Through it, Claude can tell where a work stands, its pull request and its file with tasks. If Claude tells only one of these, the bridge keeps the others as they were. If Claude says that the work has ended, the bridge deletes all three, and the page does not show the work any more. Only a question that still waits stays on the page.
+    The bridge is the small program through which Claude reaches Graspmark. Through it, Claude can tell where a work stands, its pull request and its file with tasks. If Claude tells only one of these, the bridge keeps the others as they were. If Claude says that the work has ended, the bridge deletes all three, and the page does not show the work any more. If a question of this work still waits for the user, the page goes on showing the work until the user has answered.
 
     # A record is what the bridge keeps of one work: its stage, its pull request and its file with tasks. The page "Work"
     # shows the records. If an example names no work, it is about "Guided tests". The project "Shop" has a file "todo.md"
@@ -907,12 +907,34 @@ Feature: Bridge
       Then there is no record
       And the question in file 1 still waits for the user
 
-    Scenario: The work has ended, and its question file is not finished
+    Scenario Outline: The work has ended, and its question file is not finished
       Given the answers were read
       And Claude has told the stage "Planning"
+      And since then, <what>
       When Claude tells that the work has ended
       Then the bridge refuses it, and the reason names "finish"
       And the record has the stage "Planning", the pull request "none" and the tasks "none"
+
+      Examples:
+        | what                                                     |
+        | nothing has happened                                     |
+        | the user has sent other answers                          |
+        | Claude has written the next round and not handed it over |
+
+    Scenario: The work has ended, and Claude needs the user in another place
+      Given the answers were read
+      And Claude has told the stage "Planning"
+      And Claude needs the user in "the terminal" for the task "start the trial"
+      When Claude tells that the work has ended
+      Then there is no record
+
+    Scenario: The work has ended, and only one of its two question files waits for the user
+      Given Claude has read the answers of a round without a pull request
+      And pull request 25 of the work "Test guide" runs in file 2
+      And Claude has told the stage "Planning" and the pull request 25
+      When Claude tells that the work has ended
+      Then the bridge refuses it, and the reason names "finish"
+      And the number of records is 1
 
     Scenario: The work has ended, and the user has deleted its question file
       Given the answers were read
@@ -940,6 +962,7 @@ Feature: Bridge
       And there is a second record "Test guide", and both have the pull request 25
       When Claude tells that the work has ended
       Then there is no record
+      And the answer names no other work
 
     Scenario: Claude finishes the work, and a second record has its pull request
       Given Claude has read the answers of a round without a pull request

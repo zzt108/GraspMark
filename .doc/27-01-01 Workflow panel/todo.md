@@ -134,4 +134,28 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 - [x] **20. The way out, and the texts (review.md F4, F5, F7).** The answer "replaced" of `finish`, `spec.md`, `manual-check.md` and the backlog. Fault caught: `finish` names only `place`, so the work cannot be ended.
   **Verification:** the new example of `Bridge.ProgressKept` red before the repair and green after it. `dwf lint` finds no problem.
 
+## Part 8: the findings of the last reviews
+
+**Decision (user, 2027-01-01):** all gaps in the tests are closed now (test-quality.md F1 to F5). **Why:** the user took the recommendation.
+
+**Decision (user, 2027-01-01):** of the three rare cases, F8 and F9 of review.md are repaired. F10 is only described in `spec.md` §4. **Why:** F10 loses only a stage that Claude can tell again.
+
+- [x] **21. The missing examples (test-quality.md F1, F2, F3, F4, F5; review.md F11).** F1: a slow example with a question file of the scripts in the real VS Code. F2: the check for an asked file gets a scenario in which the picture is drawn. F3: the page sends "send" first, in a text with a done box. F4: the button "Bold" is grey. F5: `done` is refused in all three states of Claude's turn, and accepted while Claude needs the user elsewhere. F11: no second record is left after the end. Fault caught: VS Code gives the page no question files; the picture asks for a file; the host sends a page that can only be read; the buttons are not grey; one of the three states is forgotten; only the newest record is deleted.
+  **Verification:** each new example red with its fault, and `npm test` and `npm run test:all` green.
+- [x] **22. Repair two rare cases (review.md F8, F9), and describe the third (review.md F10).** F8: the end is refused if any question file of the work shows a turn of Claude, not only the first one. F9: a name gets no record whose pull request belongs to another question file. Fault caught: `done` ends a work that the page still shows; the stage stands under the wrong work.
+  **Verification:** the new examples red before the repair and green after it. `npm test` green.
+  **Bug class:** noticed by the new examples of `Bridge.ProgressKept` and `Work.OneWorkOneEntry`. One function decides which question files belong to a work (`dialoguesOfWork`), and one which records (`allRecordsOfWork`).
+
+**Decision (user, 2027-01-01):** the four rules that stand twice get one place each (dry-solid.md F1 to F4). F5 and F6 go into the backlog, F7 to F9 are dropped. **Why:** the user took the recommendation.
+
+- [x] **23. One place for each rule (dry-solid.md F1, F2, F3, F4).** `dialoguesOfWork` and `TURN` in `src/bridge/dialogue.ts`, `STOPPED_DAYS` in `src/workRecord.ts`, `LONGEST_STAGE` in the description of the tool, `liesIn` in `src/questionPlaces.ts`. No new test: the behaviour stays the same.
+  **Verification:** `npm test`, `npm run lint` and the type checks green.
+
+**Decision (user, 2027-01-01):** six rules and the head of `Work.feature` get a clearer text. The examples about names and pull requests move to a rule of their own, `Work.OneWorkOneEntry`. The rows "Table" and "Task list" of "The user tries to change the page" are deleted. **Why:** test readers got 3 of 14 questions wrong, and a grey button gets no click, so the row "Bold" catches the same fault.
+
+- [x] **24. The texts of the rules (test-quality.md F7).** `Work.feature`, `Bridge.feature`, `spec.md` §5 and the overview.
+  **Verification:** the texts are the same in the feature files and in `spec.md`. `dwf lint` finds no problem.
+
+**Decision (user, 2027-01-01):** test-quality.md F6 and F8 go into the backlog. A test that waits a fixed time has to end as inconclusive, not green, if the time is over and there is no result. **Why:** else it can be green by mistake.
+
 After this feature: a line in the `dev-workflow` skill that names `progress` at the start of each phase. It lies in another repository.

@@ -63,7 +63,7 @@ F1 to F4 fit into one task without a change that the user sees. The slow tests h
 - **Proposal:** move `isIn` to `src/questionPlaces.ts`, beside `keyOf`, and use it in `holds`. It also accepts the folder itself, which does not matter there: `progress` asks only for files.
 - **Benefit:** one rule. **Risk:** very small. `src/openLink.ts:133` looks similar but is another thing: it works on the relative path, for both systems.
 
-### F5 (low, open): Memories and records are read by different rules
+### F5 (low, backlog): Memories and records are read by different rules
 
 - **Principle:** DRY, and SRP for the check in the host.
 - **Where:**
@@ -77,7 +77,7 @@ F1 to F4 fit into one task without a change that the user sees. The slow tests h
 - **Benefit:** the trap with a second form is gone. **Risk:** medium for its size, because `place`, `take`, `finish` and `wait` all read memories in this way.
 - **Better later:** do it at the latest when one of the two forms gets the number 2. Leave the two loops for the last memory apart: the bridge waits for a half written file, and the page counts looks instead.
 
-### F6 (low, open): `works.ts` has several duties
+### F6 (low, backlog): `works.ts` has several duties
 
 - **Principle:** SRP.
 - **Where:** `src/works.ts`, 378 lines. It holds the types of the page (`:22` to `:65`), the check of a dialogue (`:76`), the sentences out of a question file (`:115` to `:136`), the reading of two folders (`:187` to `:243`), the decision which record belongs to which question file (`:245` to `:288`), and the loop with the pause (`:362`).
@@ -88,7 +88,9 @@ F1 to F4 fit into one task without a change that the user sees. The slow tests h
 - **Benefit:** the most difficult rule of the page can be read and tested alone. **Cost:** about half of the file moves, and the unit tests of `keepLooking` change their import. **Risk:** medium: the order of the steps matters, for example a question file on a server also takes its record.
 - **Better later:** the code works, and the examples cover it. Do it when the next rule comes into this loop, not for its own sake. A split into more files than these two would only spread the code.
 
-### F7 (low, open): The line of `elsewhere` is written in one file and read in another
+### F7 (low, rejected): The line of `elsewhere` is written in one file and read in another
+
+Rejected by the user: the gain is too small for the change.
 
 - **Principle:** DRY: the form of the line is known twice.
 - **Where:** written by `lineFor` in `src/bridge/elsewhere.ts:30` and `:41`, read by `taskInLine` in `src/works.ts:115`. The beginning `> ⏳` also stands in `src/bridge/dialogue.ts:15`, `src/works.ts:116` and, older, `src/bridge/place.ts:84`.
@@ -96,7 +98,9 @@ F1 to F4 fit into one task without a change that the user sees. The slow tests h
 - **Proposal:** put both functions side by side into a file without the disk.
 - **Leaving it is better:** the comment of `taskInLine` names its writer, the example guards the pair, and the worst result is one wrong sign. If the line ever gets another form, move them then.
 
-### F8 (low, open): Small helpers exist twice
+### F8 (low, rejected): Small helpers exist twice
+
+Rejected by the user: the gain is too small for the change.
 
 - **Principle:** DRY.
 - **Where:**
@@ -113,7 +117,9 @@ F1 to F4 fit into one task without a change that the user sees. The slow tests h
 - **Proposal:** use `pause` in `src/vsCodeWork.ts` if somebody works there. Leave the rest. A file with mixed helpers would cost more than it saves.
 - **Noticed on the way:** `src/works.ts:7` imports `hashOfPath` and does not use it. The lint rule for this is off. Remove it with the next change.
 
-### F9 (low, open): Whether the colours were checked is decided outside of the check
+### F9 (low, rejected): Whether the colours were checked is decided outside of the check
+
+Rejected by the user: the gain is too small for the change.
 
 - **Principle:** DRY and SRP.
 - **Where:** `readableDrawing` knows that it could not measure (`src/editor/readableDrawing.js:68`), but returns only the drawing. So `src/editor/diagramWorker.js:54` and `:61` measure the size again, on another element, to tell the page `isMeasured`.

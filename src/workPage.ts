@@ -1,12 +1,13 @@
 /** Writes the works as the Markdown text of the page "Work". Knows neither VS Code nor the disk. */
 import { pathToFileURL } from 'url';
 import { bar, fullSquares, onOneLine, workPicture } from './workPicture';
+import { STOPPED_DAYS } from './workRecord';
 import type { Questions, Work, Works } from './works';
 
 const TITLES: [Work['section'], string][] = [
 	['you', '⏳ Waiting for you'],
 	['claude', "🛠️ Claude's turn"],
-	['stopped', '💤 No progress for more than 7 days'],
+	['stopped', `💤 No progress for more than ${STOPPED_DAYS} days`],
 ];
 
 /**

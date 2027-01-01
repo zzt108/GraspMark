@@ -2244,7 +2244,10 @@ async function useWorkPage({ page, work, folder, seen }: Window): Promise<void> 
 			text: await workPageWith(page, LATER_STAGE),
 			pages: await page.locator('.tabs-container .tab', { hasText: 'Work.md' }).count(),
 		};
-		seen.workPage = { statusBefore: before, opened, typed, later, link, byCommand, stages: [FIRST_STAGE, LATER_STAGE] };
+		// As the scripts do: the bridge knows nothing of it.
+		writeFileSync(join(work, 'Colours-dialogue.md'), `> ⏳ **Your turn.**\n\n# Which colour?\n\n- [ ] red\n\n- [ ] done ${SEND_SIGN}\n`);
+		const withQuestion = await workPageWith(page, 'Which colour?');
+		seen.workPage = { statusBefore: before, opened, typed, later, link, byCommand, withQuestion, stages: [FIRST_STAGE, LATER_STAGE] };
 	} finally {
 		await claude.close();
 	}
@@ -2252,7 +2255,8 @@ async function useWorkPage({ page, work, folder, seen }: Window): Promise<void> 
 
 /** The page was in front when VS Code was closed. */
 async function seeWorkPageAgain({ page, seen }: Window): Promise<void> {
-	seen.workPageAfterRestart = await workPageWith(page, LATER_STAGE);
+	// The page comes back at once, and the files of the folder are found a little later.
+	seen.workPageAfterRestart = await workPageWith(page, 'Which colour?');
 }
 
 const SET_UP_COMMAND = 'Graspmark: Set up Claude Code';

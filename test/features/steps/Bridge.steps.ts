@@ -1123,6 +1123,16 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		Then('the answer names the other work {string}', (_ctx, work: string) => {
 			expect(recorded?.others.map((other) => other.work)).toEqual([work]);
 		});
+		And('the answer names no other work', () => {
+			expect(recorded?.others).toEqual([]);
+		});
+		And('since then, {any}', async (_ctx, what: string) => {
+			if (what.startsWith('the user')) disk.send(disk.path(1), 'no');
+			if (!what.startsWith('Claude')) return;
+			await place('Guided tests');
+			if (placed.is !== 'free') throw new Error(`The bridge gives no file: ${placed.is}`);
+			writeFileSync(disk.path(1), roundText(`${placed.heading}the questions`));
+		});
 		Then('the bridge accepts it, and there is no record', () => {
 			expect(recorded).toMatchObject({ is: 'ended' });
 			expect(disk.records()).toEqual([]);

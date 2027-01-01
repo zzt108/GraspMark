@@ -5,8 +5,8 @@ import { headingBeginning } from '../questionRound';
 import { waitStep, type WaitStep } from './command';
 import {
 	type Dialogue,
+	dialoguesOfWork,
 	factsOf,
-	isSameWork,
 	type Look,
 	lookAt,
 	nextNumber,
@@ -171,9 +171,7 @@ async function tryPlace(
 	);
 	const running = seen.filter(({ look }) => look !== 'over');
 	const { work, pr, isNew, headingPattern } = asked;
-	const found =
-		(pr === undefined ? undefined : running.find(({ dialogue }) => dialogue.pr === pr)) ??
-		running.find(({ dialogue }) => isSameWork(dialogue.work, work));
+	const [found] = dialoguesOfWork(running, { names: [work], pr });
 	if (!found && running.length > 0 && !isNew) return { is: 'unknown', running: running.map(runningDialogue) };
 
 	if (found && found.look !== 'due') {

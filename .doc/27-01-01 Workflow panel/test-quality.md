@@ -71,13 +71,15 @@ The reviewer planted 16 faults in a plain copy outside of the repository. Withou
 - **Tried:** yes, both faults.
 - **Repair:** make "The work has ended, and its question file is not finished" an outline with the states sent, read and written, and add one example in which Claude waits elsewhere and `done` is accepted.
 
-### F6 (low, open): Two checks wait a fixed time and can pass on a slow computer
+### F6 (low, backlog): Two checks wait a fixed time and can pass on a slow computer
 
 - **Where:** `test/support/worksOnDisk.ts:227` (50 ms in `expectNoLook`), `test/features/steps/Diagram.steps.ts:86` (1.5 s in `whileCovered`).
 - **Input:** a busy computer, as in a full test run.
 - **What happens:** `expectNoLook` counts pauses. A watching that has not stopped reaches its next pause only after a look at the real disk. If this takes more than 50 ms, "Graspmark does not look any more" is green. In `Diagram.TextReadable`, a drawing that takes more than 1.5 s while covered ends after the cover, so the fault has no chance.
 - **Tried:** not under load. On this computer the fault "the watching never stops" was red.
 - **Repair:** let `expectNoLook` count the calls of `look`, which happen directly after the pause ends. For the diagram, wait for the answer of the frame if there is a cheap way, else leave it.
+
+Note of the user, 2027-01-01: if the time is over and there is no result, the test has to end as inconclusive, not green.
 
 ### F7 (low, open): Examples about the pull request stand under a rule that does not name it
 
@@ -86,7 +88,7 @@ The reviewer planted 16 faults in a plain copy outside of the repository. Withou
 - **What happens:** no rule says it. `Work.StageShown` speaks only about the line of the stage and its time. Several of its examples are about the pull request and about which names are one work.
 - **Repair:** add a rule with a new ID, for example `Work.OneWorkOneEntry`, and move these examples there. The user decides the wording.
 
-### F8 (low, open): A slow example does not check which tab is in front
+### F8 (low, backlog): A slow example does not check which tab is in front
 
 - **Where:** `test/features/steps/Work.steps.ts:357`, scenario "The user opens the page with the command".
 - **Input:** the page is still visible when the command is chosen, for example in a second group, and the command does nothing.

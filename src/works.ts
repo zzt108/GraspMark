@@ -2,18 +2,17 @@
  * The works of all projects, for the page "Work": made out of the memories and the records of the bridge, the question
  * files and the files with the tasks. It only reads. Knows no VS Code. No text of a file goes into a log or an error.
  */
-import { basename, dirname, join, sep } from 'path';
-import { type Dialogue, factsOf, roundIn, type Stand, standInText, standOf } from './bridge/dialogue';
-import { dialogueIn, hashOfPath, MEMORY_NAME, ROUNDS_FOLDER } from './bridge/memory';
+import { basename, dirname, join } from 'path';
+import { type Dialogue, factsOf, roundIn, type Stand, standInText, standOf, TURN } from './bridge/dialogue';
+import { dialogueIn, MEMORY_NAME, ROUNDS_FOLDER } from './bridge/memory';
 import { KnownFiles, type LookDisk, lookDisk } from './knownFiles';
-import { isNetworkPath, keyOf, LOOK_MS } from './questionPlaces';
+import { isNetworkPath, keyOf, liesIn, LOOK_MS } from './questionPlaces';
 import { stateLineOf } from './stateLine';
 import { type TaskCount, tasksIn } from './taskList';
-import { allRecordsOfWork, type NamedWork, projectOfRecord, readRecord, recordsOfWork, type WorkRecord, WORKS_FOLDER } from './workRecord';
+import { allRecordsOfWork, type NamedWork, projectOfRecord, readRecord, recordsOfWork, STOPPED_DAYS, type WorkRecord, WORKS_FOLDER } from './workRecord';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** After so many days without activity, a work has no progress, or is not shown any more. */
-const STOPPED_DAYS = 7;
+/** After so many days without activity, a work is not shown any more. */
 const GONE_DAYS = 30;
 /** In bytes. A longer file with tasks is not read. */
 const LONGEST_TASKS = 1024 * 1024;
@@ -99,12 +98,6 @@ function readDialogue(text: string): Dialogue | 'newer' | undefined {
 function readWorkRecord(text: string): WorkRecord | 'newer' | undefined {
 	const read = readRecord(text);
 	return read.is === 'whole' ? read.record : read.is === 'newer' ? 'newer' : undefined;
-}
-
-/** Whether a path is this folder or lies in it. */
-function isIn(path: string, folder: string): boolean {
-	const [inner, outer] = [keyOf(path), keyOf(folder)];
-	return inner === outer || inner.startsWith(outer.endsWith(sep) ? outer : outer + sep);
 }
 
 const projectOfFile = (file: string) => basename(file).replace(/(-dialogue(-\d+)?)?\.md$/i, '') || basename(dirname(file));
@@ -246,34 +239,41 @@ export class WorksLook {
 		const list: Work[] = [];
 		let onServers = 0;
 		for (const [hash, project] of projects) {
-			const records = runningRecords(project);
-			const taken = new Set<{ record: WorkRecord }>();
-			/** The record that counts for a work. No other work gets it, and none of the others that belong to this work. */
-			const take = (work: NamedWork) => {
-				const free = records.filter((one) => !taken.has(one));
-				allRecordsOfWork(free, work).forEach((one) => taken.add(one));
-				return recordsOfWork(free, work)[0]?.record;
-			};
-			/** The pull request comes before the name, so these dialogues choose first. */
-			const isOfPr = ({ dialogue }: { dialogue: Dialogue }) => dialogue.pr !== undefined && records.some(({ record }) => record.pr === dialogue.pr);
 			/** Dialogues whose file says nothing about the work. They still show when it had an activity. */
 			const silent: Dialogue[] = [];
-			for (const { project: ofProject, dialogue } of [...last].sort((a, b) => Number(isOfPr(b)) - Number(isOfPr(a)))) {
+			/** The others. Without a stand, the file lies on a server and is not read. */
+			const running: { dialogue: Dialogue; stand?: Stand; text?: string; time?: number }[] = [];
+			for (const { project: ofProject, dialogue } of last) {
 				if (ofProject !== hash || dialogue.state === 'finished') continue;
 				if (isNetworkPath(dialogue.file)) {
-					onServers++;
-					take(dialogue);
+					running.push({ dialogue });
 					continue;
 				}
 				const { value: text, time } = await this.questions.see(dialogue.file);
 				const stand = standOf(dialogue, text, this.places.now());
-				if (stand === 'none') {
-					silent.push(dialogue);
+				if (stand === 'none') silent.push(dialogue);
+				else running.push({ dialogue, stand, text, time });
+			}
+
+			const records = runningRecords(project);
+			const taken = new Set<{ record: WorkRecord }>();
+			/** The pull request comes before the name, so a name gets no record with one of these. */
+			const prs = new Set(running.map(({ dialogue }) => dialogue.pr));
+			/** The record that counts for a work. No other work gets it, and none of the others that belong to this work. */
+			const take = (work: NamedWork) => {
+				const isFree = ({ record: { pr } }: { record: WorkRecord }) => pr === undefined || pr === work.pr || !prs.has(pr);
+				const free = records.filter((one) => !taken.has(one) && isFree(one));
+				allRecordsOfWork(free, work).forEach((one) => taken.add(one));
+				return recordsOfWork(free, work)[0]?.record;
+			};
+			for (const { dialogue, stand, text, time } of running) {
+				const record = take(dialogue);
+				if (!stand) {
+					onServers++;
 					continue;
 				}
-				const record = take(dialogue);
 				const times = [dialogue.changed, ...(stand === 'answered' && time !== undefined ? [time] : [])];
-				const isForUser = stand === 'paused' || stand === 'waiting' || stand === 'elsewhere';
+				const isForUser = TURN[stand] === 'user';
 				list.push(...(await this.workOf({ dialogue, record, times, isForUser, questions: questionsOf(dialogue, stand, text) })));
 			}
 			for (const one of [...records].sort((a, b) => b.record.changed - a.record.changed)) {
@@ -349,8 +349,8 @@ export class WorksLook {
 	private isOpened(questions?: string, project?: string): boolean {
 		return this.places.opened().some(
 			(folder) =>
-				(questions !== undefined && isIn(questions, folder)) ||
-				(project !== undefined && (isIn(project, folder) || isIn(folder, project))),
+				(questions !== undefined && liesIn(questions, folder)) ||
+				(project !== undefined && (liesIn(project, folder) || liesIn(folder, project))),
 		);
 	}
 }

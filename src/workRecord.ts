@@ -8,6 +8,9 @@ import { isSameWork } from './bridge/dialogue';
 /** The number for the form of `WorkRecord` on the disk. A change that an older program cannot read needs a new one. */
 export const RECORD_FORM = 1;
 
+/** A work that waits for Claude has no progress if it had no activity for more days than these. */
+export const STOPPED_DAYS = 7;
+
 /** The folder of the records, inside the one of the bridge. */
 export const WORKS_FOLDER = 'works';
 

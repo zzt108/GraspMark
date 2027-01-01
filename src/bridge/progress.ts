@@ -4,7 +4,7 @@ import { isAbsolute, resolve } from 'path';
 import { isNetworkPath } from '../questionPlaces';
 import { isOneLine } from '../stateLine';
 import { allRecordsOfWork, type NamedWork, recordsOfWork, type WorkRecord } from '../workRecord';
-import { type Dialogue, factsOf, isSameWork, lookAt, standOf } from './dialogue';
+import { dialoguesOfWork, standOf, TURN } from './dialogue';
 import { hashOfPath, projectMemory } from './memory';
 import { type Outside, Refusal } from './outside';
 import { nameOfAskedWork } from './place';
@@ -12,7 +12,8 @@ import { Project } from './project';
 import { readQuestions } from './questionFile';
 import { projectWorks } from './works';
 
-const LONGEST_STAGE = 60;
+/** In characters. */
+export const LONGEST_STAGE = 60;
 
 export interface Progress extends NamedWork {
 	/** A folder of the project, also one of a linked working tree. */
@@ -50,27 +51,21 @@ async function checkedTasks(tasks: string, project: Project): Promise<string> {
 	return resolve(tasks);
 }
 
-/** The dialogue of a work that goes on, found in the order of `place`. `names` are all names that the work has. */
-async function questionsOf(project: Project, { names, pr }: { names: string[]; pr?: number }, outside: Outside) {
-	const running: { dialogue: Dialogue; text?: string }[] = [];
-	for (const { dialogue } of (await projectMemory(project.main, outside).read()).last) {
-		if (dialogue.state === 'finished') continue;
-		const text = (await readQuestions(dialogue.file, outside.pause))?.toString('utf8');
-		const look = lookAt(dialogue, text === undefined ? undefined : factsOf(text), outside.now());
-		if (look !== 'over') running.push({ dialogue, text });
-	}
-	return (
-		(pr === undefined ? undefined : running.find(({ dialogue }) => dialogue.pr === pr)) ??
-		running.find(({ dialogue }) => names.some((name) => isSameWork(name, dialogue.work)))
-	);
-}
-
-/** While the question file shows a turn of Claude, the work would stay on the page, so only `finish` can end it. */
+/**
+ * While a question file shows a turn of Claude, the work would stay on the page, so only `finish` can end it. `names` are
+ * all names that the work has.
+ */
 async function checkEnd(project: Project, work: { names: string[]; pr?: number }, outside: Outside): Promise<void> {
-	const found = await questionsOf(project, work, outside);
-	if (!found || !['answered', 'written', 'read'].includes(standOf(found.dialogue, found.text, outside.now()))) return;
+	const { last } = await projectMemory(project.main, outside).read();
+	const found = dialoguesOfWork(last, work).filter(({ dialogue }) => dialogue.state !== 'finished');
+	const files: string[] = [];
+	for (const { dialogue } of found) {
+		const text = (await readQuestions(dialogue.file, outside.pause))?.toString('utf8');
+		if (TURN[standOf(dialogue, text, outside.now())] === 'claude') files.push(dialogue.file);
+	}
+	if (files.length === 0) return;
 	throw new Refusal(
-		`The work has a question file that is not finished: ${found.dialogue.file}. Call "finish" with this file instead: it ends the work, and the file shows the outcome. Nothing has changed.`,
+		`The work has a question file that is not finished: ${files[0]}. Call "finish" with this file instead: it ends the work, and the file shows the outcome. Nothing has changed.`,
 	);
 }
 

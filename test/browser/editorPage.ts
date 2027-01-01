@@ -83,6 +83,7 @@ export interface EditorPage {
 	 * `evenIfDisabled` it does not wait until the button can be pressed.
 	 */
 	clickButton(name: string, evenIfDisabled?: boolean): Promise<void>;
+	isButtonDisabled(name: string): Promise<boolean>;
 	/** Types without giving the text the focus. */
 	typeWhereTheFocusIs(keys: string): Promise<void>;
 	/** Drags the selection as a person does: the browser takes a first long move for a new selection. */
@@ -1280,6 +1281,7 @@ export async function openEditorPage(
 				}) as typeof document.createElement;
 			});
 		},
+		isButtonDisabled: (name) => page.getByRole('button', { name, exact: true }).isDisabled(),
 		async clickButton(name, evenIfDisabled = false) {
 			const button = (wanted: string) => page.getByRole('button', { name: wanted, exact: true });
 			if (/^(Paragraph|Heading \d)$/.test(name)) {

@@ -5,7 +5,7 @@
  */
 import { createHash } from 'crypto';
 import { promises } from 'fs';
-import { dirname, join, normalize, parse } from 'path';
+import { dirname, join, normalize, parse, sep } from 'path';
 import { isQuestionFile } from './questionBell';
 
 /** From the end of one look to the next. */
@@ -22,6 +22,13 @@ export function pathForm(path: string): string {
 
 /** The form in which two paths are compared. */
 export const keyOf = (path: string) => pathForm(path).toLowerCase();
+
+/** Whether a path is this folder or lies in it. */
+export function liesIn(path: string, folder: string): boolean {
+	const [inner, outer] = [keyOf(path), keyOf(folder)];
+	// The folder of a drive ends with the sign.
+	return inner === outer || inner.startsWith(outer.endsWith(sep) ? outer : outer + sep);
+}
 
 export function claudeListFile(environment: NodeJS.ProcessEnv, home: string): string {
 	return join(environment.CLAUDE_CONFIG_DIR || home, '.claude.json');
