@@ -342,7 +342,7 @@ Rule: GuidedStep.AnswerKept
 
 **Trial at the start of part 2:** done on 2026-12-31, see `facts.md`.
 
-**Guided manual check:** the last task, and the first use of the feature itself. The page is handed over by the bridge to the test copy of VS Code. For it, a second, temporary entry in Claude Code starts the bridge of the test copy with `GRASPMARK_HOME` set, in a new Claude session, and the test copy has `sound` on. Afterwards the entry is removed. The trial needs the same entry. It changes the user's Claude Code settings, so the user is asked before. The check proves what no test can show:
+**Guided manual check:** the last task, and the first use of the feature itself. The page is handed over by the bridge to the test copy of VS Code. For it, a new Claude session in a terminal gets the bridge of the test copy with `claude --mcp-config <file>` and `GRASPMARK_HOME` set, and the test copy has `sound` on. So the user's Claude Code settings do not change. The check proves what no test can show:
 
 1. The page opens by itself, and the spoken name can be understood on the Bluetooth speaker.
 2. The buttons are easy to see in a light and in a dark theme.

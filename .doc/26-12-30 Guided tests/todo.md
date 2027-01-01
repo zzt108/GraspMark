@@ -183,9 +183,9 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (user, 2027-01-01):** approved as they are in front of tasks 22 and 23: after the page was closed during a pause, the pause stays, and letters typed into the first line stay. **Why:** the sent text is kept in memory only, and nothing that the user typed may be lost.
 
-**Decision (Claude, 2027-01-01):** the tick and the first line come back in the same change as Ctrl+Z, and the save follows. The bar says "Sent" only if it has not said so before, for example when the user takes the letter back while the first save still runs. If a save is refused, the bar says it with "Save", as always. **Why:** with a tick that comes only later, a quick second Ctrl+Z would find an empty box and leave the tick.
+**Decision (Claude, approved by the user, 2027-01-01):** the tick and the first line come back in the same change as Ctrl+Z, and the save follows. The bar says "Sent" only if it has not said so before, for example when the user takes the letter back while the first save still runs. If a save is refused, the bar says it with "Save", as always. **Why:** with a tick that comes only later, a quick second Ctrl+Z would find an empty box and leave the tick.
 
-**Decision (Claude, 2027-01-01):** Ctrl+Z on a tick by a click does the same as a click that empties the box. If the answers were sent already, it is a pause, with "PAUSED" and a save, and the next Ctrl+Z goes on with the text from before the click. **Why:** the rules for an emptied box are there already, and an empty box never sends anything.
+**Decision (Claude, approved by the user, 2027-01-01):** Ctrl+Z on a tick by a click does the same as a click that empties the box. If the answers were sent already, it is a pause, with "PAUSED" and a save, and the next Ctrl+Z goes on with the text from before the click. **Why:** the rules for an emptied box are there already, and an empty box never sends anything.
 
 **Decision (Claude, approved by the user, 2027-01-01):** Ctrl+Y sets the tick again like a click: the bar offers "Save", and it ticks only the text that the user had ticked. **Why:** it must not tick questions that came in the meantime, and nothing is sent that the user did not send.
 
@@ -221,5 +221,9 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
   **Verification:** `npm test` green, `npm --prefix test run typecheck` without errors.
 - [x] **20. Version marker.** `.version/pr-<N>` with the number of the pull request, after it is opened. No test: the build reads the marker.
   **Verification:** `npm run package` writes a higher version.
-- [ ] **21. Guided manual check,** the first use of the feature itself, with the five points of section 5. Needs the temporary entry in Claude Code again, so the user's yes before.
-  **Verification:** the user has answered each step on the page; the outcome stands in `manual-check.md`, and the entry is removed.
+**Decision (user, 2027-01-01):** the new Claude session of the manual check gets the bridge with `claude --mcp-config <file>` in a terminal. This replaces the temporary entry in the settings of Claude Code. **Why:** the settings of the user do not change, and nothing has to be removed afterwards.
+
+**Decision (user, 2027-01-01):** after the merge the user runs "Graspmark: Set up Claude Code" once, and from then on Graspmark updates the skill in `~/.claude`. Claude does not copy it there any more. **Why:** Graspmark would take a copy by hand for a change of the user, and ask without need.
+
+- [x] **21. Guided manual check,** the first use of the feature itself, with the five points of section 5. (manual, with the user) The steps and the setup stand in `manual-check.md`.
+  **Verification:** the user has answered each step on the page; the outcome stands in `manual-check.md`.
