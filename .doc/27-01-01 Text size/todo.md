@@ -1,0 +1,33 @@
+# Text size of the formatted view: tasks
+
+Spec: `spec.md`. Reviews: `spec-review.md`. Fast tests: `npm test`. Slow tests: `npm run test:all` (only before the PR is ready, or when the user asks).
+
+**Decision (user, 2027-01-01):** two sources of the size, `editor` (default, follows and writes `editor.fontSize`) and `graspmark` (own setting, default 14). **Why:** the user wants both, configurable.
+
+**Decision (user, 2027-01-01):** pixels, steps of 1, limits 8 and 40. **Why:** `editor.fontSize` is in pixels.
+
+- [ ] **1. Try the wheel in real VS Code.** In the test copy of VS Code (portable, hidden desktop), find out if Ctrl+wheel reaches the page of the formatted view, if `preventDefault` works, and the amount of one notch. Throwaway code, not committed.
+  - **Verification:** the result and the measured amount stand below this task. If the wheel does not arrive, stop and ask the user.
+
+**Decision (user, 2027-01-02):** each document has its own effective size; a step writes the level whose value counts; one write at a time, only the newest. **Why:** `editor.fontSize` can differ by folder and language, and fast steps made the text jump back (spec-review.md F1, F2, F3).
+
+- [ ] **2. Host: the size and the writing** (`src/textSize.ts`): effective size per document as VS Code takes it (6 to 100, 0 or no number is the default), step without jumps, reset, the order of levels, one write queue, one message for a failed write. Rules `View.TextSizeSource`, `View.TextSizeStep`, `View.TextSizeReset` in `test/features/View.feature`. Fault that no test catches today: a step writes a level that does not count, or an old write brings back an old size.
+  - **Verification:** `npm test` green, and each new example is red when its fault is put in.
+- [ ] **3. Settings, command, messages:** `graspmark.view.fontSizeSource` and `graspmark.view.fontSize` (scope `application`), the command "Graspmark: Reset text size" while a formatted view is active (`src/activeView.ts` gives its document), `textSize` and `stepTextSize` in `src/messages.ts`, wiring in `src/markdownEditor.ts` and `src/extension.ts`. `@slow` example: `View.SettingsButton` lists the two new settings.
+  - **Verification:** `npm run lint`, `npm run check:page`, `npm run webpack` clean. The `@slow` example is not run before the next slow run.
+- [ ] **4. Page: size and wheel** (`src/editor/textSize.js`, `editor.js`): a theme in a compartment, among the extensions of `load` too; the wheel over the text with the sum of small movements; Ctrl, on macOS Ctrl or Cmd. Rule `View.TextSizeStep` in the page. Fault: a click lands in the wrong line in a short document after a change of size, or one notch makes no step or several.
+  - **Verification:** `npm test` green.
+
+**Decision (user, 2027-01-01):** controls are the wheel, the command and the buttons `A-` and `A+`. **Why:** not recorded.
+
+- [ ] **5. Toolbar buttons** `A-` and `A+` (`src/editor/toolbar.js`), also in a read-only view. Rule `View.TextSizeStep`. Fault: a button is dead in a read-only view, or takes the focus from the text.
+  - **Verification:** `npm test` green.
+
+**Decision (user, 2027-01-02):** the buttons inside the text, the note below a diagram and the tick boxes grow with the text; the toolbar and the bars do not. **Why:** they sit in the lines of the text.
+
+- [ ] **6. Diagrams and fixed sizes** (`src/editor/diagrams.js`, `styles.css`): width `natural width / 14` in `em`, estimated height follows, the note below a diagram and the tick boxes in `em`. Rule `Diagram.FollowsTextSize`. Images keep their size. Fault: a diagram keeps its size, or gets wider than the window.
+  - **Verification:** `npm test` green.
+- [ ] **7. Docs:** `docs/user-guide.md` (settings, controls), `NOTES.md`, `npm --prefix test run rules:overview`, the backlog entry "Zoom of the formatted view".
+  - **Verification:** `npm test` green (it draws the diagrams of all Markdown files).
+- [ ] **8. Guided manual check** (`manual-check.md`), in the installed `.vsix` of the test copy: wheel and buttons change text and diagrams; a code editor beside it follows; Reset; the size stays after a restart; with the own source the code editor does not change. Before it, the slow tests.
+  - **Verification:** the user has sent the result of each step.
