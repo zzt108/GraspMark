@@ -31,7 +31,7 @@ The reviewer planted 16 faults in a plain copy outside of the repository. Withou
 
 ## Findings
 
-### F1 (medium, open): No test notices when VS Code does not give the page its question files
+### F1 (medium, fixed): No test notices when VS Code does not give the page its question files
 
 - **Where:** `src/extension.ts:21` (`showWorks(() => questions.files())`), `src/vsCodeQuestions.ts:89` and `:125`.
 - **Input:** `files()` gives an empty list, for example because the line in `report` that fills it is lost.
@@ -39,7 +39,7 @@ The reviewer planted 16 faults in a plain copy outside of the repository. Withou
 - **Tried:** no, this needs VS Code. Found by reading and by a search for `files()` in `test/`.
 - **Repair:** in the slow window of `useWorkPage`, write a question file with "Your turn" into the opened folder before VS Code starts, and expect it on the page.
 
-### F2 (low, open): The check for an asked file cannot turn red where it stands
+### F2 (low, fixed): The check for an asked file cannot turn red where it stands
 
 - **Where:** `test/features/Work.feature:649`, `test/features/steps/Work.steps.ts` ("PlantUML has asked for no file"). See `review.md` F6, which the user accepted as a gap. New here: it can be proved.
 - **Input:** no escaping and no "one line" in `src/workPicture.ts`.
@@ -47,7 +47,7 @@ The reviewer planted 16 faults in a plain copy outside of the repository. Withou
 - **What proves it:** a name with a real line break. Tried on the copy with the existing steps: `the record has the name and the stage "one\n!include a.puml\ntwo"`, then `the page is shown in the formatted view`, then `PlantUML has asked for no file`. It is green with the code as it is. Without both defences it is red, and the step itself reports `readInclude`.
 - **Repair:** add this as a scenario under `Work.TextShownAsWritten`, and remove the step from the outline. Without the new scenario, remove the step: it proves nothing.
 
-### F3 (low, open): Of the writing messages that the host refuses, only one is tested
+### F3 (low, fixed): Of the writing messages that the host refuses, only one is tested
 
 - **Where:** `test/features/Work.feature:535`, `test/features/steps/Work.steps.ts:496` to `:500`, `src/openDocument.ts:29`.
 - **Input:** `WRITES` holds only `webviewChanged`.
@@ -55,7 +55,7 @@ The reviewer planted 16 faults in a plain copy outside of the repository. Withou
 - **Tried:** yes. With a done box in the text and `send` with `edit: 0`, the same fault turns the scenario red, and without the fault it stays green.
 - **Repair:** make these two changes in the step. For `save`, a document with unsaved text would be needed; not tried.
 
-### F4 (low, open): No test notices that the buttons of the toolbar are not grey
+### F4 (low, fixed): No test notices that the buttons of the toolbar are not grey
 
 - **Where:** `src/editor/toolbar.js:98`. Decision in `todo.md` before task 11: the buttons that change the text are grey on the page.
 - **Input:** the line `element.disabled = view.state.readOnly` is removed.
@@ -63,7 +63,7 @@ The reviewer planted 16 faults in a plain copy outside of the repository. Withou
 - **Tried:** yes.
 - **Repair:** one step that expects the button "Bold" to be disabled.
 
-### F5 (low, open): When `done` is refused is only partly tested
+### F5 (low, fixed): When `done` is refused is only partly tested
 
 - **Where:** `src/bridge/progress.ts:71`. `spec.md` §3 says: refused for the rows 4, 6 and 7 of the table.
 - **Input:** `written` (row 6) is taken out of the list, or `elsewhere` and `paused` are added to it.
@@ -81,7 +81,7 @@ The reviewer planted 16 faults in a plain copy outside of the repository. Withou
 
 Note of the user, 2027-01-01: if the time is over and there is no result, the test has to end as inconclusive, not green.
 
-### F7 (low, open): Examples about the pull request stand under a rule that does not name it
+### F7 (low, fixed): Examples about the pull request stand under a rule that does not name it
 
 - **Where:** `test/features/Work.feature:204` to `:246`, under `Work.StageShown`.
 - **Input:** a reader asks which rule says which pull request the page shows.
@@ -95,6 +95,22 @@ Note of the user, 2027-01-01: if the time is over and there is no result, the te
 - **What happens:** "the real page ... is open, and another tab is in front" checks only that there are two tabs. The later step reads the visible view and counts one tab of the page. So the example can be green although the command did nothing.
 - **Tried:** no, only read. It needs VS Code.
 - **Repair:** note the name of the front tab before and after the command (`frontTab` in `test/window/realVsCode.ts`) and assert both.
+
+### F9 (low, fixed): A rule says that a work is shown only until the user has answered
+
+- **Where:** `test/features/Bridge.feature:830`, the last sentence of `Bridge.ProgressKept`, and the same text in `spec.md` §5. The proposal for it stands under "Wording" in this file.
+- **Input:** a question waits for the user. Claude calls `progress` with `done`, and then the user sends the answers.
+- **What happens:** the rule says "the page goes on showing the work until the user has answered". But after the answer the page still shows the work, now under "Claude's turn", with "You have sent your answers. Claude has not read them yet."
+- **Tried:** yes. The code is right: row 4 of the table in `spec.md` §3 wants this.
+- **Repair:** correct the sentence, for example: "If a question of this work still waits for the user, the page goes on showing the work, until Claude finishes it or the file with the question is deleted."
+
+### F10 (low, fixed): No test notices when the name of a work comes before its pull request
+
+- **Where:** `src/bridge/dialogue.ts:252`, the sorting in `dialoguesOfWork`, used by `place`.
+- **Input:** the sorting is taken out. The question file of "Guided tests" has no pull request, the one of "Test guide" has pull request 25. Claude calls `place` with the name "Guided tests" and pull request 25.
+- **What happens:** the bridge gives the file of "Guided tests", and not the one with the pull request. `Bridge.steps.ts`, `Work.steps.ts` and the unit tests of the bridge and of the works stay green (1,809 passed).
+- **Tried:** yes, both the tests and the input. It goes wrong only if the file of "Guided tests" was made first. The code as it is gives the right file in both orders.
+- **Repair:** one example under `Bridge.PlaceKept` with these two files, the one without a pull request first.
 
 ## Proposed deletions
 

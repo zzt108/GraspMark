@@ -1088,6 +1088,9 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			expect(disk.records()).toHaveLength(2);
 		});
 		step('Claude tells that the work has ended', () => tell({ done: true }));
+		When('Claude tells that the work {string} with the pull request {number} has ended', (_ctx, work: string, pr: number) =>
+			tell({ work, pr, done: true }),
+		);
 		Then('the bridge says "replaced", and how Claude can end the work with "progress"', () => {
 			expect(answered).toMatchObject({ is: 'replaced' });
 			expect(finishAnswer(answered as Finished)).toMatch(/has ended.*"progress".*"done"/);

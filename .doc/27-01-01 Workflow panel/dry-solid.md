@@ -28,7 +28,7 @@ F1 to F4 fit into one task without a change that the user sees. The slow tests h
 
 ## Findings
 
-### F1 (low, open): The search for the question file of a work stands twice
+### F1 (low, fixed): The search for the question file of a work stands twice
 
 - **Principle:** DRY.
 - **Where:** `src/bridge/place.ts:174` to `:176`, and `src/bridge/progress.ts:62` to `:65`. Both take the running dialogues and search first by the pull request, then by the name. The comment in `progress.ts:53` says "in the order of `place`", so the repetition is known. `recordsOfWork` in `src/workRecord.ts:78` has the same order for records.
@@ -36,7 +36,7 @@ F1 to F4 fit into one task without a change that the user sees. The slow tests h
 - **Proposal:** one function in `src/bridge/dialogue.ts`, which already holds `isSameWork`. It gets the running dialogues, the names and the pull request, and gives the one that fits. `place` passes one name, `progress` passes several.
 - **Benefit:** one place for the rule. **Risk:** very small, the examples of `Bridge.feature` cover both tools. `recordsOfWork` stays as it is: it gives a list and also sorts by time.
 
-### F2 (low, open): Whose turn it is, is decided in two places
+### F2 (low, fixed): Whose turn it is, is decided in two places
 
 - **Principle:** DRY, and OCP: a new value needs changes in places that do not report it.
 - **Where:** `src/works.ts:276` names the stands of the user (`paused`, `waiting`, `elsewhere`). `src/bridge/progress.ts:71` names those of Claude (`answered`, `written`, `read`). The type `Stand` in `src/bridge/dialogue.ts:113` says the same a third time, in its comments.
@@ -44,7 +44,7 @@ F1 to F4 fit into one task without a change that the user sees. The slow tests h
 - **Proposal:** a table `Record<Stand, 'user' | 'claude' | undefined>` beside `standOf`. Both places ask it. With a new value, the compiler asks for its entry.
 - **Benefit:** the two cannot differ any more. **Risk:** very small, each row of the table in `spec.md` has an example.
 
-### F3 (low, open): Limits stand as a number and again in a text
+### F3 (low, fixed): Limits stand as a number and again in a text
 
 - **Principle:** DRY.
 - **Where:**
@@ -55,7 +55,7 @@ F1 to F4 fit into one task without a change that the user sees. The slow tests h
 - **Benefit:** small, but the change is two lines. **Risk:** none that the examples do not notice. `workPage.ts` imports only types from `works.ts` today. To keep it so, pass the number on or put it into a file without the disk.
 - **Known kind:** the backlog has the same point for the text "did not finish in 10 seconds" of the diagrams.
 
-### F4 (low, open): "This path lies in this folder" stands twice
+### F4 (low, fixed): "This path lies in this folder" stands twice
 
 - **Principle:** DRY.
 - **Where:** `isIn` in `src/works.ts:105` to `:108`, and the last line of `holds` in `src/bridge/project.ts:46`. Both are new in this feature. Both compare with `keyOf` and add the separator only if the folder does not end with one.

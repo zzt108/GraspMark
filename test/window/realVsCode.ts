@@ -1830,6 +1830,19 @@ async function linkInView(page: Page, text: string): Promise<Locator> {
 	}
 }
 
+/**
+ * Moves the tab in front into a second group. In two slow runs the first press did nothing, probably because the view
+ * was still opening. So the keys are pressed again, but only while there is no second group.
+ */
+async function moveToNewGroup(page: Page): Promise<void> {
+	const second = page.locator('.editor-group-container').nth(1);
+	for (let press = 1; press <= 3; press++) {
+		await pressKeys(page, ['Control', 'Alt', 'ArrowRight']);
+		if (await second.waitFor({ timeout: 5000 }).then(() => true, () => false)) break;
+	}
+	await expectCount(page.locator('.editor-group-container'), 2);
+}
+
 /** Opens links with Ctrl+click. Each case begins with an empty window. */
 async function openLinks({ app, page, work, seen }: Window, cases: LinkCase[]): Promise<void> {
 	seen.openedLinks = [];
@@ -1864,8 +1877,7 @@ async function openLinks({ app, page, work, seen }: Window, cases: LinkCase[]): 
 		}
 		if (open?.group === 'other') {
 			await openIn(LINKED_FILE, open.as);
-			await pressKeys(page, ['Control', 'Alt', 'ArrowRight']);
-			await expectCount(page.locator('.editor-group-container'), 2);
+			await moveToNewGroup(page);
 			// A view that has just moved can take the focus back a moment later.
 			await settledLinkState(page, work);
 			// Else the right group would have the focus already, and a host that names no group would seem to work.

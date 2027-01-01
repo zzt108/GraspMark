@@ -158,7 +158,7 @@ Re-review: the accepted part is done, the example for the pull request and the o
 - `spec.md` does not say what happens when `progress` with a stage comes after `finish`. It makes a new record, so the finished work is on the page again until `done` or for up to 30 days. Tried: `done` removes it. This is a sensible behaviour, because a work can begin again, but it needs a sentence.
 - `manual-check.md` names only the package from commit `88f679a`. Step 5 was accepted "with the repair of task 18", so it used another package. The record should name it.
 
-### F8 (low, open): `progress` with `done` can end a work while its own question file is not finished
+### F8 (low, fixed): `progress` with `done` can end a work while its own question file is not finished
 
 - **Where:** `src/bridge/progress.ts:63` and `:64`, called from `checkEnd`. The repair of F2 gives it all names of the records (`:89`).
 - **Input:** the two records of F2, "Guided tests" and "Test guide", both with pull request 25. Each work has a question file without a pull request. Claude has read the answers in the one of "Guided tests", and the one of "Test guide" waits for the user. Claude calls `progress` with `done` and the name "Guided tests".
@@ -168,7 +168,7 @@ Re-review: the accepted part is done, the example for the pull request and the o
 - **Expected:** the comment of `checkEnd`: while the question file shows a turn of Claude, only `finish` can end the work.
 - **Repair:** let `checkEnd` look at every running question file that fits by the pull request or a name, and refuse if one of them shows a turn of Claude. Add one example.
 
-### F9 (low, open): A record can go to the work with its name, and not to the one with its pull request
+### F9 (low, fixed): A record can go to the work with its name, and not to the one with its pull request
 
 - **Where:** `src/works.ts:252` to `:261`. The repair of F3 brought this.
 - **Input:** the question file of "Other" has pull request 26, and the one of "Guided tests" has 25. Claude has told a stage for "Guided tests" with pull request 26, and one for "Test guide" with pull request 25.
@@ -177,7 +177,7 @@ Re-review: the accepted part is done, the example for the pull request and the o
 - **Expected:** `spec.md` §3: "if two question files fit, the one with its pull request gets it".
 - **Repair:** before a work takes a record only by the name, leave out the records whose pull request belongs to another running question file. Add one example.
 
-### F10 (low, open): The end of one work can delete the record that the page shows under another one
+### F10 (low, fixed): The end of one work can delete the record that the page shows under another one
 
 - **Where:** `src/bridge/works.ts:53`, called from `src/bridge/finish.ts` and `src/bridge/progress.ts`.
 - **Input:** the two records of F2, both with pull request 25. The question file of "Guided tests" has no pull request, and its answers are read. The one of "Test guide" has pull request 25 and waits for the user. Claude calls `finish` for "Guided tests".
@@ -187,13 +187,22 @@ Re-review: the accepted part is done, the example for the pull request and the o
 - **Expected:** the page and the end agree on which work a record belongs to.
 - **Repair:** one sentence in `spec.md` §4 is enough: works with the same pull request count as one work, so the end of one deletes the record of both, and Claude can tell the stage again. Nothing else is lost.
 
-### F11 (low, open): No test notices the part of the repair of F2 in `progress.ts`
+### F11 (low, fixed): No test notices the part of the repair of F2 in `progress.ts`
 
 - **Where:** `src/bridge/progress.ts:88` to `:92`, and the first new example in `test/features/Bridge.feature`.
 - **Input:** `src/bridge/progress.ts` as it was before the repair, with the rest of the repair.
 - **What happens:** all tests of the bridge stay green. But then the answer of `done` names "Test guide" under "Other works that are recorded for this project", although its record was just deleted. The names for `checkEnd` are not tested either, see F8.
 - **Tried:** yes, with all tests of `Bridge.feature` and `bridge*.test.ts`. The code itself is right: with the repair, the answer names only the works that are left.
 - **Repair:** let the example "The work has ended, and a second record has its pull request" also check that the answer names no other work.
+
+### F12 (low, fixed): `progress` with `done` can be refused because of a question file of another work
+
+- **Where:** `src/bridge/progress.ts:60`, with the names from `:84`. The repair of F8 brought this.
+- **Input:** Claude has told a stage for "Guided tests" with pull request 26. Then the question file of "Guided tests" gets pull request 25, and Claude has read its answers. The question file of "Other" has pull request 26 and waits for the user. Claude calls `progress` with `done`, the name "Other" and pull request 26.
+- **What happens:** the page shows two works, and the stage stands under "Other". But the end of "Other" is refused, and the answer names the question file of "Guided tests": "Call "finish" with this file instead: it ends the work". If Claude does this, it ends the wrong work, and the closing page replaces the text of its question file. The name "Guided tests" comes from the record with pull request 26.
+- **Tried:** yes, only with the tools `place`, `hand_over`, `take` and `progress`, up to the refusal. Before the repair of F8 the same call was accepted. The input is as odd as the one of F9: a name and the pull requests are crossed.
+- **Expected:** the page and the end agree on which question files belong to a work. F9 was repaired only for the page.
+- **Repair:** in `checkEnd`, leave out a question file that fits only by a name of a record and has another pull request than the work. Add one example. Or describe it in `spec.md` §4, as for F10.
 
 ## Do the new tests turn red?
 
@@ -298,3 +307,67 @@ The checks ran shortly before the commit. The code and the tests in the commit a
 - `npm run test:all`, `npm run test:skill` and everything that opens VS Code. The cover by another tab was tried only in Chromium, by taking the page out of the layout.
 - The sentence in `manual-check.md` about the test results before the second package. The reviewer cannot see this run.
 - macOS and Linux, and two real bridge programs at once.
+
+## Second re-review
+
+2027-01-01, by a reviewer who did not write the code. Reviewed: tasks 21 to 24, only commit `d055638` and the code that calls what it changed.
+
+**Verdict:** the repairs work, and nothing of high or medium severity is left. All findings in question are fixed, except F10 here. Three new findings are low: F12 here, and F9 and F10 in `test-quality.md`.
+
+| File | Fixed | Open |
+| --- | --- | --- |
+| `review.md` | F8, F9, F11 | F10, F12 (new) |
+| `test-quality.md` | F1, F2, F3, F4, F5, F7 | F9, F10 (both new) |
+| `dry-solid.md` | F1, F2, F3, F4 | none |
+
+**Why F10 stays open:** the new point in `spec.md` §4 says that the other work only loses its stage and "Nothing else is lost". But the record also holds the file with the tasks. Tried: before the end the page showed "1 of 2" and the next task under the other work, after the end it showed neither. Claude can tell the file again, so a corrected sentence is enough.
+
+| Check | Result |
+| --- | --- |
+| `npm test` | 8,889 passed, 751 skipped, no known failures |
+| `npm run lint`, the type check of the tests, `npm run check:page` | no errors |
+| The rules in `spec.md` §5 and in the feature files | the same text, all 14 |
+
+**Do the new examples turn red?** Each fault was planted alone, in a copy outside of the repository. The tests of the bridge and of the page "Work" ran against it. Without a fault, they were green there.
+
+| Fault | Result |
+| --- | --- |
+| `checkEnd` looks only at the first question file | red |
+| a name also gets a record whose pull request belongs to another question file | red |
+| the answer of `done` names a record that was just deleted | red |
+| `answered` or `written` is no turn of Claude; `elsewhere` is one | red, 3 of 3 |
+| the button "Bold" is not grey | red |
+| the host refuses only a changed text | red |
+| no escaping and no "one line" in the picture | red, also at the check for an asked file |
+| `liesIn` forgets the separator | red |
+| `dialoguesOfWork` ignores the pull request | red |
+| `dialoguesOfWork` does not put the pull request first | **green**, see F10 in `test-quality.md` |
+
+**Checked and fine:**
+
+- **`worksOf`:** the old and the new version made the page out of 260 random mixes of question files and records, all written by the tools. 5 pages differ. In each of them the old version showed a question file without the stage of its own pull request, and the new one shows it. No stage stood under two works.
+- **Files on a server** still take their record and are not read. Question files that say nothing about the work still take none.
+- **`place`:** the old search and `dialoguesOfWork` gave the same dialogue in 20,000 random lists.
+- **`checkEnd`** does not ask `lookAt` any more whether a dialogue is over. This changes nothing, because `standOf` gives such a dialogue no turn of Claude.
+- **`liesIn`** also accepts the folder itself. This does not matter for `holds`, because `progress` asks first whether the path is a file.
+- **The note about the bug class in task 22** is right for question files. For records it says a little too much: the page also leaves out records whose pull request belongs to another question file, and the end of a work does not (F10).
+
+**Not checked:**
+
+- `npm run test:all`, `npm run test:skill` and everything that opens VS Code. So the slow example for F1 of `test-quality.md` was only read. It writes a question file that the bridge does not know, and expects it on the page, also after a restart.
+- In F12, the call of `finish` with the wrong file was not made. Its effect follows from the code.
+- macOS and Linux.
+
+## Third re-review
+
+2027-01-01, by the same reviewer as the second one. Reviewed: only the changes since `d055638` (task 25), before their commit.
+
+**Verdict:** F10 and F12 here, and F9 and F10 in `test-quality.md`, are fixed. There is no new finding.
+
+- **F12:** the end of "Other" is accepted now. The refusals for F8 stay. In 200 random mixes of question files and records, Claude ended one work of the page with its name and its pull request there. In 199, the answer agreed with the page: refused with the file of this work if it was Claude's turn there, else accepted. No end was accepted while the page showed a turn of Claude for this work.
+- **The one that differs** is no finding. Claude told pull request 1 for "C", and the question file of "A" has the same pull request. So the end of "C" is refused because of the file of "A". By `spec.md` §4 the two count as one work. The same happens if Claude leaves out the pull request in the input of F12 and ends "Guided tests".
+- **The sentences** in `spec.md` §4 and in `Bridge.ProgressKept` are right now. The text of the rule is the same in `Bridge.feature`, `spec.md` and the overview.
+- **F10 of `test-quality.md`:** without the sorting, the new unit test is red in one of its two orders.
+- **`moveToNewGroup`** hides no fault of a link: it only prepares the window, before the click that is tested, and it still expects exactly two groups. It would hide that a view which is just opening swallows a key. No rule speaks about this, and the cause is not proven.
+
+**Tests:** `npm test -- -t "ProgressKept|PlaceKept|question files of a work"`: 236 passed. Not run: the other tests and everything that opens VS Code.

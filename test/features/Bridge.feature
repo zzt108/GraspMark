@@ -334,6 +334,14 @@ Feature: Bridge
         | guided tests  | none |
         | The bridge    | 25   |
 
+    Scenario: The pull request fits one file and the name another one, and the pull request counts
+      Given pull request 25 of the work "Test guide" runs in file 1
+      And the work "Guided tests" runs in file 2
+      And the user has answered in file 1, and Claude has read it
+      And the user has answered in file 2, and Claude has read it
+      When a new session asks for the file of the work "Guided tests", pull request "25"
+      Then the bridge gives file 1
+
     Scenario: A finished work frees its file, and the other work stays where it is
       Given the work "Guided tests" runs in file 1
       And the work "Icons" runs in file 2
@@ -827,7 +835,7 @@ Feature: Bridge
         | off   | 0     |
 
   Rule: Bridge.ProgressKept
-    The bridge is the small program through which Claude reaches Graspmark. Through it, Claude can tell where a work stands, its pull request and its file with tasks. If Claude tells only one of these, the bridge keeps the others as they were. If Claude says that the work has ended, the bridge deletes all three, and the page does not show the work any more. If a question of this work still waits for the user, the page goes on showing the work until the user has answered.
+    The bridge is the small program through which Claude reaches Graspmark. Through it, Claude can tell where a work stands, its pull request and its file with tasks. If Claude tells only one of these, the bridge keeps the others as they were. If Claude says that the work has ended, the bridge deletes all three, and the page does not show the work any more. If a question of this work still waits for the user, the page goes on showing the work until Claude finishes it, or until the file with the question is deleted.
 
     # A record is what the bridge keeps of one work: its stage, its pull request and its file with tasks. The page "Work"
     # shows the records. If an example names no work, it is about "Guided tests". The project "Shop" has a file "todo.md"
@@ -935,6 +943,15 @@ Feature: Bridge
       When Claude tells that the work has ended
       Then the bridge refuses it, and the reason names "finish"
       And the number of records is 1
+
+    # The record got its name from "Guided tests", and its pull request belongs to "Other".
+    Scenario: The work has ended, and its record has the name of another work that goes on
+      Given Claude has told the stage "Planning" and the pull request 26
+      And pull request 25 of the work "Guided tests" runs in file 1
+      And the user has answered in file 1, and Claude has read it
+      And pull request 26 of the work "Other" runs in file 2
+      When Claude tells that the work "Other" with the pull request 26 has ended
+      Then there is no record
 
     Scenario: The work has ended, and the user has deleted its question file
       Given the answers were read

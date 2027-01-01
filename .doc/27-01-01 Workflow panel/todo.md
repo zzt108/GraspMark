@@ -158,4 +158,13 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (user, 2027-01-01):** test-quality.md F6 and F8 go into the backlog. A test that waits a fixed time has to end as inconclusive, not green, if the time is over and there is no result. **Why:** else it can be green by mistake.
 
+## Part 9: the findings of the second re-review
+
+**Decision (user, 2027-01-01):** F12 of review.md is repaired, the two wrong sentences are corrected, and the missing example is written. **Why:** the user took the recommendation.
+
+- [x] **25. The last small points (review.md F10, F12; test-quality.md F9, F10).** `checkEnd` in `src/bridge/progress.ts`, `Bridge.feature`, `spec.md` §4 and §5. Fault caught: `done` is refused because of the question file of another work; the name comes before the pull request.
+  **Verification:** the example of F12 red before the repair and green after it. The fault of test-quality.md F10 (the sorting in `dialoguesOfWork` is missing) turns `test/support/dialoguesOfWork.test.ts` red. The example alone notices it only in some runs, because the order of the files on the disk depends on the path. `npm test` and `npm run test:all` green.
+  **Done:** the first slow run had 407 red tests, because one test window got stuck in its preparation (`openLinks` in `test/window/realVsCode.ts`), as once before in "Guided tests". The cause is not proven: probably a lost key. The preparation now presses the keys again while there is no second group. This changes no expected value.
+  **Bug class:** noticed by the new example of `Bridge.ProgressKept`. It corrects a part of the repair of F8 in task 22.
+
 After this feature: a line in the `dev-workflow` skill that names `progress` at the start of each phase. It lies in another repository.

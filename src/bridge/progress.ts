@@ -4,7 +4,7 @@ import { isAbsolute, resolve } from 'path';
 import { isNetworkPath } from '../questionPlaces';
 import { isOneLine } from '../stateLine';
 import { allRecordsOfWork, type NamedWork, recordsOfWork, type WorkRecord } from '../workRecord';
-import { dialoguesOfWork, standOf, TURN } from './dialogue';
+import { dialoguesOfWork, isSameWork, standOf, TURN } from './dialogue';
 import { hashOfPath, projectMemory } from './memory';
 import { type Outside, Refusal } from './outside';
 import { nameOfAskedWork } from './place';
@@ -53,11 +53,16 @@ async function checkedTasks(tasks: string, project: Project): Promise<string> {
 
 /**
  * While a question file shows a turn of Claude, the work would stay on the page, so only `finish` can end it. `names` are
- * all names that the work has.
+ * all names that the work has, first the one that Claude has told.
  */
-async function checkEnd(project: Project, work: { names: string[]; pr?: number }, outside: Outside): Promise<void> {
+async function checkEnd(project: Project, { names, pr }: { names: string[]; pr?: number }, outside: Outside): Promise<void> {
 	const { last } = await projectMemory(project.main, outside).read();
-	const found = dialoguesOfWork(last, work).filter(({ dialogue }) => dialogue.state !== 'finished');
+	const running = last.filter(({ dialogue }) => dialogue.state !== 'finished');
+	const hasFileOfPr = pr !== undefined && running.some(({ dialogue }) => dialogue.pr === pr);
+	// The name of a record can be that of another work, which has a pull request of its own.
+	const isOther = ({ dialogue }: (typeof running)[number]) =>
+		hasFileOfPr && dialogue.pr !== undefined && dialogue.pr !== pr && !isSameWork(dialogue.work, names[0]!);
+	const found = dialoguesOfWork(running, { names, pr }).filter((one) => !isOther(one));
 	const files: string[] = [];
 	for (const { dialogue } of found) {
 		const text = (await readQuestions(dialogue.file, outside.pause))?.toString('utf8');

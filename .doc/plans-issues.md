@@ -475,15 +475,24 @@ Found by the QA review of "Workflow panel" (F4). Low.
 
 - After Claude has read the answers, another program writes a round with another heading into the question file. Then `place` names `hand_over`, and `hand_over` refuses the file and names `place`. With a ticked done box, `place` names `take`, and `take` names `place`.
 - Since "Workflow panel", `finish` names a way out if the work has ended: the user deletes the file. If the work goes on, no tool names one.
+- Seen in use on 2027-01-01 in the project dev-wf-cli: Claude itself wrote the round into the file before it called `place`. The way out was to take the draft out of the file, call `place`, and then write the round again.
 - Wanted: `place` says how the file gets free, or takes the strange round over.
 
 ### One stuck test window turns all slow tests red (2027-01-01)
 
 In the slow run of the review of "Guided tests", one window got stuck in the preparation of a link test: a tab did not move into a second group within the time limit (`openLinks` in `test/window/realVsCode.ts`). 392 tests were red, and they hid a test that was red for a reason of its own.
 
-- **Cause of the stuck window:** not known. If it comes back at the same place, look for it there.
+- **Cause of the stuck window:** not proven. It came back at the same place in a slow run of "Workflow panel" (407 red). The keys that move the tab did nothing, probably because the view was still opening. Since then the test presses them again while there is no second group (`moveToNewGroup`).
 - **To change:** an error of one window turns only the tests red that need this window (`test/support/observed.ts`).
 
 ### TypeScript 7 when the lint supports it (2027-01-01)
 
 The project stays on TypeScript 6.0.3, because `typescript-eslint` does not support version 7 yet. Look again when it does.
+
+## From reviews
+
+- [ ] Two checks wait a fixed time and can pass on a slow computer (27-01-01 Workflow panel, test-quality.md F6, low)
+  - Wanted by the user: if the time is over and there is no result, the test ends as inconclusive, not green.
+- [ ] A slow example does not check which tab is in front (27-01-01 Workflow panel, test-quality.md F8, low)
+- [ ] Memories and records are read by different rules (27-01-01 Workflow panel, dry-solid.md F5, low)
+- [ ] `works.ts` has several duties (27-01-01 Workflow panel, dry-solid.md F6, low)
