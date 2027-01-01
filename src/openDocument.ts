@@ -117,6 +117,10 @@ export class OpenDocument {
 					case 'save':
 						void saveDocument(view, this.file, () => this.save(), () => this.pause.isReported);
 						return;
+					case 'saveAnswer':
+						// The joining with newer text of the file is a part of the save.
+						void saveDocument(view, this.file, () => this.save(() => !this.readTickedBox()), () => true);
+						return;
 					case 'merge':
 						void this.file.merge();
 						return;

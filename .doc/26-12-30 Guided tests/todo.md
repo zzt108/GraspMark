@@ -159,7 +159,7 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 - [x] **23. A change taken back.** `Send.ChangeAfterSending` and its two examples with Ctrl+Z get their new expected values. Fault caught: the tick comes back although the text differs from the sent one, or although the user emptied the box.
   **Verification:** `npm test` green; the slow examples of `Send` run with the next `npm run test:all`.
 
-**Decision (Claude, 2027-01-01):** a small file, `~/.graspmark/skill.json`, notes the version of the installed skill and a checksum of each file. It exists only after the user has agreed. A skill counts as unchanged when its files have these checksums; the kind of line ends does not matter. **Why:** Graspmark must know what it has installed, and a note inside `SKILL.md` would change the text that Claude reads.
+**Decision (Claude, approved by the user, 2027-01-01):** a small file, `~/.graspmark/skill.json`, notes the version of the installed skill and a checksum of each file. It exists only after the user has agreed. A skill counts as unchanged when its files have these checksums; the kind of line ends does not matter. **Why:** Graspmark must know what it has installed, and a note inside `SKILL.md` would change the text that Claude reads.
 
 **Decision (Claude, 2027-01-01):** at the start of VS Code, the question about a changed skill comes once for each newer skill, also when the user closes it without an answer. It does not come when the update brings no new skill. **Why:** a question at each start would disturb, and the user can run the command at any time to replace the skill.
 
@@ -169,9 +169,9 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (Claude, approved by the user, 2027-01-01):** Graspmark finds the plugin in `enabledPlugins` of the user settings of Claude Code. If the plugin is on, Graspmark neither installs nor updates a skill of its own. If it cannot read the settings, the dialog says so and the user decides. It does not see a plugin that is on for one project only. **Why:** Claude would read two skills of the same name, and this setting is the documented place, so Graspmark needs no command of Claude Code.
 
-**Decision (Claude, 2027-01-01):** while the files are being replaced, `SKILL.md` is away for a moment and comes back as the last one. **Why:** without it Claude Code finds no skill, which is better than a text and scripts that do not fit together. The next start finishes an interrupted update.
+**Decision (Claude, approved by the user, 2027-01-01):** while the files are being replaced, `SKILL.md` is away for a moment and comes back as the last one. **Why:** without it Claude Code finds no skill, which is better than a text and scripts that do not fit together. The next start finishes an interrupted update.
 
-**Decision (Claude, 2027-01-01):** if one of the two parts cannot be set up, the command gives the full error and still sets up the other one. Only when it cannot copy the bridge or read the skill does it stop before the question. **Why:** each part is useful without the other, but without these two Graspmark cannot say what it will do.
+**Decision (Claude, approved by the user, 2027-01-01):** if one of the two parts cannot be set up, the command gives the full error and still sets up the other one. Only when it cannot copy the bridge or read the skill does it stop before the question. **Why:** each part is useful without the other, but without these two Graspmark cannot say what it will do.
 
 - [x] **24. The skill comes with the command.** First the rule, its examples and the cases in `spec.md`: a skill that is there as a plugin, one that the user has changed, an older and a newer one. Then the code. Fault caught: the command replaces a skill that the user has changed.
   **Verification:** `npm test` and `npm run test:skill` green.
@@ -187,9 +187,9 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (Claude, 2027-01-01):** Ctrl+Z on a tick by a click does the same as a click that empties the box. If the answers were sent already, it is a pause, with "PAUSED" and a save, and the next Ctrl+Z goes on with the text from before the click. **Why:** the rules for an emptied box are there already, and an empty box never sends anything.
 
-**Decision (Claude, 2027-01-01):** Ctrl+Y sets the tick again like a click: the bar offers "Save", and it ticks only the text that the user had ticked. **Why:** it must not tick questions that came in the meantime, and nothing is sent that the user did not send.
+**Decision (Claude, approved by the user, 2027-01-01):** Ctrl+Y sets the tick again like a click: the bar offers "Save", and it ticks only the text that the user had ticked. **Why:** it must not tick questions that came in the meantime, and nothing is sent that the user did not send.
 
-**Decision (Claude, 2027-01-01):** a tick by "Send" and a click that empties the box are no steps for Ctrl+Z. If the box is empty already, Ctrl+Z goes on with the step before the tick. Ctrl+Enter in the line of the done box counts as a click. **Why:** if Ctrl+Z took back the emptying, it would tick the box, and with automatic saving that sends the answers.
+**Decision (Claude, approved by the user, 2027-01-01):** a tick by "Send" and a click that empties the box are no steps for Ctrl+Z. If the box is empty already, Ctrl+Z goes on with the step before the tick. Ctrl+Enter in the line of the done box counts as a click. **Why:** if Ctrl+Z took back the emptying, it would tick the box, and with automatic saving that sends the answers.
 
 - [x] **25. Nothing is sent twice, and Ctrl+Z on the done box.** `Send.ChangeAfterSending` in `spec.md` and in the feature file gets the new wording and expected values, then the code. Fault caught: the bar says "Sending" although the user has only taken a change back, or Ctrl+Z leaves a tick that a click has set.
   **Verification:** `npm test` green; the slow examples of `Send` run with the next `npm run test:all`.
@@ -198,10 +198,17 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (user, 2026-12-31):** the steps are a round in the question file, hidden signs mark the buttons, "Something else" does not send, and Claude carries out in advance what it can. **Why:** place, sound and "Send" stay the same, and the text of a button can be in any language.
 
-- [ ] **16. The buttons.** New `src/editor/guidedSteps.js`, with `editor.js`, `preview.js` and `styles.css`: the two buttons, "Repeat", the hidden signs. `GuidedStep.ButtonsShown` in the new `test/features/GuidedStep.feature`. Fault caught: a step under a group heading gets the buttons of another one.
+**Decision (Claude, 2027-01-01):** while the cursor is in the lines of the two tasks, the view shows them as text, with their signs. A click beside the buttons does not move the cursor there, the arrow keys do. **Why:** tables and diagrams work the same way, and the texts of the buttons stay editable in the formatted view.
+
+- [x] **16. The buttons.** New `src/editor/guidedSteps.js`, with `editor.js`, `preview.js` and `styles.css`: the two buttons, "Repeat", the hidden signs. `GuidedStep.ButtonsShown` in the new `test/features/GuidedStep.feature`. Fault caught: a step under a group heading gets the buttons of another one.
   **Verification:** `npm test` green, also in a dark theme.
-- [ ] **17. The click.** Tick, save, the next step, the place of the cursor, a click while the file changes. `GuidedStep.AnswerKept`, with one slow example. Fault caught: a click is not in the file, or changes other bytes.
+**Decision (Claude, 2027-01-01):** if the user has ticked the done box by hand and not saved yet, a click on a button of a step is not saved at once. The bar goes on saying "Ticked, but not saved. Save to send your answers.", and "Save" saves both. **Why:** saving a ticked done box sends the answers, and a click on a button never sends.
+
+**Decision (Claude, 2027-01-01):** the second click of a double click on a button does nothing. **Why:** it would take the answer back, or answer a step right after "Repeat".
+
+- [x] **17. The click.** Tick, save, the next step, the place of the cursor, a click while the file changes. `GuidedStep.AnswerKept`, with one slow example. Fault caught: a click is not in the file, or changes other bytes.
   **Verification:** `npm test` green; `npm run test:all` green.
+  **Result:** `npm run test:all` on 2027-01-01: 9,187 tests green, also the slow example. 7 tests of `View.ShortcutsWork` and `Diagram.ErrorCopied` that use the clipboard are inconclusive, because the screen of Windows was locked. They block nothing (user, 2026-12-29).
 
 ## Closing work
 

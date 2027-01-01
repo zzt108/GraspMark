@@ -617,6 +617,27 @@ async function sendQuestions({ page, work, seen }: Window): Promise<void> {
 	};
 }
 
+const STEPS_FILE = 'manual-check.md';
+const STEPS_TEXT = ['One', 'Two']
+	.map((heading) => `## ${heading}\n\n- [ ] OK <!-- graspmark:ok -->\n- [ ] Something else <!-- graspmark:other -->\n\nRemark:  \n\n`)
+	.join('')
+	.replaceAll('\n', '\r\n');
+
+/** Answers the first step of a manual check with one click. */
+async function answerStep({ page, work, seen }: Window): Promise<void> {
+	const fileText = () => readFileSync(join(work, STEPS_FILE), 'utf8');
+	await openFromExplorer(page, STEPS_FILE);
+	await viewAfterWaiting(page, 'plain text');
+	await openFormattedView(page);
+	await formatted(page).getByRole('button', { name: 'OK', exact: true }).first().click();
+	const end = Date.now() + STEP_LIMIT_MS;
+	while (fileText() === STEPS_TEXT && Date.now() < end) await page.waitForTimeout(100);
+	// Time for a second change that should not come.
+	await page.waitForTimeout(1000);
+	const isUnsaved = (await page.locator('.tabs-container .tab.active.dirty').count()) === 1;
+	seen.guidedStep = { before: STEPS_TEXT, after: fileText(), isUnsaved };
+}
+
 /** Another program writes a question file with an unsaved answer during the countdown. */
 async function sendWhileWritten({ page, work, seen }: Window): Promise<void> {
 	const [, , anotherLength, sameLength, olderTime] = QUESTION_FILES;
@@ -2484,7 +2505,7 @@ const WINDOWS: WindowPlan[] = [
 		prepare: writeWaitingQuestions,
 		changeEnvironment: withFalseClaude,
 	},
-	{ steps: [sendQuestions] },
+	{ steps: [sendQuestions, answerStep] },
 	{ steps: [sendWhileWritten, revertFile, closeAfterRefusal] },
 	{
 		steps: [
@@ -2568,6 +2589,7 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 		}
 		for (const file of [...JOIN_CASES.map((one) => one.file), REVERTED_FILE, HELD_FILE]) writeFileSync(join(work, file), JOIN_TEXT);
 		for (const name of QUESTION_FILES) writeFileSync(join(work, name), QUESTION_TEXT);
+		writeFileSync(join(work, STEPS_FILE), STEPS_TEXT);
 		writeImagesDocument(work);
 		writeDiagramDocuments(work);
 		writeFileSync(join(work, CODE_FILE), `${OPENED_TEXT}\n\n\`\`\`csharp\nreturn;\n\`\`\`\n\n\`\`\`gherkin\nGiven a\n\`\`\`\n`);

@@ -319,6 +319,8 @@ export interface WindowObservations {
 		/** Another file was opened during the countdown. */
 		inBackground: { wasPreview: boolean; before: string; after: string };
 	};
+	/** A click on "OK" in the first step of a manual check: the file before and after it. */
+	guidedStep?: { before: string; after: string; isUnsaved: boolean };
 	/** Another program wrote a question file during the countdown, over an unsaved answer. */
 	crossedFiles?: { answer: string; how: NewerText; written: string; after: CrossedState }[];
 	joinedFiles?: JoinedFile[];

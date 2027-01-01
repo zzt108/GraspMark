@@ -47,7 +47,7 @@ export async function saveDocument(
 	view: SentView,
 	file: SentFile,
 	save: () => Promise<void>,
-	/** The box is empty, so nothing is sent, and nobody has to read newer text of the file first. */
+	/** Nothing is sent, and nobody has to read newer text of the file first. */
 	isPause = () => false,
 ): Promise<void> {
 	await view.whenWritten();

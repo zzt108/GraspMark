@@ -1,6 +1,6 @@
 /**
  * Finds the steps of a manual check in a text. The bridge and the page both use it, so it knows neither Node.js nor a
- * DOM.
+ * DOM. All places are counted from the start of the text.
  */
 import { findDoneBox, TASK } from './doneBox';
 import { outlineOf } from './headings';
@@ -22,6 +22,17 @@ export interface StepFault {
 	is: 'missing' | 'repeated' | 'empty';
 }
 
+/** A task with a sign of the step. */
+export interface StepTask {
+	sign: TaskSign;
+	isTicked: boolean;
+	/** Where its line begins and ends. */
+	from: number;
+	to: number;
+	/** The place of the letter between the brackets. */
+	letter: number;
+}
+
 export interface GuidedStep {
 	/** What a reader sees of the heading. Empty when none stands above the step. */
 	heading: string;
@@ -29,6 +40,12 @@ export interface GuidedStep {
 	answer: 'ok' | 'other' | 'both' | 'checked' | 'open';
 	/** The text below the boxes. */
 	remark: string;
+	/** In the order of the text. */
+	tasks: StepTask[];
+	/** Where it begins: at its heading, if it has one. */
+	from: number;
+	/** The end of its last line that is not empty, apart from the done box. */
+	end: number;
 	/** Everything that is wrong with the signs. */
 	faults: StepFault[];
 	/** Without its two boxes it has no buttons. A fault that only the sign `expect` has is no damage. */
@@ -37,20 +54,15 @@ export interface GuidedStep {
 
 interface Line {
 	text: string;
+	from: number;
 	isCode: boolean;
 	isDoneBox: boolean;
 }
 
 interface Section {
 	heading: string;
+	from: number;
 	lines: Line[];
-}
-
-interface StepTask {
-	sign: TaskSign;
-	isTicked: boolean;
-	/** The number of its line in the section. */
-	line: number;
 }
 
 const TASK_SIGNS: TaskSign[] = ['ok', 'other', 'checked'];
@@ -59,15 +71,16 @@ const TASK_SIGNS: TaskSign[] = ['ok', 'other', 'checked'];
 function sectionsOf(text: string): Section[] {
 	const { headings, code } = outlineOf(text);
 	const doneBox = findDoneBox(text);
-	const sections: Section[] = [{ heading: '', lines: [] }];
+	const sections: Section[] = [{ heading: '', from: 0, lines: [] }];
 	let from = 0;
 	for (const line of text.split('\n')) {
 		const to = from + line.length;
 		const isHere = (place: number) => from <= place && place <= to;
 		const heading = headings.find((one) => isHere(one.from));
-		if (heading) sections.push({ heading: heading.text, lines: [] });
+		if (heading) sections.push({ heading: heading.text, from, lines: [] });
 		sections[sections.length - 1]!.lines.push({
 			text: line,
+			from,
 			isCode: code.some((block) => block.from <= to && from < block.to),
 			isDoneBox: doneBox !== undefined && isHere(doneBox.letter),
 		});
@@ -78,10 +91,11 @@ function sectionsOf(text: string): Section[] {
 
 /** The task of a step in each line that has one. A line has one box, so only one sign counts there. */
 function tasksIn(lines: Line[]): StepTask[] {
-	return lines.flatMap(({ text, isCode }, line) => {
-		const letter = isCode ? undefined : TASK.exec(text)?.[1];
+	return lines.flatMap(({ text, from, isCode }) => {
+		const task = isCode ? undefined : TASK.exec(text);
 		const sign = TASK_SIGNS.find((name) => text.includes(STEP_SIGNS[name]));
-		return letter && sign ? [{ sign, isTicked: letter !== ' ', line }] : [];
+		if (!task || !sign) return [];
+		return [{ sign, isTicked: task[1] !== ' ', from, to: from + text.length, letter: from + task[0].length - 3 }];
 	});
 }
 
@@ -125,23 +139,29 @@ function faultsOf(tasks: StepTask[], lines: Line[]): StepFault[] {
 
 function remarkOf(tasks: StepTask[], lines: Line[]): string {
 	if (tasks.length === 0) return '';
+	const { to } = tasks[tasks.length - 1]!;
 	return lines
-		.slice(tasks[tasks.length - 1]!.line + 1)
-		.filter(({ isDoneBox }) => !isDoneBox)
+		.filter(({ from, isDoneBox }) => from > to && !isDoneBox)
 		.map(({ text }) => text)
 		.join('\n')
 		.trim();
+}
+
+function endOf({ from, lines }: Section): number {
+	const last = lines.filter(({ text, isDoneBox }) => text.trim() !== '' && !isDoneBox).pop();
+	return last ? last.from + last.text.length : from;
 }
 
 /** The steps of a text, also the damaged ones. `text` has `\n` as line ending. */
 export function guidedSteps(text: string): GuidedStep[] {
 	// Most texts have no step, and reading the blocks takes a moment.
 	if (!Object.values(STEP_SIGNS).some((sign) => text.includes(sign))) return [];
-	return sectionsOf(text).flatMap(({ heading, lines }) => {
+	return sectionsOf(text).flatMap((section) => {
+		const { heading, from, lines } = section;
 		if (!hasSign(lines)) return [];
 		const tasks = tasksIn(lines);
 		const faults = faultsOf(tasks, lines);
 		const isDamaged = faults.some(({ sign }) => sign !== 'expect');
-		return [{ heading, answer: answerOf(tasks), remark: remarkOf(tasks, lines), faults, isDamaged }];
+		return [{ heading, answer: answerOf(tasks), remark: remarkOf(tasks, lines), tasks, from, end: endOf(section), faults, isDamaged }];
 	});
 }

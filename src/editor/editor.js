@@ -15,6 +15,7 @@ import { DiagramFrame } from './diagramFrame.js';
 import { diagramMouse } from './diagramMouse.js';
 import { Diagrams, diagrams, drawnBlocksOfDiagrams } from './diagrams.js';
 import { drawnBlocks } from './drawnBlocks.js';
+import { stepButtons } from './guidedSteps.js';
 import { Images, images } from './images.js';
 import { linkMouse } from './linkMouse.js';
 import { mouse } from './mouse.js';
@@ -173,6 +174,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		drawnTables,
 		diagrams.of(plantUml),
 		drawnBlocksOfDiagrams,
+		stepButtons({ save: () => pageText.saveAnswer() }),
 		// Before the other two: they must not get the second press of a double click on a link.
 		linkMouse((address) => (address.startsWith('#') ? goTo(address.slice(1)) : post({ type: 'openLink', address }))),
 		tableMouse,

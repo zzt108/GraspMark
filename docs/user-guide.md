@@ -309,6 +309,27 @@ Two more messages can appear in every Markdown file, see [Changes from outside](
 
 The sign works in the line of a task, not inside a code block. With several, the last one counts.
 
+**Buttons for the steps of a manual check.** Claude can ask you to try something out, step by step. Each step has a heading, says what to do and what you should see, and ends with two tasks that have hidden signs. In the formatted view the two tasks are two buttons:
+
+```markdown
+## 1. The button "Send" is easy to see
+
+**Do:** switch to a dark theme and look at the button.
+
+- [ ] OK <!-- graspmark:ok -->
+- [ ] Something else <!-- graspmark:other -->
+
+Remark:
+```
+
+- **"OK":** the button gets a tick, and the next step without an answer comes into view.
+- **"Something else":** the button gets a tick, and the cursor goes to the end of the step, so that you can type a remark at once.
+- **To change your mind,** click on the other button. A click on the button with the tick takes the answer back. Ctrl+Z works too.
+- **"Repeat"** is there instead of the two buttons when Claude has already carried out the step. You do not have to do anything. To try it yourself, click on "Repeat", and the two buttons appear.
+- **Each click on an answer is saved at once, but it sends nothing.** When you have finished, press "Send". A click after sending is a change like any other: Claude waits until you press "Send" again.
+
+The texts of the buttons can be in any language. If a step has only one of the two signs, or one of them twice, you see plain tasks. You see the tasks as text while the cursor is in their lines.
+
 **Sound for new questions.** On Windows, Graspmark gives a sound once for each new round of questions, so you do not have to look whether an AI waits for you. It needs no skill: the AI only writes the file.
 
 - A question file is a file whose name ends with `-dialogue.md`, or `-dialogue-2.md`, `-dialogue-3.md` and so on, with a heading and an empty "done" box. It does not have to be open.

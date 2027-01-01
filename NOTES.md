@@ -32,6 +32,7 @@ The editor packages (`@codemirror/*`, `@lezer/*`), `@plantuml/core`, `@shikijs/*
 - `src/fileSync.ts` joins unsaved text with newer text of the file: `src/fileJoin.ts` decides what the text is, `src/lostTexts.ts` which text has to come back after a save, and `src/fileOnDisk.ts` touches the file.
 - For the button "Run", `src/script.ts` decides which shell a language means and whether a text may run, for the host and the page. `src/scriptStart.ts` decides what the script file holds and what starts it, `src/runScript.ts` the steps of a run, and `src/vsCodeTerminal.ts` carries them out.
 - `src/openDocument.ts` holds what the views of one document share: `src/sending.ts` carries out "Send", "Save" and the pause after sending, and `src/saveState.ts` knows what the bar has to say about the file.
+- `src/guidedSteps.ts` reads the steps of a manual check in a question file, for the page and for the bridge. `src/editor/guidedSteps.js` draws their buttons and carries out a click.
 - `src/pageSync.ts` decides which text the page gets and when; `src/messages.ts` lists the messages between page and host.
 - `src/activeView.ts` knows which formatted view is active.
 - For the sound of new questions, `src/questionBell.ts` decides when a round gets its sound, `src/questionMemory.ts` remembers the rounds on the disk, `src/questionSound.ts` plays it, `src/questionPlaces.ts` finds the question files outside the opened folders, and `src/vsCodeQuestions.ts` watches the question files and reads the settings through VS Code.

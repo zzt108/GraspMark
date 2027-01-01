@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 109 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 111 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## Bridge
 
@@ -66,6 +66,13 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | File.NothingWrittenBeforeLoading | Until the text of the document has arrived in the formatted view, the user cannot type there, and the view sends nothing to the document. So a view that is still empty never replaces the text of the document. | ✅ | 1 | 1 |  | File.feature |
 | File.LineBreakKept | Inside a paragraph, a line of the file can end in two ways, and an edit in the formatted view keeps each of them as it is. A line break means that the finished text begins a new line there too. Shift+Enter writes one, as two spaces before the line end. A line wrap only keeps the lines of the file short, and the finished text goes on in the same line. | ✅ | 3 | 5 |  | File.feature |
 | File.LineEndingsKept | If all lines of a file end in the same way, with LF or with CRLF, they still do so after an edit in the formatted view and a save, and new lines get the same ending. So Git does not show the whole file as changed after an edit of one line. | ✅ | 1 | 2 |  | File.feature |
+
+## GuidedStep
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| GuidedStep.ButtonsShown | In a manual check, the user tries out the program step by step. Each step has two buttons, for "OK" and for "Something else". If Claude has already carried out the step, the buttons appear only after the user clicks on "Repeat". | ✅ | 7 | 15 |  | GuidedStep.feature |
+| GuidedStep.AnswerKept | A click on a button of a step is saved in the file at once and changes nothing else in the steps. So no answer is lost when VS Code or Claude stops. | ✅ | 13 | 25 |  | GuidedStep.feature |
 
 ## Link
 
