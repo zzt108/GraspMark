@@ -17,6 +17,7 @@ import { isToolbarShown, onToolbarSettingChanged, setToolbarShown } from './tool
 import { diskOf, readIncludeOf, watchFile } from './vsCodeDisk';
 import { fileOf, linkFoldersOf, linkWindow } from './vsCodeLinks';
 import { pathOf, runWindow } from './vsCodeTerminal';
+import { isWorkPage } from './vsCodeWork';
 
 // Never log document text or paths. The tests wait for this one line.
 const PAGE_READY_LINE = 'Graspmark: the page is ready';
@@ -209,6 +210,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		if (known) return known;
 		const opened = new OpenDocument(
 			{
+				isOnlyRead: isWorkPage(document.uri),
 				// The page knows only \n.
 				readText: () => withLineEndings(document.getText(), '\n'),
 				replaceText: (text) => this.updateTextDocument(document, text),

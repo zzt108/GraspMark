@@ -75,6 +75,13 @@ Feature: Work
       Then the page shows "Shop: PR 7, round 2: the theme" under "Waiting for you"
       And the page says "[Open the questions](Shop/Shop-dialogue-2.md)"
 
+    Scenario: A question file of the scripts waits before Claude has used the bridge for the first time
+      Given the bridge was never used
+      And a script writes the round "PR 7, round 2: the theme" into "Shop/Shop-dialogue-2.md", with "⏳" in the first line
+      When the user opens the page
+      And Graspmark looks again
+      Then the open page shows "Shop: PR 7, round 2: the theme" under "Waiting for you"
+
     Scenario: A question file of the scripts does not wait any more
       Given the bridge was used before
       When a script writes the round "PR 7, round 2: the theme" into "Shop/Shop-dialogue-2.md", with "✅" in the first line
@@ -370,6 +377,105 @@ Feature: Work
       And Graspmark looks two more times
       Then the open page shows no work
 
+    # In a real VS Code with the installed Graspmark. A real bridge tells "Planning" and then "Implementation".
+    @slow
+    Scenario: Claude tells a stage while the page is open in the real VS Code
+      Given the real page "Work" is open
+      When Claude tells the next stage through the real bridge
+      Then the real page shows the next stage
+
+    @slow
+    Scenario: VS Code is closed and started again while the page is open
+      Given the real page "Work" is open
+      When VS Code is closed and started again
+      Then the real page shows the works again
+
+
+  Rule: Work.PageOnlyRead
+    The user can read and copy the page, but not change it. Graspmark does not save the page as a file, so it adds nothing to the project of the user.
+
+    Scenario Outline: The user tries to change the page
+      Given Claude has asked about "the page size"
+      And the page is open in the formatted view
+      When the user selects the word "Work" and then <tries>
+      Then the text of the page stays as it was, and nothing is saved
+
+      Examples:
+        | tries                         |
+        | types "x"                     |
+        | writes "é" with two keys      |
+        | presses "Enter"               |
+        | presses "Backspace"           |
+        | presses "Control+x"           |
+        | presses "Control+b"           |
+        | pastes "x"                    |
+        | clicks the button "Bold"      |
+        | clicks the button "Table"     |
+        | clicks the button "Task list" |
+
+    Scenario: The user presses Ctrl+Z after the page has changed
+      Given Claude has asked about "the page size"
+      And the page is open in the formatted view
+      And the user has sent the answers, and the open view shows it
+      When the user selects the word "Work" and then presses "Control+z"
+      Then the text of the page stays as it was, and nothing is saved
+
+    # The page "Work" has no boxes and no such buttons today. Graspmark blocks them for every text of a page that can only be read.
+    Scenario Outline: The user clicks at a box or a button in a page that can only be read
+      Given a page that can only be read has <part>
+      When the user clicks at it
+      Then the text of the page stays as it was, and nothing is saved
+
+      Examples:
+        | part                     |
+        | a task                   |
+        | a step of a manual check |
+
+    # The page does not ask for a change. If it did, VS Code would put it into the page.
+    Scenario: Graspmark refuses a change that a page asks for all the same
+      Given a page that can only be read has a task
+      When the page asks VS Code to change, to send and to save the text
+      Then the text of the page stays as it was, and nothing is saved
+
+    Scenario: The user copies from the page
+      Given Claude has asked about "the page size"
+      And the page is open in the formatted view
+      When the user selects the word "Work"
+      Then a copy of the selection is "Work"
+
+    Scenario: The user opens a link of the page
+      Given the file "todo.md" of "Shop" has the text "one\n\n- [ ] two"
+      And Claude has told the tasks "todo.md"
+      And the page is open in the formatted view
+      When the user clicks with Ctrl at "two"
+      Then VS Code is asked for this file, at line 3
+
+    Scenario Outline: A link leads to a place on the page
+      Given Claude has asked about "the page size"
+      And a link leads to "#<place>" of the page, <when> the page has got its text
+      Then the page shows the line "Waiting for you" in colour
+
+      Examples:
+        | place           | when   |
+        | waiting-for-you | after  |
+        | L3              | after  |
+        | L3              | before |
+
+    # VS Code saves changed files by itself in this example.
+    @slow
+    Scenario: The user types a letter in the real VS Code
+      Given the real page "Work" is open
+      When the user types a letter into the real page
+      Then the real page has the same text, and VS Code shows no unsaved file and no message
+
+    # The task is in line 150 of its file.
+    @slow
+    Scenario: The user opens a link of the page in the real VS Code
+      Given the real page "Work" is open
+      When the user clicks with Ctrl at the next task on the real page
+      Then VS Code shows the file with the tasks at line 150, and the page stays open
+
+
   Rule: Work.TextShownAsWritten
     The page shows the names of works, the headings of questions and the titles of tasks letter by letter, also if they contain Markdown, such as a link. So a project that the user does not trust cannot put a link or an image of its own on the page.
 
@@ -481,3 +587,78 @@ Feature: Work
       Then the page shows no work
       And the page has the line "The data of 1 work cannot be read and is left out. An update of Graspmark can help.": yes
       And the server is not asked
+
+  Rule: Work.StatusBarText
+    A text in the status bar of VS Code shows how many works wait for the user, and a click on it opens the page. If none waits, the text is "Work". The user can turn this text off, and a command still opens the page. The text appears only after Claude has used the bridge for the first time on this computer.
+
+    Scenario: Two works wait for the user
+      Given Claude has asked in the work "Icons" of "Shop"
+      And Claude has asked in the work "Opening book" of "Chess"
+      And Claude has told the stage "Planning" of the work "Colours" of "Shop"
+      When VS Code starts
+      Then the text in the status bar is "Waiting for you: 2"
+
+    Scenario: No work waits for the user
+      Given Claude has told the stage "Planning"
+      When VS Code starts
+      Then the text in the status bar is "Work"
+
+    Scenario: No work is known
+      Given the bridge was used before
+      When VS Code starts
+      Then the text in the status bar is "Work"
+
+    Scenario: Claude uses the bridge for the first time while VS Code runs
+      Given the bridge was never used
+      And VS Code starts
+      And the status bar has no text of Graspmark
+      When Claude asks about "the page size"
+      And Graspmark looks again
+      Then the text in the status bar is "Waiting for you: 1"
+
+    Scenario Outline: A question file of the scripts waits, and the bridge was never used
+      Given the bridge was never used
+      And a script writes the round "PR 7, round 2: the theme" into "Shop/Shop-dialogue-2.md", with "⏳" in the first line
+      When VS Code starts, and the page is <page>
+      Then the status bar has no text of Graspmark
+
+      Examples:
+        | page   |
+        | closed |
+        | open   |
+
+    Scenario: The text is turned off
+      Given Claude has asked about "the page size"
+      And the text in the status bar is turned off
+      And VS Code starts
+      When the user opens the page
+      Then the open page shows "Shop: Export to PDF" under "Waiting for you"
+      And the status bar has no text of Graspmark
+
+    Scenario: The user turns the text off and on while VS Code runs
+      Given Claude has asked about "the page size"
+      And VS Code starts
+      When the user turns the text in the status bar off
+      Then the status bar has no text of Graspmark
+      And Graspmark does not look any more
+      When the user turns the text in the status bar on
+      Then the text in the status bar is "Waiting for you: 1"
+
+    Scenario: The user closes the page while the text is turned off
+      Given the text in the status bar is turned off
+      And VS Code starts
+      And the user opens the page
+      When the user closes the page
+      Then Graspmark does not look any more
+
+    @slow
+    Scenario: The user clicks at the text in the real VS Code
+      Given the status bar had no text of Graspmark before Claude used the real bridge
+      When the user clicks at the text in the status bar
+      Then the real page is open in the formatted view and shows the stage of the work
+
+    @slow
+    Scenario: The user opens the page with the command
+      Given the real page "Work" is open, and another tab is in front
+      When the user chooses the command "Graspmark: Show work"
+      Then the real page is in front, and VS Code has only one tab for it

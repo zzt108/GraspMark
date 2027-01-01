@@ -94,6 +94,8 @@ function toolbar(view, { openSettings, hide, jumps, sendButton }) {
 			if (command) run(command);
 			else menu.hidden = !menu.hidden;
 		});
+		// In a page that can only be read, it would do nothing.
+		element.disabled = view.state.readOnly;
 		element.append(icon(path));
 		dom.append(element);
 		if (command) continue;

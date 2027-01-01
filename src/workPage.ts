@@ -105,6 +105,13 @@ export function workPage(works: Works): string {
 	return `${['# Work', textWithoutWork(works), ...sections, textOfLeftOut(works.leftOut)].filter(Boolean).join('\n\n')}\n`;
 }
 
+/** The text in the status bar; nothing before Claude has used the bridge. */
+export function statusText({ isBridgeUsed, list }: Works): string | undefined {
+	if (!isBridgeUsed) return undefined;
+	const waiting = list.filter(({ section }) => section === 'you').length;
+	return waiting > 0 ? `Waiting for you: ${waiting}` : 'Work';
+}
+
 /** Writes the page only when its text differs, so that the place of the reader stays. */
 export function pageWriter(write: (page: string) => void): (works: Works) => void {
 	let last: string | undefined;

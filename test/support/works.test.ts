@@ -24,11 +24,18 @@ describe('the works on the disk', () => {
 		return placed.file;
 	}
 
-	it('without the folders of the bridge, no file is asked for', async () => {
+	it('without the folders of the bridge, a look that is not for the page asks for no file', async () => {
 		scene.questionFiles = [scene.path('Shop/Shop-dialogue.md')];
 		scene.write(scene.questionFiles[0]!, `> ⏳ **Your turn.**\n\n${roundText('# One')}`);
-		expect(await scene.look()).toEqual({ isBridgeUsed: false, hasFolder: true, list: [], leftOut: 0 });
+		expect(await scene.look(false)).toEqual({ isBridgeUsed: false, hasFolder: true, list: [], leftOut: 0 });
 		expect(scene.asked).toEqual([]);
+	});
+
+	it('a page that is opened while another look runs gets a look of its own', async () => {
+		scene.questionFiles = [scene.path('Shop/Shop-dialogue.md')];
+		scene.write(scene.questionFiles[0]!, `> ⏳ **Your turn.**\n\n${roundText('# One')}`);
+		const [forStatus, forPage, again] = await Promise.all([scene.look(false), scene.look(), scene.look(false)]);
+		expect([forStatus, forPage, again].map(({ list }) => list.length)).toEqual([0, 1, 1]);
 	});
 
 	it('the folder of the records alone shows that the bridge was used', async () => {
@@ -220,13 +227,12 @@ describe('a known file', () => {
 
 describe('looking again and again', () => {
 	const pause = () => new Promise<void>((resolve) => setImmediate(resolve));
-	const lookWith = (look: () => Promise<Works>) => ({ look }) as WorksLook;
 
 	it('reports nothing after the end, also not the look that runs', async () => {
 		let finish!: (works: Works) => void;
 		const reported: Works[] = [];
 		let looks = 0;
-		const stop = keepLooking(lookWith(() => new Promise((resolve) => ((finish = resolve), looks++))), (works) => reported.push(works), pause);
+		const stop = keepLooking(() => new Promise((resolve) => ((finish = resolve), looks++)), (works) => reported.push(works), pause);
 		stop();
 		finish({} as Works);
 		await pause();
@@ -236,7 +242,7 @@ describe('looking again and again', () => {
 
 	it('goes on when the page cannot be written', async () => {
 		let reports = 0;
-		const stop = keepLooking(lookWith(async () => ({}) as Works), () => {
+		const stop = keepLooking(async () => ({}) as Works, () => {
 			reports++;
 			throw new Error('The page is closed.');
 		}, pause);

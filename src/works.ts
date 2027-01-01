@@ -44,7 +44,7 @@ export interface Work {
 }
 
 export interface Works {
-	/** Whether Claude has used the bridge on this computer. Without it nothing else is looked at. */
+	/** Whether Claude has used the bridge on this computer. */
 	isBridgeUsed: boolean;
 	/** Whether a folder is opened. */
 	hasFolder: boolean;
@@ -153,7 +153,7 @@ export class WorksLook {
 	private readonly records: KnownFiles<WorkRecord | 'newer'>;
 	private readonly questions: KnownFiles<string>;
 	private readonly tasks: KnownFiles<TaskCount>;
-	private running: Promise<Works> | undefined;
+	private running: { works: Promise<Works>; isForPage: boolean } | undefined;
 
 	constructor(
 		private readonly places: WorkPlaces,
@@ -165,21 +165,33 @@ export class WorksLook {
 		this.tasks = new KnownFiles(disk, tasksIn, LONGEST_TASKS);
 	}
 
-	/** Who asks while a look runs gets the result of this look. It fails when a folder of the bridge cannot be read. */
-	look(): Promise<Works> {
-		this.running ??= this.lookNow().finally(() => {
-			this.running = undefined;
-		});
-		return this.running;
+	/**
+	 * Before Claude has used the bridge, a look finds only the question files of the scripts, and only if it is for the
+	 * page. Who asks while a look runs gets the result of this look, unless it finds too little. It fails when a folder of
+	 * the bridge cannot be read.
+	 */
+	look(isForPage = true): Promise<Works> {
+		const { running } = this;
+		if (running && (running.isForPage || !isForPage)) return running.works;
+		const look = () => this.lookNow(isForPage);
+		// Two looks at once would mix up what they know of the files.
+		const works = running ? running.works.then(look, look) : look();
+		const own = (this.running = { works, isForPage });
+		const end = () => {
+			if (this.running === own) this.running = undefined;
+		};
+		works.then(end, end);
+		return works;
 	}
 
-	private async lookNow(): Promise<Works> {
+	private async lookNow(isForPage: boolean): Promise<Works> {
 		const rounds = join(this.places.bridge, ROUNDS_FOLDER);
 		const works = join(this.places.bridge, WORKS_FOLDER);
 		const memoryNames = await this.disk.names(rounds);
 		const recordNames = await this.disk.names(works);
 		const hasFolder = this.places.opened().length > 0;
-		if (!memoryNames && !recordNames) return { isBridgeUsed: false, hasFolder, list: [], leftOut: 0 };
+		const isBridgeUsed = memoryNames !== undefined || recordNames !== undefined;
+		if (!isBridgeUsed && !isForPage) return { isBridgeUsed: false, hasFolder, list: [], leftOut: 0 };
 
 		const files = [this.memories, this.records, this.questions, this.tasks];
 		files.forEach((known) => known.begin());
@@ -194,7 +206,7 @@ export class WorksLook {
 		list.push(...(await this.otherQuestions(last)));
 		files.forEach((known) => known.end());
 		list.sort((a, b) => Number(b.isOpened) - Number(a.isOpened) || b.activity - a.activity);
-		return { isBridgeUsed: true, hasFolder, list, leftOut: lostMemories + lostRecords + onServers };
+		return { isBridgeUsed, hasFolder, list, leftOut: lostMemories + lostRecords + onServers };
 	}
 
 	/** Puts the dialogues into their projects, and gives the last one of each question file. */
@@ -347,12 +359,12 @@ export class WorksLook {
  * Looks until the function that it gives is called. The next look begins some seconds after the end of the last one,
  * also if that one has failed.
  */
-export function keepLooking(look: WorksLook, report: (works: Works) => void, pause: (milliseconds: number) => Promise<void>): () => void {
+export function keepLooking(look: () => Promise<Works>, report: (works: Works) => void, pause: (milliseconds: number) => Promise<void>): () => void {
 	let isStopped = false;
 	void (async () => {
 		while (!isStopped) {
 			try {
-				const works = await look.look();
+				const works = await look();
 				if (!isStopped) report(works);
 			} catch {
 				// The page stays as it is. No text of a file goes into a message.

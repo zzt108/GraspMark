@@ -1,16 +1,21 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { afterAll, expect } from 'vitest';
 import { OLD_TIME } from '../../../src/fileOnDisk';
+import { STEP_SIGNS } from '../../../src/guidedSteps';
 import { linkTarget } from '../../../src/linkTarget';
+import type { MessageFromPage } from '../../../src/messages';
 import { PAUSED, withStateLine } from '../../../src/stateLine';
 import { workPage } from '../../../src/workPage';
 import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { HOUR_MS, roundText } from '../../support/bridgeOnDisk';
 import { builtPageHtml } from '../../support/builtPage';
+import { readWindowObservations } from '../../support/observed';
+import { QuestionFile } from '../../support/questionFile';
 import { worksIn, WorksOnDisk } from '../../support/worksOnDisk';
+import { NEXT_TASK_LINE } from '../../window/observations';
 
 const feature = await loadFeature('features/Work.feature');
 
@@ -22,6 +27,10 @@ const taskList = (ticked: number, open: number) =>
 
 let scene: WorksOnDisk;
 let view: EditorPage | undefined;
+/** The page in VS Code, if it can only be read. */
+let onlyRead: QuestionFile | undefined;
+/** What the view asks for gets to Graspmark with this. */
+let askGraspmark: (message: MessageFromPage) => void;
 
 afterAll(closeBrowser);
 
@@ -30,14 +39,18 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	let file: string;
 	/** What the page shows, until something else happens. */
 	let shown: string | undefined;
+	/** What the view showed before the user tried to change it. */
+	let shownLinesBefore: string[] | undefined;
 
 	BeforeEachScenario(() => {
 		scene = new WorksOnDisk();
 		shown = undefined;
+		shownLinesBefore = undefined;
 	});
 	AfterEachScenario(async () => {
 		await view?.close();
 		view = undefined;
+		onlyRead = undefined;
 		scene.close();
 	});
 
@@ -235,6 +248,22 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		});
 
 		does('the page is open', () => scene.openPage());
+		does('the user opens the page', () => scene.openPage());
+		does('the user closes the page', () => scene.closePage());
+		does('the bridge was never used', () => expect(existsSync(join(scene.bridge.bridgeFolder, 'rounds'))).toBe(false));
+		does('VS Code starts', () => scene.openWindow());
+		does('VS Code starts, and the page is {any}', async (_ctx, page: string) => {
+			await scene.openWindow();
+			if (page === 'open') await scene.openPage();
+			await scene.lookAgain();
+		});
+		does('the text in the status bar is turned off', () => scene.wantStatus(false));
+		does('the user turns the text in the status bar {any}', (_ctx, state: string) => scene.wantStatus(state === 'on'));
+		const hasNoStatus = () => expect(scene.status).toBeUndefined();
+		does('the status bar has no text of Graspmark', hasNoStatus);
+		checks('the status bar has no text of Graspmark', hasNoStatus);
+		checks('the text in the status bar is {string}', (_ctx, text: string) => expect(scene.status).toBe(text));
+		checks('Graspmark does not look any more', () => scene.expectNoLook());
 		does('Graspmark looks again', () => {
 			scene.read = [];
 			return scene.lookAgain();
@@ -286,10 +315,117 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			expect([...scene.asked, ...scene.read].filter((path) => /^[\\/]{2}/.test(path))).toEqual([]);
 		});
 
+		/** What was seen in the real VS Code. */
+		const real = () => {
+			const seen = readWindowObservations().workPage;
+			expect(seen, 'the observation of the page "Work"').toBeDefined();
+			return seen!;
+		};
+		does('the real page "Work" is open', () => expect(real().opened.text).toContain(real().stages[0]));
+		does('the real page "Work" is open, and another tab is in front', () => expect(real().link.tabs).toHaveLength(2));
+		does('the status bar had no text of Graspmark before Claude used the real bridge', () => expect(real().statusBefore).toBe(0));
+		for (const action of [
+			'Claude tells the next stage through the real bridge',
+			'VS Code is closed and started again',
+			'the user types a letter into the real page',
+			'the user clicks with Ctrl at the next task on the real page',
+			'the user clicks at the text in the status bar',
+		]) {
+			does(action, () => undefined);
+		}
+		does('the user chooses the command "Graspmark: Show work"', () => expect(real().byCommand.isOffered).toBe(true));
+		checks('the real page shows the next stage', () => {
+			expect(real().later).toContain(real().stages[1]);
+			expect(real().later).not.toContain(real().stages[0]);
+		});
+		checks('the real page shows the works again', () => expect(readWindowObservations().workPageAfterRestart).toContain(real().stages[1]));
+		checks('the real page has the same text, and VS Code shows no unsaved file and no message', () => {
+			const { before, after, unsaved, messages } = real().typed;
+			expect(before).toContain(real().stages[0]);
+			expect({ after, unsaved, messages }).toEqual({ after: before, unsaved: 0, messages: [] });
+		});
+		checks('VS Code shows the file with the tasks at line {number}, and the page stays open', (_ctx, line: number) => {
+			const { tabs, topLine, messages } = real().link;
+			expect({ tabs, topLine, messages }).toEqual({ tabs: ['Work.md', 'work-tasks.md'], topLine: 'Two', messages: [] });
+			expect(line).toBe(NEXT_TASK_LINE);
+		});
+		checks('the real page is open in the formatted view and shows the stage of the work', () => {
+			const { tab, view: shownAs, text } = real().opened;
+			expect({ tab, shownAs }).toEqual({ tab: 'Work.md', shownAs: 'formatted view' });
+			expect(text).toContain(real().stages[0]);
+		});
+		checks('the real page is in front, and VS Code has only one tab for it', () => {
+			expect(real().byCommand.pages).toBe(1);
+			expect(real().byCommand.text).toContain(real().stages[1]);
+		});
+
 		does('the page is shown in the formatted view', async () => {
 			view = await openEditorPage(builtPageHtml());
 			await view.receive(workPage(await scene.look()));
 		});
+
+		/** With the real host code. Only the document and the file of VS Code are stand-ins. */
+		const openOnlyRead = async (text: string) => {
+			onlyRead = new QuestionFile(text, text, undefined, true);
+			view = await openEditorPage(builtPageHtml(), undefined, [], (send) => (askGraspmark = onlyRead!.connect(send)));
+			await expect.poll(() => view!.editorText()).toBe(text);
+		};
+		does('the page is open in the formatted view', async () => openOnlyRead(workPage(await scene.look())));
+		does('a page that can only be read has {any}', (_ctx, part: string) =>
+			openOnlyRead(part === 'a task' ? '- [ ] one\n' : `# One\n\n- [ ] OK ${STEP_SIGNS.ok}\n- [ ] Other ${STEP_SIGNS.other}\n`),
+		);
+		does('the user has sent the answers, and the open view shows it', async () => {
+			send();
+			const text = workPage(await scene.look());
+			expect(text).not.toBe(onlyRead!.text);
+			onlyRead!.writeOnDisk(text);
+			await expect.poll(() => view!.editorText()).toBe(text);
+		});
+		const selectWork = () => view!.setCursor('# '.length, '# Work'.length);
+		does('the user selects the word "Work"', selectWork);
+		does('the user selects the word "Work" and then {any}', async (_ctx, tries: string) => {
+			const [, action, value] = /^(.*) "(.*)"/.exec(tries) as unknown as [string, string, string];
+			await selectWork();
+			shownLinesBefore = await shownLines();
+			if (action === 'types') await view!.type(value);
+			else if (action === 'pastes') await view!.paste(value);
+			else if (action === 'writes') await view!.compose(value);
+			else if (action === 'presses') await view!.press(value);
+			else await view!.clickButton(value, true);
+		});
+		does('the user clicks at it', async () => {
+			if (onlyRead!.text.startsWith('#')) await view!.clickStepButton('One', 'OK');
+			else await view!.clickFirstCheckbox();
+		});
+		does('the page asks VS Code to change, to send and to save the text', () => {
+			askGraspmark({ type: 'webviewChanged', text: '- [x] one\n', edit: 1, outside: 0 });
+			for (const type of ['saveAnswer', 'save', 'merge'] as const) askGraspmark({ type });
+			askGraspmark({ type: 'send', edit: 1, outside: 0 });
+		});
+		checks('the text of the page stays as it was, and nothing is saved', async () => {
+			// As long as a change would need.
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			expect(onlyRead!.text).toBe(onlyRead!.onDisk);
+			expect(await view!.editorText()).toBe(onlyRead!.onDisk);
+			expect(onlyRead!.saves).toBe(0);
+			// A click on a button takes the cursor away, and with it the signs of the heading.
+			const withoutSigns = (all: string[]) => all.map((line) => line.replace(/^#+ /, ''));
+			if (shownLinesBefore) expect(withoutSigns(await shownLines())).toEqual(withoutSigns(shownLinesBefore));
+			expect((await view!.postedMessages()).map(({ type }) => type)).not.toContain('webviewChanged');
+		});
+		checks('a copy of the selection is {string}', async (_ctx, text: string) => expect(await view!.copySelection()).toBe(text));
+		does('a link leads to {string} of the page, {any} the page has got its text', async (_ctx, place: string, when: string) => {
+			const text = workPage(await scene.look());
+			if (when === 'after') await openOnlyRead(text);
+			else {
+				view = await openEditorPage(builtPageHtml());
+				await view.receiveOnlyRead();
+			}
+			await view!.receiveGoTo(place.slice(1));
+			if (when === 'before') await view!.receive(text);
+		});
+		checks('the page shows the line {string} in colour', (_ctx, line: string) => expect.poll(() => view!.colouredLines()).toEqual([line]));
+
 		const shownLines = async () => (await view!.shownText()).split('\n').map((line) => line.trim());
 		checks('the view shows the line {string}', async (_ctx, line: string) => expect(await shownLines()).toContain(lines(line)));
 		checks('the view shows a line that begins with {string}', async (_ctx, beginning: string) => {

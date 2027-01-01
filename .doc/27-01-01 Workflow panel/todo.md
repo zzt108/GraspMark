@@ -53,7 +53,7 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (user, 2027-01-01):** a question that waits for the user always stands under "Waiting for you", also if the user has changed its heading. The first row of the table in `spec.md` §3 that fits counts. **Why:** else the question is not counted in the status bar, and disappears after 30 days (spec-review.md F2).
 
-**Decision (Claude, 2027-01-01):** the texts of the page that `spec.md` does not give: "No work of the opened folder is known.", "No work is known.", and "The data of 1 work cannot be read and is left out. An update of Graspmark can help." The link "Open the questions" stands only under "Waiting for you". **Why:** the page needs a sentence for each of these cases, and under "Claude's turn" there is nothing to answer.
+**Decision (Claude, approved by the user, 2027-01-01):** the texts of the page that `spec.md` does not give: "No work of the opened folder is known.", "No work is known.", and "The data of 1 work cannot be read and is left out. An update of Graspmark can help." The link "Open the questions" stands only under "Waiting for you". **Why:** the page needs a sentence for each of these cases, and under "Claude's turn" there is nothing to answer.
 
 - [x] **7. What waits for the user.** New `src/works.ts` (the list) and `src/workPage.ts` (the Markdown, with all foreign texts escaped): the rows 1 to 3 and 5, source 2, the order, the line for an opened folder without a work. `Work.WaitingShown` and `Work.TextShownAsWritten`, the second one in the real page in Chromium. Fault caught: a name makes a link or an image, or a round that waits is shown as Claude's turn.
   **Verification:** `npm test` green; each of the 8 rows has an example after task 8.
@@ -70,19 +70,28 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
   **Done:** a broken memory counts only if it is the last one of its question file. An older one hides no work.
 - [x] **10. The look.** `src/works.ts`: reads only what has changed, goes on after a failed look, keeps the last result for one look while a file is empty. `Work.PageUpToDate`. Fault caught: a look that fails is the last one, or each look reads all files.
   **Verification:** `npm test` green; an example counts the files that were read.
-  **Done:** the reading of changed files is a file of its own, `src/knownFiles.ts`. A file that is missing for one look keeps its last result too, because some programs save by deleting and renaming. Task 12 uses `WorksLook` and `keepLooking` of `src/works.ts`, and `pageWriter` of `src/workPage.ts`. Without the two folders of the bridge, a look gives no works, also no question file of the scripts.
+  **Done:** the reading of changed files is a file of its own, `src/knownFiles.ts`. A file that is missing for one look keeps its last result too, because some programs save by deleting and renaming. Task 12 uses `WorksLook` and `keepLooking` of `src/works.ts`, and `pageWriter` of `src/workPage.ts`. Without the two folders of the bridge, only a look for the page gives the question files of the scripts (task 12).
 
 ## Part 4: the page in VS Code
 
-- [ ] **11. A page that can only be read.** `src/markdownEditor.ts`, `src/openDocument.ts`, `src/editor/editor.js`, `src/editor/styles.css`: a state of its own for "only read". `Work.PageOnlyRead`. Fault caught: a button of the toolbar or a tick box still changes the text, or a link with `#` goes to no place.
+**Decision (Claude, 2027-01-01):** on the page, the buttons of the toolbar that change the text are grey. **Why:** they would do nothing there.
+
+- [x] **11. A page that can only be read.** `src/markdownEditor.ts`, `src/openDocument.ts`, `src/editor/editor.js`, `src/editor/styles.css`: a state of its own for "only read". `Work.PageOnlyRead`. Fault caught: a button of the toolbar or a tick box still changes the text, or a link with `#` goes to no place.
   **Verification:** `npm test` and `npm run check:page` green.
+  **Done:** the page gets the message `onlyRead` before its first text. The host refuses each message that would write, because VS Code does not refuse it by itself. The buttons of the toolbar that change the text are grey there.
 
 **Decision (user, 2027-01-01):** a small text in the status bar opens the page, and a setting turns it off. It also appears if Claude uses the bridge for the first time while VS Code runs. **Why:** the user wants to see without a click how many works wait (spec-review.md F7).
 
-- [ ] **12. The page, the command and the status bar.** New `src/vsCodeWork.ts`; `src/vsCodeQuestions.ts` tells which question files it knows; `src/extension.ts`; `package.json` with the command `graspmark.showWork`, the setting `graspmark.work.statusBar` and the activation. `Work.StatusBarText`. The existing tests that list the settings and commands get the new ones. Fault caught: the text stays away on a new computer until VS Code starts again.
+**Decision (user, 2027-01-01):** if the bridge was never used on a computer, the open page still shows the waiting questions of the scripts. The status bar stays empty there. **Why:** else the page says "No work is known." while a question waits.
+
+**Decision (Claude, 2027-01-01):** the page opens as a lasting tab, and the command goes to the tab that is open, also in another group. The setting counts for all projects of the user. **Why:** else the first link that the user opens would replace the page, and a second click would open it twice.
+
+- [x] **12. The page, the command and the status bar.** New `src/vsCodeWork.ts`; `src/vsCodeQuestions.ts` tells which question files it knows; `src/extension.ts`; `package.json` with the command `graspmark.showWork`, the setting `graspmark.work.statusBar` and the activation. `Work.StatusBarText`. The existing tests that list the settings and commands get the new ones. Fault caught: the text stays away on a new computer until VS Code starts again.
   **Verification:** `npm test` and `npm run lint` green.
-- [ ] **13. The slow examples.** The four examples with `@slow` of `spec.md` §5: the click on the text, a typed letter, the restart, a real bridge. They use the existing hidden desktop and no clipboard. Fault caught: the package lacks a part, or the page stays empty after a restart. Then `npm --prefix test run rules:overview`.
+  **Done:** the decision when to look lies in `src/workWatch.ts`, without VS Code, so that the fast tests reach it. `src/vsCodeWork.ts` holds only what needs VS Code.
+- [x] **13. The slow examples.** The four examples with `@slow` of `spec.md` §5: the click on the text, a typed letter, the restart, a real bridge. They use the existing hidden desktop and no clipboard. Fault caught: the package lacks a part, or the page stays empty after a restart. Then `npm --prefix test run rules:overview`.
   **Verification:** `npm run test:all` green (4 to 5 minutes), and no window on the user's screen.
+  **Done:** six examples in one window of its own. They found a fault that the fast tests cannot see: VS Code asks for the state and for the content of the page side by side, so both have to wait for the first look.
 
 ## Part 5: documents and the last check
 

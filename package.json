@@ -22,6 +22,7 @@
 	"activationEvents": [
 		"onCustomEditor:graspmark.formattedView",
 		"onCommand:graspmark.openFormattedView",
+		"onFileSystem:graspmark-work",
 		"onStartupFinished"
 	],
 	"main": "./dist/extension",
@@ -60,6 +61,10 @@
 			{
 				"command": "graspmark.setUpClaudeCode",
 				"title": "Graspmark: Set up Claude Code"
+			},
+			{
+				"command": "graspmark.showWork",
+				"title": "Graspmark: Show work"
 			}
 		],
 		"configuration": {
@@ -193,6 +198,13 @@
 					"scope": "application",
 					"order": 12,
 					"markdownDescription": "How the first word of a Gherkin step and the labels of a commit message or pull request text stand out in the code blocks of the formatted view."
+				},
+				"graspmark.work.statusBar": {
+					"type": "boolean",
+					"default": true,
+					"scope": "application",
+					"order": 13,
+					"description": "Show in the status bar how many works wait for you. A click on the text opens the page \"Work\" with the works of all projects on this computer. The text appears only after Claude has used the bridge for the first time. The command \"Graspmark: Show work\" opens the page too."
 				}
 			}
 		},

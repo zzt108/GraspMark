@@ -29,7 +29,7 @@ export class QuestionFile {
 	 * With a `text` of its own the document has unsaved changes before the first view is opened. Another
 	 * program has written `writtenBefore` by then, over the text that VS Code knows.
 	 */
-	constructor(onDisk: string, text = onDisk, writtenBefore?: string) {
+	constructor(onDisk: string, text = onDisk, writtenBefore?: string, isOnlyRead = false) {
 		this.vsCode = new VsCodeFile(onDisk, text, {
 			step: async (run, what) => {
 				if (what === 'watch' && this.watcherIsSilent) return new Promise(() => undefined);
@@ -49,6 +49,7 @@ export class QuestionFile {
 		this.vsCode.formatter = (written) => (this.trimsSpaces ? written.replace(/ +$/gm, '') : written);
 		this.host = new OpenDocument(
 			{
+				isOnlyRead,
 				readText: () => this.vsCode.text,
 				replaceText: (newText) => this.vsCode.edit(newText),
 				isDirty: () => this.vsCode.isMarked,

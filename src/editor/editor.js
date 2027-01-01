@@ -162,6 +162,10 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 	const corner = floatingCorner(() => setToolbar(true), jumps.element, sendButton);
 	/** As the host says. It waits here for the first text, so that a hidden toolbar is never built. */
 	let toolbarShown = true;
+	/** As the host says, before the first text. */
+	let isOnlyRead = false;
+	/** Whether the first text has arrived. */
+	let hasText = false;
 	const extensions = [
 		doneBox,
 		noEmptyStruck,
@@ -211,8 +215,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 	let wantedPlace;
 	/** Goes to a heading or a line of this document, named as after the `#` of a link. */
 	function goTo(fragment) {
-		// Only before the first text.
-		if (view.state.readOnly) {
+		if (!hasText) {
 			wantedPlace = fragment;
 			return;
 		}
@@ -230,7 +233,8 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		/** A new state, so that undo cannot go back to the empty view. */
 		load(loaded) {
 			const place = toolbarPlace.of(toolbarShown ? toolbar : corner);
-			view.setState(EditorState.create({ doc: loaded, extensions: [extensions, place, barPlace.of([])] }));
+			view.setState(EditorState.create({ doc: loaded, extensions: [extensions, place, barPlace.of([]), EditorState.readOnly.of(isOnlyRead)] }));
+			hasText = true;
 			sendBar.loaded(view.state.field(doneBox));
 			parseWholly(view);
 		},
@@ -277,6 +281,8 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 			toolbarShown = message.shown;
 			// Without effect before the first text, which brings the compartment.
 			changeLayout(view, () => view.dispatch({ effects: toolbarPlace.reconfigure(toolbarShown ? toolbar : corner) }));
+		} else if (message.type === 'onlyRead') {
+			isOnlyRead = true;
 		} else if (message.type === 'keywordStyle') {
 			// Only the style sheet changes, so nothing is read again. CodeMirror writes the classes of its own elements.
 			parent.classList.toggle('graspmark-keyword-background', message.style === 'background');
@@ -298,7 +304,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		} else if (TEXT_MESSAGES.includes(message.type)) {
 			pageText.receive(message);
 			sendBar.show();
-			if (wantedPlace === undefined || view.state.readOnly) return;
+			if (wantedPlace === undefined || !hasText) return;
 			const place = wantedPlace;
 			wantedPlace = undefined;
 			goTo(place);

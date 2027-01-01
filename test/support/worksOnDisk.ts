@@ -4,8 +4,9 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { hashOfPath } from '../../src/bridge/memory';
 import { type LookDisk, lookDisk } from '../../src/knownFiles';
-import { pageWriter, workPage } from '../../src/workPage';
-import { keepLooking, type Works, WorksLook } from '../../src/works';
+import { workPage } from '../../src/workPage';
+import { type Works, WorksLook } from '../../src/works';
+import { WorkWatch } from '../../src/workWatch';
 import { BridgeOnDisk } from './bridgeOnDisk';
 
 /** One work as the page shows it. */
@@ -74,7 +75,25 @@ export class WorksOnDisk {
 	/** How long Graspmark has waited before each new look. */
 	waits: number[] = [];
 	private next: (() => void) | undefined;
-	private stopLooking: (() => void) | undefined;
+	/** The text in the status bar. */
+	status: string | undefined;
+	private isStatusWanted = true;
+	private hasWindow = false;
+	private isPageOpen = false;
+	private isLooking = false;
+	readonly watch = new WorkWatch({
+		look: (isForPage) => this.look(isForPage),
+		// Without a window only the page is there.
+		isStatusWanted: () => this.hasWindow && this.isStatusWanted,
+		isPageOpen: () => this.isPageOpen,
+		showStatus: (text) => (this.status = text),
+		writePage: (page) => void this.written.push(this.readable(page)),
+		pause: (milliseconds) => {
+			this.waits.push(milliseconds);
+			this.onPause?.();
+			return new Promise((resolve) => (this.next = resolve));
+		},
+	});
 
 	constructor() {
 		// Ten seconds behind the minute, so that the time of the test itself does not change it.
@@ -82,7 +101,7 @@ export class WorksOnDisk {
 	}
 
 	close(): void {
-		this.stopLooking?.();
+		this.watch.stop();
 		this.next?.();
 		this.bridge.close();
 	}
@@ -138,8 +157,8 @@ export class WorksOnDisk {
 		this.write(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), ...change }));
 	}
 
-	look(): Promise<Works> {
-		return this.works.look();
+	look(isForPage = true): Promise<Works> {
+		return this.works.look(isForPage);
 	}
 
 	/** The text of the page now, as `readable`. */
@@ -155,14 +174,43 @@ export class WorksOnDisk {
 
 	/** Opens the page, which goes on looking until the end of the test. */
 	async openPage(): Promise<void> {
-		const write = pageWriter((page) => void this.written.push(this.readable(page)));
+		this.isPageOpen = true;
+		await this.watch.fillPage();
+		await this.check();
+	}
+
+	/** The start of VS Code. The text in the status bar is turned on, as long as nobody turns it off. */
+	async openWindow(): Promise<void> {
+		this.hasWindow = true;
+		await this.check();
+	}
+
+	/** The pause of the last look ends, and no new look begins. */
+	async expectNoLook(): Promise<void> {
+		const { length } = this.waits;
+		this.next!();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		if (this.waits.length > length) throw new Error('Graspmark still looks.');
+	}
+
+	/** What VS Code calls after a change; waits for the look that this starts. */
+	private async check(): Promise<void> {
+		const isNeeded = () => this.isPageOpen || (this.hasWindow && this.isStatusWanted);
 		const isWaiting = this.nextPause();
-		this.stopLooking = keepLooking(this.works, write, (milliseconds) => {
-			this.waits.push(milliseconds);
-			this.onPause?.();
-			return new Promise((resolve) => (this.next = resolve));
-		});
-		await isWaiting;
+		this.watch.check();
+		if (isNeeded() && !this.isLooking) await isWaiting;
+		this.isLooking = isNeeded();
+	}
+
+	async closePage(): Promise<void> {
+		this.isPageOpen = false;
+		await this.check();
+	}
+
+	/** The user changes the setting for the text in the status bar. */
+	async wantStatus(isWanted: boolean): Promise<void> {
+		this.isStatusWanted = isWanted;
+		await this.check();
 	}
 
 	private onPause: (() => void) | undefined;
