@@ -437,6 +437,15 @@ Found while the rules of `Package` were reworded. Read in the code, not tried ou
 - `npm run check:page` checks only the messages of `src/markdownEditorInitScript.js`. The files in `src/editor/` send messages too (for example `openSettings`), and a mistyped name there is not found.
 - `npm run webpack` does not notice that `package.json` names another version of an editor library, if `package-lock.json` has not changed too, `npm ci` has not run and no source has changed: `package.json` is not in the list of inputs in `scripts/editorBuild.ts`. `npm run package` notices it.
 
-## From reviews
+### A file that cannot be read is tried each second (2026-12-31)
 
-- [ ] A file that cannot be read is tried each second, without an end (26-12-31 Question sound outside the workspace, review.md F5, low)
+A question file that cannot be read is tried again each second, without an end. Low. (26-12-31 Question sound outside the workspace, review.md F5, low)
+
+### Rare orders of events while sending (2027-01-01)
+
+Found by the random test `test/support/sendOrder.test.ts`, which mixes typing, undo, saving and another program that writes the file, in two views. Nobody has seen them in use. Its normal 5,000 runs are green; with 40,000 runs, 11 fail, all with two views. The code before task 25 of "Guided tests" has the same kinds. Low.
+
+- Two views of one file are open. A letter typed in one of them, in the milliseconds while the other one saves the sending, is saved with the tick, so Claude reads a text that was not sent as it is.
+- Ctrl+Z comes while VS Code saves over a text, or while another program's change is undone: the page shows a pause, but the file keeps the older sent text with its tick.
+- A typed letter is lost while another program writes the file again and again during saves and reloads. One of these runs happens with one view too (run 5344). The order of events in runs 10624 and 16739 is not known.
+- A save is left out (run 13633, order not known), or a tick is in the document and not in the file. With one view this was 3 of 40,000 runs, and the bar then offers "Save".
