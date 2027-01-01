@@ -1,4 +1,4 @@
-import { chmodSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, promises, rmSync, writeFileSync } from 'node:fs';
 import { format } from 'node:util';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { afterAll, expect, vi } from 'vitest';
@@ -9,6 +9,7 @@ import { BridgeClient } from '../../support/bridgeClient';
 import { BridgeOnDisk, roundText } from '../../support/bridgeOnDisk';
 import { builtPageHtml } from '../../support/builtPage';
 import { ask, FalseWindow, type Got, rightHeaders } from '../../support/falseWindow';
+import { WorksOnDisk } from '../../support/worksOnDisk';
 import { readObservations, readWindowObservations } from '../../support/observed';
 
 const feature = await loadFeature('features/Privacy.feature');
@@ -48,6 +49,7 @@ let hostLines: string[];
 let window: FalseWindow | undefined;
 let disk: BridgeOnDisk | undefined;
 let claude: BridgeClient | undefined;
+let works: WorksOnDisk | undefined;
 
 /** Runs in the bridge first. It proves that the test reads what the bridge prints. */
 const HARMLESS = `console.error(${JSON.stringify(CONTROL_LINE)});`;
@@ -66,6 +68,8 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		vi.restoreAllMocks();
 		window?.end();
 		window = undefined;
+		works?.close();
+		works = undefined;
 		await claude?.close();
 		disk?.close();
 		claude = disk = undefined;
@@ -261,6 +265,38 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		And('a harmless line of the bridge was found in the log', () => {
 			hostLines = claude!.errors.split('\n');
 			expect(hostLines.filter((line) => line === CONTROL_LINE)).toHaveLength(1);
+		});
+		Given('a question file and a file with tasks, both with the text {string}', async (_ctx, text: string) => {
+			documentText = text;
+			works = new WorksOnDisk();
+			const placed = await works.bridge.place({ work: 'Prices' });
+			if (placed.is !== 'free') throw new Error(placed.is);
+			await works.bridge.handOver(placed.file, roundText(`${placed.heading}${text}`));
+			works.write(works.path('Shop/todo.md'), `- [ ] ${text}`);
+			await works.bridge.progress({ work: 'Prices', stage: 'Planning', tasks: works.path('Shop/todo.md') });
+			works.questionFiles = [placed.file, works.path('Shop/Shop-dialogue-2.md')];
+			works.write(works.questionFiles[1]!, `> ⏳ **Your turn.**\n\n${roundText(`# ${text}`)}`);
+		});
+		When('Graspmark looks at them for the page "Work", and the system refuses to read {any}', async (_ctx, what: string) => {
+			const refuse = async (path: unknown) => {
+				throw new Error(`Cannot read ${String(path)}: ${documentText}`);
+			};
+			const { readFile } = promises;
+			if (what === 'the folders') vi.spyOn(promises, 'readdir').mockImplementation(refuse);
+			else {
+				vi.spyOn(promises, 'readFile').mockImplementation(((path: string, ...how: [never]) =>
+					path.endsWith('.md') ? refuse(path) : readFile(path, ...how)) as typeof readFile);
+			}
+			listenToLogs();
+			await works!.openPage();
+			await works!.lookAgain();
+			// A mistake that nobody catches is reported behind the look.
+			await new Promise((resolve) => setImmediate(resolve));
+		});
+		Then('the page "Work" says {string}', (_ctx, line: string) => {
+			if (line === 'nothing') expect(works!.written).toEqual([]);
+			else expect(works!.written.at(-1)).toContain(line);
+			expect(works!.waits).toHaveLength(2);
 		});
 		Given('a document with the text {string}', (_ctx, text: string) => {
 			documentText = text;

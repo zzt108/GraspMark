@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 112 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 120 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## Bridge
 
@@ -110,7 +110,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| Privacy.NoDocumentTextInLogs | Graspmark writes neither the text nor the path of a document into a log, also not if something fails. Only an error of the bridge between Claude and Graspmark can name a path, so that its cause can be found. So the user can pass a log on without showing what they wrote. | ✅ | 6 | 26 |  | Privacy.feature |
+| Privacy.NoDocumentTextInLogs | Graspmark writes neither the text nor the path of a document into a log, also not if something fails. Only an error of the bridge between Claude and Graspmark can name a path, so that its cause can be found. So the user can pass a log on without showing what they wrote. | ✅ | 7 | 28 |  | Privacy.feature |
 | Privacy.NoNetworkRequests | Graspmark sends nothing to the network when the user opens a document, also if the document holds images from the web. So no server learns that the document was opened. | ✅ | 1 | 5 |  | Privacy.feature |
 | Privacy.WebImagesAfterClick | Graspmark loads images from the web only after the user has clicked on the box of one of them, because the server of an image can see who loads it. One click loads the images of all boxes in the document, and also every image from the web that is added later, by the user or by another program, until the user closes the view. | ✅ | 10 | 21 |  | Privacy.feature |
 
@@ -191,3 +191,16 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | View.GoToTop | While the first line is out of view, the button "Go to top" shows. One click shows the first line and puts the cursor at its start. | ✅ | 2 | 2 |  | View.feature |
 | View.TopChangeFlashes | If another program changes the first line or the first `# ` heading while the first line is out of view, "Go to top" flashes three times and stays marked until the user sees the first line. | ✅ | 3 | 5 |  | View.feature |
 | View.NewTextReached | After the text was changed outside this view, the button "Go to new text" shows. Each click goes to the next changed place and marks it for 2 seconds. After the last place it starts again. A new round removes the button. The tick of "Send" is no new text. | ✅ | 6 | 11 |  | View.feature |
+
+## Work
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| Work.WaitingShown | A work is one job that Claude does in a project, for example "Export to PDF". The page "Work" lists the works of all projects on this computer. If a question of Claude waits for the user, the page shows the work under "Waiting for you", with a link to the file with the questions. It waits until the user sends the answers. So the user does not have to look for this file. | ✅ | 13 | 20 |  | Work.feature |
+| Work.ClaudeTurnShown | If Claude has no open question to the user in a work, the page shows the work under "Claude's turn". It also shows the time of the last activity: when Claude last asked, read answers or told something about the work, when the user sent answers that Claude has not read yet, or when the file with its tasks last changed. So the user notices a work that does not go on. | ✅ | 9 | 9 |  | Work.feature |
+| Work.StageShown | Claude can tell in one line where a work stands, for example "Phase 3, implementation". The page shows this line and the time when Claude told it. Claude can forget to tell a new line, and the time shows the user that the line can be out of date. | ✅ | 7 | 8 |  | Work.feature |
+| Work.NoProgressShown | If the last activity of a work under "Claude's turn" is more than 7 days old, the page shows the work under "No progress for more than 7 days". If it is more than 30 days old, the page does not show the work. A work under "Waiting for you" stays there, however old it is, until the user sends the answers or the file with the questions is deleted. | ✅ | 5 | 8 |  | Work.feature |
+| Work.TasksCounted | Claude can name a Markdown file with a list of tasks for a work. The page then shows how many tasks are ticked and how many there are, for example "4 of 11", and the first task without a tick, with a link to its line. | ✅ | 5 | 13 |  | Work.feature |
+| Work.PageUpToDate | While the page is open, Graspmark checks every 3 seconds whether a work has changed, and shows the change. The user does not have to open the page again. | ✅ | 6 | 7 |  | Work.feature |
+| Work.TextShownAsWritten | The page shows the names of works, the headings of questions and the titles of tasks letter by letter, also if they contain Markdown, such as a link. So a project that the user does not trust cannot put a link or an image of its own on the page. | ✅ | 6 | 18 |  | Work.feature |
+| Work.RestShown | If the data of one work is broken or comes from a newer Graspmark, the page still shows all other works. One line says how many are left out. | ✅ | 5 | 9 |  | Work.feature |

@@ -40,7 +40,7 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (user, 2027-01-01):** a finished work leaves the page also if an older session has finished it, or if the deletion has failed once. **Why:** otherwise it would stay there for up to 30 days (spec-review.md F5).
 
-**Decision (Claude, 2027-01-01):** the end of a work deletes every record that fits, by its pull request or by its name, not only the one that counts. **Why:** else an older record of the same work would come back on the page.
+**Decision (Claude, approved by the user, 2027-01-01):** the end of a work deletes every record that fits, by its pull request or by its name, not only the one that counts. **Why:** else an older record of the same work would come back on the page.
 
 - [x] **5. The end of a work.** `done` in `src/bridge/progress.ts`. `src/bridge/finish.ts` deletes the record after the closing page is written and before the state `finished` is saved, and its refusal for a deleted question file names `progress` with `done`. One bridge carries out `progress` and `finish` one after the other. The other examples of `Bridge.ProgressKept`. Fault caught: `progress` writes a record back that `finish` has just deleted, or `done` and `finish` send Claude to each other for ever.
   **Verification:** `npm test` green, also with both tools called at the same time.
@@ -48,24 +48,29 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 ## Part 3: the content of the page
 
-- [ ] **6. Counting the tasks.** New `src/taskList.ts`. `Work.TasksCounted` in the new `test/features/Work.feature` and `test/features/steps/Work.steps.ts`, the examples for the count, the title and the line. Fault caught: a task in a code block or the done box counts, or Windows line ends move the line of the link.
+- [x] **6. Counting the tasks.** New `src/taskList.ts`. `Work.TasksCounted` in the new `test/features/Work.feature` and `test/features/steps/Work.steps.ts`, the examples for the count, the title and the line. Fault caught: a task in a code block or the done box counts, or Windows line ends move the line of the link.
   **Verification:** `npm test` green.
 
 **Decision (user, 2027-01-01):** a question that waits for the user always stands under "Waiting for you", also if the user has changed its heading. The first row of the table in `spec.md` §3 that fits counts. **Why:** else the question is not counted in the status bar, and disappears after 30 days (spec-review.md F2).
 
-- [ ] **7. What waits for the user.** New `src/works.ts` (the list) and `src/workPage.ts` (the Markdown, with all foreign texts escaped): the rows 1 to 3 and 5, source 2, the order, the line for an opened folder without a work. `Work.WaitingShown` and `Work.TextShownAsWritten`, the second one in the real page in Chromium. Fault caught: a name makes a link or an image, or a round that waits is shown as Claude's turn.
+**Decision (Claude, 2027-01-01):** the texts of the page that `spec.md` does not give: "No work of the opened folder is known.", "No work is known.", and "The data of 1 work cannot be read and is left out. An update of Graspmark can help." The link "Open the questions" stands only under "Waiting for you". **Why:** the page needs a sentence for each of these cases, and under "Claude's turn" there is nothing to answer.
+
+- [x] **7. What waits for the user.** New `src/works.ts` (the list) and `src/workPage.ts` (the Markdown, with all foreign texts escaped): the rows 1 to 3 and 5, source 2, the order, the line for an opened folder without a work. `Work.WaitingShown` and `Work.TextShownAsWritten`, the second one in the real page in Chromium. Fault caught: a name makes a link or an image, or a round that waits is shown as Claude's turn.
   **Verification:** `npm test` green; each of the 8 rows has an example after task 8.
 
 **Decision (user, 2027-01-01):** a work that is Claude's turn moves to "No progress for more than 7 days" after 7 days without activity, and is not shown after 30 days. **Why:** nobody ends a work whose session was closed, and the list would grow for ever.
 
 **Decision (user, 2027-01-01):** "Send" counts as an activity. **Why:** else a question that is answered after 31 days disappears at the moment of "Send", before Claude has read the answer (spec-review.md F1).
 
-- [ ] **8. What Claude works on.** `src/works.ts` and `src/workPage.ts`: the rows 4 and 6 to 8, the records, the stage, the tasks, the last activity, the 7 and the 30 days, with a false clock. `Work.ClaudeTurnShown`, `Work.StageShown`, `Work.NoProgressShown`, and the last examples of `Work.TasksCounted`. Fault caught: a save in VS Code sets the time of a file to 1990 for a moment, and the work leaves the page; or a record that an old bridge has left shows a finished work.
+- [x] **8. What Claude works on.** `src/works.ts` and `src/workPage.ts`: the rows 4 and 6 to 8, the records, the stage, the tasks, the last activity, the 7 and the 30 days, with a false clock. `Work.ClaudeTurnShown`, `Work.StageShown`, `Work.NoProgressShown`, and the last examples of `Work.TasksCounted`. Fault caught: a save in VS Code sets the time of a file to 1990 for a moment, and the work leaves the page; or a record that an old bridge has left shows a finished work.
   **Verification:** `npm test` green.
-- [ ] **9. Data that cannot be read.** `src/works.ts`: a newer form, a broken file in two looks in a row, paths to a server, other files in the two folders. `Work.RestShown`, and the new example of `Privacy.NoDocumentTextInLogs`. Fault caught: one broken file empties the page, the small file of the command `wait` counts as left out, or a server is asked.
+  **Done:** a deleted question file makes no entry of its own. If the work has a record, the page shows it under "Claude's turn", and the last change of the memory still counts as an activity.
+- [x] **9. Data that cannot be read.** `src/works.ts`: a newer form, a broken file in two looks in a row, paths to a server, other files in the two folders. `Work.RestShown`, and the new example of `Privacy.NoDocumentTextInLogs`. Fault caught: one broken file empties the page, the small file of the command `wait` counts as left out, or a server is asked.
   **Verification:** `npm test` green.
-- [ ] **10. The look.** `src/works.ts`: reads only what has changed, goes on after a failed look, keeps the last result for one look while a file is empty. `Work.PageUpToDate`. Fault caught: a look that fails is the last one, or each look reads all files.
+  **Done:** a broken memory counts only if it is the last one of its question file. An older one hides no work.
+- [x] **10. The look.** `src/works.ts`: reads only what has changed, goes on after a failed look, keeps the last result for one look while a file is empty. `Work.PageUpToDate`. Fault caught: a look that fails is the last one, or each look reads all files.
   **Verification:** `npm test` green; an example counts the files that were read.
+  **Done:** the reading of changed files is a file of its own, `src/knownFiles.ts`. A file that is missing for one look keeps its last result too, because some programs save by deleting and renaming. Task 12 uses `WorksLook` and `keepLooking` of `src/works.ts`, and `pageWriter` of `src/workPage.ts`. Without the two folders of the bridge, a look gives no works, also no question file of the scripts.
 
 ## Part 4: the page in VS Code
 

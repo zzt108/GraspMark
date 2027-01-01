@@ -58,6 +58,7 @@ Claude has read your answers. Last activity: 2027-01-01 11:40.
 | --- | --- |
 | `src/workRecord.ts` | new: the form of a record of a work, and the reading of one. Shared by the bridge and the host |
 | `src/bridge/progress.ts` | new: the tool `progress` |
+| `src/bridge/works.ts` | new: reads, writes and deletes the records on the disk, for `progress` and `finish` |
 | `src/bridge/server.ts`, `src/bridge/answers.ts`, `src/bridge/instructions.ts` | the tool, its answers, and the reminders in the answers of `take` and `place` |
 | `src/bridge/finish.ts` | deletes the record of the finished work, after the closing page is written and before the state `finished` is saved. If the question file is gone, the refusal names `progress` with `done` |
 | `src/bridge/memory.ts`, `src/bridge/dialogue.ts` | what the host needs to read the memories of the bridge, as exports |
@@ -115,7 +116,7 @@ Claude calls it when a work begins, when its stage changes, and when the work en
 
 ### Which section
 
-A record belongs to a work if it has the same project and the same pull request, else if it has the same project and the same name. This is the order of `place`. `progress`, `finish` and the page use the same function. So a second name with a known pull request changes the record that is there, and the record keeps its first name. The name of its file is `<hash of the project>-<hash of the name>`, with the name in small letters and without spaces at its ends. If several records fit, the one with the latest change counts, and the others are not shown. If the memory and the record have different pull requests, the later change counts.
+A record belongs to a work if it has the same project and the same pull request, else if it has the same project and the same name. This is the order of `place`. `progress`, `finish` and the page use the same function. So a second name with a known pull request changes the record that is there, and the record keeps its first name. The name of its file is `<hash of the project>-<hash of the name>`, with the name in small letters and without spaces at its ends. If several records fit, the one with the latest change counts, and the others are not shown. The end of the work deletes all of them. If the memory and the record have different pull requests, the later change counts.
 
 The first row that fits counts. "Box" is the done box of the question file, and the words in code are the results of `lookAt`. If the file is empty or cannot be read, the result of the last look stays for one more look.
 

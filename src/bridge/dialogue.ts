@@ -11,6 +11,9 @@ import { hasStateLine, PAUSED, stateLineOf } from '../stateLine';
 /** The number for the form of `Dialogue` on the disk. A change that an older bridge cannot read needs a new one. */
 export const FORM = 1;
 
+/** How the state line begins while the user has the turn. */
+const FOR_USER = '> ⏳';
+
 /** So long a file stays taken that was given to Claude and is not written yet. */
 const GIVEN_MS = 60 * 60 * 1000;
 
@@ -123,18 +126,22 @@ export type Stand =
 	/** The question file says nothing about the work. */
 	| 'none';
 
+/** What a question file says by itself, also without a memory: whether the user has the turn in it. */
+export function standInText(text: string): 'paused' | 'waiting' | undefined {
+	const line = stateLineOf(text);
+	if (!line?.startsWith(FOR_USER) || factsOf(text).box !== 'empty') return undefined;
+	return line.startsWith(PAUSED) ? 'paused' : 'waiting';
+}
+
 /** `text` is what the question file holds now; nothing when it was deleted. The first line that fits counts. */
 export function standOf(dialogue: Dialogue, text: string | undefined, time: number): Stand {
-	const now = text === undefined ? undefined : factsOf(text);
-	const look = lookAt(dialogue, now, time);
-	const line = text === undefined ? undefined : stateLineOf(text);
-	const isForUser = line?.startsWith('> ⏳') ?? false;
-	const isEmpty = now?.box === 'empty';
-	if (look === 'paused' || (isEmpty && line?.startsWith(PAUSED))) return 'paused';
-	if ((isEmpty && isForUser) || look === 'waiting') return 'waiting';
+	const look = lookAt(dialogue, text === undefined ? undefined : factsOf(text), time);
+	const inText = text === undefined ? undefined : standInText(text);
+	if (look === 'paused' || inText === 'paused') return 'paused';
+	if (inText || look === 'waiting') return 'waiting';
 	if (look === 'answered' || look === 'written') return look;
 	if (look !== 'due') return 'none';
-	if (dialogue.state === 'read' && isForUser) return 'elsewhere';
+	if (dialogue.state === 'read' && stateLineOf(text!)?.startsWith(FOR_USER)) return 'elsewhere';
 	return dialogue.round ? 'read' : 'none';
 }
 

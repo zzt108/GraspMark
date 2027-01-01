@@ -10,6 +10,9 @@ import { keyOf } from '../questionPlaces';
 import { type Dialogue, FORM } from './dialogue';
 import { bridgeFolder, ifThere, type Outside, pause, Refusal, withPatience } from './outside';
 
+/** The folder of the memories, inside the one of the bridge. */
+export const ROUNDS_FOLDER = 'rounds';
+
 /** So long a memory may be half written. Its first text goes directly into the file. */
 const HALF_MS = 250;
 const STEP_MS = 50;
@@ -81,7 +84,7 @@ export const MEMORY_NAME = /^([0-9a-f]+)-([0-9a-f]+)-(\d+)$/;
 
 /** The last dialogue of a question file, whatever its project is; nothing when the bridge does not know the file. */
 export async function memoryOfFile(file: string, outside: Outside): Promise<Memory | undefined> {
-	const folder = join(bridgeFolder(outside), 'rounds');
+	const folder = join(bridgeFolder(outside), ROUNDS_FOLDER);
 	const names = (await ifThere(promises.readdir(folder))) ?? [];
 	const numberOf = (name: string) => Number(MEMORY_NAME.exec(name)![3]);
 	const [last] = names.filter((name) => MEMORY_NAME.exec(name)?.[2] === hashOfPath(file)).sort((a, b) => numberOf(b) - numberOf(a));
@@ -110,7 +113,7 @@ export interface Snapshot {
 }
 
 export function projectMemory(project: string, outside: Outside) {
-	const folder = join(bridgeFolder(outside), 'rounds');
+	const folder = join(bridgeFolder(outside), ROUNDS_FOLDER);
 	const beginningFor = (file: string) => `${hashOfPath(project)}-${hashOfPath(file)}-`;
 
 	/** Only one bridge can create the file, and that decides who gets the question file. */
