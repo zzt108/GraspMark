@@ -2,7 +2,7 @@
 import { forceParsing, syntaxTree } from '@codemirror/language';
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
 import { SEND_SIGN } from '../doneBox.ts';
-import { doneBox, tickOutsideHistory } from './doneBox.js';
+import { doneBox, toggleTask } from './doneBox.js';
 import { images, redraw } from './images.js';
 import { addressIn, bareAddress, isFootnote, linkAddress, linkAttributes, urlOf } from './links.js';
 import { mouseHeld } from './mouse.js';
@@ -44,7 +44,7 @@ class ItemSign extends WidgetType {
 		checkbox.addEventListener('click', (event) => {
 			// The text decides what the box shows; a new drawing follows from its change.
 			event.preventDefault();
-			toggleTask(view, view.posAtDOM(box));
+			toggleTaskAt(view, view.posAtDOM(box));
 		});
 		box.append(checkbox);
 		return box;
@@ -66,17 +66,12 @@ class Rule extends WidgetType {
 }
 
 /** Changes only the letter between the brackets of the task at or behind `at` in its line. */
-function toggleTask(view, at) {
+function toggleTaskAt(view, at) {
 	if (view.state.readOnly) return;
 	const line = view.state.doc.lineAt(at);
 	const found = /\[([ xX])\]/.exec(line.text.slice(at - line.from));
 	if (!found) return;
-	const letter = at + found.index + 1;
-	view.dispatch({
-		changes: { from: letter, to: letter + 1, insert: found[1] === ' ' ? 'x' : ' ' },
-		annotations: tickOutsideHistory(view.state, letter),
-		userEvent: 'input.toggle',
-	});
+	toggleTask(view, at + found.index + 1);
 }
 
 /** The end of a front matter block at the start of the document, or 0. */

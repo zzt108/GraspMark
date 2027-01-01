@@ -27,6 +27,11 @@ export function claudeListFile(environment: NodeJS.ProcessEnv, home: string): st
 	return join(environment.CLAUDE_CONFIG_DIR || home, '.claude.json');
 }
 
+/** The folder in which Claude Code keeps the settings and the skills of the user. */
+export function claudeFolder(environment: NodeJS.ProcessEnv, home: string): string {
+	return environment.CLAUDE_CONFIG_DIR || join(home, '.claude');
+}
+
 /**
  * The folders that the user trusts in Claude Code; nothing when the text is not whole, as while it is being written.
  * Only the paths are taken from the file.

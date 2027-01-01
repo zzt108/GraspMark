@@ -103,7 +103,7 @@ When the script ends, look at its output:
   2. Say in the chat that you wait for the next Send.
   3. Start `watch` again. It ends with `answered` after the next Send. Then read the answers again, and compare them with what you have already done.
 
-  Do not write into the file, because the user is typing in it. If the line of the done box is gone, there is no Send button. Say in the chat how the line comes back: with Ctrl+Z, or by writing it again. If the user takes the whole change back, Graspmark sends the same answers again by itself.
+  Do not write into the file, because the user is typing in it. If the line of the done box is gone, there is no Send button. Say in the chat how the line comes back: with Ctrl+Z, or by writing it again. If the user takes the whole change back, Graspmark ticks the box again by itself. Then `watch` ends with `answered`, and the answers are the same as before.
 - **`replaced: <file>`**: the file has another heading than yours. Read the file, and look at the questions:
   - **They are yours,** and the user has only changed the heading: start `watch` again with the heading that stands there now. In bash, write an apostrophe in it as `'\''`, and in PowerShell double every `'`, `‘`, `’`, `‚` and `‛`.
   - **They are those of another session,** and you do not have your answers yet: ask again in a file of your own. The answers in this file are not for you.

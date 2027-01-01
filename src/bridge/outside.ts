@@ -35,7 +35,8 @@ export const pause = (milliseconds: number) => new Promise<void>((resolve) => se
 const TRY_MS = 2000;
 const STEP_MS = 50;
 
-const REFUSED = ['EPERM', 'EACCES', 'EBUSY'];
+/** Whether the system refuses it, for example because another program has the file open. */
+export const isRefused = (error: unknown) => ['EPERM', 'EACCES', 'EBUSY'].includes((error as NodeJS.ErrnoException).code!);
 
 /** Tries again while the system refuses it. `giveUp` makes the error of the end from the one of the system. */
 export async function withPatience<T>(work: () => Promise<T>, giveUp = (error: unknown) => error): Promise<T> {
@@ -44,7 +45,7 @@ export async function withPatience<T>(work: () => Promise<T>, giveUp = (error: u
 		try {
 			return await work();
 		} catch (error) {
-			if (!REFUSED.includes((error as NodeJS.ErrnoException).code!)) throw error;
+			if (!isRefused(error)) throw error;
 			if (Date.now() >= end) throw giveUp(error);
 			await pause(STEP_MS);
 		}

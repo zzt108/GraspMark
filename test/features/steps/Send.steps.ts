@@ -115,6 +115,11 @@ const DOES: Record<string, () => Promise<unknown>> = {
 		await page().clickFirstCheckbox();
 	},
 	'presses Ctrl+Z': () => page().press('Control+z'),
+	'ticks the done box and presses Ctrl+Z': async () => {
+		await DOES['ticks the done box and saves']!();
+		await noBar();
+		await page().press('Control+z');
+	},
 };
 
 const seenInWindow = () => {
@@ -237,6 +242,15 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 				await pages[1]!.clickSendBar('Save');
 			});
 			Step('Ctrl+Z is pressed', () => page().press('Control+z'));
+			Step('Ctrl+Y is pressed', async () => {
+				await expect.poll(() => page().editorText(), REACT_LIMIT).toBe(file.text);
+				await page().press('Control+y');
+			});
+			Step('the letter is taken back with {string}', async (_ctx, key: string) => {
+				await settle();
+				await page().watchFromNow();
+				await page().press(key.replace('Ctrl', 'Control'));
+			});
 			Step('Ctrl+Z is pressed twice', async () => {
 				await page().press('Control+z');
 				await page().press('Control+z');
@@ -369,6 +383,13 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 				await settle();
 				expect(file.text).toBe(textOf(text));
 				expect(await page().editorText()).toBe(textOf(text));
+			});
+			// Also after the half second after which it would say "not saved".
+			Step('the bar said nothing since the letter was taken back', async () => {
+				await settle();
+				await page().passTime(600);
+				await settle();
+				expect((await page().saidByBar()).filter((text) => text !== '')).toEqual([]);
 			});
 			Step('the file is as before', async () => {
 				await settle();

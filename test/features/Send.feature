@@ -568,7 +568,7 @@ Feature: Send
       And the bar never said that the file has changed
 
   Rule: Send.ChangeAfterSending
-    If the user changes the text in the formatted view after sending, Graspmark empties the done box, so that Claude does not read a half-changed answer. If the user takes the change back and the text is exactly the one that was sent, Graspmark sends it again by itself. If one letter differs, or if the user emptied the box, the box stays empty until the user sends again or ticks it.
+    If the user changes the text in the formatted view after sending, Graspmark empties the done box, so that Claude does not read a half-changed answer. If the user takes the change back and the text is exactly the one that was sent, Graspmark puts the tick back and saves. It sends nothing again, because these answers were sent already. If one letter differs, or if the user emptied the box, the box stays empty until the user sends again or ticks it. Ctrl+Z also takes back a tick that the user has set with a click.
 
     Scenario: A letter after sending empties the box
       Given the question file was sent
@@ -577,28 +577,78 @@ Feature: Send
       And the document holds "xquestion\n\n- [ ] done SIGN\n"
       And VS Code got the letter and the empty box as one change
 
-    Scenario: Ctrl+Z takes back the letter, and the answers are sent again
+    Scenario Outline: A letter is taken back, and nothing is sent a second time
       Given the question file was sent
       When "x" is typed at the start
-      And Ctrl+Z is pressed
+      Then the bar says "Changed after sending" with the button "Send"
+      And the file holds "xquestion\n\n- [ ] done SIGN\n"
+      When the letter is taken back with "<key>"
       Then the file holds "question\n\n- [x] done SIGN\n"
-      And the bar says "Sent" and shows no button
+      And there is no button "Send" and no bar
+      And the bar said nothing since the letter was taken back
 
-    # A tick by a click is no step for Ctrl+Z, so the second one has nothing to take back.
+      Examples:
+        | key       |
+        | Ctrl+Z    |
+        | Backspace |
+
+    Scenario: VS Code refuses to save after the letter was taken back
+      Given the question file was sent
+      When "x" is typed at the start
+      Then the file holds "xquestion\n\n- [ ] done SIGN\n"
+      When VS Code refuses every save
+      And Ctrl+Z is pressed
+      Then the bar says "VS Code could not save the file. Its message says why." with the button "Save"
+      When VS Code accepts saves again
+      And "Save" is pressed
+      Then the file holds "question\n\n- [x] done SIGN\n"
+      And there is no button "Send" and no bar
+
+    # The first one takes back the letter, the second one the tick.
     Scenario: Ctrl+Z twice after a box that was ticked by a click
       Given the question file is open
       When the done box is clicked
       And "Save" is pressed
       And "x" is typed at the start
       And Ctrl+Z is pressed twice
-      Then the document holds "question\n\n- [x] done SIGN\n"
-      And the file holds "question\n\n- [x] done SIGN\n"
+      Then the document holds "question\n\n- [ ] done SIGN\n"
+      And the done box is empty in the file
 
-    Scenario: The user deletes the letter again
-      Given the question file was sent
+    Scenario: Ctrl+Z takes back the tick of a click, and then the text
+      Given the question file is open
       When "x" is typed at the start
-      And "the last letter" is deleted
-      Then the file holds "question\n\n- [x] done SIGN\n"
+      And the done box is clicked
+      And Ctrl+Z is pressed
+      Then the document holds "xquestion\n\n- [ ] done SIGN\n"
+      And the button "Send" is in view, and there is no bar
+      And VS Code has saved the file 0 times since then
+      When Ctrl+Z is pressed
+      Then the document holds "question\n\n- [ ] done SIGN\n"
+
+    Scenario: Ctrl+Y ticks the box again, and only "Save" sends it
+      Given the question file is open
+      When the done box is clicked
+      And Ctrl+Z is pressed
+      And Ctrl+Y is pressed
+      Then the document holds "question\n\n- [x] done SIGN\n"
+      And the bar says "Ticked, but not saved. Save to send your answers." with the button "Save"
+      And VS Code has saved the file 0 times since then
+
+    Scenario: Ctrl+Y does not tick the next questions
+      Given the question file is open
+      When the done box is clicked
+      And Ctrl+Z is pressed
+      And another editor changes the text to "new\n\n- [ ] done SIGN\n"
+      And Ctrl+Y is pressed
+      Then the document holds "new\n\n- [ ] done SIGN\n"
+
+    # A click that empties the box is no step, so the tick before it has nothing to take back either.
+    Scenario: The user ticks and empties the box, and Ctrl+Z takes back the letter from before
+      Given the question file is open
+      When "x" is typed at the start
+      And the done box is clicked twice
+      And Ctrl+Z is pressed
+      Then the document holds "question\n\n- [ ] done SIGN\n"
 
     Scenario: One letter still differs
       Given the question file was sent
@@ -626,9 +676,10 @@ Feature: Send
     Scenario: The user deletes the line of the done box and brings it back
       Given the question file was sent
       When the line of the done box is deleted
-      And Ctrl+Z is pressed
+      Then the file holds "question\n\n"
+      When Ctrl+Z is pressed
       Then the file holds "question\n\n- [x] done SIGN\n"
-      And the bar says "Sent" and shows no button
+      And there is no button "Send" and no bar
 
     Scenario: The line of the done box comes back, but the user has changed something before
       Given the question file is open
@@ -646,6 +697,19 @@ Feature: Send
       And VS Code reacts again
       Then the file holds "question\n\n- [x] done SIGN\n"
       And the bar says "Sent" and shows no button
+
+    Scenario: A letter is taken back twice before VS Code has saved
+      Given the question file was sent
+      When "x" is typed at the start
+      Then the file holds "xquestion\n\n- [ ] done SIGN\n"
+      When VS Code stops reacting
+      And Ctrl+Z is pressed
+      And "y" is typed at the start
+      And the letter is taken back with "Ctrl+Z"
+      And VS Code reacts again
+      Then the file holds "question\n\n- [x] done SIGN\n"
+      And there is no button "Send" and no bar
+      And the bar said nothing since the letter was taken back
 
     Scenario: The user empties the box in the second view while the first one has taken a letter back
       Given the question file is open in two views
@@ -854,11 +918,12 @@ Feature: Send
       Then the file holds "<text>"
 
       Examples:
-        | does                                | text                                          |
-        | sends again                         | READ\n\nqxuestion\n\n- [x] done SIGN\n       |
-        | ticks the done box and saves        | READ\n\nqxuestion\n\n- [x] done SIGN\n       |
-        | sends again and clicks the done box | PAUSED\n\nqxuestion\n\n- [ ] done SIGN\n     |
-        | presses Ctrl+Z                      | READ\n\nquestion\n\n- [x] done SIGN\n        |
+        | does                                  | text                                     |
+        | sends again                           | READ\n\nqxuestion\n\n- [x] done SIGN\n   |
+        | ticks the done box and saves          | READ\n\nqxuestion\n\n- [x] done SIGN\n   |
+        | sends again and clicks the done box   | PAUSED\n\nqxuestion\n\n- [ ] done SIGN\n |
+        | presses Ctrl+Z                        | READ\n\nquestion\n\n- [x] done SIGN\n    |
+        | ticks the done box and presses Ctrl+Z | PAUSED\n\nqxuestion\n\n- [ ] done SIGN\n |
 
     Scenario: The user deletes a part of the first line and takes it back
       Given a sent file with "READ\n\nquestion\n\n- [x] done SIGN\n" is open

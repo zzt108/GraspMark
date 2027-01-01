@@ -188,7 +188,7 @@ Feature: File
   Rule: File.UndoRestores
     Undo (Ctrl+Z) takes back the last step of the user in the formatted view and gives back exactly what this step had changed. Letters that were typed one after the other without a pause are one step. A change from outside is not a step of the user, so it stays. Redo brings the step back.
 
-    # Two limits: the tick of the done box is not a step. After a conflict in the same line (`File.ConflictShowsBoth`)
+    # Two limits: the letter in the done box is not a step, see `Send.ChangeAfterSending`. After a conflict in the same line (`File.ConflictShowsBoth`)
     # the steps from before it can no longer be undone.
 
     @slow

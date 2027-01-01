@@ -159,8 +159,40 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 - [x] **23. A change taken back.** `Send.ChangeAfterSending` and its two examples with Ctrl+Z get their new expected values. Fault caught: the tick comes back although the text differs from the sent one, or although the user emptied the box.
   **Verification:** `npm test` green; the slow examples of `Send` run with the next `npm run test:all`.
 
-- [ ] **24. The skill comes with the command.** First the rule, its examples and the cases in `spec.md`: a skill that is there as a plugin, one that the user has changed, an older and a newer one. Then the code. Fault caught: the command replaces a skill that the user has changed.
+**Decision (Claude, 2027-01-01):** a small file, `~/.graspmark/skill.json`, notes the version of the installed skill and a checksum of each file. It exists only after the user has agreed. A skill counts as unchanged when its files have these checksums; the kind of line ends does not matter. **Why:** Graspmark must know what it has installed, and a note inside `SKILL.md` would change the text that Claude reads.
+
+**Decision (Claude, 2027-01-01):** at the start of VS Code, the question about a changed skill comes once for each newer skill, also when the user closes it without an answer. It does not come when the update brings no new skill. **Why:** a question at each start would disturb, and the user can run the command at any time to replace the skill.
+
+**Decision (user, 2027-01-01):** the question about a changed skill comes at each start of VS Code until the user has answered it. "Keep my skill" is an answer too. This replaces "also when the user closes it without an answer" in the decision above. **Why:** not recorded.
+
+**Decision (Claude, approved by the user, 2027-01-01):** if the user deletes the installed skill, it stays away until the user runs the command again. **Why:** deleting it is a clear wish.
+
+**Decision (Claude, approved by the user, 2027-01-01):** Graspmark finds the plugin in `enabledPlugins` of the user settings of Claude Code. If the plugin is on, Graspmark neither installs nor updates a skill of its own. If it cannot read the settings, the dialog says so and the user decides. It does not see a plugin that is on for one project only. **Why:** Claude would read two skills of the same name, and this setting is the documented place, so Graspmark needs no command of Claude Code.
+
+**Decision (Claude, 2027-01-01):** while the files are being replaced, `SKILL.md` is away for a moment and comes back as the last one. **Why:** without it Claude Code finds no skill, which is better than a text and scripts that do not fit together. The next start finishes an interrupted update.
+
+**Decision (Claude, 2027-01-01):** if one of the two parts cannot be set up, the command gives the full error and still sets up the other one. Only when it cannot copy the bridge or read the skill does it stop before the question. **Why:** each part is useful without the other, but without these two Graspmark cannot say what it will do.
+
+- [x] **24. The skill comes with the command.** First the rule, its examples and the cases in `spec.md`: a skill that is there as a plugin, one that the user has changed, an older and a newer one. Then the code. Fault caught: the command replaces a skill that the user has changed.
   **Verification:** `npm test` and `npm run test:skill` green.
+  **Repair of a test:** in the first `npm run test:all`, the step that stops the copying ran out of its 5 seconds. Measured: 1.2 seconds alone, 8 seconds beside the copies of VS Code, and all rounds were slower, without one that hangs, so the load is the cause. The steps of this file now have 30 seconds. The expected values did not change. The second run was green (8,984 tests). In a later run of `npm test`, "Two windows start at the same moment" failed with EPERM: the reader of the test did not try again while Windows renamed the file. Now it does, as the product does.
+
+**Decision (user, 2027-01-01):** if the user takes a change after sending back, Graspmark sends nothing again and shows no "Sending" or "Sent". It only puts the tick and the first line back and saves, as if the change had not happened. This replaces "like a Send without the countdown" in front of task 23. **Why:** these answers were sent already.
+
+**Decision (user, 2027-01-01):** Ctrl+Z takes back a tick that the user has set with a click on the done box. This replaces "a click on the box is no undo step" in front of task 23. **Why:** not recorded.
+
+**Decision (user, 2027-01-01):** approved as they are in front of tasks 22 and 23: after the page was closed during a pause, the pause stays, and letters typed into the first line stay. **Why:** the sent text is kept in memory only, and nothing that the user typed may be lost.
+
+**Decision (Claude, 2027-01-01):** the tick and the first line come back in the same change as Ctrl+Z, and the save follows. The bar says "Sent" only if it has not said so before, for example when the user takes the letter back while the first save still runs. If a save is refused, the bar says it with "Save", as always. **Why:** with a tick that comes only later, a quick second Ctrl+Z would find an empty box and leave the tick.
+
+**Decision (Claude, 2027-01-01):** Ctrl+Z on a tick by a click does the same as a click that empties the box. If the answers were sent already, it is a pause, with "PAUSED" and a save, and the next Ctrl+Z goes on with the text from before the click. **Why:** the rules for an emptied box are there already, and an empty box never sends anything.
+
+**Decision (Claude, 2027-01-01):** Ctrl+Y sets the tick again like a click: the bar offers "Save", and it ticks only the text that the user had ticked. **Why:** it must not tick questions that came in the meantime, and nothing is sent that the user did not send.
+
+**Decision (Claude, 2027-01-01):** a tick by "Send" and a click that empties the box are no steps for Ctrl+Z. If the box is empty already, Ctrl+Z goes on with the step before the tick. Ctrl+Enter in the line of the done box counts as a click. **Why:** if Ctrl+Z took back the emptying, it would tick the box, and with automatic saving that sends the answers.
+
+- [x] **25. Nothing is sent twice, and Ctrl+Z on the done box.** `Send.ChangeAfterSending` in `spec.md` and in the feature file gets the new wording and expected values, then the code. Fault caught: the bar says "Sending" although the user has only taken a change back, or Ctrl+Z leaves a tick that a click has set.
+  **Verification:** `npm test` green; the slow examples of `Send` run with the next `npm run test:all`.
 
 ## Part 3: the guided steps
 

@@ -23,7 +23,7 @@ When you work with an AI, the decisions are yours. But in a long chat, the quest
 - **You need not watch the screen.** On Windows, a voice says the name of the project that has new questions, so you can do something else meanwhile. When Claude Code is connected to Graspmark, the page with the questions opens by itself.
 - **You approve what you see.** Claude can show the exact text of a commit or a script next to the box that you tick.
 
-Claude Code learns this way of asking from a skill that comes with Graspmark.
+One command, "Graspmark: Set up Claude Code", teaches Claude Code this way of asking.
 
 ## Read and edit Markdown as a page
 

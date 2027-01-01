@@ -6,7 +6,7 @@ import { exec, spawn, spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { _electron, type ElectronApplication, type FrameLocator, type Locator, type Page } from 'playwright';
 import { addressOf, HOST, keyHeader, type RequestName, WINDOW_FILE_END, type WindowFile, WINDOWS_FOLDER } from '../../src/bridgeMessages.ts';
 import { SEND_SIGN } from '../../src/doneBox.ts';
@@ -15,6 +15,7 @@ import { PAGE_READY_LINE, SECRET } from '../probe/observations.ts';
 import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
 import { picture } from '../support/picture.ts';
 import { runsOfClaude, writeFalseClaude } from '../support/falseClaude.ts';
+import { ROOT } from '../support/paths.ts';
 import { graspmarkHome, PORTABLE_VARIABLE, type PortableVsCode, portableVsCode } from '../support/portableVsCode.ts';
 import { startBridge } from './realBridge.ts';
 import type { CrossedState, GroupState, JoinedFile, LinkState, NewerText, OpenedLink, PageOpened, SavedBy, ScriptRun, SwitchWith, TabsInGroups, ToolbarState, View, WindowObservations } from './observations.ts';
@@ -2156,7 +2157,7 @@ async function handOverByBridge({ page, work, folder, seen }: Window): Promise<v
 	}
 }
 
-const CONNECT_COMMAND = 'Graspmark: Connect Claude Code';
+const SET_UP_COMMAND = 'Graspmark: Set up Claude Code';
 const falseClaudeFolder = (portable: string) => join(portable, 'programs');
 
 /** `cmd` runs no settings of the user, which could put the real Claude Code first. */
@@ -2173,26 +2174,48 @@ function withFalseClaude(env: Record<string, string>): void {
 	env[name] = `${programs};${env[name]}`;
 }
 
+const SKILL_OF_REPOSITORY = join(ROOT, 'claude-plugin', 'skills', 'graspmark');
+
+/** The paths of the files in the folder and below, with "/". */
+const filesBelow = (folder: string) =>
+	readdirSync(folder, { recursive: true, withFileTypes: true })
+		.filter((entry) => entry.isFile())
+		.map(({ parentPath, name }) => relative(folder, join(parentPath, name)).replaceAll('\\', '/'))
+		.sort();
+
 /** Uses the command twice. The stand-in has written the entry then. */
-async function connectClaude({ page, folder, seen }: Window): Promise<void> {
+async function setUpClaude({ page, folder, seen }: Window): Promise<void> {
 	const runs = () => runsOfClaude(falseClaudeFolder(folder));
 	const dialog = page.locator('.monaco-dialog-box');
 	await chooseCommand(page, 'Notifications: Clear All Notifications');
-	if (!(await chooseCommand(page, CONNECT_COMMAND))) throw new Error(`The command palette does not offer "${CONNECT_COMMAND}".`);
+	if (!(await chooseCommand(page, SET_UP_COMMAND))) throw new Error(`The command palette does not offer "${SET_UP_COMMAND}".`);
 	await dialog.waitFor();
 	const asked = await dialog.innerText();
 	await page.waitForTimeout(ANSWER_DELAY_MS);
 	const runsBefore = runs().length;
-	await dialog.getByRole('button', { name: 'Run in a terminal' }).click();
+	const skillFolder = join(folder, 'claude', 'skills', 'graspmark');
+	const hadSkillBefore = existsSync(skillFolder);
+	await dialog.getByRole('button', { name: 'Set up', exact: true }).click();
 	const end = Date.now() + STEP_LIMIT_MS;
 	// The entry comes after the note of the run.
 	while (!existsSync(join(folder, 'claude', '.claude.json')) && Date.now() < end) await page.waitForTimeout(50);
-	const connected = { bridge: join(copyFolder(folder), 'bridge.js'), asked, runsBefore, runs: runs(), terminals: await terminalNames(page) };
+	// The terminal opens after the skill is there.
+	const skill = {
+		files: filesBelow(skillFolder),
+		isSkillOfRepository: filesBelow(SKILL_OF_REPOSITORY).every((name) =>
+			readFileSync(join(SKILL_OF_REPOSITORY, name)).equals(readFileSync(join(skillFolder, name))),
+		),
+	};
+	const first = {
+		...{ bridge: join(copyFolder(folder), 'bridge.js'), asked, runsBefore, runs: runs(), terminals: await terminalNames(page) },
+		...{ hadSkillBefore, skillFolder, skill },
+	};
 
-	await chooseCommand(page, CONNECT_COMMAND);
+	await chooseCommand(page, 'Notifications: Clear All Notifications');
+	await chooseCommand(page, SET_UP_COMMAND);
 	const message = page.locator('.notifications-toasts .notification-list-item').first();
 	await message.or(dialog).waitFor();
-	seen.claudeConnected = { ...connected, runsLater: runs(), messages: await shownMessages(page), askedAgain: await dialog.isVisible() };
+	seen.claudeSetUp = { ...first, runsLater: runs(), messages: await shownMessages(page), askedAgain: await dialog.isVisible() };
 }
 
 const ACCENTS = 'tűrő';
@@ -2456,7 +2479,7 @@ const WINDOWS: WindowPlan[] = [
 	},
 	{
 		// The bridge steps have nothing to do with the bell. They are here because this window is ready early.
-		steps: [ringForQuestions, lookAtBridgeCopy, handOverByBridge, connectClaude],
+		steps: [ringForQuestions, lookAtBridgeCopy, handOverByBridge, setUpClaude],
 		settings: { 'files.exclude': { [WAITING_FOLDER]: true }, ...CONNECT_SETTINGS },
 		prepare: writeWaitingQuestions,
 		changeEnvironment: withFalseClaude,
@@ -2634,6 +2657,9 @@ async function atMost<T, R>(count: number, items: T[], use: (item: T, index: num
 export async function observeRealVsCode(executable: string, temporary: string): Promise<void> {
 	const bridgeOfUser = join(homedir(), '.graspmark', 'bridge');
 	const before = printOf(bridgeOfUser);
+	const skillOfUser = join(homedir(), '.claude', 'skills', 'graspmark');
+	const printOfSkill = () => [...printOf(skillOfUser), ...printOf(join(skillOfUser, 'scripts'))];
+	const skillBefore = printOfSkill();
 	const useAtOnce = (plans: WindowPlan[], kind: string) =>
 		atMost(WINDOWS_AT_ONCE, plans, async (plan, index) => {
 			const name = `${kind}-${index + 1}`;
@@ -2650,6 +2676,7 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 		inGroups: all.flatMap(({ inGroups }) => inGroups ?? []),
 		openedLinks: all.flatMap(({ openedLinks }) => openedLinks ?? []),
 		bridgeOfUser: { before, after: printOf(bridgeOfUser) },
+		skillOfUser: { before: skillBefore, after: printOfSkill() },
 		...(errors.length ? { harnessError: errors.join('\n') } : {}),
 	});
 	writeFileSync(WINDOW_OBSERVATIONS_PATH, JSON.stringify(seen, null, '\t'));

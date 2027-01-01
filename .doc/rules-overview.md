@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 108 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 109 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## Bridge
 
@@ -137,9 +137,15 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Send.StateTrue | The bar says "Sent" only when the file on the disk holds the ticked done box and everything that the user sees in the text. So "Sent" means that Claude can read all answers. | ✅ | 7 | 7 |  | Send.feature |
 | Send.UnsavedExplained | If the done box is ticked but the answers are not saved, the bar says so and what the user can do. If VS Code refuses the save, the bar points to the message of VS Code, which gives the reason. | ✅ | 4 | 4 |  | Send.feature |
 | Send.UnreadNotSent | If new questions arrive from another program or another editor before the answers are sent, nothing is sent, so that the user can read the new questions first. A countdown stops, a ticked done box becomes empty, and the bar says "The file has changed. Not sent.". The answers stay, also if they were not saved yet. A click on "Undo" or "Save" at the moment of the change sends nothing either. | ✅ | 11 | 14 |  | Send.feature |
-| Send.ChangeAfterSending | If the user changes the text in the formatted view after sending, Graspmark empties the done box, so that Claude does not read a half-changed answer. If the user takes the change back and the text is exactly the one that was sent, Graspmark sends it again by itself. If one letter differs, or if the user emptied the box, the box stays empty until the user sends again or ticks it. | ✅ | 20 | 20 |  | Send.feature |
+| Send.ChangeAfterSending | If the user changes the text in the formatted view after sending, Graspmark empties the done box, so that Claude does not read a half-changed answer. If the user takes the change back and the text is exactly the one that was sent, Graspmark puts the tick back and saves. It sends nothing again, because these answers were sent already. If one letter differs, or if the user emptied the box, the box stays empty until the user sends again or ticks it. Ctrl+Z also takes back a tick that the user has set with a click. | ✅ | 25 | 26 |  | Send.feature |
 | Send.PauseSaved | If the user empties the done box in the formatted view after sending, deletes its line, or changes the text so that Graspmark empties the box, Graspmark saves the file at once. So Claude can notice that the user is not finished. If the file cannot be saved, the bar says so. | ✅ | 12 | 12 |  | Send.feature |
-| Send.PauseShown | The first line of a question file says whose turn it is. If it says that Claude has the answers, and the user changes the text or takes the tick away, Graspmark writes "PAUSED" there and saves it together with the empty done box. After the next Send, the line is as before. So the file never says that Claude works while Claude waits. | ✅ | 7 | 18 |  | Send.feature |
+| Send.PauseShown | The first line of a question file says whose turn it is. If it says that Claude has the answers, and the user changes the text or takes the tick away, Graspmark writes "PAUSED" there and saves it together with the empty done box. After the next Send, the line is as before. So the file never says that Claude works while Claude waits. | ✅ | 7 | 19 |  | Send.feature |
+
+## Setup
+
+| ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
+|---|---|---|---|---|---|---|
+| Setup.SkillInstalled | The skill is the text that teaches Claude to ask the user in a file. Graspmark installs it only after the user has agreed. From then on, an update of Graspmark updates the skill too. If the user has changed the skill, Graspmark asks before it replaces it. | ✅ | 11 | 30 |  | Setup.feature |
 
 ## Sound
 

@@ -58,8 +58,8 @@
 				"title": "Graspmark: Show or hide the toolbar"
 			},
 			{
-				"command": "graspmark.connectClaudeCode",
-				"title": "Graspmark: Connect Claude Code"
+				"command": "graspmark.setUpClaudeCode",
+				"title": "Graspmark: Set up Claude Code"
 			}
 		],
 		"configuration": {

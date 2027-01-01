@@ -11,6 +11,7 @@ Feature: Package
   # - Licence file: `dist/editor.LICENSE.txt`, with the licence texts of the editor file and of the grammars.
   # - Bridge: `dist/bridge.js`, the small program through which Claude reaches Graspmark. Its licence file is
   #   `dist/bridge.LICENSE.txt`.
+  # - Skill: the files in `claude-plugin/skills/graspmark/`, which teach Claude to ask the user in a file.
   # - Page: the formatted view, which is a web page inside VS Code. Host: the part of Graspmark that saves the text
   #   and talks to VS Code. The two send messages to each other.
   # - Page's script: `src/markdownEditorInitScript.js`, the small script that starts the page. The editor file is not
@@ -29,6 +30,9 @@ Feature: Package
         | [Content_Types].xml                                    |
         | extension.vsixmanifest                                 |
         | extension/LICENSE.txt                                  |
+        | extension/claude-plugin/skills/graspmark/SKILL.md      |
+        | extension/claude-plugin/skills/graspmark/scripts/question-file.ps1 |
+        | extension/claude-plugin/skills/graspmark/scripts/question-file.sh |
         | extension/dist/bridge.LICENSE.txt                      |
         | extension/dist/bridge.js                               |
         | extension/dist/code/                                   |

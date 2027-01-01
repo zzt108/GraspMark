@@ -1,13 +1,15 @@
 /** What the bridge can ask of this window, through VS Code. No path, no text of a file and no key goes into a log. */
 import { homedir } from 'os';
+import { join } from 'path';
 import * as vscode from 'vscode';
 import { bridgeFolder, fullError } from './bridge/outside';
 import { keepBridgeCopy } from './bridgeCopy';
 import type { BridgeWindow } from './bridgeServer';
 import { FocusTime, listenUntilStopped } from './bridgeWindow';
-import { connectClaude } from './connectClaude';
 import { commandsFor, type OpenCommand, type OpenGroup, PageOpener, type PagePlace } from './pageOpening';
-import { keyOf } from './questionPlaces';
+import { claudeFolder, keyOf } from './questionPlaces';
+import { setUpClaude, type SetUpWindow, updateSkill } from './setUpClaude';
+import { InstalledSkill } from './skillCopy';
 import { FORMATTED_VIEW } from './switchView';
 import { fileTabOf } from './vsCodeLinks';
 import { giveSoundsFor } from './vsCodeQuestions';
@@ -77,27 +79,35 @@ const thisComputer = () => ({ environment: process.env, home: homedir() });
 
 const copyOf = (context: vscode.ExtensionContext) => keepBridgeCopy(context.asAbsolutePath('dist'), bridgeFolder(thisComputer()));
 
-/** Nothing waits for the copy, and a failure does not end the extension: an old copy still works. */
-export function copyBridge(context: vscode.ExtensionContext): void {
-	copyOf(context).catch((error: unknown) => console.error(`Graspmark: the bridge was not copied. ${fullError(error)}`));
+function skillOf(context: vscode.ExtensionContext): InstalledSkill {
+	const { environment, home } = thisComputer();
+	return new InstalledSkill(
+		context.asAbsolutePath('claude-plugin/skills/graspmark'),
+		join(claudeFolder(environment, home), 'skills', 'graspmark'),
+		bridgeFolder({ environment, home }),
+		String(context.extension.packageJSON.version),
+	);
 }
 
-/** The command "Connect Claude Code". */
-export function connectClaudeCode(context: vscode.ExtensionContext): Promise<void> {
-	const run = 'Run in a terminal';
-	return connectClaude(
-		{
-			openTerminal,
-			warn: (message) => void vscode.window.showWarningMessage(message),
-			tell: (message) => void vscode.window.showInformationMessage(message),
-			async agreesTo(line) {
-				const detail = `This line adds Graspmark to your Claude Code, for all projects. You need it only once:\n\n${line}\n\nThen start a new Claude Code session.`;
-				return (await vscode.window.showInformationMessage('Connect Claude Code to Graspmark?', { modal: true, detail }, run)) === run;
-			},
-		},
-		() => copyOf(context),
-		thisComputer(),
+const setUpWindow: SetUpWindow = {
+	openTerminal,
+	warn: (message) => void vscode.window.showWarningMessage(message),
+	tell: (message) => void vscode.window.showInformationMessage(message),
+	ask: async ({ text, detail, buttons }) =>
+		vscode.window.showInformationMessage(text, { modal: detail !== undefined, detail }, ...buttons),
+};
+
+/** Nothing waits for this, and a failure does not end the extension: an old bridge and an old skill still work. */
+export function updateParts(context: vscode.ExtensionContext): void {
+	copyOf(context).catch((error: unknown) => console.error(`Graspmark: the bridge was not copied. ${fullError(error)}`));
+	updateSkill(setUpWindow, skillOf(context), thisComputer()).catch((error: unknown) =>
+		console.error(`Graspmark: the skill was not updated. ${fullError(error)}`),
 	);
+}
+
+/** The command "Set up Claude Code". */
+export function setUpClaudeCode(context: vscode.ExtensionContext): Promise<void> {
+	return setUpClaude(setUpWindow, () => copyOf(context), skillOf(context), thisComputer());
 }
 
 /** Listens for Claude until it is disposed. Nothing waits for the start, and a failure does not end the extension. */

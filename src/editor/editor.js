@@ -21,7 +21,7 @@ import { mouse } from './mouse.js';
 import { parseWholly, preview } from './preview.js';
 import { paragraphKey, secondKey, shortcutKeymap } from './shortcuts.js';
 import { tableMouse } from './tableMouse.js';
-import { doneBox } from './doneBox.js';
+import { doneBox, tickSteps } from './doneBox.js';
 import { readableColours } from './readableColours.js';
 import { SendBar } from './sendBar.js';
 import { drawnTables } from './tables.js';
@@ -193,6 +193,8 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 			// The emptying comes back here as a change of its own, so that both are posted as one edit.
 			if (byUser && !sendBar.changedByUser(update)) pageText.edited(update.state.doc.toString());
 		}),
+		// Last, because it can change the text.
+		tickSteps,
 	];
 	// Nothing can be typed until the document's text has arrived.
 	const view = new EditorView({

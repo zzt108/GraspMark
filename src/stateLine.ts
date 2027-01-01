@@ -63,7 +63,7 @@ function replacing(text: string, line: string, insert: string): TextChange | und
 }
 
 /** The letters that the user has added to the line, so that they can stay behind the new one. */
-function typedInto(line: string, now: string): string {
+export function typedInto(line: string, now: string): string {
 	let found = 0;
 	let typed = '';
 	for (const letter of now) {

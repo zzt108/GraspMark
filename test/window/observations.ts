@@ -339,12 +339,18 @@ export interface WindowObservations {
 		text: string;
 		sendButtons: number;
 	};
-	/** The command "Graspmark: Connect Claude Code", twice, with a stand-in for Claude Code. */
-	claudeConnected?: {
+	/** The files of the skill in the home folder of the user, before and after the run. */
+	skillOfUser?: { before: string[]; after: string[] };
+	/** The command "Graspmark: Set up Claude Code", twice, with a stand-in for Claude Code. */
+	claudeSetUp?: {
 		bridge: string;
 		/** The text of the question, and how often the stand-in had run before the answer. */
 		asked: string;
 		runsBefore: number;
+		/** Whether the folder of Claude Code had a skill before the answer, and what it has after it. */
+		hadSkillBefore: boolean;
+		skillFolder: string;
+		skill: { files: string[]; isSkillOfRepository: boolean };
 		/** The arguments of each run, after the first and after the second use of the command. */
 		runs: string[][];
 		runsLater: string[][];
