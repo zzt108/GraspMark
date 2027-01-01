@@ -35,7 +35,9 @@ The stage of the work "Workflow panel" was written by Claude with the new tool `
 | 2. Start, and open the page from the status bar | the picture, the lists, and this round under "Waiting for you" | OK (remark "passed") |
 | 3. Read the page, and open the questions | only real works, each in the right list; the link opens the question file | OK |
 | 4. A new Claude session | `Shop` appears, its tasks grow, and it goes away at the end | OK (remark "ok") |
-| 5. A light theme and the user's dark theme | everything can be read | open |
+| 5. A light theme and the user's dark theme | everything can be read | OK, in a second round with the repair of task 18 |
+
+**Result (2027-01-01):** the user has accepted all four steps, steps 2 and 4 with a remark in place of the button.
 
 **Found by the user:** in the question file of this check, the diagram had white text on light boxes in a dark theme. It was an older fault, see task 18 of `todo.md`.
 
