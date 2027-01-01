@@ -59,7 +59,7 @@ describe('what Claude learns at the start', () => {
 
 	it('names every tool in the instructions, because Claude sees the descriptions only when it looks for them', async () => {
 		const names = (await claude.tools()).map(({ name }) => name);
-		expect(names).toEqual(['settings', 'place', 'hand_over', 'take', 'elsewhere', 'finish']);
+		expect(names).toEqual(['settings', 'place', 'hand_over', 'take', 'elsewhere', 'finish', 'progress']);
 		for (const name of names) expect(claude.instructions).toContain(`"${name}"`);
 	});
 
@@ -231,6 +231,25 @@ describe('the next step in the answer', () => {
 		expect(refused).toMatchObject({ is: 'refused', isError: false, says: expect.stringMatching(/the merge.*call "place"\.$/) });
 	});
 
+	it('of `place` and `take` reminds of `progress`', async () => {
+		expect((await place()).says).toMatch(/Next: .*If the stage of the work has changed, tell it with "progress"\./);
+		const { file } = await handOver();
+		disk.send(file);
+		expect((await claude.call('take', { file })).says).toMatch(/If a new stage of the work begins with them, tell it with "progress"\./);
+	});
+
+	it('of `progress` is to go on, with all that is recorded and the other works', async () => {
+		const tell = (more: object) => claude.call('progress', { folder: disk.project, work: 'Icons', ...more });
+		const first = await tell({ stage: 'Planning', pr: 25 });
+		expect(first.is).toBe('recorded');
+		expect(first.says).toBe('recorded\nwork: Icons\npr: 25\nstage: Planning\n\nNext: Go on with the work, and call "progress" again when its stage changes.');
+		const second = await tell({ work: 'Sounds' });
+		expect(second.says).toContain('Other works that are recorded for this project:\n- the work "Icons", PR 25\n');
+		expect(second.says).toMatch(/Next: .*the same piece of work under another name, call "progress" with the name "Sounds" and "done"/);
+		expect(await tell({ done: true })).toMatchObject({ is: 'ended', isError: false });
+		expect(await tell({ stage: '' })).toMatchObject({ is: 'refused', isError: false });
+	});
+
 	it('is the chat when a shell would change the path of the command', async () => {
 		disk.outside.program = 'C:/$HOME/bridge.js';
 		const { file, handed } = await handOver();
@@ -289,7 +308,9 @@ describe('the real program', () => {
 		expect(await claude.call('take', { file })).toMatchObject({ is: 'taken' });
 		expect(readFileSync(file, 'utf8')).toContain(READ);
 		expect(await claude.call('elsewhere', { file, where: 'the chat', task: 'answer' })).toMatchObject({ is: 'written' });
+		expect(await claude.call('progress', { folder: disk.project, work: 'Icons', stage: 'Merging' })).toMatchObject({ is: 'recorded' });
 		expect(await claude.call('finish', { file, outcome: 'Merged.', stillOpen: [] })).toMatchObject({ is: 'finished' });
+		expect(disk.records()).toEqual([]);
 		expect(readFileSync(file, 'utf8')).toBe('> ✅ **FINISHED.**\n\n# Icons\n\nMerged.\n');
 		expect(window.asked.map((what) => what.split(' ')[0])).toEqual(['open', 'signal', 'unsaved', 'finished']);
 		expect(claude.errors).toBe('');

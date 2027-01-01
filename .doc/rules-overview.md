@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 111 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 112 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## Bridge
 
@@ -17,6 +17,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Bridge.OutcomeShown | After the work is finished, the question file shows how it ended, and no old questions. If the user has changed an answer that Claude has not read yet, the file stays as it is. | ✅ | 9 | 18 |  | Bridge.feature |
 | Bridge.OwnCopyKept | Graspmark puts a copy of the bridge into the user's home folder. An older Graspmark never replaces a newer copy, and if the copying is interrupted, the old copy still works. | ✅ | 4 | 10 |  | Bridge.feature |
 | Bridge.OtherPlaceTold | If Claude tells the bridge that it needs the user outside of the question file, for example in the chat or in a terminal, the first line of the file says where and what to do, and the user hears the signal. Otherwise the user would read there that Claude is working. | ✅ | 12 | 32 |  | Bridge.feature |
+| Bridge.ProgressKept | The bridge is the small program through which Claude reaches Graspmark. Through it, Claude can tell where a work stands, its pull request and its file with tasks. If Claude tells only one of these, the bridge keeps the others as they were. If Claude says that the work has ended, the bridge deletes all three, and the page does not show the work any more. Only a question that still waits stays on the page. | ✅ | 14 | 22 |  | Bridge.feature |
 | Bridge.OnlyKeyAccepted | Each VS Code window has a secret key, which the bridge reads from a file in the user's home folder. Graspmark opens a file only for a request from this computer with this key. So no web page and no other computer can open a file. | ✅ | 6 | 18 |  | Bridge.feature |
 
 ## CodeBlock

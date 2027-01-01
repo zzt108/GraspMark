@@ -3,13 +3,14 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod/v4';
 import { STEP_SIGNS } from '../guidedSteps';
-import { elsewhereAnswer, finishAnswer, handOverAnswer, placeAnswer, settingsAnswer, takeAnswer } from './answers';
+import { elsewhereAnswer, finishAnswer, handOverAnswer, placeAnswer, progressAnswer, settingsAnswer, takeAnswer } from './answers';
 import { elsewhere } from './elsewhere';
 import { finish } from './finish';
 import { handOver } from './handOver';
 import { INSTRUCTIONS } from './instructions';
 import { fullError, type Outside, Refusal } from './outside';
 import { place } from './place';
+import { progress } from './progress';
 import { settings } from './settings';
 import { take } from './take';
 import type { Windows } from './windows';
@@ -47,7 +48,23 @@ Answers:
 Answers:
 - finished: the file shows the outcome.
 - answered, paused, replaced: the file stays as it is, because the user has changed something.`,
+	progress: `Records where a piece of work stands, so that the user can see it for all projects. It needs no question file. Call it when a work begins, when its stage changes, and when the work ends without "finish", which ends the record too.
+What you leave out stays as it was. The tasks are counted in the file, so do not call it for each task.
+Answers:
+- recorded: this is known of the work now. The answer names the other works of the project, so that you notice a second name for the same work.
+- ended: the work has no record any more.
+- refused: nothing has changed, and the answer gives the reason.`,
 };
+
+/** Carries out one work after the other. A failure does not hold up the next one. */
+function oneByOne() {
+	let last: Promise<unknown> = Promise.resolve();
+	return <T>(work: () => Promise<T>): Promise<T> => {
+		const now = last.then(work);
+		last = now.catch(() => undefined);
+		return now;
+	};
+}
 
 const textsOf = (texts: string[]): CallToolResult => ({ content: texts.map((text) => ({ type: 'text', text })) });
 
@@ -67,6 +84,8 @@ async function answered(work: () => Promise<string | string[]>): Promise<CallToo
 
 export function bridgeServer(windows: Windows, outside: Outside, version: string): McpServer {
 	const server = new McpServer({ name: 'graspmark', version }, { instructions: INSTRUCTIONS });
+	// Else `progress` could write a record back that `finish` has just deleted.
+	const inTurn = oneByOne();
 
 	// An unknown name is refused everywhere. Else a mistyped "isNew" would count as left out.
 	server.registerTool(
@@ -126,7 +145,22 @@ export function bridgeServer(windows: Windows, outside: Outside, version: string
 					.describe('Everything that the user still has to decide, for example "the merge". Empty only if nothing is open. If not, nothing is finished.'),
 			}),
 		},
-		(asked) => answered(async () => finishAnswer(await finish(asked, windows, outside))),
+		(asked) => answered(async () => finishAnswer(await inTurn(() => finish(asked, windows, outside)))),
+	);
+	server.registerTool(
+		'progress',
+		{
+			description: DESCRIPTIONS.progress,
+			inputSchema: z.strictObject({
+				folder,
+				work: z.string().describe('The name of the piece of work, the same as in "place".'),
+				pr: z.int().positive().optional().describe('The number of its pull request, as soon as there is one.'),
+				stage: z.string().optional().describe('What you do now, as one line of up to 60 characters in the user\'s language, for example "Implementation".'),
+				tasks: z.string().optional().describe('The absolute path of a Markdown file of the project with the tasks as tick boxes.'),
+				done: z.boolean().optional().describe('true when the work has ended. If it has a question file, call "finish" instead.'),
+			}),
+		},
+		(asked) => answered(async () => progressAnswer(await inTurn(() => progress(asked, outside)))),
 	);
 	return server;
 }

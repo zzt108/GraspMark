@@ -139,13 +139,19 @@ function notOver({ path, dialogue, now, look }: Seen, outside: Outside): Placed 
 	return { is: isPaused ? 'paused' : 'waiting', file, round, ...waitStep(path, outside, isPaused) };
 }
 
-function checked({ work, headingPattern, ...asked }: Asked): Asked {
-	const isLine = (text: string) => text.trim() !== '' && !/[\r\n]/.test(text.trim());
+const isLine = (text: string) => text.trim() !== '' && !/[\r\n]/.test(text.trim());
+
+export function nameOfAskedWork(work: string): string {
 	if (!isLine(work)) throw new Refusal('"work" has to be the name of the piece of work, in one line.');
+	return work.trim();
+}
+
+function checked({ work, headingPattern, ...asked }: Asked): Asked {
+	const name = nameOfAskedWork(work);
 	if (!isLine(headingPattern) || !headingPattern.includes('{work}') || !headingPattern.includes('{n}')) {
 		throw new Refusal('"headingPattern" has to be one line with {work} and {n}, for example "{work}, round {n}".');
 	}
-	return { ...asked, work: work.trim(), headingPattern: headingPattern.trim() };
+	return { ...asked, work: name, headingPattern: headingPattern.trim() };
 }
 
 /** Nothing when another bridge was faster. Then everything has to be looked at again. */

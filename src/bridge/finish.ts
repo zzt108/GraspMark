@@ -1,14 +1,16 @@
 /** Ends the work of a question file: a short page that says how it ended takes the place of the questions. */
+import { basename } from 'path';
 import { findDoneBox } from '../doneBox';
 import { withPlainLineEnds } from '../headings';
 import { nameOfWork } from '../questionRound';
 import { stateLine } from '../stateLine';
 import { waitStep, type WaitStep } from './command';
 import { type Dialogue, factsOf, finished, lookAtEnd } from './dialogue';
-import { memoryOfFile, saveMemory } from './memory';
+import { MEMORY_NAME, memoryOfFile, saveMemory } from './memory';
 import { type Outside, Refusal } from './outside';
 import { readQuestions, replaceText } from './questionFile';
 import type { Windows } from './windows';
+import { projectWorks } from './works';
 
 const FINISHED = stateLine('✅', 'FINISHED.')!;
 
@@ -61,7 +63,7 @@ async function tryFinish(asked: Ending, windows: Windows, isLate: boolean, outsi
 	const { path, dialogue } = await dialogueOf(asked.file, outside);
 	const { file } = dialogue;
 	const found = await readQuestions(file, outside.pause);
-	if (!found) throw new Refusal('The question file does not exist. If the user has deleted it, its place is free, and there is nothing to finish.');
+	if (!found) throw new Refusal('The question file does not exist. If the user has deleted it, its place is free. To end the work, call "progress" with its name and with "done" set to true.');
 	const page = Buffer.from(closingPage(dialogue, asked.outcome));
 	// It is there already when the bridge could not write its memory the last time.
 	if (!found.equals(page)) {
@@ -79,6 +81,8 @@ async function tryFinish(asked: Ending, windows: Windows, isLate: boolean, outsi
 		if (await windows.hasUnsaved(file)) return isLate ? paused : undefined;
 		if (!replaceText(file, found, page)) return undefined;
 	}
+	// Before the memory, so that the next call deletes the record if this one cannot.
+	await projectWorks(MEMORY_NAME.exec(basename(path))![1]!, outside).remove(dialogue);
 	// Only now, so that the file is free only when the page is there.
 	await saveMemory({ path, dialogue: finished(dialogue, page.toString('utf8')) }, outside);
 	return { is: 'finished', file, sound: (await windows.playFinished(file)) ? 'asked' : 'no window' };

@@ -12,7 +12,7 @@ import { isQuestionFile } from './questionBell';
 export const LOOK_MS = 3000;
 
 /** A server that does not answer would hold up the look, and a list must not make Graspmark contact one. */
-const isNetworkPath = (path: string) => /^[\\/]{2}/.test(path);
+export const isNetworkPath = (path: string) => /^[\\/]{2}/.test(path);
 
 /** The form in which VS Code gives a path, so that one file has one name. */
 export function pathForm(path: string): string {

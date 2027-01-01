@@ -1,5 +1,7 @@
 /** The question files of one project: their folder, their names, and what Git may see of them. */
-import { basename, dirname, join, resolve } from 'path';
+import { promises } from 'fs';
+import { basename, dirname, join, resolve, sep } from 'path';
+import { keyOf } from '../questionPlaces';
 import { type Repository, repositoryOf } from './git';
 import { type Outside, Refusal } from './outside';
 import { checkFolder, folderSetting, isFolder } from './settings';
@@ -34,6 +36,14 @@ export class Project {
 	filesBelow(file: string): string[] {
 		const number = Number(/-dialogue-(\d+)\.md$/i.exec(file)?.[1] ?? 1);
 		return Array.from({ length: number - 1 }, (_file, index) => this.fileOf(index + 1, dirname(file)));
+	}
+
+	/** Whether a file that exists lies in the main folder or in one of the linked working trees. */
+	async holds(file: string): Promise<boolean> {
+		const folders = [this.main, ...((await this.repository?.trees()) ?? [])].map(keyOf);
+		// Git names the real folder, and the session can know it by a link.
+		const paths = [resolve(file), await promises.realpath(file)].map(keyOf);
+		return paths.some((path) => folders.some((folder) => path.startsWith(folder.endsWith(sep) ? folder : folder + sep)));
 	}
 
 	async isTracked(file: string): Promise<boolean> {

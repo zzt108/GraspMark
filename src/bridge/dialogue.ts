@@ -6,7 +6,7 @@ import { createHash } from 'crypto';
 import { findDoneBox } from '../doneBox';
 import { withPlainLineEnds } from '../headings';
 import { headingOf, type RoundToCheck } from '../questionRound';
-import { hasStateLine } from '../stateLine';
+import { hasStateLine, PAUSED, stateLineOf } from '../stateLine';
 
 /** The number for the form of `Dialogue` on the disk. A change that an older bridge cannot read needs a new one. */
 export const FORM = 1;
@@ -104,6 +104,38 @@ export function lookAt(dialogue: Dialogue, now: TextFacts | undefined, time: num
 	if (look) return look;
 	// Another round, or an answer that nobody has read.
 	return now!.box === 'ticked' ? 'answered' : now!.box === 'empty' ? 'written' : 'due';
+}
+
+/** Who has to do something for a dialogue, as the page "Work" shows it. */
+export type Stand =
+	/** The user: has emptied the done box after sending. */
+	| 'paused'
+	/** The user: has a round that was not sent. */
+	| 'waiting'
+	/** The user: has something to do in another place, which the first line names. */
+	| 'elsewhere'
+	/** Claude: has not read the answers that were sent. */
+	| 'answered'
+	/** Claude: has written a round and not handed it over. */
+	| 'written'
+	/** Claude: a round was handed over before, and nothing waits. */
+	| 'read'
+	/** The question file says nothing about the work. */
+	| 'none';
+
+/** `text` is what the question file holds now; nothing when it was deleted. The first line that fits counts. */
+export function standOf(dialogue: Dialogue, text: string | undefined, time: number): Stand {
+	const now = text === undefined ? undefined : factsOf(text);
+	const look = lookAt(dialogue, now, time);
+	const line = text === undefined ? undefined : stateLineOf(text);
+	const isForUser = line?.startsWith('> ⏳') ?? false;
+	const isEmpty = now?.box === 'empty';
+	if (look === 'paused' || (isEmpty && line?.startsWith(PAUSED))) return 'paused';
+	if ((isEmpty && isForUser) || look === 'waiting') return 'waiting';
+	if (look === 'answered' || look === 'written') return look;
+	if (look !== 'due') return 'none';
+	if (dialogue.state === 'read' && isForUser) return 'elsewhere';
+	return dialogue.round ? 'read' : 'none';
 }
 
 /**

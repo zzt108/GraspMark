@@ -9,6 +9,7 @@ import { type HandedOver, handOver } from '../../src/bridge/handOver';
 import { type Memory, projectMemory } from '../../src/bridge/memory';
 import { bridgeFolder, type Outside } from '../../src/bridge/outside';
 import { type Asked, place, type Placed } from '../../src/bridge/place';
+import { type Progress, progress, type Recorded } from '../../src/bridge/progress';
 import { take, type Taken } from '../../src/bridge/take';
 import type { Opening, Windows } from '../../src/bridge/windows';
 import { withDoneBoxEmptied, withDoneBoxTicked } from '../../src/doneBox';
@@ -170,6 +171,23 @@ export class BridgeOnDisk {
 	/** Each call is like the first one of a new session, because the bridge keeps nothing outside of the disk. */
 	place(asked: Partial<Asked> & { work: string }): Promise<Placed> {
 		return place({ folder: this.session, headingPattern: '{work}, round {n}', ...asked }, this.outside);
+	}
+
+	/** Claude tells where a work stands. */
+	progress(told: Partial<Progress> & { work: string }): Promise<Recorded> {
+		return progress({ folder: this.session, ...told }, this.outside);
+	}
+
+	/** A file in the folder in which Claude works. */
+	sessionPath(file: string): string {
+		return join(this.session, file);
+	}
+
+	/** The files in the folder of the records, with their texts. */
+	records(): { path: string; text: string }[] {
+		const folder = join(this.bridgeFolder, 'works');
+		const paths = existsSync(folder) ? readdirSync(folder).map((name) => join(folder, name)) : [];
+		return paths.map((path) => ({ path, text: readFileSync(path, 'utf8') }));
 	}
 
 	async memoryOf(file: string): Promise<Memory> {
