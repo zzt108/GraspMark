@@ -2197,7 +2197,9 @@ const workStatus = (page: Page) => page.locator('.statusbar-item', { hasText: /^
 /** The text of the page "Work" in front when it holds this. If it never does, the text that is there. */
 async function workPageWith(page: Page, text: string): Promise<string> {
 	const content = formatted(page).locator('.cm-content');
-	await maybe(content.getByText(text).waitFor());
+	// The source of the picture holds it too, and is there until the picture is drawn.
+	await maybe(content.getByText(text).last().waitFor());
+	await maybe(content.locator('.cm-diagram img').waitFor());
 	return (await textIfThere(page, viewText(content))) ?? '';
 }
 

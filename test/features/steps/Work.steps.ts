@@ -14,14 +14,17 @@ import { HOUR_MS, roundText } from '../../support/bridgeOnDisk';
 import { builtPageHtml } from '../../support/builtPage';
 import { readWindowObservations } from '../../support/observed';
 import { QuestionFile } from '../../support/questionFile';
-import { worksIn, WorksOnDisk } from '../../support/worksOnDisk';
+import { boxesIn, pictureIn, worksIn, WorksOnDisk } from '../../support/worksOnDisk';
 import { NEXT_TASK_LINE } from '../../window/observations';
 
 const feature = await loadFeature('features/Work.feature');
 
 const WORK = 'Export to PDF';
-/** A cell of an examples table holds `\n` as two characters. */
-const lines = (cell: string) => cell.replaceAll('\\r', '\r').replaceAll('\\n', '\n').replaceAll('¦', '|').replaceAll('~~~', '```');
+/** A cell of an examples table holds `\n` as two characters, and `\uE100` as six. */
+const lines = (cell: string) =>
+	cell
+		.replace(/\\u([0-9A-F]{4})/g, (_all, number: string) => String.fromCharCode(parseInt(number, 16)))
+		.replaceAll('\\r', '\r').replaceAll('\\n', '\n').replaceAll('¦', '|').replaceAll('~~~', '```');
 const taskList = (ticked: number, open: number) =>
 	Array.from({ length: ticked + open }, (_task, index) => `- [${index < ticked ? 'x' : ' '}] Task ${index + 1}\n`).join('');
 
@@ -41,6 +44,8 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	let shown: string | undefined;
 	/** What the view showed before the user tried to change it. */
 	let shownLinesBefore: string[] | undefined;
+	/** The page before Claude told a stage again. */
+	let pageBefore: string | undefined;
 
 	BeforeEachScenario(() => {
 		scene = new WorksOnDisk();
@@ -153,11 +158,20 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			scene.questionFiles.push(scene.path(path));
 		});
 
+		does('scripts write rounds into {number} question files of {string}, with {string} in the first line', (_ctx, count: number, project: string, sign: string) => {
+			for (let index = 1; index <= count; index++) {
+				const path = join(scene.path(project), `${project}-dialogue-${index}.md`);
+				scene.write(path, scriptText(`Work ${index}`, sign));
+				scene.questionFiles.push(path);
+			}
+		});
+
 		for (const words of ['Claude has told the stage {string}', 'Claude tells the stage {string}']) {
 			does(words, (_ctx, stage: string) => tell({ stage }));
 			does(`${words} of the work {string} of {string}`, (_ctx, stage: string, work: string, project: string) => tell({ stage }, work, project));
 		}
-		does('an hour later Claude has told the stage {string} of the work {string} of {string}', (_ctx, stage: string, work: string, project: string) => {
+		does('an hour later Claude has told the stage {string} of the work {string} of {string}', async (_ctx, stage: string, work: string, project: string) => {
+			pageBefore = await scene.page();
 			scene.bridge.pass(HOUR_MS);
 			return tell({ stage }, work, project);
 		});
@@ -359,9 +373,72 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			expect(real().byCommand.text).toContain(real().stages[1]);
 		});
 
-		does('the page is shown in the formatted view', async () => {
+		/** The picture changes the height of the page, so a test goes on only when it is drawn. */
+		const isDrawn = async (text: string) => {
+			if (!pictureIn(text)) return;
+			await expect
+				.poll(async () => (await view!.diagrams()).length || (await view!.diagramNotes())[0]?.message, { timeout: 12_000, interval: 20 })
+				.toBe(1);
+		};
+		const showPage = async (theme: 'light' | 'dark' = 'light') => {
+			const text = workPage(await scene.look());
 			view = await openEditorPage(builtPageHtml());
-			await view.receive(workPage(await scene.look()));
+			await view.setTheme(theme);
+			await view.receive(text);
+			await isDrawn(text);
+		};
+		does('the page is shown in the formatted view', () => showPage());
+		does('the page is shown in the formatted view, in a {any} theme', (_ctx, theme: 'light' | 'dark') => showPage(theme));
+
+		const boxes = async () => boxesIn(pictureIn(await page())!);
+		const ledTo = async (text: string) => (await boxes()).find((box) => box.text === text)?.leadsTo;
+		checks('the box {string} of the picture leads to {string}', async (_ctx, text: string, others: string) => {
+			expect((await ledTo(text))?.join('; ')).toBe(others.replaceAll(/, (?=Chess|Shop)/g, '; '));
+		});
+		checks('the box {string} of the picture leads to {number} works and {string}', async (_ctx, text: string, count: number, last: string) => {
+			const leadsTo = await ledTo(text);
+			expect(leadsTo?.filter((other) => other.startsWith('Shop: Work '))).toHaveLength(count);
+			expect(leadsTo?.slice(count)).toEqual([last]);
+		});
+		checks('the picture has one work with this name and this stage: {any}', async (_ctx, text: string) => {
+			expect(await ledTo("Claude's turn: 1")).toEqual([`Shop: ${text} / ${text}`]);
+		});
+		checks('the picture has {number} boxes', async (_ctx, count: number) => expect(await boxes()).toHaveLength(count));
+		checks('the page has no picture', async () => expect(await page()).not.toContain('plantuml'));
+		checks('the page is another one, but its picture is the same', async () => {
+			expect(await page()).not.toBe(pageBefore);
+			expect(pictureIn(await page())).toBe(pictureIn(pageBefore!));
+		});
+
+		/** The texts in the drawing, from top to bottom. */
+		const drawnTexts = () =>
+			view!.inPage(() => {
+				const image = document.querySelector<HTMLImageElement>('.cm-diagram img')!;
+				const svg = decodeURIComponent(image.src.slice(image.src.indexOf(',') + 1));
+				const drawn = new DOMParser().parseFromString(svg, 'image/svg+xml');
+				return Array.from(drawn.querySelectorAll('text'))
+					.sort((one, other) => Number(one.getAttribute('y')) - Number(other.getAttribute('y')))
+					.map(({ textContent }) => textContent!.trim());
+			});
+		checks('the drawing shows {string} from top to bottom', async (_ctx, texts: string) => {
+			const wanted = texts.split(', ');
+			expect((await drawnTexts()).filter((text) => wanted.includes(text))).toEqual(wanted);
+		});
+		checks('the drawing has {number} green and {number} grey squares', async (_ctx, green: number, grey: number) => {
+			const [{ colours }] = (await view!.diagrams()) as [Awaited<ReturnType<EditorPage['diagrams']>>[number]];
+			expect(colours.filter(({ text }) => text.startsWith('■'))).toEqual([
+				{ text: '■'.repeat(green), colour: '#1b5e20' },
+				{ text: '■'.repeat(grey), colour: '#6b6b6b' },
+			]);
+		});
+		does('Claude tells this text as the name of a work and as its stage: {any}', (_ctx, text: string) => tell({ stage: text }, text));
+		checks('the drawing shows this name and this stage: {any}', async (_ctx, text: string) => {
+			const wanted = text.replace(/\\uFFFD/g, '\uFFFD');
+			// The other box stands beside it, and has its text at some height between the two.
+			expect((await drawnTexts()).filter((drawn) => drawn !== "Claude's turn: 1")).toEqual([`Shop: ${wanted}`, wanted]);
+		});
+		checks('PlantUML has asked for no file', async () => {
+			expect((await view!.postedMessages()).map(({ type }) => type)).not.toContain('readInclude');
 		});
 
 		/** With the real host code. Only the document and the file of VS Code are stand-ins. */
@@ -369,6 +446,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			onlyRead = new QuestionFile(text, text, undefined, true);
 			view = await openEditorPage(builtPageHtml(), undefined, [], (send) => (askGraspmark = onlyRead!.connect(send)));
 			await expect.poll(() => view!.editorText()).toBe(text);
+			await isDrawn(text);
 		};
 		does('the page is open in the formatted view', async () => openOnlyRead(workPage(await scene.look())));
 		does('a page that can only be read has {any}', (_ctx, part: string) =>
@@ -437,7 +515,8 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		checks('the view has {number} links and no image', async (_ctx, count: number) => {
 			expect(await view!.shownLinks()).toBe(count);
 			expect(await view!.webBoxes()).toEqual([]);
-			expect(await view!.inPage(() => document.querySelectorAll('.cm-content img:not(.cm-widgetBuffer)').length)).toBe(0);
+			// Apart from the picture of Graspmark.
+			expect(await view!.inPage(() => document.querySelectorAll('.cm-content img:not(.cm-widgetBuffer, .cm-diagram img)').length)).toBe(0);
 			expect(view!.outsideRequests()).toEqual([]);
 		});
 		does('the user clicks with Ctrl at {string}', async (_ctx, text: string) => {

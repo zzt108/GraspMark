@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 122 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 123 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## Bridge
 
@@ -200,9 +200,10 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Work.ClaudeTurnShown | If Claude has no open question to the user in a work, the page shows the work under "Claude's turn". It also shows the time of the last activity: when Claude last asked, read answers or told something about the work, when the user sent answers that Claude has not read yet, or when the file with its tasks last changed. So the user notices a work that does not go on. | ✅ | 9 | 9 |  | Work.feature |
 | Work.StageShown | Claude can tell in one line where a work stands, for example "Phase 3, implementation". The page shows this line and the time when Claude told it. Claude can forget to tell a new line, and the time shows the user that the line can be out of date. | ✅ | 7 | 8 |  | Work.feature |
 | Work.NoProgressShown | If the last activity of a work under "Claude's turn" is more than 7 days old, the page shows the work under "No progress for more than 7 days". If it is more than 30 days old, the page does not show the work. A work under "Waiting for you" stays there, however old it is, until the user sends the answers or the file with the questions is deleted. | ✅ | 5 | 8 |  | Work.feature |
-| Work.TasksCounted | Claude can name a Markdown file with a list of tasks for a work. The page then shows how many tasks are ticked and how many there are, for example "4 of 11", and the first task without a tick, with a link to its line. | ✅ | 5 | 13 |  | Work.feature |
+| Work.TasksCounted | Claude can name a Markdown file with a list of tasks for a work. The page then shows how many tasks are ticked and how many there are, for example "4 of 11", and the first task without a tick, with a link to its line. | ✅ | 6 | 14 |  | Work.feature |
+| Work.OverviewDrawn | At the top of the page, a picture shows which works wait for the user and which are Claude's turn, with the stage, the pull request and the ticked tasks of each work. Of the works without progress it shows only the number. So the user sees at a glance where everything stands. | ✅ | 8 | 11 |  | Work.feature |
 | Work.PageUpToDate | While the page is open, Graspmark checks every 3 seconds whether a work has changed, and shows the change. The user does not have to open the page again. | ✅ | 8 | 9 |  | Work.feature |
 | Work.PageOnlyRead | The user can read and copy the page, but not change it. Graspmark does not save the page as a file, so it adds nothing to the project of the user. | ✅ | 9 | 21 |  | Work.feature |
-| Work.TextShownAsWritten | The page shows the names of works, the headings of questions and the titles of tasks letter by letter, also if they contain Markdown, such as a link. So a project that the user does not trust cannot put a link or an image of its own on the page. | ✅ | 6 | 18 |  | Work.feature |
+| Work.TextShownAsWritten | The page shows the names of works, the headings of questions and the titles of tasks letter by letter, also if they contain Markdown, such as a link. So a project that the user does not trust cannot put a link or an image of its own on the page. | ✅ | 8 | 31 |  | Work.feature |
 | Work.RestShown | If the data of one work is broken or comes from a newer Graspmark, the page still shows all other works. One line says how many are left out. | ✅ | 5 | 9 |  | Work.feature |
 | Work.StatusBarText | A text in the status bar of VS Code shows how many works wait for the user, and a click on it opens the page. If none waits, the text is "Work". The user can turn this text off, and a command still opens the page. The text appears only after Claude has used the bridge for the first time on this computer. | ✅ | 10 | 11 |  | Work.feature |

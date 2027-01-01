@@ -66,6 +66,7 @@ Claude has read your answers. Last activity: 2027-01-01 11:40.
 | `src/taskList.ts` | new: counts the tasks of a Markdown text, and finds the next one |
 | `src/works.ts` | new: makes the list of works out of the memories, the records and the question files. Knows no VS Code |
 | `src/workPage.ts` | new: writes the list as Markdown, with all foreign texts escaped. Knows no VS Code |
+| `src/workPicture.ts` | new: writes the picture at the top of the page as PlantUML, with all foreign texts escaped. Knows no VS Code |
 | `src/vsCodeWork.ts` | new: the look every 3 seconds, the file in memory, the command and the status bar |
 | `src/vsCodeQuestions.ts` | tells which question files it knows |
 | `src/extension.ts`, `package.json` | the start, the command `graspmark.showWork`, the setting `graspmark.work.statusBar`, the activation `onFileSystem:graspmark-work`, without which the page shows an error after a restart |
@@ -151,6 +152,20 @@ Lines such as `- [ ]` and `- [x]` at the beginning of a line count, outside of c
 - The page gets a state of its own for "only read". `EditorState.readOnly` alone means today that the first text has not arrived, and then the page goes to no place.
 - After a restart of VS Code, a page that was open fills itself again.
 
+### The picture and the signs
+
+The user has asked for this after the first look at the texts of the page (round 10).
+
+- **The picture** stands directly below the heading "Work". It is a PlantUML block that the formatted view draws like every other one, without the network. On the left is one box for each section that is not empty, with its name and the number of its works. An arrow leads from "Waiting for you" and "Claude's turn" to one box for each of their works: project and name in bold, then the stage and the pull request, then the bar and the number of the tasks. What is not known is left out.
+- **"No progress"** has only its box with the number, so the picture stays small. If no work waits and none is Claude's turn, there is no picture.
+- **At most 12 works** are in the picture, in the order of the page. A box "and 3 more" stands for the rest. A name or a stage with more than 40 characters is cut, with "…" at the end.
+- **The colours** are those of `.doc/style.puml`, written into the block itself: a file in memory can include nothing. Each box has dark text on a light background, so it is readable in both themes.
+- **No times in the picture,** so it is drawn again only if something else has changed.
+- **It cannot be clicked** to open a file. The links stay in the text. A click shows its source, as in every document.
+- **Foreign texts** are written so that PlantUML shows them letter by letter. Every sign that is not a letter, a digit or a space is written as its number. So a name cannot end its box, call a function of PlantUML, include a file, or make a link or an image.
+- **The headings** get a sign: "⏳ Waiting for you", "🛠️ Claude's turn", "💤 No progress for more than 7 days".
+- **The bar** in the line with the tasks has ten squares, before the number: "🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 4 of 11". It is rounded down, so it is full only when all tasks are ticked. The picture has the same bar out of small squares.
+
 ### The look every 3 seconds
 
 Each window lists the two folders, asks for the time and the size of the known files, and reads only those that have changed. A new look begins 3 seconds after the last one has ended. It runs while the setting `graspmark.work.statusBar` is on or the page is open. Without the two folders and with the page closed, it only asks whether they are there. While the page is open, it also looks at the question files of source 2, so the page shows their waiting questions. The page changes only if its text differs, so the place of the reader stays.
@@ -200,6 +215,9 @@ Rule: Work.NoProgressShown
 Rule: Work.TasksCounted
     Claude can name a Markdown file with a list of tasks for a work. The page then shows how many tasks are ticked and how many there are, for example "4 of 11", and the first task without a tick, with a link to its line.
 
+Rule: Work.OverviewDrawn
+    At the top of the page, a picture shows which works wait for the user and which are Claude's turn, with the stage, the pull request and the ticked tasks of each work. Of the works without progress it shows only the number. So the user sees at a glance where everything stands.
+
 Rule: Work.PageUpToDate
     While the page is open, Graspmark checks every 3 seconds whether a work has changed, and shows the change. The user does not have to open the page again.
 
@@ -228,10 +246,11 @@ Rule: Bridge.ProgressKept
 | `Work.ClaudeTurnShown` | sent, not read → "Claude's turn", "Claude has not read them yet"; answers read → there, "Claude has read your answers"; the next round is written and not handed over → there, "Claude writes new questions"; only a stage was told → there, without a sentence about questions; the work is finished → not there; the same, but an old bridge has left the record → not there; `place` was called, nothing else → not there; the file with the tasks was changed last → its time is the last activity | `Work.feature` |
 | `Work.StageShown` | told at 09:05, answers read at 11:40 → the stage with 09:05, the last activity 11:40; no stage told → no line for it; stage told under `guided tests`, questions under `Guided tests` → one entry; other names, the same pull request → one entry; the same name in two projects → two entries | `Work.feature` |
 | `Work.NoProgressShown` | last activity 6 days ago → "Claude's turn"; 8 days → "No progress"; 31 days → not there; 31 days, then a new stage → "Claude's turn"; a question that waits for 40 days → "Waiting for you"; the same, and the user sends the answers now → "Claude's turn", with the time of now; the page stays open while the 7 days pass, no file changes → it moves | `Work.feature` |
-| `Work.TasksCounted` | 4 ticked, 7 open → "4 of 11" and the fifth; all ticked → "11 of 11", no next one; a task in a code block, an indented one, a done box → not counted; a title in bold → only the bold text; no bold text, 100 characters → the first 80; the file has no tasks → no line; the file is missing → "cannot be read"; Windows line ends → the same numbers and the same line | `Work.feature` |
+| `Work.TasksCounted` | 4 ticked, 7 open → a bar with 3 of 10 squares, "4 of 11" and the fifth; 10 of 11 → 9 squares; all ticked → a full bar, "11 of 11", no next one; a task in a code block, an indented one, a done box → not counted; a title in bold → only the bold text; no bold text, 100 characters → the first 80; the file has no tasks → no line; the file is missing → "cannot be read"; Windows line ends → the same numbers and the same line | `Work.feature` |
+| `Work.OverviewDrawn` | 2 wait, 1 is Claude's turn, 3 without progress → three boxes with these numbers, and three boxes of works; a work with stage, pull request and 4 of 11 tasks → all three in its box; a work with only a stage → only the stage; only works without progress → no picture; no work → no picture; 14 works → 12 boxes and "and 2 more"; only the time of the last activity changes → the picture has the same source; the page is shown in Chromium, in a light and in a dark theme → PlantUML draws it, without an error | `Work.feature` |
 | `Work.PageUpToDate` | a round is handed over while the page is open → shown after one look; a task is ticked → the number changes; nothing has changed → the page is not written again, and no file is read; a look fails → the next one still comes | `Work.feature` |
 | `Work.PageOnlyRead` | a letter typed, text pasted, a button of the toolbar, Ctrl+Z → the text stays; Ctrl+click on a link → the file opens at its line; text selected and copied → in the clipboard | `Work.feature` |
-| `Work.TextShownAsWritten` | the work is called `[free](http://example.com)` → shown with its brackets, no link; a heading with `![a](b.png)` → no image; a title with a line break or `#` → one line, no heading; a path with a space, `#` and `)` → the link opens the file | `Work.feature` |
+| `Work.TextShownAsWritten` | the work is called `[free](http://example.com)` → shown with its brackets, no link; a heading with `![a](b.png)` → no image; a title with a line break or `#` → one line, no heading; a path with a space, `#` and `)` → the link opens the file; in the picture: a name with `"`, `]`, `<b>`, `<img:...>`, `[[http://...]]`, `%getenv(...)`, `!include`, `&#60;`, `~`, `\n` or an emoji → drawn letter by letter, no file is asked for | `Work.feature` |
 | `Work.RestShown` | one record of a newer form → all others, and the line names 1; one broken memory → the same; a record with the path `//server/a.md` → the server is not asked, the work is shown, "cannot be read" | `Work.feature` |
 | `Work.StatusBarText` | 2 wait → "Waiting for you: 2"; none waits, one runs → "Work"; no work known, the folder `rounds` exists → "Work"; the folder appears while VS Code runs → the text appears after one look; neither `rounds` nor `works` exists → no text, also if a question file of the scripts waits; the setting is off → no text, and the command still opens the page | `Work.feature` |
 | `View.MarksAtCursor` (new examples) | `a \* b`, the cursor at the beginning → `a * b`; the cursor behind the backslash → `a \* b`; a backslash in code or before a letter → stays | `View.feature` |

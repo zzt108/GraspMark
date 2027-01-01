@@ -16,6 +16,8 @@ Kapsz egy **áttekintő oldalt**, a címe „Work”. **Munkának** azt hívjuk,
 
 Amelyik munkával Claude elkészült, az azonnal lekerül az oldalról.
 
+Az oldal tetején egy **színes kép** foglalja össze, mi vár rád, min dolgozik Claude, és mi hol tart. Alatta ugyanez áll szöveggel, linkekkel.
+
 Minden munkánál ez látszik:
 
 - **Hol tart,** Claude egy rövid mondatával, például „Tervezés” vagy „Megvalósítás”.

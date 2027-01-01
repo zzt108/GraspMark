@@ -74,7 +74,7 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 ## Part 4: the page in VS Code
 
-**Decision (Claude, 2027-01-01):** on the page, the buttons of the toolbar that change the text are grey. **Why:** they would do nothing there.
+**Decision (Claude, approved by the user, 2027-01-01):** on the page, the buttons of the toolbar that change the text are grey. **Why:** they would do nothing there.
 
 - [x] **11. A page that can only be read.** `src/markdownEditor.ts`, `src/openDocument.ts`, `src/editor/editor.js`, `src/editor/styles.css`: a state of its own for "only read". `Work.PageOnlyRead`. Fault caught: a button of the toolbar or a tick box still changes the text, or a link with `#` goes to no place.
   **Verification:** `npm test` and `npm run check:page` green.
@@ -84,7 +84,7 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (user, 2027-01-01):** if the bridge was never used on a computer, the open page still shows the waiting questions of the scripts. The status bar stays empty there. **Why:** else the page says "No work is known." while a question waits.
 
-**Decision (Claude, 2027-01-01):** the page opens as a lasting tab, and the command goes to the tab that is open, also in another group. The setting counts for all projects of the user. **Why:** else the first link that the user opens would replace the page, and a second click would open it twice.
+**Decision (Claude, approved by the user, 2027-01-01):** the page opens as a lasting tab, and the command goes to the tab that is open, also in another group. The setting counts for all projects of the user. **Why:** else the first link that the user opens would replace the page, and a second click would open it twice.
 
 - [x] **12. The page, the command and the status bar.** New `src/vsCodeWork.ts`; `src/vsCodeQuestions.ts` tells which question files it knows; `src/extension.ts`; `package.json` with the command `graspmark.showWork`, the setting `graspmark.work.statusBar` and the activation. `Work.StatusBarText`. The existing tests that list the settings and commands get the new ones. Fault caught: the text stays away on a new computer until VS Code starts again.
   **Verification:** `npm test` and `npm run lint` green.
@@ -93,11 +93,26 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
   **Verification:** `npm run test:all` green (4 to 5 minutes), and no window on the user's screen.
   **Done:** six examples in one window of its own. They found a fault that the fast tests cannot see: VS Code asks for the state and for the content of the page side by side, so both have to wait for the first look.
 
-## Part 5: documents and the last check
+## Part 5: the picture and the signs
 
-- [ ] **14. Documents and the skill.** `docs/user-guide.md`, `README.md`, `NOTES.md`, `CLAUDE.md`, and one paragraph in `claude-plugin/skills/graspmark/SKILL.md`: when Claude calls `progress`. No test: the texts hold no logic.
+**Decision (user, 2027-01-01):** a picture at the top of the page gives an overview of the works. There is no picture for each single work. **Why:** the user wants diagrams and a page that is nice to look at. Many pictures would make the page long and say hardly more than the line beside them.
+
+**Decision (user, 2027-01-01):** the three headings get a sign, and the tasks get a bar of ten squares, rounded down. **Why:** the same wish; it costs little.
+
+- [x] **14. The signs and the bar.** `src/workPage.ts`: the signs in the headings, and the bar before the number of the tasks (`spec.md` §3, "The picture and the signs"). `Work.TasksCounted`. Fault caught: the bar is full although a task is open.
+  **Verification:** the examples of `Work.feature` green, and a link to a heading of the page still works.
+  **Done:** the sign stays out of the name of a heading, but the space behind it becomes a `-`, as on GitHub. So the link is now `#-waiting-for-you`.
+**Decision (Claude, 2027-01-01):** in the picture, the empty squares are darker than in the sample of round 11. The project and the name of a work are cut at 40 characters each. The box "and 2 more" is grey. **Why:** the formatted view turns the lighter grey black, and a long project name must not hide the name of the work.
+
+- [x] **15. The picture.** New `src/workPicture.ts`, without VS Code: the source of the picture, used by `src/workPage.ts`. `Work.OverviewDrawn`, and the new examples of `Work.TextShownAsWritten`, drawn by the real PlantUML in Chromium. Fault caught: a name from a strange project changes the picture, or asks for a file.
+  **Verification:** `npm test` green, then `npm --prefix test run rules:overview`, then `npm run test:all` green (4 to 5 minutes), and no window on the user's screen.
+  **Done:** tried out in the pinned engine. `<U+003C>` is shown letter by letter with four or five digits, not with six, so a sign beyond U+FFFF is written as its two halves. U+E100 to U+E1FF, U+FFFE and U+FFFF have no form that works and become "�". PlantUML draws the last box of the left column at the top, so the source names the sections from the bottom. The empty squares are `#6b6b6b`: the formatted view turns the lighter `#9e9e9e` of the first sample black, because its contrast is too low for a text.
+
+## Part 6: documents and the last check
+
+- [ ] **16. Documents and the skill.** `docs/user-guide.md`, `README.md`, `NOTES.md`, `CLAUDE.md`, and one paragraph in `claude-plugin/skills/graspmark/SKILL.md`: when Claude calls `progress`. No test: the texts hold no logic.
   **Verification:** `npm run test:skill` green (about 2 minutes), and the setting, the command and the tool have the same names everywhere.
-- [ ] **15. Guided manual check (manual, with the user).** A round in the question file, and `manual-check.md` as the record. The test copy of VS Code with the package, and `GRASPMARK_HOME` with a copy of `~/.graspmark`. It shows the three points of `spec.md` §5: the page is easy to read in a light and a dark theme, a new Claude session tells its stage by itself, and with the real projects nothing wrong is on the page.
+- [ ] **17. Guided manual check (manual, with the user).** A round in the question file, and `manual-check.md` as the record. The test copy of VS Code with the package, and `GRASPMARK_HOME` with a copy of `~/.graspmark`. It shows the three points of `spec.md` §5: the page is easy to read in a light and a dark theme, a new Claude session tells its stage by itself, and with the real projects nothing wrong is on the page.
   **Verification:** the user has pressed "OK" in each step, and the record of the stage in the copied folder has the time of the new session.
 
 After this feature: a line in the `dev-workflow` skill that names `progress` at the start of each phase. It lies in another repository.

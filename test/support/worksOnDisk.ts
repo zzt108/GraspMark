@@ -18,13 +18,23 @@ export interface ShownWork {
 	details: string;
 }
 
+/** The headings of the sections, and how the examples call them. */
+const SECTIONS: Record<string, string> = {
+	'## ⏳ Waiting for you': 'Waiting for you',
+	"## 🛠️ Claude's turn": "Claude's turn",
+	'## 💤 No progress for more than 7 days': 'No progress for more than 7 days',
+};
+
 /** The works in the text of a page. */
 export function worksIn(page: string): ShownWork[] {
 	const works: ShownWork[] = [];
 	let section = '';
 	for (const block of page.trim().split('\n\n')) {
 		const last = works.at(-1);
-		if (block.startsWith('## ')) section = block.slice(3);
+		if (block.startsWith('## ')) {
+			if (!SECTIONS[block]) throw new Error(`Unknown heading: ${block}`);
+			section = SECTIONS[block];
+		}
 		else if (block.startsWith('### ')) works.push({ name: block.slice(4), section, says: '', details: '' });
 		else if (section.startsWith('No progress') && block.startsWith('- ')) {
 			for (const line of block.split('\n')) {
@@ -35,6 +45,31 @@ export function worksIn(page: string): ShownWork[] {
 		else if (last && !block.startsWith('The data of ')) last.says = block;
 	}
 	return works;
+}
+
+/** The PlantUML block of a page, if it has one. */
+export const pictureIn = (page: string) => /^```plantuml\n.*?\n```$/ms.exec(page)?.[0];
+
+/** One box of the picture with the boxes to which its arrows lead. A grey square is "□" here, a new line is " / ". */
+export interface PictureBox {
+	text: string;
+	leadsTo: string[];
+}
+
+/** The boxes of the picture, from its source. */
+export function boxesIn(picture: string): PictureBox[] {
+	const texts = new Map<string, string>();
+	for (const [, text, id] of picture.matchAll(/^rectangle "(.*)" <<\w+>> as (\w+)$/gm)) {
+		const plain = text!
+			.replace(/<color:#6b6b6b>(■+)<\/color>/g, (_all, squares: string) => '□'.repeat(squares.length))
+			.replace(/<color:#1b5e20>(■+)<\/color>/g, '$1')
+			.replaceAll('**', '')
+			.replaceAll('\\n', ' / ')
+			.replace(/<U\+(\w{4})>/g, (_all, number: string) => String.fromCharCode(parseInt(number, 16)));
+		texts.set(id!, plain);
+	}
+	const arrows = [...picture.matchAll(/^(\w+) --> (\w+)$/gm)];
+	return [...texts].map(([id, text]) => ({ text, leadsTo: arrows.filter(([, from]) => from === id).map(([, , to]) => texts.get(to!)!) }));
 }
 
 export class WorksOnDisk {

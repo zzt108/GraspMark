@@ -276,12 +276,17 @@ Feature: Work
     Scenario: Some tasks are ticked
       Given the file "todo.md" of "Shop" has 4 ticked and 7 open tasks
       When Claude tells the tasks "todo.md"
-      Then the details are "- **Tasks:** 4 of 11. Next: [Task 5](Shop/todo.md#L5)"
+      Then the details are "- **Tasks:** 🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 4 of 11. Next: [Task 5](Shop/todo.md#L5)"
 
     Scenario: All tasks are ticked
       Given the file "todo.md" of "Shop" has 11 ticked and 0 open tasks
       When Claude tells the tasks "todo.md"
-      Then the details are "- **Tasks:** 11 of 11."
+      Then the details are "- **Tasks:** 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 11 of 11."
+
+    Scenario: One task of many is open
+      Given the file "todo.md" of "Shop" has 10 ticked and 1 open tasks
+      When Claude tells the tasks "todo.md"
+      Then the details are "- **Tasks:** 🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 10 of 11. Next: [Task 11](Shop/todo.md#L11)"
 
     # "~~~" is the beginning and the end of a code block.
     Scenario Outline: Only tasks at the beginning of a line count
@@ -291,11 +296,11 @@ Feature: Work
 
       Examples:
         | text                                                                        | details                                                      |
-        | # Plan\n\n- [x] one\n* [X] two\n+ [ ] three                                 | - **Tasks:** 2 of 3. Next: [three](Shop/todo.md#L5)           |
-        | ~~~\n- [ ] code\n~~~\n\n- [x] one\n- [ ] two                                | - **Tasks:** 1 of 2. Next: [two](Shop/todo.md#L6)             |
-        | - [x] one\n  - [ ] indented\n- [ ] two                                      | - **Tasks:** 1 of 2. Next: [two](Shop/todo.md#L3)             |
-        | - [x] one\n\n- [ ] **Wait** / **Sent** <!-- graspmark:send -->               | - **Tasks:** 1 of 1.                                         |
-        | - [x] one\r\n\r\n~~~\r\n- [ ] code\r\n~~~\r\n\r\n- [ ] two\r\n- [ ] three | - **Tasks:** 1 of 3. Next: [two](Shop/todo.md#L7)             |
+        | # Plan\n\n- [x] one\n* [X] two\n+ [ ] three                                 | - **Tasks:** 🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 2 of 3. Next: [three](Shop/todo.md#L5)           |
+        | ~~~\n- [ ] code\n~~~\n\n- [x] one\n- [ ] two                                | - **Tasks:** 🟩🟩🟩🟩🟩⬜⬜⬜⬜⬜ 1 of 2. Next: [two](Shop/todo.md#L6)             |
+        | - [x] one\n  - [ ] indented\n- [ ] two                                      | - **Tasks:** 🟩🟩🟩🟩🟩⬜⬜⬜⬜⬜ 1 of 2. Next: [two](Shop/todo.md#L3)             |
+        | - [x] one\n\n- [ ] **Wait** / **Sent** <!-- graspmark:send -->               | - **Tasks:** 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 1 of 1.                                         |
+        | - [x] one\r\n\r\n~~~\r\n- [ ] code\r\n~~~\r\n\r\n- [ ] two\r\n- [ ] three | - **Tasks:** 🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 1 of 3. Next: [two](Shop/todo.md#L7)             |
         | # Plan\n\n- one\n- [link]                                                   | none                                                         |
 
     Scenario Outline: The title of the next task
@@ -321,6 +326,80 @@ Feature: Work
         | is deleted           |
         | gets larger than 1 MB |
 
+  Rule: Work.OverviewDrawn
+    At the top of the page, a picture shows which works wait for the user and which are Claude's turn, with the stage, the pull request and the ticked tasks of each work. Of the works without progress it shows only the number. So the user sees at a glance where everything stands.
+
+    # "→" stands for the arrows from a box to other boxes.
+    Scenario: Works are in every section
+      Given Claude has told the stage "Planning" of the work "Old 1" of "Shop"
+      And Claude has told the stage "Planning" of the work "Old 2" of "Shop"
+      And Claude has told the stage "Planning" of the work "Old 3" of "Shop"
+      And 8 days pass
+      And Claude has asked in the work "Board" of "Chess"
+      And Claude has told the stage "Review" of the work "Clock" of "Chess"
+      When an hour later Claude asks in the work "Icons" of "Shop"
+      Then the box "Waiting for you: 2" of the picture leads to "Shop: Icons, Chess: Board"
+      And the box "Claude's turn: 1" of the picture leads to "Chess: Clock / Review"
+      And the box "No progress: 3" of the picture leads to ""
+      And the picture has 6 boxes
+
+    # " / " stands for a new line in the box, and "□" for a grey square.
+    Scenario: Everything is known about a work
+      Given the file "todo.md" of "Shop" has 4 ticked and 7 open tasks
+      And Claude has told the tasks "todo.md"
+      When Claude tells the stage "Implementation" of the work "Export to PDF" of "Shop", with the pull request 7
+      Then the box "Claude's turn: 1" of the picture leads to "Shop: Export to PDF / Implementation, PR 7 / ■■■□□□□□□□ 4 of 11"
+
+    # The rocket is one sign, but takes the room of two in the memory.
+    Scenario Outline: A name or a stage is long
+      When Claude tells this text as the name of a work and as its stage: <text>
+      Then the picture has one work with this name and this stage: <shown>
+
+      Examples:
+        | text                                       | shown                                     |
+        | 1234567890123456789012345678901234567890   | 1234567890123456789012345678901234567890  |
+        | 12345678901234567890123456789012345678901  | 1234567890123456789012345678901234567890… |
+        | 123456789012345678901234567890123456789🚀1 | 123456789012345678901234567890123456789🚀… |
+
+    Scenario: No work waits for the user or for Claude
+      Given Claude has told the stage "Planning"
+      When 8 days pass
+      Then the page shows "Shop: Export to PDF" under "No progress for more than 7 days"
+      And the page has no picture
+
+    Scenario: No work is known, so there is nothing to draw
+      Given the bridge was used before
+      Then the page shows no work
+      And the page has no picture
+
+    Scenario: More than 12 works are known
+      Given Claude has told the stage "Planning" of the work "Clock" of "Chess"
+      When scripts write rounds into 13 question files of "Shop", with "⏳" in the first line
+      Then the box "Waiting for you: 13" of the picture leads to 12 works and "and 2 more"
+      And the box "Claude's turn: 1" of the picture leads to "and 2 more"
+      And the picture has 15 boxes
+
+    Scenario: Only the time of the last activity changes
+      Given Claude has told the stage "Planning"
+      When an hour later Claude has told the stage "Planning" of the work "Export to PDF" of "Shop"
+      Then the page is another one, but its picture is the same
+
+    Scenario Outline: PlantUML draws the picture
+      Given Claude has told the stage "Planning" of the work "Old 1" of "Shop"
+      And 8 days pass
+      And the file "todo.md" of "Shop" has 4 ticked and 7 open tasks
+      And Claude has told the tasks "todo.md"
+      And Claude has asked in the work "Board" of "Chess"
+      When the page is shown in the formatted view, in a <theme> theme
+      Then the drawing shows "Waiting for you: 1, Claude's turn: 1, No progress: 1" from top to bottom
+      And the drawing shows "Chess: Board, Shop: Export to PDF, 4 of 11" from top to bottom
+      And the drawing has 3 green and 7 grey squares
+
+      Examples:
+        | theme |
+        | light |
+        | dark  |
+
   Rule: Work.PageUpToDate
     While the page is open, Graspmark checks every 3 seconds whether a work has changed, and shows the change. The user does not have to open the page again.
 
@@ -337,7 +416,7 @@ Feature: Work
       And the page is open
       When the file "todo.md" gets 5 ticked and 6 open tasks
       And Graspmark looks again
-      Then the open page has the details "- **Tasks:** 5 of 11. Next: [Task 6](Shop/todo.md#L6)"
+      Then the open page has the details "- **Tasks:** 🟩🟩🟩🟩⬜⬜⬜⬜⬜⬜ 5 of 11. Next: [Task 6](Shop/todo.md#L6)"
 
     # The four files: the memory of the question, the record of the stage, the question file and the file with the tasks.
     Scenario: Nothing has changed
@@ -453,13 +532,13 @@ Feature: Work
     Scenario Outline: A link leads to a place on the page
       Given Claude has asked about "the page size"
       And a link leads to "#<place>" of the page, <when> the page has got its text
-      Then the page shows the line "Waiting for you" in colour
+      Then the page shows the line "⏳ Waiting for you" in colour
 
       Examples:
-        | place           | when   |
-        | waiting-for-you | after  |
-        | L3              | after  |
-        | L3              | before |
+        | place            | when   |
+        | -waiting-for-you | after  |
+        | L36              | after  |
+        | L36              | before |
 
     # VS Code saves changed files by itself in this example.
     @slow
@@ -539,6 +618,41 @@ Feature: Work
       When the page is shown in the formatted view
       And the user clicks with Ctrl at "two"
       Then VS Code is asked for this file, at line 3
+
+    # Each text has signs that mean something to PlantUML.
+    Scenario Outline: The picture shows a name and a stage
+      When Claude tells this text as the name of a work and as its stage: <text>
+      And the page is shown in the formatted view
+      Then the drawing shows this name and this stage: <text>
+      And the view has 0 links and no image
+      And PlantUML has asked for no file
+
+      Examples:
+        | text                                   |
+        | a" <<info>> as b [c] {d} (e)           |
+        | <b>f</b> <img:a.png> <color:red>       |
+        | [[http://example.com a]]               |
+        | %getenv("PATH") %date() $x             |
+        | !include a.puml                        |
+        | &#60; &lt; <U+0041> <&key> <:key:>     |
+        | ~a ~~b~~ **c** //d// ""e"" __f__       |
+        | a\nb \l \t C:\\new                     |
+        | 🚀 👩‍💻 ⏳ 🛠️ ``` #red; 'g' é Ű 漢字     |
+
+    # "\uE100" stands for the sign with this number. PlantUML cannot draw these signs: a control sign, half an emoji, a
+    # sign that means a new line to PlantUML, and one that no drawing may hold.
+    Scenario Outline: The picture shows a harmless sign for one that PlantUML cannot draw
+      Given Claude has told the stage "Planning"
+      When the record has the name and the stage "a<sign>b"
+      And the page is shown in the formatted view
+      Then the drawing shows this name and this stage: <shown>
+
+      Examples:
+        | sign   | shown    |
+        | \u0001 | a b      |
+        | \uD83D | a\uFFFDb |
+        | \uE100 | a\uFFFDb |
+        | \uFFFE | a\uFFFDb |
 
   Rule: Work.RestShown
     If the data of one work is broken or comes from a newer Graspmark, the page still shows all other works. One line says how many are left out.

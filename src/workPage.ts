@@ -1,11 +1,12 @@
 /** Writes the works as the Markdown text of the page "Work". Knows neither VS Code nor the disk. */
 import { pathToFileURL } from 'url';
+import { bar, fullSquares, onOneLine, workPicture } from './workPicture';
 import type { Questions, Work, Works } from './works';
 
 const TITLES: [Work['section'], string][] = [
-	['you', 'Waiting for you'],
-	['claude', "Claude's turn"],
-	['stopped', 'No progress for more than 7 days'],
+	['you', '⏳ Waiting for you'],
+	['claude', "🛠️ Claude's turn"],
+	['stopped', '💤 No progress for more than 7 days'],
 ];
 
 /**
@@ -13,10 +14,7 @@ const TITLES: [Work['section'], string][] = [
  * from another project could make a link or an image. The last three are the signs of addresses without brackets.
  */
 function escaped(text: string): string {
-	return text
-		.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ')
-		.trim()
-		.replace(/[\\`*_[\]<>&~^|#]|:(?=\S)|@|(?<=www)\./gi, '\\$&');
+	return onOneLine(text).replace(/[\\`*_[\]<>&~^|#]|:(?=\S)|@|(?<=www)\./gi, '\\$&');
 }
 
 /** The same at the beginning of a paragraph or of a list item, where a text could begin a list or a line. */
@@ -69,7 +67,7 @@ function paragraphOf(work: Work): string {
 function textOfTasks({ file, count }: NonNullable<Work['tasks']>): string {
 	if (count === 'unreadable') return 'The file with the tasks cannot be read.';
 	const { ticked, all, next } = count;
-	return `${ticked} of ${all}.${next ? ` Next: ${link(escaped(next.title), file, next.line)}` : ''}`;
+	return `${bar(fullSquares(count), '🟩', '⬜')} ${ticked} of ${all}.${next ? ` Next: ${link(escaped(next.title), file, next.line)}` : ''}`;
 }
 
 function detailsOf({ stage, tasks, pr }: Work): string {
@@ -102,7 +100,7 @@ export function workPage(works: Works): string {
 		const own = works.list.filter((work) => work.section === section);
 		return own.length > 0 ? [`## ${title}`, ...blocksOf(section, own)] : [];
 	});
-	return `${['# Work', textWithoutWork(works), ...sections, textOfLeftOut(works.leftOut)].filter(Boolean).join('\n\n')}\n`;
+	return `${['# Work', workPicture(works.list), textWithoutWork(works), ...sections, textOfLeftOut(works.leftOut)].filter(Boolean).join('\n\n')}\n`;
 }
 
 /** The text in the status bar; nothing before Claude has used the bridge. */
