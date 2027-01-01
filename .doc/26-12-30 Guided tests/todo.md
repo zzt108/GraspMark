@@ -236,3 +236,19 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 - [x] **26. The sound before the voice, and the volume of the voice.** `Sound.NameSpoken` and the sounds of `Bridge.OtherPlaceTold` and `Bridge.FinishedOnlyAtEnd` get the new expected values, then the code. New setting `graspmark.questions.voiceVolume`. Fault caught: the voice comes without the sound, or the volume does not reach the voice.
   **Verification:** `npm test` and `npm run test:skill` green.
+
+## After the QA review
+
+**Decision (user, 2027-01-01):** all four findings of `review.md` are repaired before the merge. The manual check is not run again. **Why:** the new scenarios show exactly the case of "Repeat".
+
+**Decision (user, 2027-01-01):** in the `npm run test:all` of the review, one test window got stuck in `openLinks`: a tab did not move into a second group. The cause is not known, and the user accepts this risk if the next full run is green. If it gets stuck there again, the cause is looked for. The backlog gets the entry that one stuck window must not turn all slow tests red. **Why:** no long hunt for a fault that came once, in a part that this branch does not change.
+
+**Decision (user, 2027-01-01):** no test review (Phase 5) and no DRY and SOLID analysis (Phase 6). **Why:** the tests have noticed all 19 faults that the reviewer put in.
+
+- [x] **27. "Repeat" gives no answer (review.md F1).** `src/editor/guidedSteps.js`, two scenarios in `GuidedStep.ButtonsShown`. Fault caught: a button that was "OK" before ticks "OK" when it says "Repeat".
+  **Verification:** the scenarios are red without the repair; `npm test` green.
+- [x] **28. A round that is handed over twice (review.md F3).** `src/bridge/dialogue.ts`, one scenario in `Bridge.OutcomeShown`. Fault caught: `finish` replaces what the user has changed between the two.
+  **Verification:** the scenario is red without the repair; `npm test` green.
+- [x] **29. The list of the settings screen, and the old lines of the specification (review.md F2, F4).** No new test: the slow scenario is there already.
+  **Verification:** `npm run test:all` green.
+  **Result:** the run on 2027-01-01 had 9,243 green tests and 1 red one: `.doc/rules-overview.md` was not generated again. All slow tests were green, and no window got stuck. After `npm --prefix test run rules:overview`, `npm test` is green; it contains this test.

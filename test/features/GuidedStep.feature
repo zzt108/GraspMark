@@ -64,6 +64,28 @@ Feature: GuidedStep
       And the view is closed and opened again
       Then the steps have the buttons "One: OK (pressed), Something else"
 
+    # Claude writes into the file while the user has the page open.
+    Scenario Outline: The buttons of a step become "Repeat" while the page is open
+      Given a file with "## One\n\n<before>\n" is open
+      When another program writes "## One\n\n<after>\n" into the file
+      Then the steps have the buttons "One: Repeat"
+      When the button "Repeat" of the step "One" is clicked
+      Then the steps have the buttons "One: OK, Something else"
+      And nothing was saved, and the document holds "## One\n\n<after>\n"
+
+      Examples:
+        | before    | after              |
+        | NO-ANSWER | FINDING\nNO-ANSWER |
+        | ANSWER-OK | FINDING\nNO-ANSWER |
+
+    Scenario: The user takes back the answer of a step that Claude had carried out
+      Given a file with "## One\n\nFINDING\nANSWER-OK\n" is open
+      When the button "OK" of the step "One" is clicked
+      Then the steps have the buttons "One: Repeat"
+      When the button "Repeat" of the step "One" is clicked
+      Then the steps have the buttons "One: OK, Something else"
+      And the file holds "## One\n\nFINDING\nNO-ANSWER\n"
+
     Scenario: The lines of the buttons show as text while the cursor is in them
       Given a file with "## One\n\nNO-ANSWER\n\nRemark:\n" is open
       When the cursor moves to "Something"

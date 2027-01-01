@@ -174,8 +174,14 @@ function withText(dialogue: Dialogue, state: Dialogue['state'], text: string): D
 	};
 }
 
-/** After `hand_over`. `text` is what the file holds then. */
-export const handedOver = (dialogue: Dialogue, text: string) => withText(dialogue, 'waiting', text);
+/**
+ * After `hand_over`. `text` is what the file holds then. If this round waits already, the text from before stays the
+ * known one: the user can have changed the file since, and `finish` must not take that for a text of Claude.
+ */
+export function handedOver(dialogue: Dialogue, text: string): Dialogue {
+	const isAgain = dialogue.state === 'waiting' && !isOf(dialogue.next, factsOf(text));
+	return isAgain ? dialogue : withText(dialogue, 'waiting', text);
+}
 
 /** After `take`, also for a round that was never handed over. */
 export const answersRead = (dialogue: Dialogue, text: string) => withText(dialogue, 'read', text);

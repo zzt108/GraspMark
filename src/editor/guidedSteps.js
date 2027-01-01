@@ -81,7 +81,12 @@ class Buttons extends WidgetType {
 			const button = box.children[index] ?? box.appendChild(document.createElement('button'));
 			button.type = 'button';
 			button.textContent = label;
-			if (!sign) return;
+			if (!sign) {
+				// The button can have been the one of a task, and a click would still answer the step.
+				delete button.dataset.sign;
+				button.removeAttribute('aria-pressed');
+				return;
+			}
 			button.dataset.sign = sign;
 			button.setAttribute('aria-pressed', String(isTicked));
 		});

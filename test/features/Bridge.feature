@@ -615,6 +615,19 @@ Feature: Bridge
         | the user ticks an answer and not the done box | paused   |
         | the user sends the answers                    | answered |
 
+    # Claude can hand a round over twice, for example because the page did not open the first time.
+    Scenario Outline: Claude hands the round over twice, and the user has not sent it
+      Given round 1 of the work "Guided tests", pull request "25", waits for the user
+      And "<what>"
+      When Claude hands the round over again
+      And Claude finishes the work, and "nothing" is open
+      Then the bridge says "<answer>"
+
+      Examples:
+        | what                                          | answer   |
+        | nothing new                                   | finished |
+        | the user ticks an answer and not the done box | paused   |
+
     # The save comes between the last question of the bridge and its writing.
     Scenario Outline: The user saves while the bridge finishes the work
       Given the answers were read

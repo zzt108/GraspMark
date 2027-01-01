@@ -181,6 +181,11 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			await page.passTime(seconds * 1000);
 		});
 		When('Ctrl+Z is pressed', () => page.press('Control+z'));
+		When('another program writes {string} into the file', async (_ctx, text: string) => {
+			file.writeOnDisk(textOf(text));
+			await expect.poll(() => page.editorText(), REACT_LIMIT).toBe(textOf(text));
+			await settle();
+		});
 		When('{string} changes "Text" to "New text" at the moment of a click on "OK"', (_ctx, who: string) =>
 			MEANWHILE[who]!(() => page.clickStepButton('One', 'OK'), file.text.replace('Text', 'New text')),
 		);
@@ -216,7 +221,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			const [row] = await page.stepButtons();
 			for (const { edge } of row!.buttons) expect(contrast(edge, THEMES[theme]!['editor-background']!)).toBeGreaterThanOrEqual(Number(least));
 		});
-		Then('the file holds {string}', (_ctx, text: string) => expectFile(textOf(text)));
+		for (const Step of [Then, And]) Step('the file holds {string}', (_ctx, text: string) => expectFile(textOf(text)));
 		Then('the document holds {string}', async (_ctx, text: string) => {
 			await expect.poll(() => file.text, REACT_LIMIT).toBe(textOf(text));
 		});

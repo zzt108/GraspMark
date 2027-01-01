@@ -14,7 +14,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Bridge.PlaceKept | A dialogue is the questions and answers of one piece of work, such as a pull request. It stays in one question file until the work is finished. If several dialogues run in a project, each has a file with a number of its own. A new dialogue gets the free file with the lowest number. | ✅ | 15 | 23 |  | Bridge.feature |
 | Bridge.RoundCounted | A round is a set of questions that Claude asks at once. The bridge counts the rounds of each pull request, beginning with 1, and refuses a file whose title has another number. | ✅ | 8 | 17 |  | Bridge.feature |
 | Bridge.FinishedOnlyAtEnd | Before the bridge writes "finished" into the first line of a file, Claude has to list what the user still has to decide, for example a merge. If the list is not empty, the bridge writes nothing. | ✅ | 4 | 4 |  | Bridge.feature |
-| Bridge.OutcomeShown | After the work is finished, the question file shows how it ended, and no old questions. If the user has changed an answer that Claude has not read yet, the file stays as it is. | ✅ | 8 | 16 |  | Bridge.feature |
+| Bridge.OutcomeShown | After the work is finished, the question file shows how it ended, and no old questions. If the user has changed an answer that Claude has not read yet, the file stays as it is. | ✅ | 9 | 18 |  | Bridge.feature |
 | Bridge.OwnCopyKept | Graspmark puts a copy of the bridge into the user's home folder. An older Graspmark never replaces a newer copy, and if the copying is interrupted, the old copy still works. | ✅ | 4 | 10 |  | Bridge.feature |
 | Bridge.OtherPlaceTold | If Claude tells the bridge that it needs the user outside of the question file, for example in the chat or in a terminal, the first line of the file says where and what to do, and the user hears the signal. Otherwise the user would read there that Claude is working. | ✅ | 12 | 32 |  | Bridge.feature |
 | Bridge.OnlyKeyAccepted | Each VS Code window has a secret key, which the bridge reads from a file in the user's home folder. Graspmark opens a file only for a request from this computer with this key. So no web page and no other computer can open a file. | ✅ | 6 | 18 |  | Bridge.feature |
@@ -71,7 +71,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
-| GuidedStep.ButtonsShown | In a manual check, the user tries out the program step by step. Each step has two buttons, for "OK" and for "Something else". If Claude has already carried out the step, the buttons appear only after the user clicks on "Repeat". | ✅ | 7 | 15 |  | GuidedStep.feature |
+| GuidedStep.ButtonsShown | In a manual check, the user tries out the program step by step. Each step has two buttons, for "OK" and for "Something else". If Claude has already carried out the step, the buttons appear only after the user clicks on "Repeat". | ✅ | 9 | 18 |  | GuidedStep.feature |
 | GuidedStep.AnswerKept | A click on a button of a step is saved in the file at once and changes nothing else in the steps. So no answer is lost when VS Code or Claude stops. | ✅ | 13 | 25 |  | GuidedStep.feature |
 
 ## Link

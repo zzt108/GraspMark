@@ -67,9 +67,8 @@ Finished:
 
 **Next (chosen by the user, 2026-12-30), in this order:**
 
-1. "Guided tests".
-2. "A panel with the state of the workflow". Its data can come from `dwf status --json`.
-3. The rest of Milestone 2. Its icon libraries have a low priority.
+1. "A panel with the state of the workflow". Its data can come from `dwf status --json`.
+2. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -133,6 +132,8 @@ Found in the QA review of the skill. Low.
 
 The user's wish: analyse the `graspmark` skill, and move everything deterministic into the logic of Graspmark. Deterministic means: the same input always gives the same result, so no AI is needed. Today Claude carries out these steps from the text of `SKILL.md`. That costs tokens, and a step can be forgotten.
 
+PR 25 ("Guided tests") has moved the state line, the place and name of the file, the checks and the opening into the bridge. What is left has to be looked at again.
+
 Candidates from a first look, not analysed yet:
 
 - The state line at the top ("waiting for you", "answered, in progress"): the view could show the state by itself.
@@ -193,16 +194,6 @@ To decide in Phase 1: whether the choice is remembered when the file is opened a
 To be talked about (user, 2026-12-29). A line of code that takes longer than 100 ms to read stays plain. In the first C++ block this hits the first line, for example `#include <iostream>`: it takes 150 to 320 ms, because the engine prepares its patterns then. In a block of 3 lines the second line, `int main() ...`, stayed plain too, in 6 of 6 runs in Chromium. The user accepted this for the feature "Colours for code".
 
 Idea: the reader tries such a line once more, because the patterns are ready then. Tried in Node: a second try right after the first took 101 to 136 ms in 5 runs, so it can hit the limit again. A second try after the whole block was read once took at most 17 ms for each line (1 run). So the better time is after the first reading. Price: a line that is really slow holds the view up twice, about 0.2 seconds. The other way, a limit of 500 ms, is simpler, but a bad line could hold the view up for half a second at each reading.
-
-### Guided tests (2026-12-26)
-
-A long-term goal of the user (2026-12-25): Graspmark leads the user through a manual check, step by step, with "OK", "Something else" and a comment for each step. The outcome is written into the file, and Claude reads it. Design: sketch D of the [long-term goals](<26-12-25 Long-term goals/roast.md>). Its place in the order: see "Next".
-
-Open questions from its review:
-
-- Does the user want to do the manual checks, if they were easier? The last one (PR 12, 8 steps) was done with the user.
-- Claude and the user write into the same file: possible since Milestone 1d, which joins unsaved changes with the file.
-- Testing Graspmark with Graspmark can open the page in the wrong window.
 
 ### The diff beside the approval of a commit (2026-12-29)
 
@@ -449,3 +440,14 @@ Found by the random test `test/support/sendOrder.test.ts`, which mixes typing, u
 - Ctrl+Z comes while VS Code saves over a text, or while another program's change is undone: the page shows a pause, but the file keeps the older sent text with its tick.
 - A typed letter is lost while another program writes the file again and again during saves and reloads. One of these runs happens with one view too (run 5344). The order of events in runs 10624 and 16739 is not known.
 - A save is left out (run 13633, order not known), or a tick is in the document and not in the file. With one view this was 3 of 40,000 runs, and the bar then offers "Save".
+
+### One stuck test window turns all slow tests red (2027-01-01)
+
+In the slow run of the review of "Guided tests", one window got stuck in the preparation of a link test: a tab did not move into a second group within the time limit (`openLinks` in `test/window/realVsCode.ts`). 392 tests were red, and they hid a test that was red for a reason of its own.
+
+- **Cause of the stuck window:** not known. If it comes back at the same place, look for it there.
+- **To change:** an error of one window turns only the tests red that need this window (`test/support/observed.ts`).
+
+### TypeScript 7 when the lint supports it (2027-01-01)
+
+The project stays on TypeScript 6.0.3, because `typescript-eslint` does not support version 7 yet. Look again when it does.
