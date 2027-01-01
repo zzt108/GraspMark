@@ -3,7 +3,8 @@
  * player come from outside. No text of a question file goes into a log or into the memory.
  */
 import { findDoneBox } from './doneBox';
-import type { Place, Sounds } from './questionSound';
+import { headingOf } from './questionRound';
+import { DELAY_MS, type Place, type Sounds } from './questionSound';
 
 /** The last round of each question file that needs no sound any more. */
 export interface BellMemory {
@@ -29,8 +30,6 @@ export interface BellSystem {
 
 /** A program can write a file in several steps, so the text has to stay the same for so long. */
 const STILL_MS = 1000;
-/** From the end of the wake-up sound to the signal. */
-const DELAY_MS = 12_000;
 
 /** Whether the bell watches a file of this path. */
 export function isQuestionFile(path: string): boolean {
@@ -46,7 +45,7 @@ interface Round {
 /** The round of a text; nothing without a heading or a done box. */
 export function roundOf(text: string): Round | undefined {
 	const lines = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-	const heading = /^# .*$/m.exec(lines)?.[0].replace(/[ \t]+$/, '');
+	const heading = headingOf(lines);
 	const box = findDoneBox(lines);
 	return heading && box ? { heading, ticked: box.ticked } : undefined;
 }

@@ -20,10 +20,16 @@ export function pathForm(path: string): string {
 	return whole.replace(/^[A-Z](?=:)/, (drive) => drive.toLowerCase());
 }
 
-const keyOf = (path: string) => pathForm(path).toLowerCase();
+/** The form in which two paths are compared. */
+export const keyOf = (path: string) => pathForm(path).toLowerCase();
 
 export function claudeListFile(environment: NodeJS.ProcessEnv, home: string): string {
 	return join(environment.CLAUDE_CONFIG_DIR || home, '.claude.json');
+}
+
+/** The folder in which Claude Code keeps the settings and the skills of the user. */
+export function claudeFolder(environment: NodeJS.ProcessEnv, home: string): string {
+	return environment.CLAUDE_CONFIG_DIR || join(home, '.claude');
 }
 
 /**

@@ -5,6 +5,9 @@
 !LICENSE.txt
 !dist/extension.js
 !dist/extension.js.LICENSE.txt
+!dist/bridge.js
+!dist/bridge.LICENSE.txt
+!claude-plugin/skills/graspmark/**
 !src/markdownEditorInitScript.js
 !dist/editor.js
 !dist/editor.css

@@ -72,6 +72,11 @@ export class DocumentSync {
 		});
 	}
 
+	/** Whether an edit of a page is not in the document yet. */
+	get hasWaitingEdit(): boolean {
+		return this.queue.holdsEdit;
+	}
+
 	/** To be called for every change of the text, whoever made it. Returns whether it was made in a view. */
 	documentChanged(): boolean {
 		const { writing } = this;

@@ -10,6 +10,9 @@ import { packageVersion, readMarkerNames } from './packageVersion.ts';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
+/** Where the readme in the package finds its images. `vsce` takes PNG, but no SVG. */
+const REPOSITORY = 'https://github.com/zzt108/GraspMark';
+
 function buildPackage(vsceArguments: string[]): number {
 	const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string };
 	const version = packageVersion(manifest.version, readMarkerNames(join(ROOT, '.version')));
@@ -24,6 +27,10 @@ function buildPackage(vsceArguments: string[]): number {
 			'--no-update-package-json',
 			'--no-dependencies',
 			'--allow-missing-repository',
+			'--baseContentUrl',
+			`${REPOSITORY}/blob/main`,
+			'--baseImagesUrl',
+			`${REPOSITORY}/raw/main`,
 			...vsceArguments,
 		],
 		{ cwd: ROOT, stdio: 'inherit' },

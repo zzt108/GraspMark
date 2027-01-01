@@ -67,9 +67,8 @@ Finished:
 
 **Next (chosen by the user, 2026-12-30), in this order:**
 
-1. "Guided tests".
-2. "A panel with the state of the workflow". First find the source of its data.
-3. The rest of Milestone 2. Its icon libraries have a low priority.
+1. "A panel with the state of the workflow". Its data can come from `dwf status --json`.
+2. The rest of Milestone 2. Its icon libraries have a low priority.
 
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
@@ -133,6 +132,8 @@ Found in the QA review of the skill. Low.
 
 The user's wish: analyse the `graspmark` skill, and move everything deterministic into the logic of Graspmark. Deterministic means: the same input always gives the same result, so no AI is needed. Today Claude carries out these steps from the text of `SKILL.md`. That costs tokens, and a step can be forgotten.
 
+PR 25 ("Guided tests") has moved the state line, the place and name of the file, the checks and the opening into the bridge. What is left has to be looked at again.
+
 Candidates from a first look, not analysed yet:
 
 - The state line at the top ("waiting for you", "answered, in progress"): the view could show the state by itself.
@@ -194,16 +195,6 @@ To be talked about (user, 2026-12-29). A line of code that takes longer than 100
 
 Idea: the reader tries such a line once more, because the patterns are ready then. Tried in Node: a second try right after the first took 101 to 136 ms in 5 runs, so it can hit the limit again. A second try after the whole block was read once took at most 17 ms for each line (1 run). So the better time is after the first reading. Price: a line that is really slow holds the view up twice, about 0.2 seconds. The other way, a limit of 500 ms, is simpler, but a bad line could hold the view up for half a second at each reading.
 
-### Guided tests (2026-12-26)
-
-A long-term goal of the user (2026-12-25): Graspmark leads the user through a manual check, step by step, with "OK", "Something else" and a comment for each step. The outcome is written into the file, and Claude reads it. Design: sketch D of the [long-term goals](<26-12-25 Long-term goals/roast.md>). Its place in the order: see "Next".
-
-Open questions from its review:
-
-- Does the user want to do the manual checks, if they were easier? The last one (PR 12, 8 steps) was done with the user.
-- Claude and the user write into the same file: possible since Milestone 1d, which joins unsaved changes with the file.
-- Testing Graspmark with Graspmark can open the page in the wrong window.
-
 ### The diff beside the approval of a commit (2026-12-29)
 
 A question file lists the files of a commit that waits for approval. One click there would show what changed in each file. Not checked: whether a link can open a diff today.
@@ -222,7 +213,7 @@ Notes from Claude for Phase 1, nothing is decided or checked:
 
 High priority (user, 2026-12-29). A panel shows the phase, the progress, the next task and the question that waits. It only shows what another program finds out, and has no logic of its own.
 
-- The source of its data does not exist yet.
+- Source of the data (checked 2026-12-30): `dwf status --json` gives the feature, the phase, the tasks with the next one, the open findings and the PR. It does not give the question that waits. That could come from the first line of the question file.
 - Graspmark is a public product, and `dev-workflow` is the user's own process. So the panel can be turned off, or is an extension of its own. To decide in Phase 1.
 
 ### Find new projects without Claude Code (2026-12-31)
@@ -235,7 +226,9 @@ The sound for question files outside the opened folders finds new projects in th
 
 Seen only in the test `test/support/sendOrder.test.ts`, which plays typing, sending and saving in random orders: in 1 of 60,000 orders (seed 7154) a typed letter is missing at the end. The code without the pause of a question file fails in the same way, so the fault is older. The usual 5000 orders of a test run are green.
 
-Likely cause, not proven: a step before the save took 5 seconds, VS Code stopped waiting for it after 1.5 seconds, and wrote its older text. The user has not reported such a loss. First step: play this order alone, and find out whether real VS Code can do the same. To repeat it: set the variable `GRASPMARK_ORDER_RUNS` to 7154 or more.
+Played alone on 2026-12-30 with a log of each step: the order still loses the letter. Before the loss, the user reverts the file, and then types into a second view that does not show the reverted text yet. Later the host joins the file with the document (`DocumentSync.changeText`, asked by `src/fileSync.ts`), and that change takes the new letter out. So the earlier guess, a step before the save that VS Code stopped waiting for, does not fit this trace. Not proven: why the join drops the letter, and whether real VS Code can do the same. The window is very small: a key stroke between the revert and the update of the other view.
+
+Next step: find the common text that the join uses in this order (`src/fileJoin.ts`). A repair touches saving, so it takes the full phases with the spec review. To repeat it: set the variable `GRASPMARK_ORDER_RUNS` to 7154 or more.
 
 ### The guess of the language is slow for an odd line of Python (2026-12-29)
 
@@ -415,11 +408,10 @@ Found in the test review of Milestone 1b. All low. "Not noticed" means: the fast
 - "Typing is posted again after an outside change that was taken back" rests on a check of the counter that its step does not name. "A line without line end" gets a line end from its step; the unit test has the exact case.
 - Step phrases that nearly repeat each other in `View.steps.ts` and `File.steps.ts`. "... was opened with the installed package" means another observation in each of the two files. "A number replaced on both sides" repeats the setup of an undo example. The window trial with two views waits fixed times.
 
-### Gaps in the tests of the code colours and of the pause (2026-12-29)
+### Gaps in the tests of the code colours (2026-12-29)
 
 Found by the QA review of "Colours for code" (PR 20). The code is right today, but no test turns red when one of these lines is taken out. Decided (user, 2026-12-29): later, not in PR 20.
 
-- **First, because it is about sending answers:** `src/sending.ts`, `look`: nothing is saved if the user ticks the box again while the save of the pause waits. Idea: in `test/support/sending.test.ts`, let `save` ask `isWanted` only after a wait, and call `ends()` during the wait.
 - `src/editor/codeColours.js`, `update`: no new colours while the mouse button is held, when the text or the visible part changes meanwhile. A second guard in `read` covers only results that come late.
 - `src/editor/codeColours.js`, `draw`: old colours stay until the reading is done (two places).
 - `src/editor/codeColours.js`, `update`: a block that has failed gets another try after a change.
@@ -436,6 +428,26 @@ Found while the rules of `Package` were reworded. Read in the code, not tried ou
 - `npm run check:page` checks only the messages of `src/markdownEditorInitScript.js`. The files in `src/editor/` send messages too (for example `openSettings`), and a mistyped name there is not found.
 - `npm run webpack` does not notice that `package.json` names another version of an editor library, if `package-lock.json` has not changed too, `npm ci` has not run and no source has changed: `package.json` is not in the list of inputs in `scripts/editorBuild.ts`. `npm run package` notices it.
 
-## From reviews
+### A file that cannot be read is tried each second (2026-12-31)
 
-- [ ] A file that cannot be read is tried each second, without an end (26-12-31 Question sound outside the workspace, review.md F5, low)
+A question file that cannot be read is tried again each second, without an end. Low. (26-12-31 Question sound outside the workspace, review.md F5, low)
+
+### Rare orders of events while sending (2027-01-01)
+
+Found by the random test `test/support/sendOrder.test.ts`, which mixes typing, undo, saving and another program that writes the file, in two views. Nobody has seen them in use. Its normal 5,000 runs are green; with 40,000 runs, 11 fail, all with two views. The code before task 25 of "Guided tests" has the same kinds. Low.
+
+- Two views of one file are open. A letter typed in one of them, in the milliseconds while the other one saves the sending, is saved with the tick, so Claude reads a text that was not sent as it is.
+- Ctrl+Z comes while VS Code saves over a text, or while another program's change is undone: the page shows a pause, but the file keeps the older sent text with its tick.
+- A typed letter is lost while another program writes the file again and again during saves and reloads. One of these runs happens with one view too (run 5344). The order of events in runs 10624 and 16739 is not known.
+- A save is left out (run 13633, order not known), or a tick is in the document and not in the file. With one view this was 3 of 40,000 runs, and the bar then offers "Save".
+
+### One stuck test window turns all slow tests red (2027-01-01)
+
+In the slow run of the review of "Guided tests", one window got stuck in the preparation of a link test: a tab did not move into a second group within the time limit (`openLinks` in `test/window/realVsCode.ts`). 392 tests were red, and they hid a test that was red for a reason of its own.
+
+- **Cause of the stuck window:** not known. If it comes back at the same place, look for it there.
+- **To change:** an error of one window turns only the tests red that need this window (`test/support/observed.ts`).
+
+### TypeScript 7 when the lint supports it (2027-01-01)
+
+The project stays on TypeScript 6.0.3, because `typescript-eslint` does not support version 7 yet. Look again when it does.

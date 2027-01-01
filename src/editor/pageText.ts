@@ -2,6 +2,7 @@
 import { findDoneBox, withDoneBoxEmptied } from '../doneBox';
 import type { MessageFromPage, TextMessage } from '../messages';
 import { joinOutsideChange, type Joined } from '../outsideChange';
+import { lineOfClaude } from '../stateLine';
 
 /** What a change from outside means for the sending. */
 export interface OutsideText {
@@ -9,6 +10,8 @@ export interface OutsideText {
 	hasNewText: boolean;
 	/** Its done box is ticked. */
 	isTicked: boolean;
+	/** Its first line, if that says that Claude has the answers. */
+	lineOfClaude: string | undefined;
 }
 
 export interface TextView {
@@ -26,6 +29,8 @@ export class PageText {
 	private outsideChanges = 0;
 	/** The edits that are not known to be in the document. */
 	private unconfirmed: { edit: number; text: string }[] = [];
+	/** One of them is an answer that has to be saved. */
+	private hasAnswer = false;
 	/** The document is the only source of the text: until it arrives, nothing can be typed or posted. */
 	private loaded = false;
 
@@ -56,6 +61,12 @@ export class PageText {
 	save(): void {
 		this.postWaitingAgain();
 		this.post({ type: 'save' });
+	}
+
+	/** Asks the host to save the edit that was posted last, an answer to a step of a manual check. */
+	saveAnswer(): void {
+		this.hasAnswer = true;
+		this.post({ type: 'saveAnswer' });
 	}
 
 	/** Asks the host to join the text of the file with the document. */
@@ -92,6 +103,7 @@ export class PageText {
 		const written = this.unconfirmed.filter((posted) => posted.edit <= edit);
 		if (written.length) this.documentText = written[written.length - 1]!.text;
 		this.unconfirmed = this.unconfirmed.filter((posted) => posted.edit > edit);
+		if (!this.isWaiting) this.hasAnswer = false;
 	}
 
 	private changedOutside({ text, edit, outside }: { text: string; edit: number; outside: number }): void {
@@ -100,6 +112,7 @@ export class PageText {
 		this.view.join(joinOutsideChange(this.documentText, this.view.text(), text), {
 			hasNewText: withDoneBoxEmptied(text) !== withDoneBoxEmptied(this.documentText),
 			isTicked: findDoneBox(text)?.ticked === true,
+			lineOfClaude: lineOfClaude(text),
 		});
 		this.documentText = text;
 		// The host does not write what was made without knowing this change, so it gets the joined text,
@@ -107,6 +120,7 @@ export class PageText {
 		if (this.unconfirmed.length) {
 			this.unconfirmed = [];
 			this.edited(this.view.text());
+			if (this.hasAnswer) this.saveAnswer();
 		}
 	}
 }

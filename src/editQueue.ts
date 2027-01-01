@@ -40,6 +40,11 @@ export class EditQueue<View, Edit> {
 		return this.running === view || this.waiting.has(view);
 	}
 
+	/** Whether an edit of any view runs or waits. */
+	get holdsEdit(): boolean {
+		return this.running !== undefined || this.waiting.size > 0;
+	}
+
 	/** Resolves when nothing runs and nothing waits. */
 	whenEmpty(): Promise<void> {
 		if (!this.busy) return Promise.resolve();

@@ -56,7 +56,7 @@ Feature: Sound
         | on macOS               |
         | in a remote window     |
 
-    # "12 seconds" is measured on a false clock, from the end of the first sound.
+    # "signal" is set to "soundFile". "12 seconds" is measured on a false clock, from the end of the first sound.
     Scenario Outline: The setting says how many sounds a new question has
       Given the setting "sound" is "<sound>"
       When a new question file is written with an empty done box
@@ -68,6 +68,66 @@ Feature: Sound
         | twice  | chimes.wav, 12 seconds after its end, Ring01.wav |
         | off    | nothing                                         |
         | loud   | Ring01.wav                                      |
+
+  Rule: Sound.NameSpoken
+    If a question file has new questions, a sound is played, and then a voice says the name of the project and the number of the file, so that the user knows which project waits. With settings, the user can choose how loud the voice is, or have only the sound played.
+
+    # A false voice notes what it would say. A name that reads like a command is spoken, and nothing in it runs.
+    Scenario Outline: What the voice says
+      Given the question file is "<file>"
+      When the signal for its questions is given
+      Then the user hears "<heard>"
+
+      Examples:
+        | file                         | heard                                 |
+        | GraspMark-dialogue-2.md      | Ring01.wav, voice: GraspMark 2        |
+        | GraspMark-dialogue.md        | Ring01.wav, voice: GraspMark 1        |
+        | dev-wf-cli-dialogue.md       | Ring01.wav, voice: dev wf cli 1       |
+        | my_shop.v2-dialogue-3.md     | Ring01.wav, voice: my shop v2 3       |
+        | Csengő ő-dialogue.md         | Ring01.wav, voice: Csengő ő 1         |
+        | $(Add-Note ran)'-dialogue.md | Ring01.wav, voice: $(Add Note ran)' 1 |
+
+    Scenario: A long name is cut after 60 letters
+      Given the question file has a name of 70 letters "a"
+      When the signal for its questions is given
+      Then the voice says 60 letters "a" and the number 1
+
+    Scenario: The voice cannot speak
+      Given the question file is "Shop-dialogue.md"
+      And the user has set the file "ring.wav" as the signal
+      And no voice can speak
+      When the signal for its questions is given
+      Then the user hears "ring.wav"
+
+    # 100 is as loud as the volume of Windows allows. The sound before the voice does not change.
+    Scenario Outline: How loud the voice is
+      Given the question file is "Shop-dialogue.md"
+      And the setting "voiceVolume" is "<volume>"
+      When the signal for its questions is given
+      Then the user hears "<heard>"
+
+      Examples:
+        | volume | heard                                   |
+        | 100    | Ring01.wav, voice: Shop 1               |
+        | 40     | Ring01.wav, voice at 40 percent: Shop 1 |
+        | 0      | Ring01.wav, voice at 0 percent: Shop 1  |
+        | 250    | Ring01.wav, voice: Shop 1               |
+        | loud   | Ring01.wav, voice: Shop 1               |
+
+    Scenario Outline: The settings
+      Given the setting "sound" is "<sound>"
+      And the setting "signal" is "<user>" for the user and "<project>" for the project
+      When a new question file is written with an empty done box
+      Then the user hears the sounds of Windows "<heard>"
+
+      Examples:
+        | sound | user      | project   | heard                                                           |
+        | once  | -         | -         | Ring01.wav, voice: Shop 1                                       |
+        | once  | soundFile | -         | Ring01.wav                                                      |
+        | once  | spoken    | soundFile | Ring01.wav, voice: Shop 1                                       |
+        | once  | loud      | -         | Ring01.wav, voice: Shop 1                                       |
+        | twice | spoken    | -         | chimes.wav, 12 seconds after its end, Ring01.wav, voice: Shop 1 |
+        | off   | spoken    | -         | nothing                                                         |
 
   Rule: Sound.NewQuestions
     Graspmark gives a sound once for each new round of questions that waits in a question file, so that the user does not have to look whether an AI waits for them. The AI only writes the file. If the user answers before the signal, the signal is left out.
@@ -102,6 +162,7 @@ Feature: Sound
         | after the signal, the user changes an answer and saves                                | wake-up sound, signal                        |
         | after the signal, the user answers, then empties the done box                         | wake-up sound, signal                        |
         | after the signal, only the first line changes                                         | wake-up sound, signal                        |
+        | after the signal, the user answers, then pauses in Graspmark                          | wake-up sound, signal                        |
         | another round is written between the wake-up sound and the signal                     | wake-up sound, wake-up sound, signal         |
         | the file is deleted after the wake-up sound                                           | wake-up sound                                |
         | the file is written in two steps, and the done box comes last                         | wake-up sound, signal                        |

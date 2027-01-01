@@ -1,12 +1,15 @@
 {
 	"compilerOptions": {
 		"module": "commonjs",
-		"moduleResolution": "node",
+		"moduleResolution": "bundler",
 		"target": "es2019",
 		"lib": ["ES2019"],
+		"types": ["node"],
 		"outDir": "out",
 		"sourceMap": true,
 		"strict": true,
+		// The types of the MCP SDK name a type of the browser, which this code does not have.
+		"skipLibCheck": true,
 		"rootDir": "src"
 	},
 	"include": [

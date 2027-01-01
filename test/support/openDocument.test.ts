@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SEND_SIGN } from '../../src/doneBox.ts';
 import type { MessageToPage } from '../../src/messages.ts';
 import { type HostDocument, OpenDocument } from '../../src/openDocument.ts';
+import { PAUSED, WAITING_FOR_YOU } from '../../src/stateLine.ts';
 import { VsCodeFile } from './vsCodeFile.ts';
 
 const text = (answer: string, letter = ' ') => `${answer}\n\n- [${letter}] done ${SEND_SIGN}\n`;
@@ -45,7 +46,7 @@ function openedDocument(
 		page.receive({ type: 'initialized' });
 		return { ...page, sent };
 	};
-	return { vsCode, onEnd, addPage };
+	return { vsCode, host, onEnd, addPage };
 }
 
 /** An unsaved document. VS Code begins to save it by itself while our code looks at the file for the button. */
@@ -146,6 +147,41 @@ describe('a page that is closed', () => {
 	});
 });
 
+describe('unsaved changes, as Claude asks for them', () => {
+	it('are there while the text is not in the file', async () => {
+		const { vsCode, host, addPage } = openedDocument();
+		addPage();
+		await pass(1000);
+		expect(host.hasUnsaved).toBe(false);
+		vsCode.change(text('ab'));
+		expect(host.hasUnsaved).toBe(true);
+		await vsCode.save();
+		await pass(1000);
+		expect(host.hasUnsaved).toBe(false);
+	});
+
+	it('are there while an edit of the page waits for VS Code', async () => {
+		const vsCode = new VsCodeFile(text('a'));
+		let goOn: () => void = () => undefined;
+		vi.spyOn(vsCode, 'edit').mockImplementation(async (newText) => {
+			await new Promise<void>((resolve) => (goOn = resolve));
+			vsCode.change(newText);
+			return true;
+		});
+		const { host, addPage } = openedDocument(vsCode);
+		const page = addPage();
+		await pass(1000);
+		page.receive({ type: 'webviewChanged', text: text('ab'), edit: 1, outside: 0 });
+		expect(vsCode.text, 'VS Code has not got the letter').toBe(text('a'));
+		expect(host.hasUnsaved).toBe(true);
+		goOn();
+		await pass(0);
+		await vsCode.save();
+		await pass(1000);
+		expect(host.hasUnsaved).toBe(false);
+	});
+});
+
 it('looks for new text at once after VS Code has refused a "Save", not only after 2 seconds', async () => {
 	const { vsCode, addPage } = openedDocument();
 	const page = addPage();
@@ -212,6 +248,30 @@ describe('a done box that is emptied after sending', () => {
 		expect(page.sent).not.toContainEqual(PAUSE);
 	});
 
+	it('is saved once together with the first line, which the next "Send" gives back', async () => {
+		const read = '> ✅ **ANSWERS READ.** Claude works on them.\n\n';
+		const vsCode = new VsCodeFile(read + text('a', 'x'));
+		const written = vi.fn();
+		vsCode.onWrite = written;
+		const { page, edit } = await sentDocument(vsCode);
+		edit(`${PAUSED}\n\n${text('ab')}`);
+		await pass(3000);
+		expect(vsCode.file.text).toBe(`${PAUSED}\n\n${text('ab')}`);
+		expect(written).toHaveBeenCalledOnce();
+		page.receive({ type: 'send', edit: 1, outside: 0 });
+		await pass(3000);
+		expect(vsCode.file.text).toBe(read + text('ab', 'x'));
+		expect(written).toHaveBeenCalledTimes(2);
+	});
+
+	it('can be sent from a window that was opened during the pause', async () => {
+		const vsCode = new VsCodeFile(`${PAUSED}\n\n${text('a')}`);
+		const { page } = await sentDocument(vsCode);
+		page.receive({ type: 'send', edit: 0, outside: 0 });
+		await pass(3000);
+		expect(vsCode.file.text).toBe(`${WAITING_FOR_YOU}\n\n${text('a', 'x')}`);
+	});
+
 	it('is noticed when another program empties the file for a moment and writes it again', async () => {
 		const vsCode = new VsCodeFile(text('a', 'x'));
 		const { edit } = await sentDocument(vsCode);
@@ -234,6 +294,16 @@ describe('a done box that is emptied after sending', () => {
 		await pass(5000);
 		expect(vsCode.file.text).toBe(text('other', 'x'));
 		expect(lastState(page.sent)).toMatchObject({ reason: 'other text' });
+	});
+
+	it('counts as unsaved after a refusal, whatever the mark of VS Code says', async () => {
+		const vsCode = new VsCodeFile(text('a', 'x'));
+		const { host, edit } = await sentDocument(vsCode);
+		vsCode.refusesSave = () => true;
+		edit(text('a'));
+		await pass(3000);
+		vsCode.isMarked = false;
+		expect(host.hasUnsaved).toBe(true);
 	});
 
 	it('is saved although the last view was closed at once', async () => {

@@ -46,7 +46,7 @@ function pathOfFileAddress(address: string, windows: boolean): string | undefine
 }
 
 /** Whether a path names a server, a second stream of a file or anything else but a plain place. */
-function isUnsafe(path: string, windows: boolean): boolean {
+export function isUnsafe(path: string, windows: boolean): boolean {
 	const behindDrive = windows && DRIVE.test(path) ? path.slice(2) : path;
 	return /^[\\/]{2}/.test(path) || behindDrive.includes(':') || CONTROL_SIGN.test(path);
 }

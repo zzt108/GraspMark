@@ -7,7 +7,7 @@ import type { CheckedResult } from './knownFailures';
 import { isRecording, type KnownFailures, readKnownFailures, writeRecords } from './records.ts';
 
 /** Measured on 29 December 2026. */
-const SLOW_RUN_TIME = '3 to 4 minutes';
+const SLOW_RUN_TIME = '4 to 5 minutes';
 
 /** The one place that sees the results of all test files, whichever worker ran them. */
 export default class KnownFailureReporter implements Reporter {

@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findDoneBox } from '../../src/doneBox.ts';
 import { ROOT } from './paths.ts';
@@ -14,6 +14,8 @@ const [listed] = marketplace.plugins;
 const PLUGIN = join(ROOT, listed!.source);
 const SKILL_FOLDER = join(PLUGIN, 'skills', 'graspmark');
 const SKILL = readFileSync(join(SKILL_FOLDER, 'SKILL.md'), 'utf8');
+/** Claude reads it only in a session without the bridge. */
+const RESERVE = readFileSync(join(SKILL_FOLDER, 'references', 'scripts.md'), 'utf8');
 
 const files = readdirSync(PLUGIN, { recursive: true, encoding: 'utf8' })
 	.map((name) => join(PLUGIN, name))
@@ -43,12 +45,18 @@ describe('the skill', () => {
 		expect(description).not.toMatch(/: | #/);
 	});
 
-	it('names only scripts that exist, and all of them', () => {
+	it('names only files that exist, and all of them', () => {
 		const named = [...SKILL.matchAll(/\$\{CLAUDE_SKILL_DIR\}\/([\w./-]+)/g)].map(([, path]) => path!);
 		for (const path of named) expect(existsSync(join(SKILL_FOLDER, path)), path).toBe(true);
-		expect([...new Set(named.map((path) => basename(path)))].sort()).toEqual(
-			readdirSync(join(SKILL_FOLDER, 'scripts')).sort(),
-		);
+		const others = files.filter((file) => dirname(file) !== SKILL_FOLDER && file.startsWith(SKILL_FOLDER));
+		expect([...new Set(named.map((path) => join(SKILL_FOLDER, path)))].sort()).toEqual(others.sort());
+	});
+
+	// Claude Code puts the folder of the skill only into `SKILL.md`. In another file, a shell would read an empty variable.
+	it('names the scripts for a session without the bridge with no variable of Claude Code', () => {
+		expect(RESERVE).not.toContain('${CLAUDE_');
+		const named = [...RESERVE.matchAll(/<skill>\/([\w./-]+)/g)].map(([, path]) => path!);
+		expect([...new Set(named)].sort()).toEqual(readdirSync(join(SKILL_FOLDER, 'scripts')).map((name) => `scripts/${name}`).sort());
 	});
 
 	// The files of the sounds are for the user only: the command `settings` does not print them.
@@ -63,7 +71,7 @@ describe('the skill', () => {
 			const short = name.split('.').at(-1)!;
 			// The guide names a setting as VS Code's settings screen does: "askInFile" is "Ask In File" there.
 			const title = short.replaceAll(/([A-Z])/g, ' $1').replace(/^./, (first) => first.toUpperCase());
-			const inSkill = SKILL.split('\n').find((line) => line.startsWith(`| \`${short}\` |`));
+			const inSkill = RESERVE.split('\n').find((line) => line.startsWith(`| \`${short}\` |`));
 			const inGuide = guide.split('\n').find((line) => line.startsWith(`| ${title} |`));
 			for (const value of values) {
 				if (isPrinted) expect(inSkill, `${name} in the skill`).toContain(`\`${value}\``);

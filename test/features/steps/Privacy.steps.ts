@@ -1,9 +1,14 @@
+import { chmodSync, rmSync, writeFileSync } from 'node:fs';
+import { format } from 'node:util';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
-import { afterAll, expect } from 'vitest';
+import { afterAll, expect, vi } from 'vitest';
 import { closeBrowser, type EditorPage, type Kept, openEditorPage, type Part } from '../../browser/editorPage';
 import { CONTROL_LINE, type LoggedAction, type LoggedActions } from '../../probe/observations';
 import { registerAllScenarios } from '../../support/allScenarios';
+import { BridgeClient } from '../../support/bridgeClient';
+import { BridgeOnDisk, roundText } from '../../support/bridgeOnDisk';
 import { builtPageHtml } from '../../support/builtPage';
+import { ask, FalseWindow, type Got, rightHeaders } from '../../support/falseWindow';
 import { readObservations, readWindowObservations } from '../../support/observed';
 
 const feature = await loadFeature('features/Privacy.feature');
@@ -40,6 +45,17 @@ let documentText: string;
 let action: LoggedAction;
 let pageLines: string[];
 let hostLines: string[];
+let window: FalseWindow | undefined;
+let disk: BridgeOnDisk | undefined;
+let claude: BridgeClient | undefined;
+
+/** Runs in the bridge first. It proves that the test reads what the bridge prints. */
+const HARMLESS = `console.error(${JSON.stringify(CONTROL_LINE)});`;
+/** Reading the question file ends in an error that nobody catches, and its text holds the path. */
+const MISTAKE = `import fs from 'node:fs';
+const { readFile } = fs.promises;
+const fail = (path) => new Promise(() => setImmediate(() => { throw new Error(path); }));
+fs.promises.readFile = (path, ...how) => (String(path).endsWith('.md') ? fail(path) : readFile(path, ...how));`;
 
 afterAll(closeBrowser);
 
@@ -47,6 +63,12 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 	AfterEachScenario(async () => {
 		await page?.close();
 		page = undefined;
+		vi.restoreAllMocks();
+		window?.end();
+		window = undefined;
+		await claude?.close();
+		disk?.close();
+		claude = disk = undefined;
 	});
 
 	defineSteps(({ Given, When, Then, And }) => {
@@ -162,6 +184,83 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			});
 			await expect.poll(async () => (await page!.logLines()).some((line) => line.includes('harmless.png'))).toBe(true);
 			pageLines = await page!.logLines();
+		});
+		let key: string;
+		let got: Got;
+		/** All that this process writes from now on. */
+		const listenToLogs = () => {
+			pageLines = [];
+			hostLines = [];
+			const note = (...parts: unknown[]) => void hostLines.push(format(...parts));
+			for (const name of ['log', 'info', 'warn', 'error', 'debug'] as const) vi.spyOn(console, name).mockImplementation(note);
+			for (const stream of [process.stdout, process.stderr]) {
+				vi.spyOn(stream, 'write').mockImplementation((part) => {
+					note(String(part));
+					return true;
+				});
+			}
+		};
+		Given('a document {string} with the text {string}', async (_ctx, name: string, text: string) => {
+			window = new FalseWindow();
+			documentText = text;
+			window.write(name, text);
+			await window.start();
+			key = window.file.token;
+			window.reaction = () => {
+				throw new Error(`Cannot read ${window!.path(name)}: ${text} ${key}`);
+			};
+		});
+		When('the bridge sends the request {string} for it, and {any}', async (_ctx, name: string, failure: string) => {
+			const { port } = window!.file;
+			const path = window!.path(`${documentText}.md`);
+			const body = JSON.stringify({ path });
+			if (failure === 'the document is deleted') rmSync(path);
+			listenToLogs();
+			got = await ask(port, name, {
+				headers: rightHeaders(failure === 'the request has a wrong key' ? `${key}0` : key),
+				body: failure === 'the request is not whole' ? body.slice(0, -1) : body,
+			});
+			// A sound begins behind the answer.
+			if (name === 'finished' || name === 'signal') await vi.waitFor(() => expect(window!.asked).toHaveLength(1));
+			await new Promise((resolve) => setImmediate(resolve));
+			hostLines.push(got.text, JSON.stringify(got.headers));
+		});
+		Then('the window answers {string}', (_ctx, answer: string) => {
+			expect(got.answer).toEqual(answer === 'asked' ? { is: answer } : { refused: answer });
+		});
+		And('a harmless line was found in the log', () => {
+			console.error(CONTROL_LINE);
+			process.stderr.write(CONTROL_LINE);
+			expect(hostLines.filter((line) => line === CONTROL_LINE)).toHaveLength(2);
+		});
+		And('no log line contains the key of the window', () => {
+			expect(hostLines.filter((line) => line.includes(key)).length).toBe(0);
+		});
+		let questions: string;
+		Given('a question file with the text {string} that Claude has written', async (_ctx, text: string) => {
+			disk = new BridgeOnDisk();
+			const placed = await disk.place({ work: 'Prices' });
+			if (placed.is !== 'free') throw new Error(placed.is);
+			questions = placed.file;
+			writeFileSync(questions, roundText(`${placed.heading}${text}`));
+		});
+		When('Claude calls the tool {string} of the bridge for it, and {any}', async (_ctx, tool: string, failure: string) => {
+			const isMistake = failure === 'the program makes a mistake';
+			if (tool === 'take') disk!.send(questions);
+			claude = await new BridgeClient().start(disk!, isMistake ? HARMLESS + MISTAKE : HARMLESS);
+			if (!isMistake) chmodSync(questions, 0o444);
+			// The program that has stopped gives no answer.
+			const answer = await claude.call(tool, { file: questions }).catch((error: Error) => ({ says: error.message, texts: [] }));
+			chmodSync(questions, 0o666);
+			pageLines = [answer.says, ...answer.texts];
+			hostLines = [];
+		});
+		Then('the bridge says {string}', async (_ctx, line: string) => {
+			await expect.poll(() => [...pageLines, claude!.errors].some((text) => text.includes(line))).toBe(true);
+		});
+		And('a harmless line of the bridge was found in the log', () => {
+			hostLines = claude!.errors.split('\n');
+			expect(hostLines.filter((line) => line === CONTROL_LINE)).toHaveLength(1);
 		});
 		Given('a document with the text {string}', (_ctx, text: string) => {
 			documentText = text;

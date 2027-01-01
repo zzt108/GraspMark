@@ -7,7 +7,7 @@ Feature: Privacy
   # - In a table of examples, `¦` stands for the sign `|`, and `~~~` for three backticks.
 
   Rule: Privacy.NoDocumentTextInLogs
-    Graspmark writes neither the text nor the path of a document into a log, also not if something fails. So the user can pass a log on without showing what they wrote.
+    Graspmark writes neither the text nor the path of a document into a log, also not if something fails. Only an error of the bridge between Claude and Graspmark can name a path, so that its cause can be found. So the user can pass a log on without showing what they wrote.
 
     # The page and VS Code have separate logs; both are searched. The harmless log line is written by the test. It
     # proves that the test really reads the log.
@@ -50,6 +50,42 @@ Feature: Privacy
         | posting a typed change  | the editor failed                |
         | reading the code of a block | the colours of the code blocks failed |
         | loading a grammar       | the grammar json could not be loaded |
+
+    # The bridge is the small program through which Claude opens a page. The error that each part of the window gets holds
+    # the text and the path of the document, as a real one could. The bridge can pass the answer of the window on, so
+    # the answer counts as a log line here.
+    Scenario Outline: A request of the bridge that fails writes nothing of the document into a log
+      Given a document "secret-4711.md" with the text "secret-4711"
+      When the bridge sends the request "<request>" for it, and <failure>
+      Then the window answers "<answer>"
+      And a harmless line was found in the log
+      And no log line contains the text "secret-4711"
+      And no log line contains the key of the window
+
+      Examples:
+        | request  | failure                     | answer  |
+        | open     | the page does not come      | failed  |
+        | unsaved  | the window makes a mistake  | failed  |
+        | finished | the sound cannot be played  | asked   |
+        | signal   | the sound cannot be played  | asked   |
+        | open     | the request is not whole    | request |
+        | open     | the request has a wrong key | key     |
+        | open     | the document is deleted     | missing |
+
+    # Claude Code keeps what the bridge prints as an error, and the answer of a tool that has failed. So both count as log
+    # lines here. An error is given in full, so it can name the path, but never the text.
+    Scenario Outline: If the bridge itself fails, it writes nothing of the document into a log
+      Given a question file with the text "secret-4711" that Claude has written
+      When Claude calls the tool "<tool>" of the bridge for it, and <failure>
+      Then the bridge says "<line>"
+      And a harmless line of the bridge was found in the log
+      And no log line contains the text "secret-4711"
+
+      Examples:
+        | tool      | failure                        | line                                                   |
+        | hand_over | the system refuses the writing | The bridge has failed: EPERM: operation not permitted  |
+        | take      | the system refuses the writing | The bridge has failed: EPERM: operation not permitted  |
+        | take      | the program makes a mistake    | The bridge has stopped, because it has made a mistake: |
 
     # PlantUML and the browser log names of their own accord, for example of a library that is missing.
     Scenario Outline: A diagram with a mistake writes nothing of the document into a log

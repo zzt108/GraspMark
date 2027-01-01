@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SEND_SIGN } from '../../src/doneBox.ts';
 import { FileJoin, joinWithFile } from '../../src/fileJoin.ts';
+import { PAUSED, WAITING_FOR_YOU } from '../../src/stateLine.ts';
 
 const BASE = 'one\ntwo\nthree';
 const box = (letter: string) => `- [${letter}] done ${SEND_SIGN}`;
@@ -298,6 +299,21 @@ describe('the done box of the joined text', () => {
 		const base = `one\ntwo\n${box(' ')}`;
 		const user = `one\n${box('x')}`;
 		expect(joinWithFile(base, user, `one\n${box(' ')}`)).toBe(user);
+	});
+});
+
+describe('the first line that says whose turn it is', () => {
+	const READ = '> ✅ **ANSWERS READ.** Claude works on them.';
+	const FINISHED = '> ✅ **FINISHED.**';
+	const file = (line: string, answer: string, letter?: string) =>
+		`${line}\n\n${answer}\n${letter === undefined ? '' : box(letter)}`;
+
+	it.each([
+		['the answers are read while the user pauses', file(WAITING_FOR_YOU, 'a', 'x'), file(WAITING_FOR_YOU, 'ab', ' '), file(READ, 'a', 'x'), file(PAUSED, 'ab', ' ')],
+		['a new round comes during a pause', file(READ, 'a', 'x'), file(PAUSED, 'ab', ' '), file(WAITING_FOR_YOU, 'new', ' '), file(WAITING_FOR_YOU, 'new\nab', ' ')],
+		['the work is finished during a pause', file(READ, 'a', 'x'), file(PAUSED, 'a', ' '), file(FINISHED, 'a'), file(FINISHED, 'a')],
+	])('comes from the file, or is the pause: %s', (_what, common, user, inFile, joined) => {
+		expect(joinWithFile(common, user, inFile)).toBe(joined);
 	});
 });
 

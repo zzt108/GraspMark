@@ -73,6 +73,20 @@ it('posts a waiting text once more before it sends, because the edit may have be
 	]);
 });
 
+it('asks to save an answer again when its text has to be posted again, and only then', () => {
+	const { page, posted } = pageWithOneEdit();
+	page.saveAnswer();
+	page.receive({ type: 'documentChanged', text: 'a\nc\n', edit: 0, outside: 1 });
+	const again = { type: 'webviewChanged', text: 'ab\nc\n', edit: 2, outside: 1 };
+	expect(posted).toEqual([{ type: 'saveAnswer' }, again, { type: 'saveAnswer' }]);
+
+	page.receive({ type: 'written', edit: 2 });
+	posted.length = 0;
+	page.edited('ab\nc\nd\n');
+	page.receive({ type: 'documentChanged', text: 'ab\nc\ne\n', edit: 2, outside: 2 });
+	expect(posted.map(({ type }) => type)).toEqual(['webviewChanged', 'webviewChanged']);
+});
+
 it('posts a waiting text once more before it saves', () => {
 	const { page, posted } = pageWithOneEdit();
 	page.save();

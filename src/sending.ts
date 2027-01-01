@@ -31,10 +31,12 @@ export async function sendDocument(
 	known: KnownByPage,
 	file: SentFile,
 	save: () => Promise<void>,
+	/** What the sending changes in the text. */
+	tick = withDoneBoxTicked,
 ): Promise<SendEnd> {
 	if (await file.hasNewText()) return 'changed';
 	const { joinCount } = file;
-	const result = await view.changeText(known, withDoneBoxTicked);
+	const result = await view.changeText(known, tick);
 	if (result !== 'written') return result;
 	await trySave(save);
 	// New text has emptied the box again.
@@ -45,7 +47,7 @@ export async function saveDocument(
 	view: SentView,
 	file: SentFile,
 	save: () => Promise<void>,
-	/** The box is empty, so nothing is sent, and nobody has to read newer text of the file first. */
+	/** Nothing is sent, and nobody has to read newer text of the file first. */
 	isPause = () => false,
 ): Promise<void> {
 	await view.whenWritten();

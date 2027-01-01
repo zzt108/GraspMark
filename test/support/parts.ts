@@ -5,8 +5,16 @@
 export const PARTS = 6;
 /** The rules of the skill's scripts: their steps mostly wait for other programs, so more of them fit side by side. */
 export const SKILL_PARTS = 12;
-/** For the name of a project, such as "page-1", or its first word. */
-export const partCount = (project: string) => (/^skill\b/.test(project) ? SKILL_PARTS : PARTS);
+/**
+ * PlantUML stops a drawing after 10 seconds, and a busy computer can bring a good one there. So at most 3 programs of the
+ * tests draw at once: these parts, and `ownDiagrams.check.ts`.
+ */
+export const DIAGRAM_PARTS = 2;
+/** For the name of a project, such as "page-1" or "page-diagram-1", or the name without its number. */
+export function partCount(project: string): number {
+	if (/^skill\b/.test(project)) return SKILL_PARTS;
+	return /-diagram\b/.test(project) ? DIAGRAM_PARTS : PARTS;
+}
 /** Holds the number of the part and of all parts, such as "0/6". */
 export const PART_VARIABLE = 'GRASPMARK_PART';
 /** Names the one shell whose script is tested. Without it, both are. */

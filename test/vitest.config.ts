@@ -6,7 +6,9 @@ const QUESTION_TESTS = 'support/questionScripts.test.ts';
 /** Their rules need neither VS Code nor a browser. */
 const META_STEPS = ['features/steps/Meta.steps.ts', QUESTION_STEPS];
 /** Too big for one worker. */
-const BIG_STEPS = ['View', 'File', 'Send', 'Diagram'].map((area) => `features/steps/${area}.steps.ts`);
+const BIG_STEPS = ['View', 'File', 'Send'].map((area) => `features/steps/${area}.steps.ts`);
+/** Big too, but only a few may draw at once. */
+const DIAGRAM_STEPS = 'features/steps/Diagram.steps.ts';
 /** Every rule in these is `@slow`. */
 const ONLY_SLOW_STEPS: string[] = [];
 
@@ -46,22 +48,24 @@ export default defineConfig({
 			})),
 			// Fast: the product rules without the `@slow` ones. Needs a browser, but not VS Code.
 			...inParts('page', { ...FAST, include: BIG_STEPS }),
+			...inParts('page-diagram', { ...FAST, include: [DIAGRAM_STEPS] }),
 			{
 				test: {
 					...FAST,
 					name: 'page-rest',
 					include: ['features/steps/**/*.steps.ts', 'support/{codeGrammars,ownDiagrams,pagePolicy}.check.ts'],
-					exclude: [...configDefaults.exclude, ...META_STEPS, ...BIG_STEPS, ...ONLY_SLOW_STEPS],
+					exclude: [...configDefaults.exclude, ...META_STEPS, ...BIG_STEPS, DIAGRAM_STEPS, ...ONLY_SLOW_STEPS],
 				},
 			},
 			// Slow: all product rules. VS Code runs before them.
 			...inParts('rules', { ...SLOW, include: BIG_STEPS }),
+			...inParts('rules-diagram', { ...SLOW, include: [DIAGRAM_STEPS] }),
 			{
 				test: {
 					...SLOW,
 					name: 'rules-rest',
 					include: ['features/steps/**/*.steps.ts', 'support/**/*.check.ts'],
-					exclude: [...configDefaults.exclude, ...META_STEPS, ...BIG_STEPS],
+					exclude: [...configDefaults.exclude, ...META_STEPS, ...BIG_STEPS, DIAGRAM_STEPS],
 				},
 			},
 		],

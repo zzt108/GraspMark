@@ -1,6 +1,6 @@
 /** Carries out in VS Code what the run of a script asks for. The steps are in `runScript.ts`. */
 import * as vscode from 'vscode';
-import type { RunTerminal, RunWindow } from './runScript';
+import type { RunTerminal, RunWindow, TerminalStart, UsualTerminalStart } from './runScript';
 
 /** The part of VS Code's Git extension that is used here. */
 interface GitExtension {
@@ -34,13 +34,16 @@ function runTerminal(terminal: vscode.Terminal): RunTerminal {
 	};
 }
 
+/** Without a program it is the shell that the user has chosen. */
+export const openTerminal = ({ name, program, arguments: shellArgs, folder, isTransient }: UsualTerminalStart & Partial<TerminalStart>) =>
+	runTerminal(vscode.window.createTerminal({ name, shellPath: program, shellArgs, cwd: folder, isTransient }));
+
 export const runWindow: RunWindow = {
 	isTrusted: () => vscode.workspace.isTrusted,
 	workspaceFolderOf: (path) => vscode.workspace.getWorkspaceFolder(vscode.Uri.file(path))?.uri.fsPath,
 	firstWorkspaceFolder: () => vscode.workspace.workspaceFolders?.find(({ uri }) => uri.scheme === 'file')?.uri.fsPath,
 	// `getAPI` fails when Git is turned off in the settings.
 	gitProgram: async () => (await vscode.extensions.getExtension<GitExtension>('vscode.git')?.activate())?.getAPI(1).git.path,
-	openTerminal: ({ name, program, arguments: shellArgs, folder, isTransient }) =>
-		runTerminal(vscode.window.createTerminal({ name, shellPath: program, shellArgs, cwd: folder, isTransient })),
+	openTerminal,
 	warn: (message) => void vscode.window.showWarningMessage(message),
 };

@@ -1,89 +1,60 @@
 # Graspmark
 
-Review Markdown together with Claude. Graspmark is a VS Code extension that shows a Markdown file as a formatted view you can edit, next to VS Code's own plain-text editor. Its goal is to make it easier for people and AI to communicate, and to reduce cognitive debt.
+**An enhanced communication system between Claude and you. Diagrams, sounds and text make your decisions easier and well informed.**
 
-**This is an early version.** The formatted view works. The review features, comments and the work together with Claude, are planned and not built yet.
+When you work with an AI, the decisions are yours. But in a long chat, the question is easy to miss, and what you need to know for the answer is far above it. Graspmark, an extension for VS Code, puts all of it on one page:
 
-## What it does
+![A question in a long chat, and the same decision on a page with text, a diagram and boxes to tick](docs/images/chat-or-page.png)
 
-- **You edit the Markdown itself and see it formatted.** Nothing is converted, so an edit changes only what you edit.
-- Signs such as `**` show only where the cursor is. A toolbar and keys for headings, lists, tasks, quotes, code, links, images and tables. You can hide the toolbar.
-- Tables show as tables, images as pictures, and PlantUML code blocks as diagrams.
-- **Code blocks show their code in colours,** for more than 200 languages, and also for Gherkin, commit messages and the texts of pull requests.
-- **Code blocks have a "Copy" button.** PowerShell, Bash and cmd blocks also have "Run": two clicks run the script in a new terminal.
-- **Ctrl+click opens a link:** a website, a file, a heading or a line in a file.
-- **A file that another program changes, such as Claude Code, is up to date at once,** and your typing is kept, also when it is not saved yet: both texts stand in the view, and saving keeps both. The few exceptions are in the [user guide](https://github.com/zzt108/GraspMark/blob/main/docs/user-guide.md#changes-from-outside).
-- **A Send button for question files:** Claude asks in a Markdown file, you answer in the formatted view, and one click ticks the "done" box and saves. For 5 seconds you can take it back, and if you change something later, Claude notices it and waits.
-- **A skill for Claude Code** that teaches Claude to ask this way in any project.
-- **Private:** opening a document sends nothing to the network. Images from the web load only after a click.
-- The plain-text editor stays the default. The formatted view opens when you ask for it.
-
-## Install
-
-There is no ready-made package yet. With VS Code 1.150 or newer and Node.js 24.5 or a newer 24.x:
-
-```
-git clone https://github.com/zzt108/GraspMark.git
-cd GraspMark
-npm ci
-npm run package
-code --install-extension graspmark-<version>.vsix
-```
-
-`npm run package` writes the `.vsix` file; use its real name in the last line. Graspmark is tested on Windows only.
-
-The skill for Claude Code is a plugin of its own (Claude Code 2.1.275 or newer, in a terminal):
-
-```
-/plugin install graspmark --marketplace zzt108/GraspMark
-```
-
-The [user guide](https://github.com/zzt108/GraspMark/blob/main/docs/user-guide.md#the-skill-for-claude-code) has the way for older versions and for the desktop app, and the settings.
-
-## Use
-
-Open a `.md` file and switch with the button in the editor title bar or with **Shift+Alt+V**. The same key goes back to the plain text. Only the tab of this file is replaced, in the same tab group. The key works in the Explorer too, but not in the terminal, which gets the key itself.
-
-| Command | Does |
+| | How it helps you decide |
 | --- | --- |
-| Open formatted view | Shows the active Markdown file in the formatted view |
-| Open plain text | Returns to the plain-text editor |
-| Graspmark: Open settings | Opens VS Code's settings with those of Graspmark |
+| **Diagrams** | You see how things work today and what would change, instead of imagining it. |
+| **Sounds** | You hear when Claude needs a decision, and for which project. |
+| **Text** | You read the situation, the options and the recommendation in one place, well formatted. |
+| **Ticks and "Send"** | You answer with a few clicks, and Claude goes on by itself. |
 
-Graspmark makes no backups. Use Git or VS Code's Local History.
+## Answer Claude without the chat
 
-The [user guide](https://github.com/zzt108/GraspMark/blob/main/docs/user-guide.md) has the rest: all keys, lists, tables, links, images, how to use the key from the terminal, how to get an older text back, and the limits.
+![Claude asks, you hear it, you decide, you press Send, and Claude goes on](docs/images/decision-loop.png)
 
-## Development
+- **All questions stand in one file,** each with its explanation and with boxes to tick. You read them when you have time, and write a remark where a tick is not enough.
+- **"Send" is one click.** Claude notices it and goes on by itself. You have 5 seconds to take it back.
+- **You can change your mind.** If you change an answer after sending, Claude notices it, stops after the step that is running, and waits for your next "Send".
+- **You need not watch the screen.** On Windows, a voice says the name of the project that has new questions, so you can do something else meanwhile. When Claude Code is connected to Graspmark, the page with the questions opens by itself.
+- **You try things out step by step.** When Claude needs you to check a program, each step says what to do and what you should see, and has the buttons "OK" and "Something else".
+- **You approve what you see.** Claude can show the exact text of a commit or a script next to the box that you tick.
 
-- [Developer notes](https://github.com/zzt108/GraspMark/blob/main/NOTES.md): commands and architecture
-- [Rules](https://github.com/zzt108/GraspMark/blob/main/.doc/rules-overview.md): what the extension promises, each checked by automatic tests
-- [Backlog](https://github.com/zzt108/GraspMark/blob/main/.doc/plans-issues.md): milestones, ideas and known issues
-- `.doc/` also holds the specification and the decisions of each feature
+One command, "Graspmark: Set up Claude Code", teaches Claude Code this way of asking.
 
-Graspmark is developed by its author, assisted by [Claude Code](https://claude.com/claude-code). The goals, the design decisions and the approval of every step are the author's.
+## Read and edit Markdown as a page
+
+- **Edit the formatted text directly,** with a toolbar and keys for headings, lists, tasks, tables, links and images.
+- **Diagrams show as drawings.** Graspmark draws PlantUML while you work, and says what is wrong with a diagram that has a mistake.
+- **Code is easy to read,** with colours for more than 200 languages. A button copies it, and two clicks run a PowerShell, Bash or cmd script.
+- **Links work.** Ctrl+click opens a website, a file, a heading or a line in a file.
+- **Your file stays yours.** Graspmark changes only what you edit, and does not rewrite the rest of the file.
+
+## Work on the same file at the same time
+
+![A line from you and a line from Claude stand on the page together](docs/images/same-file.png)
+
+When Claude or another program changes the file that you have open, you see the new text at once. What you have typed stays, also when it is not saved yet. If both of you change the same line, you get both versions and choose. There are [a few exceptions](https://github.com/zzt108/GraspMark/blob/main/docs/user-guide.md#changes-from-outside).
+
+## Private
+
+Opening a document sends nothing to the network. Images from the web load only after your click.
+
+## Good to know
+
+- This is an early version. Comments in the text are planned.
+- Graspmark is tested on Windows only.
+- VS Code's plain-text editor stays the default. **Shift+Alt+V** switches to the formatted page and back.
+- Graspmark makes no backups. Use Git or VS Code's Local History.
+
+**Start here:** the [user guide](https://github.com/zzt108/GraspMark/blob/main/docs/user-guide.md) says how to install Graspmark and explains everything that it can do. Something does not work, or you have an idea? [Open an issue](https://github.com/zzt108/GraspMark/issues).
 
 ## Credit and licence
 
-Graspmark started as a fork of [vscode-markdown-wysiwyg](https://github.com/adamerose/vscode-markdown-wysiwyg) by Adam Rose and has been largely rewritten since.
+Graspmark started as a fork of [vscode-markdown-wysiwyg](https://github.com/adamerose/vscode-markdown-wysiwyg) by Adam Rose. It has been changed since December 2026 and is largely rewritten; the [developer notes](https://github.com/zzt108/GraspMark/blob/main/NOTES.md#changes-from-the-original) list the changes. Its author develops it, assisted by [Claude Code](https://claude.com/claude-code): the goals, the design decisions and the approval of every step are the author's.
 
-Copyright 2022 Adam Rose. Copyright 2026 Tóth Zsolt Zsigmond. Licensed under the GNU General Public License, version 3 or later; see `LICENSE.txt`.
-
-The formatted view uses [CodeMirror](https://codemirror.net/), under the MIT licence. [PlantUML](https://plantuml.com/) draws the diagrams, with the npm package `@plantuml/core`. The colours of code come from the engine of [Shiki](https://shiki.style/) and the grammars of `tm-grammars`. The licence texts of all of them are in the package.
-
-## Changes from the original
-
-Changed since December 2026:
-
-- New name, publisher, version and command IDs.
-- The formatted view is no longer the default editor for Markdown files.
-- Edits reach the document one after the other, so typing fast directly after opening no longer loses text.
-- An edit that VS Code refuses is reported with an error message.
-- A reopened view never replaces newer text with older text.
-- Changes from outside appear in the formatted view without a save, and typing no longer takes them out.
-- Unsaved changes are joined with newer text of the file, and a save no longer overwrites that text, with the [exceptions in the user guide](https://github.com/zzt108/GraspMark/blob/main/docs/user-guide.md#changes-from-outside).
-- CodeMirror instead of CKEditor. You edit the Markdown itself and see it formatted; nothing is converted, so nothing is lost. The document is no longer reformatted.
-- No network requests, except for images from the web after a click. The web font is gone.
-- Document text and paths are not written to logs.
-- The package contains only the files the extension needs.
-- More than 3,300 automatic tests, and counting.
+Copyright 2022 Adam Rose. Copyright 2026 Tóth Zsolt Zsigmond. Licensed under the GNU General Public License, version 3 or later; see `LICENSE.txt`. The licence texts of the libraries that Graspmark uses are in the package.

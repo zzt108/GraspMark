@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 284" width="880" height="284" role="img" aria-labelledby="title desc" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title id="title">You and Claude change the same file</title>
+<desc id="desc">You type a line that is not saved yet, and Claude writes another line into the file. Your page shows both at once, and saving keeps both.</desc>
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#495057"/></marker></defs>
+<rect x="1" y="1" width="878" height="282" rx="14" fill="#ffffff" stroke="#ced4da" stroke-width="2"/>
+<rect x="24" y="172" width="230" height="84" rx="10" fill="#c8e6c9" stroke="#1b5e20" stroke-width="2"/>
+<text x="139.0" y="200.0" font-size="16" fill="#1b5e20" font-weight="bold" text-anchor="middle">You type</text>
+<text x="139.0" y="221.0" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">&quot;Ship on Friday.&quot;</text>
+<text x="139.0" y="240.0" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">not saved yet</text>
+<rect x="24" y="44" width="230" height="84" rx="10" fill="#e1f5ff" stroke="#01579b" stroke-width="2"/>
+<text x="139.0" y="81.5" font-size="16" fill="#01579b" font-weight="bold" text-anchor="middle">Claude writes the file</text>
+<text x="139.0" y="102.5" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">&quot;Tests are green.&quot;</text>
+<rect x="400" y="44" width="456" height="212" rx="10" fill="#ffffff" stroke="#495057" stroke-width="2"/>
+<text x="424" y="80" font-size="20" fill="#1f2933" font-weight="bold" text-anchor="start">Release plan</text>
+<rect x="414" y="98" width="428" height="34" rx="6" fill="#e1f5ff"/>
+<text x="424" y="120" font-size="15" fill="#1f2933" font-weight="normal" text-anchor="start">Tests are green.</text>
+<text x="830" y="120" font-size="13" fill="#01579b" font-weight="normal" text-anchor="end">from Claude</text>
+<rect x="414" y="142" width="428" height="34" rx="6" fill="#c8e6c9"/>
+<text x="424" y="164" font-size="15" fill="#1f2933" font-weight="normal" text-anchor="start">Ship on Friday.</text>
+<text x="830" y="164" font-size="13" fill="#1b5e20" font-weight="normal" text-anchor="end">from you</text>
+<text x="424" y="206" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="start">Both texts are on your page at once.</text>
+<text x="424" y="227" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="start">Saving keeps both.</text>
+<path d="M256 86 C320 86 330 115 398 115" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<path d="M256 214 C320 214 330 159 398 159" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+</svg>

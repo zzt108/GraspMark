@@ -1,20 +1,28 @@
 # Graspmark user guide
 
-Graspmark shows a Markdown file in VS Code as a formatted view that you can edit. The text you edit is the text of the file: nothing is converted, so an edit changes only what you edit.
+Graspmark is an enhanced communication system between Claude and you: diagrams, sounds and text make your decisions easier and well informed. It shows a Markdown file in VS Code as a formatted view that you can edit. The text you edit is the text of the file: nothing is converted, so an edit changes only what you edit. Claude can ask you questions in such a file, and you answer with ticks and the button "Send".
 
-This guide describes what works today. Of the work together with Claude, question files are there, with the Send button and a skill for Claude Code; comments are planned, not built yet.
+**New here?**
+
+1. [Install](#install) the extension.
+2. Open a `.md` file and press Shift+Alt+V, see [Open the formatted view](#open-the-formatted-view).
+3. If you use Claude Code, run "Graspmark: Set up Claude Code" once, see [Set up Claude Code](#set-up-claude-code). Then ask Claude: "Ask me in a file."
+4. Answer in the file and press ["Send"](#question-files-and-the-send-button).
+
+This guide describes what works today. Comments in the text are planned, not built yet.
 
 - [Install](#install)
 - [Open the formatted view](#open-the-formatted-view)
 - [Write and format](#write-and-format)
 - [Lists and tasks](#lists-and-tasks)
 - [Tables](#tables)
+- [Links](#links)
 - [Images](#images)
 - [Diagrams](#diagrams)
 - [Code blocks: colours](#code-blocks-colours)
 - [Code blocks: copy and run](#code-blocks-copy-and-run)
 - [Question files and the Send button](#question-files-and-the-send-button)
-- [The skill for Claude Code](#the-skill-for-claude-code)
+- [Set up Claude Code](#set-up-claude-code)
 - [Changes from outside](#changes-from-outside)
 - [Getting an older text back](#getting-an-older-text-back)
 - [Privacy](#privacy)
@@ -45,6 +53,8 @@ You can also run "Extensions: Install from VSIX..." from VS Code's command palet
 For a newer version, run `git pull`, then the steps again from `npm ci`.
 
 ## Open the formatted view
+
+![The same file as plain text and in the formatted view; Shift+Alt+V switches](images/two-views.svg)
 
 A `.md` file opens in VS Code's plain-text editor as usual. To switch to the formatted view and back, use one of these:
 
@@ -259,7 +269,9 @@ If a script has a sign that you cannot see, such as a zero-width space, or one t
 
 ## Question files and the Send button
 
-Claude, or another program, can ask you something in a Markdown file. [A skill](#the-skill-for-claude-code) teaches Claude Code how. When the file has a "done" box with a hidden sign, the formatted view has a button "Send" at the right end of the toolbar, or floating in the lower right corner when the toolbar is hidden:
+![Claude asks, you hear it, you decide, you press Send, and Claude goes on](images/decision-loop.svg)
+
+Claude, or another program, can ask you something in a Markdown file. [A skill](#set-up-claude-code) teaches Claude Code how. When the file has a "done" box with a hidden sign, the formatted view has a button "Send" at the right end of the toolbar, or floating in the lower right corner when the toolbar is hidden:
 
 ```markdown
 - [ ] **Paused, Claude waits** / **Done, sent** <!-- graspmark:send -->
@@ -267,13 +279,16 @@ Claude, or another program, can ask you something in a Markdown file. [A skill](
 
 The formatted view shows only one of the two bold labels: the first while the box is empty, the second while it is ticked. With the cursor in a label you see both. They can be in any language. A box with one text, such as `- [ ] Done, sent <!-- graspmark:send -->`, works too.
 
+![Send starts a countdown, then the answers are sent; a later change lets Claude wait](images/send.svg)
+
 Answer in the file, then press "Send". A bar appears below the text and counts down 5 seconds. Then Graspmark ticks the box and saves the file, and the program that waits for the ticked box can go on.
 
 - **To take it back,** press "Undo" or Escape during the countdown. Typing stops it too.
-- **When you change something after sending,** the box becomes empty again, and Graspmark saves the file at once, with all that you have changed. You can also empty the box yourself, or delete its line. So the program that waits can see that you are not finished: Claude stops after the step that is running, and goes on after the next "Send". This holds for the formatted view only: after a change in the plain text the box stays ticked, so empty it yourself and save, or the change counts as sent as soon as it is saved.
-- **If you have deleted the line of the box,** the button "Send" is gone too. Ctrl+Z brings the line back, or write it again. After Ctrl+Z the box can be ticked: empty it to go on changing, or press "Save" to send.
+- **When you change something after sending,** the box becomes empty again, and Graspmark saves the file at once, with all that you have changed. You can also empty the box yourself, or delete its line. So the program that waits can see that you are not finished: Claude stops after the step that is running, and goes on after the next "Send". If the first line said that Claude has the answers, it now says "PAUSED. Press Send again when you have finished." This holds for the formatted view only: after a change in the plain text the box stays ticked, so empty it yourself and save, or the change counts as sent as soon as it is saved.
+- **If you have deleted the line of the box,** the button "Send" is gone too. Ctrl+Z brings the line back, or write it again. If you have changed something else too, the box is empty then.
+- **When you take the change back,** with Ctrl+Z or by typing, and the text is exactly the one that you sent, Graspmark puts the tick and the first line back and saves, as if nothing had changed. Your answers are not sent a second time, so the bar says nothing. If one letter differs, press "Send". Press it too if you have emptied the box yourself, or have closed the view since.
 - **You can still tick the box yourself.** The bar then offers "Save"; Ctrl+S does the same. If VS Code saves your files by itself (the setting `files.autoSave`), a tick by hand is sent without a countdown.
-- Ctrl+Z does not change the "done" box. Click it instead.
+- **Ctrl+Z takes back your tick,** if you have set it with a click. If the answers were sent already, this is a pause, as when you empty the box. Ctrl+Y sets the tick again, and then the bar offers "Save". Ctrl+Z does not take back a tick by "Send", and does not tick a box that you have emptied.
 - Closing the view or switching to the plain text during the countdown sends nothing. You can open another file meanwhile: the tab stays, also when you had opened it with one click only.
 
 **The bar appears only when it has something to say:** during the countdown and the sending, for 3 seconds after "Sent", and while something needs your attention. "Ticked, but not saved" waits half a second before it appears.
@@ -294,6 +309,29 @@ Two more messages can appear in every Markdown file, see [Changes from outside](
 
 The sign works in the line of a task, not inside a code block. With several, the last one counts.
 
+**Buttons for the steps of a manual check.** Claude can ask you to try something out, step by step. Each step has a heading, says what to do and what you should see, and ends with two tasks that have hidden signs. In the formatted view the two tasks are two buttons:
+
+```markdown
+## 1. The button "Send" is easy to see
+
+**Do:** switch to a dark theme and look at the button.
+
+**You should see:** a button that stands out from the page. <!-- graspmark:expect -->
+
+- [ ] OK <!-- graspmark:ok -->
+- [ ] Something else <!-- graspmark:other -->
+
+Remark:
+```
+
+- **"OK":** the button gets a tick, and the next step without an answer comes into view.
+- **"Something else":** the button gets a tick, and the cursor goes to the end of the step, so that you can type a remark at once.
+- **To change your mind,** click on the other button. A click on the button with the tick takes the answer back. Ctrl+Z works too.
+- **"Repeat"** is there instead of the two buttons when Claude has already carried out the step. You do not have to do anything. To try it yourself, click on "Repeat", and the two buttons appear.
+- **Each click on an answer is saved at once, but it sends nothing.** When you have finished, press "Send". A click after sending is a change like any other: Claude waits until you press "Send" again.
+
+The texts of the buttons can be in any language. If a step has only one of the two signs, or one of them twice, you see plain tasks. You see the tasks as text while the cursor is in their lines.
+
 **Sound for new questions.** On Windows, Graspmark gives a sound once for each new round of questions, so you do not have to look whether an AI waits for you. It needs no skill: the AI only writes the file.
 
 - A question file is a file whose name ends with `-dialogue.md`, or `-dialogue-2.md`, `-dialogue-3.md` and so on, with a heading and an empty "done" box. It does not have to be open.
@@ -301,37 +339,49 @@ The sign works in the line of a task, not inside a code block. With several, the
 - Outside the opened folders Graspmark looks every 3 seconds, so the sound can come a moment later. There only your own value of "Sound" counts, not the one of that project. It does not watch those folders, so you can still rename them.
 - To find new projects, Graspmark reads the list of Claude Code (`.claude.json` in your home folder, or in the folder of `CLAUDE_CONFIG_DIR` when VS Code has that variable). It takes only the folders of the projects from it. It keeps the paths of the question files that it has seen in its own storage, and no text of them.
 - If you answer before the signal, it is left out. A changed heading counts as a new round.
-- The setting "Sound" chooses one sound, two sounds or none, and "Sound File" and "Wake Sound File" choose your own files. See [the settings](#the-skill-for-claude-code).
-- A sound for new questions stops after 60 seconds, also when your file is longer.
+- After the sound, a voice of Windows says the name of the project and the number of the question file, for example "Shop 2". `Shop-dialogue.md` has the number 1. "Voice Volume" sets how loud the voice is, and the setting "Signal" turns it off.
+- The setting "Sound" chooses one sound, two sounds or none, and "Sound File" and "Wake Sound File" choose your own files. See [the settings](#settings-for-questions).
+- A sound for new questions stops after 60 seconds, also when your file is longer. The voice belongs to these 60 seconds.
 - There is no sound while VS Code is closed, on macOS and Linux, when VS Code works on another computer (WSL, SSH), and when the window of VS Code is in Restricted Mode. A project without Claude Code rings only when its folder is opened, or its question file is on a tab or was seen before. If you have turned off the watching of files (`files.watcherExclude`) for an opened folder, you hear it only at the start.
 
-## The skill for Claude Code
+## Set up Claude Code
 
-The skill `graspmark` teaches [Claude Code](https://claude.com/claude-code) to ask you in a Markdown file, to go on when you press "Send", and to write Markdown that reads well here. It is separate from the extension: you install it once more.
+With one command, [Claude Code](https://claude.com/claude-code) learns to ask you in a Markdown file, to open this file by itself in the VS Code window of the project, and to go on when you press "Send".
 
-**Install it as a plugin.** In Claude Code, version 2.1.275 or newer, in a terminal:
+1. Run "Graspmark: Set up Claude Code" from the command palette (Ctrl+Shift+P).
+2. Graspmark shows what it will do: it installs the skill, which teaches Claude to ask in a file, and it runs a line in a terminal, which connects Claude Code to Graspmark. Press "Set up".
+3. Start a new Claude Code session.
 
-```
-/plugin install graspmark --marketplace zzt108/GraspMark
-```
+You need [Node.js](https://nodejs.org/) 18 or newer, and the command `claude` in your terminal. If a part is there already, the command names only the other one. If both are there, it says so and changes nothing.
 
-In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plugin install graspmark@graspmark`. For a newer version of the skill, run `claude plugin update graspmark@graspmark` in your shell, outside of a session, then start Claude Code again.
+**Updates.** You do this only once. When you install a newer Graspmark, it updates both parts the next time VS Code starts. If you have changed the skill, Graspmark asks before it replaces it, at each start of VS Code until you answer. After "Keep my skill" it asks again only when there is a newer skill. To replace it later, run the command again. If you delete the skill, it stays away until you run the command.
 
-**Or copy it,** for example when you use only the Claude desktop app: copy the folder `claude-plugin/skills/graspmark` of this repository into the folder `.claude/skills` of your user folder. Use one of the two ways, not both, or Claude sees the skill twice.
+**The skill as a plugin.** You can install the skill from inside Claude Code instead, version 2.1.275 or newer: run `/plugin install graspmark --marketplace zzt108/GraspMark` in a terminal session, for all projects, and use the command of Graspmark only to connect. Graspmark then does not install a second skill, and does not update the plugin: run `claude plugin update graspmark@graspmark` in your shell for that. Use one of the two ways, not both, or Claude sees the skill twice.
 
-**Where the questions are.** Each project has one question file, named after the project: `<Project>-dialogue.md`, in the folder `.doc` when the project has one, else in its main folder. Keep it open in a tab; each round of questions replaces the last one. Git does not see the file. When two sessions ask at the same time, the second one takes `<Project>-dialogue-2.md` and tells you in the chat.
+### How Claude asks
 
-**Sounds.** On Windows you hear when Claude needs you. [Graspmark gives the sound for new questions](#question-files-and-the-send-button). The skill gives the same sound when the work for your answers is finished, and another one when the work goes on in a new session. The first line of the question file says whether questions wait or the work is finished. The settings below choose the sounds or turn them off.
+- The page with new questions does not take the keyboard from you while you type in another page.
+- Each piece of work, such as a pull request, has a question file of its own until it is finished. With several, the names end with `-2`, `-3` and so on.
+- The first line of the file is always in English. It says whose turn it is, also when Claude needs you in another place, such as a terminal.
+- When Claude has finished the work, you hear the sound and a voice that says "Shop finished", and the file shows how the work ended. With `soundFile` in the setting "Signal" you hear only the sound.
 
-**Settings.** The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first eight below, count from the next round of questions on. The extension reads Sound, Sound File and Wake Sound File for new questions. You can set the first four for yourself or for one project, and the four files of the sounds only for yourself. The `graspmark.view.*` settings, the last two, count at once, and only your user settings can set them.
+**Where the questions are.** The question file is named after the project: `<Project>-dialogue.md`, in the folder `.doc` when the project has one, else in its main folder. Keep it open in a tab; each round of questions replaces the last one. Git does not see the file.
+
+**Sounds.** On Windows you hear when Claude needs you. [Graspmark gives the sound for new questions](#question-files-and-the-send-button). The skill plays the sound file of the setting "Sound File" when the work for your answers is finished, and another one when the work goes on in a new session. The first line of the question file says whether questions wait or the work is finished. The settings below choose the sounds or turn them off.
+
+### Settings for questions
+
+The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first ten below, count from the next round of questions on. The extension reads Sound, Signal, Voice Volume, Sound File and Wake Sound File for new questions. You can set the first four for yourself or for one project, and the others only for yourself. The `graspmark.view.*` settings, the last two, count at once, and only your user settings can set them.
 
 | Setting | Choices |
 | --- | --- |
 | Ask In File | `whenUseful`: several questions, or one that needs an explanation. `always`: every question. `onlyWhenAsked`: only when you ask for a file. |
 | Folder | Another folder for the question file, relative to the project. Its name may hold letters, digits, spaces and `.`, `_`, `-`, `/`; with any other sign the setting does not count. |
 | Diagrams | `plantuml`, `images` or `none`. |
-| Sound | `once`: one sound, the signal. `twice`: a short wake-up sound, and about 12 seconds after it the signal, for a Bluetooth speaker that sleeps. `off`: no sound. On Windows only. |
-| Sound File | Your own signal for a question: the absolute path of a `.wav` file on a drive of your computer. If the file cannot be played, you hear the usual sound. The same holds for the next three. |
+| Sound | `once`: the signal. `twice`: a short wake-up sound, and about 12 seconds after it the signal, for a Bluetooth speaker that sleeps. `off`: no sound. On Windows only. |
+| Signal | `spoken`: for new questions, you hear the sound, and then a voice says the name of the project and the number of the question file, such as "Shop 2". When Claude Code is [connected](#set-up-claude-code), it also says "Shop finished". `soundFile`: you hear only the sound, also when the voice cannot speak. |
+| Voice Volume | How loud the voice is, from 0 to 100. 100 is as loud as the volume of Windows allows. The sounds do not change. |
+| Sound File | Your own sound for new questions and for finished work: the absolute path of a `.wav` file on a drive of your computer. If the file cannot be played, you hear the usual sound. The same holds for the next three. |
 | Wake Sound File | Your own wake-up sound for a question. Take a short one, because the signal waits for its end. |
 | Handoff Sound File | Your own signal when the work goes on in a new session. |
 | Handoff Wake Sound File | Your own wake-up sound when the work goes on in a new session. |
@@ -346,10 +396,46 @@ What you write in the chat or in a `CLAUDE.md` wins over the settings.
 - Claude notices a pause only between two steps. What it did before that stays done.
 - Claude does not find the settings of VS Code Insiders, of a VS Code profile, of a `.code-workspace` file, or of a VS Code on another computer (WSL, SSH). Write your wishes into the `CLAUDE.md` of the project instead.
 - The scripts are tested on Windows only, and they play sounds only there.
-- Without the skill there is no sound for finished work and for a new session. The sound for new questions needs the extension, not the skill.
+- Without the skill there is no sound for a new session, and none for finished work unless Claude Code is [connected](#set-up-claude-code). The sound for new questions needs the extension, not the skill.
 - The extension finds the settings of VS Code Insiders, of a profile and of a `.code-workspace` file, the scripts do not.
 
+### What it stores
+
+The skill is in the folder `.claude/skills/graspmark` of your home folder. Claude Code reaches Graspmark through a small program, the bridge. It keeps its files in the folder `.graspmark` of your home folder:
+
+- `bridge`: a copy of the program, with its licences. Graspmark renews it when VS Code starts, and never replaces a newer copy.
+- `windows`: a small file for each open VS Code window, with a key. Only a program that can read this key can open a page. The file goes away when the window closes.
+- `skill.json`: which version of the skill Graspmark has installed, and a checksum of each of its files.
+- `rounds`: for each question file its path, the name of the work, the number of the pull request, the number and the heading of the round, whether it is answered, times, and a checksum. It holds no other text of the file.
+
+If Git would see the question files, the bridge adds a line to `.git/info/exclude` of the project.
+
+An error of the bridge can name the path of a file, and Claude Code can write it into its logs. It never holds the text of a document.
+
+### If Claude Code does not work with Graspmark
+
+| What you see | What to do |
+| --- | --- |
+| The terminal does not find `claude` | Install [Claude Code](https://claude.com/claude-code) for the terminal, then close VS Code and start it again. |
+| `/mcp` in Claude Code says that `graspmark` has failed | Often `node` is missing: run `node --version` in a terminal. Install [Node.js](https://nodejs.org/), then start a new session. |
+| Claude Code says that `graspmark` exists already | It has an entry with another path. Run `claude mcp remove --scope user graspmark`, then "Graspmark: Set up Claude Code" again. |
+| Claude does not ask in a file | Start a new Claude Code session. If `/skills` does not list `graspmark`, run "Graspmark: Set up Claude Code" again. |
+| The page does not open | Open the project in VS Code. A window in Restricted Mode does not open pages. |
+| Claude says that the bridge or Graspmark needs an update | For the bridge, start a new Claude Code session. For Graspmark, install the newest version and reload the window. |
+
+To connect without the command, run this line with your own home folder in it:
+
+```
+claude mcp add --scope user graspmark -- node "<home folder>/.graspmark/bridge/bridge.js"
+```
+
+### Remove it from Claude Code
+
+Run `claude mcp remove --scope user graspmark`, and delete the folder `.claude/skills/graspmark` of your home folder. Then you can delete the folder `.graspmark`.
+
 ## Changes from outside
+
+![A line from you and a line from Claude stand on the page together](images/same-file.svg)
 
 You can keep a file open while another program, such as Claude Code, changes it. The same holds for a second view of the same file in VS Code.
 
@@ -394,7 +480,7 @@ Local History does not hold:
 ## Privacy
 
 - Opening a document sends nothing to the network. The only requests are for web images, after your click. A link to a website opens in your browser, and a mail address in your mail program, after Ctrl+click.
-- The text and the paths of your documents are not written to logs.
+- Graspmark does not write the text or the paths of your documents to logs. Only an error of [the bridge](#what-it-stores) can name a path, in the logs of Claude Code.
 
 ## Limits
 

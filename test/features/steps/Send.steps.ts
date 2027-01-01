@@ -1,6 +1,7 @@
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { afterAll, expect, vi } from 'vitest';
 import { SEND_SIGN } from '../../../src/doneBox';
+import { PAUSED, WAITING_FOR_YOU } from '../../../src/stateLine';
 import { type ButtonPlace, closeBrowser, type EditorPage, openEditorPage, type SendPlace } from '../../browser/editorPage';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { builtPageHtml } from '../../support/builtPage';
@@ -10,7 +11,14 @@ import { readObservations, readWindowObservations } from '../../support/observed
 
 const feature = await loadFeature('features/Send.feature');
 
-const textOf = (written: string) => written.replaceAll('\\n', '\n').replaceAll('·', ' ').replaceAll('SIGN', SEND_SIGN);
+const FIRST_LINES = { READ: '> ✅ **ANSWERS READ.** Claude works on them.', PAUSED, WAITING: WAITING_FOR_YOU };
+
+const textOf = (written: string) =>
+	written
+		.replaceAll('\\n', '\n')
+		.replaceAll('·', ' ')
+		.replaceAll('SIGN', SEND_SIGN)
+		.replace(/^(x?)(READ|PAUSED|WAITING)/, (_all, typed: string, name: keyof typeof FIRST_LINES) => typed + FIRST_LINES[name]);
 const CHANGED = 'The file has changed. Not sent.';
 const REFUSED = 'VS Code could not save the file. Its message says why.';
 const QUESTION = textOf('question\\n\\n- [ ] done SIGN\\n');
@@ -62,6 +70,58 @@ async function typeAtStart(keys: string): Promise<void> {
 	await page().type(keys);
 }
 
+const openSent = async (text: string, views = 1) => {
+	await open(textOf(text), views);
+	postedBefore = (await page().postedMessages()).length;
+};
+
+/** What the user does in the first view. */
+const DOES: Record<string, () => Promise<unknown>> = {
+	'types a letter in the question': async () => {
+		await page().setCursor(file.text.indexOf('question') + 1);
+		await page().type('x');
+	},
+	'types a letter at the start': () => typeAtStart('x'),
+	'types a letter in the first line': async () => {
+		await page().setCursor(file.text.indexOf('works'));
+		await page().type('x');
+	},
+	'deletes the first line': async () => {
+		await page().setCursor(0);
+		await page().press('Shift+ArrowDown');
+		await page().press('Delete');
+	},
+	'deletes a letter of the first line': async () => {
+		await page().setCursor(file.text.indexOf('works'));
+		await page().press('Delete');
+	},
+	'clicks the done box': () => page().clickFirstCheckbox(),
+	'deletes the line of the done box': async () => {
+		await page().setCursor(file.text.indexOf('- ['));
+		await page().press('Shift+ArrowDown');
+		await page().press('Delete');
+	},
+	'sends again': async () => {
+		await pressAndWait('Send', 5);
+		await barSays('Sent', '');
+	},
+	'ticks the done box and saves': async () => {
+		await page().clickFirstCheckbox();
+		await barHasButton('Save');
+		await page().clickSendBar('Save');
+	},
+	'sends again and clicks the done box': async () => {
+		await DOES['sends again']!();
+		await page().clickFirstCheckbox();
+	},
+	'presses Ctrl+Z': () => page().press('Control+z'),
+	'ticks the done box and presses Ctrl+Z': async () => {
+		await DOES['ticks the done box and saves']!();
+		await noBar();
+		await page().press('Control+z');
+	},
+};
+
 const seenInWindow = () => {
 	const { sentFile } = readWindowObservations();
 	expect(sentFile, 'observation of the question file').toBeDefined();
@@ -103,6 +163,8 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			expect(scrolledBefore).toBeGreaterThan(100);
 		});
 		Given('a file with {string} is open', (_ctx, text: string) => open(textOf(text)));
+		Given('a sent file with {string} is open', (_ctx, text: string) => openSent(text));
+		Given('a sent file with {string} is open in two views', (_ctx, text: string) => openSent(text, 2));
 		Given('the question file was sent', async () => {
 			await open(QUESTION);
 			await pressAndWait('Send', 5);
@@ -161,12 +223,44 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			Step('{string} is clicked twice at once and {number} seconds pass', (_ctx, button: string, seconds: number) =>
 				pressAndWait(button, seconds, 2),
 			);
+			Step('the user {string}', async (_ctx, does: string) => {
+				await DOES[does]!();
+				await settle();
+			});
+			Step('{string} is deleted', async () => page().press('Backspace'));
+			Step('the done box is clicked in the second view', async () => {
+				await expect.poll(() => pages[1]!.editorText(), REACT_LIMIT).toBe(file.text);
+				await settle();
+				await pages[1]!.clickFirstCheckbox();
+				await settle();
+			});
+			Step('the done box is clicked in the second view and saved there', async () => {
+				await expect.poll(() => pages[1]!.editorText(), REACT_LIMIT).toBe(file.text);
+				await settle();
+				await pages[1]!.clickFirstCheckbox();
+				await expect.poll(async () => (await pages[1]!.sendBar())?.button, REACT_LIMIT).toBe('Save');
+				await pages[1]!.clickSendBar('Save');
+			});
 			Step('Ctrl+Z is pressed', () => page().press('Control+z'));
+			Step('Ctrl+Y is pressed', async () => {
+				await expect.poll(() => page().editorText(), REACT_LIMIT).toBe(file.text);
+				await page().press('Control+y');
+			});
+			Step('the letter is taken back with {string}', async (_ctx, key: string) => {
+				await settle();
+				await page().watchFromNow();
+				await page().press(key.replace('Ctrl', 'Control'));
+			});
 			Step('Ctrl+Z is pressed twice', async () => {
 				await page().press('Control+z');
 				await page().press('Control+z');
 			});
 			Step('the done box is clicked', () => page().clickFirstCheckbox());
+			Step('the done box is clicked twice', async () => {
+				await page().clickFirstCheckbox();
+				await settle();
+				await page().clickFirstCheckbox();
+			});
 			Step('the line of the done box is deleted', async () => {
 				await page().setCursor(QUESTION.indexOf('- ['));
 				await page().press('Shift+ArrowDown');
@@ -289,6 +383,13 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 				await settle();
 				expect(file.text).toBe(textOf(text));
 				expect(await page().editorText()).toBe(textOf(text));
+			});
+			// Also after the half second after which it would say "not saved".
+			Step('the bar said nothing since the letter was taken back', async () => {
+				await settle();
+				await page().passTime(600);
+				await settle();
+				expect((await page().saidByBar()).filter((text) => text !== '')).toEqual([]);
 			});
 			Step('the file is as before', async () => {
 				await settle();
@@ -428,6 +529,10 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			expect(texts).toEqual([textOf('xquestion\\n\\n- [ ] done SIGN\\n')]);
 		});
 
+		And('VS Code got the whole change at once', async () => {
+			const texts = (await page().postedMessages()).slice(postedBefore).map(({ text }) => text);
+			expect(texts).toEqual([file.text]);
+		});
 		And('the done box is clicked and its tick is in the document', async () => {
 			// The letter typed before has to be there too.
 			await expect.poll(() => file.text !== file.onDisk, REACT_LIMIT).toBe(true);

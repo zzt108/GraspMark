@@ -8,6 +8,10 @@ import { SEND_SIGN } from '../../../src/doneBox';
 import { isQuestionFile, QuestionBell } from '../../../src/questionBell';
 import { diskMemory } from '../../../src/questionMemory';
 import { type Place, playSound, soundsOf, type SoundSystem, thisSoundSystem } from '../../../src/questionSound';
+import { playPlace } from '../../../src/soundSettings';
+import { spokenSignal } from '../../../src/spokenSignal';
+import { PAUSED, withStateLine } from '../../../src/stateLine';
+import { ROOT } from '../../support/paths';
 import { Projects } from '../../support/projectsOnDisk';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { readWindowObservations } from '../../support/observed';
@@ -24,6 +28,9 @@ class Computer {
 	private readonly player = join(this.folder, 'player.ps1');
 	readonly files: Partial<Record<Place, string>> = {};
 	private readonly real = thisSoundSystem(false);
+	questionFile = '';
+	hasVoice = true;
+	volume: unknown = 100;
 	system: SoundSystem;
 
 	constructor() {
@@ -35,9 +42,10 @@ class Computer {
 				const command = args.at(-1)!;
 				// The user would hear any other way to play a sound.
 				expect(command).not.toMatch(/(?<!New-Object Media\.)SoundPlayer|SystemSounds|Beep/i);
+				expect(command).not.toMatch(/(?<!New-Object System\.Speech\.Synthesis\.)SpeechSynthesizer|SAPI|SpVoice/i);
 				expect(options.windowsHide).toBe(true);
 				const silent = `Invoke-Expression ([IO.File]::ReadAllText($env:FALSE_PLAYER)); ${command}`;
-				const env = { ...options.env, HAPPENED: this.happenedFile, FALSE_PLAYER: this.player };
+				const env = { ...options.env, HAPPENED: this.happenedFile, FALSE_PLAYER: this.player, NO_VOICE: this.hasVoice ? '' : '1' };
 				return this.real.run(program, [...args.slice(0, -1), silent], { env, windowsHide: true });
 			},
 		};
@@ -60,15 +68,23 @@ class Computer {
 		return readFileSync(this.happenedFile, 'utf8').split('\n').slice(0, -1);
 	}
 
-	/** A sound counts when it has started and ended. */
+	/** A sound counts when it has started and ended, a spoken text when the voice has said it. */
 	get heard(): string {
 		const { happened } = this;
-		const heard = happened.filter((line, at) => line.startsWith('start ') && happened[at + 1] === `end ${line.slice(6)}`);
-		return heard.map((line) => basename(line.slice(6))).join(', ') || 'nothing';
+		const heard = happened.flatMap((line, at) => {
+			if (line.startsWith('spoken ')) return [line.slice(7)];
+			return line.startsWith('start ') && happened[at + 1] === `end ${line.slice(6)}` ? [basename(line.slice(6))] : [];
+		});
+		return heard.join(', ') || 'nothing';
 	}
 
 	play(place: Place): Promise<void> {
 		return playSound(this.system, place, this.files[place]);
+	}
+
+	giveSignal(): Promise<void> {
+		const settings = { signal: 'spoken', voiceVolume: this.volume, soundFile: this.files.signal, wakeSoundFile: '' };
+		return playPlace(this.system, (name) => settings[name], this.questionFile, 'signal');
 	}
 
 	close(): void {
@@ -117,12 +133,14 @@ class Desk {
 	readonly folder = mkdtempSync(join(tmpdir(), 'graspmark-bell-'));
 	readonly clock = new Clock();
 	sound = 'once';
+	/** Most examples are about the sounds. */
+	signal: unknown = 'soundFile';
 	text: string | undefined;
 	/** Another program keeps the file, so that it cannot be read. */
 	isHeld = false;
 	memoryFolder = join(this.folder, 'memory');
 	file = 'C:\\Shop\\Shop-dialogue.md';
-	/** When each sound began, its place and the file of Windows. */
+	/** When each sound began, its place, and the file of Windows or the spoken text. */
 	readonly heard: { at: number; place: Place; usual: string }[] = [];
 	private windows: QuestionBell[] = [];
 
@@ -147,11 +165,13 @@ class Desk {
 					{
 						...system,
 						run: async (_program, _args, { env }) => {
-							this.heard.push({ at: this.clock.now, place, usual: env.USUAL_SOUND! });
+							const usual = `${env.USUAL_SOUND}${env.SPOKEN_TEXT ? `, voice: ${env.SPOKEN_TEXT}` : ''}`;
+							this.heard.push({ at: this.clock.now, place, usual });
 						},
 					},
 					place,
 					'',
+					{ text: spokenSignal(this.signal, file), volume: 100 },
 				),
 		});
 		this.windows.push(bell);
@@ -224,6 +244,11 @@ const HAPPENS: Record<string, (desk: Desk) => Promise<void>> = {
 		await desk.write(WAITING);
 		await desk.write(tick(WAITING));
 		await desk.write(WAITING);
+	},
+	'after the signal, the user answers, then pauses in Graspmark': async (desk) => {
+		await desk.write(WAITING);
+		await desk.write(tick(WAITING));
+		await desk.write(withStateLine(WAITING, PAUSED));
 	},
 	'after the signal, only the first line changes': async (desk) => {
 		await desk.write(WAITING);
@@ -476,6 +501,29 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		});
 		Given('the setting "sound" is {string}', (_ctx, sound: string) => {
 			at().sound = sound;
+		});
+		And('the setting "signal" is {string} for the user and {string} for the project', (_ctx, user: string, project: string) => {
+			// As VS Code does it: the value of a project counts only when the scope allows one.
+			const { contributes } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+			const setting = contributes.configuration.properties['graspmark.questions.signal'];
+			const values = [setting.scope === 'application' ? '-' : project, user, setting.default];
+			at().signal = values.find((value) => value !== '-');
+		});
+		Given('the question file is {string}', (_ctx, name: string) => {
+			here().questionFile = `C:\\Work\\${name}`;
+		});
+		Given('the question file has a name of 70 letters "a"', () => {
+			here().questionFile = `C:\\Work\\${'a'.repeat(70)}-dialogue.md`;
+		});
+		And('the setting "voiceVolume" is {string}', (_ctx, volume: string) => {
+			here().volume = /^-?\d+$/.test(volume) ? Number(volume) : volume;
+		});
+		And('no voice can speak', () => {
+			here().hasVoice = false;
+		});
+		When('the signal for its questions is given', () => here().giveSignal());
+		Then('the voice says 60 letters "a" and the number 1', () => {
+			expect(here().heard).toBe(`Ring01.wav, voice: ${'a'.repeat(60)} 1`);
 		});
 		Given('the setting "sound" is {string} for the user and {string} for the project', (_ctx, _user: string, project: string) => {
 			// VS Code gives the bell the value for the folder. The scope in `package.json` is checked beside these rules.

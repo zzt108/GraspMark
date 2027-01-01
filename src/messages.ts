@@ -17,6 +17,8 @@ export type MessageFromPage =
 	| { type: 'keepOpen' }
 	/** Save the document as it is. */
 	| { type: 'save' }
+	/** An answer to a step of a manual check is in the last edit: save it, but never send the answers with it. */
+	| { type: 'saveAnswer' }
 	/** Join the text of the file with the document, although the text that both started from is not known. */
 	| { type: 'merge' }
 	/** The gear on the toolbar was clicked. */

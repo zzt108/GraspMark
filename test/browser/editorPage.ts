@@ -130,7 +130,13 @@ export interface EditorPage {
 	/** Moves the mouse into a cell of the first drawn table; both numbers start at 1. */
 	mouseToCell(row: number, column: number): Promise<void>;
 	mouseBy(x: number, y: number): Promise<void>;
-	/** Presses a key while this button of the toolbar has the focus. */
+	/** The rows of buttons of a manual check, from top to bottom, each with the heading above it. */
+	stepButtons(): Promise<StepButtons[]>;
+	clickStepButton(heading: string, name: string, clicks?: number): Promise<void>;
+	tickBoxes(): Promise<number>;
+	/** The headings of which at least a part is in view. */
+	headingsInView(): Promise<string[]>;
+	/** Presses a key while this button has the focus. */
 	pressOnButton(name: string, key: string): Promise<void>;
 	/** This button has the focus, and then the page says that something outside of it has. */
 	focusOutside(name: string): Promise<void>;
@@ -385,6 +391,12 @@ export interface CodePart {
 }
 
 type RunPlace = Extract<MessageToPage, { type: 'runPlace' }>;
+
+export interface StepButtons {
+	heading: string;
+	/** The colours as the browser says them. */
+	buttons: { name: string; isPressed: boolean; colour: string; background: string; edge: string }[];
+}
 
 export type Theme = 'light' | 'dark' | 'high contrast' | 'high contrast light';
 
@@ -998,6 +1010,40 @@ export async function openEditorPage(
 			await page.mouse.move(mouse.x, mouse.y);
 			await failOnPageError();
 		},
+		async stepButtons() {
+			await failOnPageError();
+			return page.evaluate(() => {
+				let heading = '';
+				const rows: StepButtons[] = [];
+				for (const part of document.querySelectorAll('.cm-heading, .cm-step-buttons')) {
+					if (part.matches('.cm-heading')) {
+						heading = part.textContent!;
+						continue;
+					}
+					const buttons = Array.from(part.querySelectorAll('button'), (button) => {
+						const { color, backgroundColor, borderTopColor } = getComputedStyle(button);
+						const isPressed = button.getAttribute('aria-pressed') === 'true';
+						return { name: button.textContent!, isPressed, colour: color, background: backgroundColor, edge: borderTopColor };
+					});
+					rows.push({ heading, buttons });
+				}
+				return rows;
+			});
+		},
+		async clickStepButton(heading, name, clicks = 1) {
+			const row = (await opened.stepButtons()).findIndex((one) => one.heading === heading && one.buttons.some((button) => button.name === name));
+			if (row < 0) throw new Error(`The step "${heading}" has no button "${name}".`);
+			await page.locator('.cm-step-buttons').nth(row).getByRole('button', { name, exact: true }).click({ clickCount: clicks });
+			await failOnPageError();
+		},
+		tickBoxes: () => editable.locator('input[type=checkbox]').count(),
+		headingsInView: () =>
+			page.evaluate(() => {
+				const area = document.querySelector('.cm-scroller')!.getBoundingClientRect();
+				return Array.from(document.querySelectorAll('.cm-heading'))
+					.filter((one) => one.getBoundingClientRect().bottom > area.top && one.getBoundingClientRect().top < area.bottom)
+					.map((one) => one.textContent!);
+			}),
 		pressOnButton: (name, key) => page.getByRole('button', { name }).first().press(key),
 		async focusOutside(name) {
 			await page.getByRole('button', { name }).first().focus();

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 376" width="880" height="376" role="img" aria-labelledby="title desc" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title id="title">A question in a chat and on a page</title>
+<desc id="desc">In a long chat, the question stands between much other text. On a page in Graspmark, the situation, a diagram, the options, a remark and the Send button are together.</desc>
+<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#495057"/></marker></defs>
+<rect x="1" y="1" width="878" height="374" rx="14" fill="#ffffff" stroke="#ced4da" stroke-width="2"/>
+<text x="214" y="38" font-size="18" fill="#b71c1c" font-weight="bold" text-anchor="middle">In a long chat</text>
+<text x="650" y="38" font-size="18" fill="#1b5e20" font-weight="bold" text-anchor="middle">On a page in Graspmark</text>
+<rect x="24" y="56" width="380" height="300" rx="10" fill="#f8f9fa" stroke="#adb5bd" stroke-width="1.5"/>
+<rect x="40" y="74" width="300" height="10" rx="5" fill="#ced4da"/>
+<rect x="40" y="96" width="340" height="10" rx="5" fill="#ced4da"/>
+<rect x="40" y="118" width="260" height="10" rx="5" fill="#ced4da"/>
+<rect x="40" y="140" width="330" height="10" rx="5" fill="#ced4da"/>
+<rect x="40" y="162" width="310" height="10" rx="5" fill="#ced4da"/>
+<rect x="40" y="184" width="345" height="10" rx="5" fill="#ced4da"/>
+<rect x="40" y="206" width="280" height="10" rx="5" fill="#ced4da"/>
+<rect x="40" y="236" width="250" height="34" rx="8" fill="#ffebee" stroke="#b71c1c" stroke-width="1.5"/>
+<text x="52" y="258" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="start">Shall I use option B? (y/n)</text>
+<rect x="40" y="286" width="330" height="10" rx="5" fill="#ced4da"/>
+<rect x="40" y="308" width="240" height="10" rx="5" fill="#ced4da"/>
+<text x="40" y="342" font-size="14" fill="#b71c1c" font-weight="normal" text-anchor="start">What was option B? You scroll up.</text>
+<rect x="444" y="56" width="412" height="300" rx="10" fill="#ffffff" stroke="#1b5e20" stroke-width="2"/>
+<text x="464" y="88" font-size="18" fill="#1f2933" font-weight="bold" text-anchor="start">Which page size?</text>
+<text x="464" y="112" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="start">Today every export uses A4.</text>
+<text x="464" y="131" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="start">Some readers print on Letter paper.</text>
+<rect x="464" y="148" width="92" height="40" rx="10" fill="#e1f5ff" stroke="#01579b" stroke-width="2"/>
+<text x="510" y="173" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">Export</text>
+<rect x="618" y="148" width="92" height="40" rx="10" fill="#fff9c4" stroke="#8a4500" stroke-width="2"/>
+<text x="664" y="173" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="middle">Choose</text>
+<rect x="744" y="142" width="92" height="26" rx="6" fill="#c8e6c9" stroke="#1b5e20" stroke-width="2"/>
+<text x="790" y="160" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="middle">A4</text>
+<rect x="744" y="174" width="92" height="26" rx="6" fill="#c8e6c9" stroke="#1b5e20" stroke-width="2"/>
+<text x="790" y="192" font-size="13" fill="#1f2933" font-weight="normal" text-anchor="middle">Letter</text>
+<path d="M558 168 H616" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<path d="M712 164 L742 156" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<path d="M712 172 L742 186" fill="none" stroke="#495057" stroke-width="2.5" marker-end="url(#head)"/>
+<rect x="464" y="224" width="14" height="14" rx="3" fill="#1b5e20" stroke="#1b5e20" stroke-width="1.5"/><path d="M467 231 l3 3 l5 -6" fill="none" stroke="#ffffff" stroke-width="2"/><text x="486" y="236" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="start">Let the reader choose (recommended)</text>
+<rect x="464" y="250" width="14" height="14" rx="3" fill="#ffffff" stroke="#1b5e20" stroke-width="1.5"/><text x="486" y="262" font-size="14" fill="#1f2933" font-weight="normal" text-anchor="start">Always A4</text>
+<text x="464" y="294" font-size="14" fill="#495057" font-weight="normal" text-anchor="start">Remark: Letter only for the USA</text>
+<rect x="756" y="308" width="80" height="32" rx="6" fill="#1b5e20"/>
+<text x="796" y="329" font-size="15" fill="#ffffff" font-weight="bold" text-anchor="middle">Send</text>
+</svg>

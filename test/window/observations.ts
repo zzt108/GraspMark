@@ -137,6 +137,31 @@ export interface OpenedLink {
 	writtenByProgram?: string[];
 }
 
+/** The tabs of the left and of the right group, such as "a.md, [b.md]". The one in brackets is in front. */
+export type TabsInGroups = [string, string];
+
+/** A question file that was handed to the window while the user typed, see `PAGE_CASES`. */
+export interface PageOpened {
+	/** The name of the file in which the user typed, and the group that shows it. */
+	typedIn: string;
+	group: 'left' | 'right';
+	/** The name of the question file. */
+	file: string;
+	/** Whether the window told the bridge that it has the focus. Without it, nobody types there. */
+	hasFocus: boolean;
+	before: TabsInGroups;
+	after: TabsInGroups;
+	/** The answer of the window. */
+	answer: unknown;
+	/** The group that VS Code took for the active one afterwards. */
+	activeGroup: 'left' | 'right';
+	openedText: string;
+	/** Typed while the page opened, and then once more, without a click in between. */
+	typedKeys: string;
+	/** The file of the user after Ctrl+S. */
+	savedText: string;
+}
+
 /** A script that was run with two clicks on "Run". */
 export interface ScriptRun {
 	/** The file that the script writes into the main folder of the project, and its text; nothing if it is not there. */
@@ -294,10 +319,48 @@ export interface WindowObservations {
 		/** Another file was opened during the countdown. */
 		inBackground: { wasPreview: boolean; before: string; after: string };
 	};
+	/** A click on "OK" in the first step of a manual check: the file before and after it. */
+	guidedStep?: { before: string; after: string; isUnsaved: boolean };
 	/** Another program wrote a question file during the countdown, over an unsaved answer. */
 	crossedFiles?: { answer: string; how: NewerText; written: string; after: CrossedState }[];
 	joinedFiles?: JoinedFile[];
 	openedLinks?: OpenedLink[];
+	pagesOpened?: PageOpened[];
+	/** The folder of the bridge that this test copy of VS Code uses, compared with the installed extension. */
+	bridgeCopy?: { files: string[]; isInstalledBridge: boolean; areInstalledLicences: boolean };
+	/** The files of the bridge in the home folder of the user, with size and time, before and after the run. */
+	bridgeOfUser?: { before: string[]; after: string[] };
+	/** The copy of the bridge got a round for the project of the window. */
+	realBridge?: {
+		/** The first word of the answer. */
+		handedOver: string;
+		/** The name of the question file. */
+		file: string;
+		frontTab: string;
+		/** What the page shows. */
+		text: string;
+		sendButtons: number;
+	};
+	/** The files of the skill in the home folder of the user, before and after the run. */
+	skillOfUser?: { before: string[]; after: string[] };
+	/** The command "Graspmark: Set up Claude Code", twice, with a stand-in for Claude Code. */
+	claudeSetUp?: {
+		bridge: string;
+		/** The text of the question, and how often the stand-in had run before the answer. */
+		asked: string;
+		runsBefore: number;
+		/** Whether the folder of Claude Code had a skill before the answer, and what it has after it. */
+		hadSkillBefore: boolean;
+		skillFolder: string;
+		skill: { files: string[]; isSkillOfRepository: boolean };
+		/** The arguments of each run, after the first and after the second use of the command. */
+		runs: string[][];
+		runsLater: string[][];
+		terminals: string[];
+		/** What VS Code said at the second time, and whether it asked again. */
+		messages: string[];
+		askedAgain: boolean;
+	};
 	/** The toolbar of two views of one file, side by side. */
 	toolbar?: {
 		before: ToolbarState;

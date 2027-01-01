@@ -5,6 +5,7 @@
  */
 import { doneBoxLine, findDoneBox, withDoneBoxEmptied, withDoneBoxLine, withoutDoneBoxLine } from './doneBox';
 import { joinOutsideChange } from './outsideChange';
+import { PAUSED, pausing, stateLineOf, withChange, withStateLine } from './stateLine';
 import { betweenEqualEnds, differingRuns } from './textChange';
 
 export interface JoinedDocument {
@@ -209,7 +210,8 @@ export class FileJoin {
 	 * The done box is empty then, whatever its line says: nobody has read all of it.
 	 */
 	withLost({ common, inFile }: LostText): string {
-		return withDoneBoxEmptied(joinWithFile(common, this.document.readText(), inFile));
+		const text = withDoneBoxEmptied(joinWithFile(common, this.document.readText(), inFile));
+		return findDoneBox(text) ? withChange(text, pausing(text)) : text;
 	}
 
 	/** What `withLost` needs later. */
@@ -231,20 +233,33 @@ export interface LostText {
 /**
  * The text of both. Of the done box the line of the file counts, so there is always one, and a tick by the
  * user is gone: nobody has read the new text yet. A tick that was saved and then taken away in the document
- * does not come back. Without new text the user's text stays as it is.
+ * does not come back. Of the first line that says whose turn it is, the line of the file counts too, and it says
+ * "PAUSED" if the user has taken the tick away. Without new text the user's text stays as it is.
  */
 export function joinWithFile(common: string | undefined, user: string, inFile: string): string {
 	const box = doneBoxLine(inFile);
-	const withBox = (text: string) => (box === undefined ? withDoneBoxEmptied(text) : withDoneBoxLine(text, box));
-	const own = withBox(user);
-	const base = common === undefined ? commonLines(own, inFile) : withBox(common);
+	const state = stateLineOf(inFile);
+	const stateOfCommon = common === undefined ? undefined : stateLineOf(common);
+	const stateOfUser = stateLineOf(user);
+	// What the user has typed into the line stays.
+	const takesState = state !== undefined && stateOfUser !== undefined && [PAUSED, stateOfCommon].includes(stateOfUser);
+	const withFile = (text: string) => {
+		const withState = takesState && stateLineOf(text) !== undefined ? withStateLine(text, state) : text;
+		return box === undefined ? withDoneBoxEmptied(withState) : withDoneBoxLine(withState, box);
+	};
+	const own = withFile(user);
+	const base = common === undefined ? commonLines(own, inFile) : withFile(common);
 	// Both have added a box. Without this both would stay.
 	const isAddedTwice = box !== undefined && doneBoxLine(own) !== undefined && doneBoxLine(base) === undefined;
 	const { text } = joinOutsideChange(base, isAddedTwice ? withoutDoneBoxLine(own) : own, inFile);
-	const isSameBox = common !== undefined && doneBoxLine(common) === box;
-	if (text === own && isSameBox) return user;
-	const wasEmptied = common !== undefined && findDoneBox(common)?.ticked && findDoneBox(user)?.ticked === false;
-	return wasEmptied ? withDoneBoxEmptied(text) : text;
+	const isSame = common !== undefined && doneBoxLine(common) === box && (!takesState || stateOfCommon === state);
+	if (text === own && isSame) return user;
+	const wasTicked = common !== undefined && findDoneBox(common)?.ticked === true;
+	const ofUser = findDoneBox(user);
+	const joined = wasTicked && ofUser?.ticked === false ? withDoneBoxEmptied(text) : text;
+	// The file still has the answers that the user is changing. An empty box there is a new round.
+	const isPause = findDoneBox(inFile)?.ticked && !findDoneBox(joined)?.ticked;
+	return isPause ? withChange(joined, pausing(joined)) : joined;
 }
 
 /** The lines that both texts have, in their order. */

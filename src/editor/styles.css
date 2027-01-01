@@ -377,6 +377,50 @@ body {
 	color: var(--vscode-button-foreground, #fff);
 }
 
+/* The buttons of a step of a manual check, see `guidedSteps.js`. */
+.cm-step-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 8px 6px 4px;
+	user-select: none;
+}
+
+.cm-step-buttons button {
+	position: relative;
+	/* Room for the tick, so that no button moves at a click. */
+	padding: 4px 28px;
+	border: 1px solid var(--vscode-contrastBorder, var(--vscode-descriptionForeground, #808080));
+	border-radius: 4px;
+	background: var(--vscode-button-secondaryBackground, transparent);
+	color: var(--vscode-button-secondaryForeground, inherit);
+	font: inherit;
+	text-align: left;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+
+.cm-step-buttons button:hover {
+	background: var(--vscode-button-secondaryHoverBackground, rgba(127, 127, 127, 0.4));
+}
+
+.cm-step-buttons button[aria-pressed='true'] {
+	border-color: var(--vscode-contrastActiveBorder, var(--vscode-button-background, #0078d4));
+	background: var(--vscode-button-background, #0078d4);
+	color: var(--vscode-button-foreground, #fff);
+}
+
+.cm-step-buttons button[aria-pressed='true']:hover {
+	background: var(--vscode-button-hoverBackground, #026ec1);
+}
+
+.cm-step-buttons button[aria-pressed='true']::before {
+	/* A screen reader says "pressed" already, so the sign has no text of its own. */
+	content: '\2713' / '';
+	position: absolute;
+	left: 9px;
+}
+
 /* Below the source. One line of text is as high as `estimatedHeight` says. */
 .cm-diagram-note {
 	display: flex;

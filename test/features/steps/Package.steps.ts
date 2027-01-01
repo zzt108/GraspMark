@@ -6,12 +6,13 @@ import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect } from 'vitest';
 import { codeGrammars } from '../../../scripts/codeGrammars.ts';
 import { buildEditor, buildEditorIfOutdated } from '../../../scripts/editorBuild.ts';
-import { LICENCE_FILE, writeLicences } from '../../../scripts/licences.ts';
+import { BRIDGE_LICENCE_FILE, LICENCE_FILE, writeBridgeLicences, writeLicences } from '../../../scripts/licences.ts';
 import { packageVersion, readMarkerNames } from '../../../scripts/packageVersion.ts';
 import { registerAllScenarios } from '../../support/allScenarios';
 import type { PackageVersions } from '../../support/buildPackage';
 import {
 	MARKERS_FOLDER,
+	PACKAGE_BRIDGE_LICENCES_PATH,
 	PACKAGE_FILES_PATH,
 	PACKAGE_LICENCES_PATH,
 	PACKAGE_VERSIONS_PATH,
@@ -119,6 +120,8 @@ async function change(what: string): Promise<void> {
 		case 'src/headings.ts changed':
 		case 'src/shownAddress.ts changed':
 		case 'src/script.ts changed':
+		case 'src/guidedSteps.ts changed':
+		case 'src/stateLine.ts changed':
 		case 'package-lock.json changed':
 		case 'node_modules/.package-lock.json changed':
 			add(what.replace(' changed', ''));
@@ -164,9 +167,9 @@ function copyPageScript(message: string): void {
 	write(PAGE_SCRIPT, parts.join(`type: '${message}'`));
 }
 
-/** The parts that the licence file of the package names, each with its text. */
-function packagedLicences(): Map<string, string> {
-	const [, ...entries] = readFileSync(PACKAGE_LICENCES_PATH, 'utf8').split(/^={100}\n/m);
+/** The parts that a licence file of the package names, each with its text. */
+function packagedLicences(file = PACKAGE_LICENCES_PATH): Map<string, string> {
+	const [, ...entries] = readFileSync(file, 'utf8').split(/^={100}\n/m);
 	return new Map(
 		entries.flatMap((entry) => {
 			const end = entry.indexOf('\n\n');
@@ -215,12 +218,18 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			expect(files.filter((file) => forbidden.includes(file))).toEqual([]);
 		});
 
-		Then('its licence file has a text for each of the libraries {string}', (_ctx, libraries: string) => {
-			const licences = [...packagedLicences()];
+		const expectTexts = (file: string, libraries: string) => {
+			const licences = [...packagedLicences(file)];
 			for (const library of libraries.split(', ')) {
 				const [, text] = licences.find(([part]) => part.startsWith(`Library: ${library} `)) ?? [];
 				expect(text, library).toMatch(TERMS);
 			}
+		};
+		Then('its licence file has a text for each of the libraries {string}', (_ctx, libraries: string) => {
+			expectTexts(PACKAGE_LICENCES_PATH, libraries);
+		});
+		Then('the licence file of the bridge has a text for each of the libraries {string}', (_ctx, libraries: string) => {
+			expectTexts(PACKAGE_BRIDGE_LICENCES_PATH, libraries);
 		});
 		And('its licence file has a text for each grammar in the package, with the address of its source', () => {
 			const licences = [...packagedLicences()];
@@ -245,6 +254,17 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			if (part === library) rmSync(join(folder!, `node_modules/${library}/LICENSE`));
 			else write('node_modules/tm-grammars/NOTICE', 'Notices\n');
 		});
+		Given('a bridge with the library {string}', (_ctx, itsLibrary: string) => {
+			library = itsLibrary;
+			createLicences(library, 'some-grammar');
+		});
+		When('the licence file of the bridge is made', () => {
+			try {
+				writeBridgeLicences(folder!, [`node_modules/${library}/index.js`]);
+			} catch (caught) {
+				error = (caught as Error).message;
+			}
+		});
 		When('the licence file is made', () => {
 			const source = 'https://example.com/a.json';
 			const file = `node_modules/tm-grammars/grammars/${grammar}.json`;
@@ -256,7 +276,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		});
 		Then('there is no licence file, and the error names {string}', (_ctx, part: string) => {
 			expect(error).toContain(part);
-			expect(existsSync(join(folder!, LICENCE_FILE))).toBe(false);
+			for (const file of [LICENCE_FILE, BRIDGE_LICENCE_FILE]) expect(existsSync(join(folder!, file)), file).toBe(false);
 		});
 
 		And('".version" holds at least one pull request', () => {

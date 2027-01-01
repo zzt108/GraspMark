@@ -6,7 +6,9 @@ import * as vscode from 'vscode';
 import { type BellMemory, isQuestionFile, QuestionBell } from './questionBell';
 import { diskMemory } from './questionMemory';
 import { addressOfTab, claudeListFile, Look, LOOK_MS, rememberedFiles, soundChoice } from './questionPlaces';
-import { playSound, soundsOf, thisSoundSystem, type SoundSystem } from './questionSound';
+import { soundsOf, thisSoundSystem, type SoundSystem } from './questionSound';
+import { giveSounds, playPlace, type ReadSetting } from './soundSettings';
+import type { News } from './spokenSignal';
 
 /**
  * Also other names, which `isQuestionFile` leaves out. Each letter in both cases: the search for files minds them, the
@@ -31,19 +33,26 @@ function choiceFor(file: vscode.Uri) {
 	return soundChoice(isOutside(file), settings.get('sound'), settings.inspect('sound')?.globalValue);
 }
 
+const wait = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+
+const readSetting: ReadSetting = (name) => vscode.workspace.getConfiguration(SETTINGS).get(name);
+
+/** The sounds that Claude asks for through the bridge: for a question elsewhere, or for finished work. */
+export function giveSoundsFor(path: string, news: News): Promise<void> {
+	const system = thisSoundSystem(vscode.env.remoteName !== undefined);
+	const sounds = soundsOf(choiceFor(vscode.Uri.file(path)).sound);
+	return giveSounds(sounds, (place) => playPlace(system, readSetting, path, place, news), wait);
+}
+
 function bellOf(file: vscode.Uri, memory: BellMemory, system: SoundSystem): QuestionBell {
 	return new QuestionBell({
 		file: file.fsPath,
 		read: () => textOf(file.fsPath),
 		memory,
-		wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
-		// Read each time: the user can change them at any moment.
+		wait,
 		sounds: () => soundsOf(choiceFor(file).sound),
 		remembersSilent: () => choiceFor(file).remembersSilent,
-		play: (place) => {
-			const name = place === 'wake' ? 'wakeSoundFile' : 'soundFile';
-			return playSound(system, place, vscode.workspace.getConfiguration(SETTINGS).get(name));
-		},
+		play: (place) => playPlace(system, readSetting, file.fsPath, place),
 	});
 }
 

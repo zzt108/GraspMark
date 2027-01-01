@@ -1,7 +1,7 @@
 /** What the keys and the toolbar do to the text. */
 import { syntaxTree } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
-import { tickOutsideHistory } from './doneBox.js';
+import { toggleTask as toggleTaskAt } from './doneBox.js';
 import { frontMatterEnd } from './preview.js';
 
 /** Indent, sign, space and checkbox of a list item, behind the signs of quotes. */
@@ -908,12 +908,6 @@ export function toggleTask(view) {
 	const line = state.doc.lineAt(state.selection.main.from);
 	const item = itemOf(line.text);
 	if (state.readOnly || !item?.task) return true;
-	const letter = line.from + line.text.lastIndexOf('[', item.prefix) + 1;
-	const insert = state.sliceDoc(letter, letter + 1) === ' ' ? 'x' : ' ';
-	view.dispatch({
-		changes: { from: letter, to: letter + 1, insert },
-		annotations: tickOutsideHistory(state, letter),
-		userEvent: 'input.toggle',
-	});
+	toggleTaskAt(view, line.from + line.text.lastIndexOf('[', item.prefix) + 1);
 	return true;
 }

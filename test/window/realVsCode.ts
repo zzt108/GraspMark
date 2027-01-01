@@ -4,16 +4,21 @@
  */
 import { exec, spawn, spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync, rmSync } from 'node:fs';
+import { request } from 'node:http';
 import { homedir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { _electron, type ElectronApplication, type FrameLocator, type Locator, type Page } from 'playwright';
+import { addressOf, HOST, keyHeader, type RequestName, WINDOW_FILE_END, type WindowFile, WINDOWS_FOLDER } from '../../src/bridgeMessages.ts';
 import { SEND_SIGN } from '../../src/doneBox.ts';
 import { diskMemory } from '../../src/questionMemory.ts';
 import { PAGE_READY_LINE, SECRET } from '../probe/observations.ts';
 import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
 import { picture } from '../support/picture.ts';
-import { PORTABLE_VARIABLE, type PortableVsCode, portableVsCode } from '../support/portableVsCode.ts';
-import type { CrossedState, GroupState, JoinedFile, LinkState, NewerText, OpenedLink, SavedBy, ScriptRun, SwitchWith, ToolbarState, View, WindowObservations } from './observations.ts';
+import { runsOfClaude, writeFalseClaude } from '../support/falseClaude.ts';
+import { ROOT } from '../support/paths.ts';
+import { graspmarkHome, PORTABLE_VARIABLE, type PortableVsCode, portableVsCode } from '../support/portableVsCode.ts';
+import { startBridge } from './realBridge.ts';
+import type { CrossedState, GroupState, JoinedFile, LinkState, NewerText, OpenedLink, PageOpened, SavedBy, ScriptRun, SwitchWith, TabsInGroups, ToolbarState, View, WindowObservations } from './observations.ts';
 
 const RUN_LIMIT_MS = 300000;
 const START_LIMIT_MS = 60000;
@@ -610,6 +615,27 @@ async function sendQuestions({ page, work, seen }: Window): Promise<void> {
 		second,
 		inBackground,
 	};
+}
+
+const STEPS_FILE = 'manual-check.md';
+const STEPS_TEXT = ['One', 'Two']
+	.map((heading) => `## ${heading}\n\n- [ ] OK <!-- graspmark:ok -->\n- [ ] Something else <!-- graspmark:other -->\n\nRemark:  \n\n`)
+	.join('')
+	.replaceAll('\n', '\r\n');
+
+/** Answers the first step of a manual check with one click. */
+async function answerStep({ page, work, seen }: Window): Promise<void> {
+	const fileText = () => readFileSync(join(work, STEPS_FILE), 'utf8');
+	await openFromExplorer(page, STEPS_FILE);
+	await viewAfterWaiting(page, 'plain text');
+	await openFormattedView(page);
+	await formatted(page).getByRole('button', { name: 'OK', exact: true }).first().click();
+	const end = Date.now() + STEP_LIMIT_MS;
+	while (fileText() === STEPS_TEXT && Date.now() < end) await page.waitForTimeout(100);
+	// Time for a second change that should not come.
+	await page.waitForTimeout(1000);
+	const isUnsaved = (await page.locator('.tabs-container .tab.active.dirty').count()) === 1;
+	seen.guidedStep = { before: STEPS_TEXT, after: fileText(), isUnsaved };
 }
 
 /** Another program writes a question file with an unsaved answer during the countdown. */
@@ -1878,6 +1904,341 @@ async function openLinks({ app, page, work, seen }: Window, cases: LinkCase[]): 
 	}
 }
 
+/** For the pages that Claude opens. `ASKED_FILE` is the question file. */
+const ASKED_FILE = 'questions.md';
+/** Another question file, in which the user answers. */
+const ANSWERED_FILE = 'questions-2.md';
+const NOTES_FILE = 'notes.md';
+const PLAIN_NOTES_FILE = 'notes.txt';
+const OTHER_FILE = 'other.md';
+/** Each Markdown file opens at once in the formatted view, on a tab of its own. */
+const PAGE_SETTINGS = {
+	'workbench.editor.enablePreview': false,
+	'workbench.editorAssociations': { '*.md': 'graspmark.formattedView' },
+};
+const KEYS_MEANWHILE = 'bcdefghijk';
+const KEYS_LATER = 'z';
+
+function writePageFiles(work: string): void {
+	writeFileSync(join(work, ASKED_FILE), `# Round 1\n\n- [ ] done ${SEND_SIGN}\n`);
+	for (const name of [ANSWERED_FILE, NOTES_FILE, PLAIN_NOTES_FILE, OTHER_FILE]) writeFileSync(join(work, name), `${OPENED_TEXT}\n`);
+}
+
+/** The groups, the left one first. */
+async function groupsInOrder(page: Page): Promise<Locator[]> {
+	const groups = await page.locator('.editor-group-container').all();
+	const places = await Promise.all(groups.map(async (group) => ({ group, x: (await group.boundingBox())?.x ?? 0 })));
+	return places.sort((one, other) => one.x - other.x).map(({ group }) => group);
+}
+
+/** The place of the active group, counted from the left. */
+async function activeGroup(page: Page): Promise<number> {
+	const groups = await groupsInOrder(page);
+	const active = await Promise.all(groups.map((group) => group.evaluate((element) => element.classList.contains('active'))));
+	return active.indexOf(true);
+}
+
+const frontTab = async (group: Locator) => (await group.locator('.tab.active .label-name').allInnerTexts()).join();
+
+async function tabsInGroups(page: Page): Promise<TabsInGroups> {
+	const groups = await Promise.all(
+		(await groupsInOrder(page)).map((group) =>
+			group.locator('.tabs-container .tab').evaluateAll((tabs) =>
+				tabs
+					.map((tab) => {
+						const name = tab.querySelector('.label-name')?.textContent ?? '';
+						return tab.classList.contains('active') ? `[${name}]` : name;
+					})
+					.join(', '),
+			),
+		),
+	);
+	if (groups.length > 2) throw new Error(`There are ${groups.length} groups.`);
+	return [groups[0] ?? '', groups[1] ?? ''];
+}
+
+/** The text that this group shows. VS Code lays the page of a view over the group, outside of its elements. */
+async function textOfGroup(page: Page, at: number): Promise<Locator> {
+	const { x, width } = (await (await groupsInOrder(page))[at]!.boundingBox())!;
+	const frames = page.locator('iframe.webview:visible');
+	const middles = await frames.evaluateAll((all) =>
+		all.map((frame) => frame.getBoundingClientRect()).map((box) => box.x + box.width / 2),
+	);
+	const frame = middles.findIndex((middle) => middle > x && middle < x + width);
+	if (frame < 0) return (await groupsInOrder(page))[at]!.locator('.monaco-editor .view-lines').first();
+	return frames.nth(frame).contentFrame().frameLocator('iframe#active-frame').locator('.cm-content');
+}
+
+/** Clicks into the text of the file that this group has in front, so that the user is there. */
+async function goInto(page: Page, at: number): Promise<void> {
+	const end = Date.now() + STEP_LIMIT_MS;
+	for (;;) {
+		// The page of the file before can still be there for a moment.
+		const line = (await textOfGroup(page, at)).getByText(OPENED_TEXT);
+		if (await line.isVisible().catch(() => false)) {
+			await line.click();
+			break;
+		}
+		if (Date.now() > end) throw new Error(`The text of group ${at + 1} did not come.`);
+		await page.waitForTimeout(50);
+	}
+	// VS Code hears of a click in a view about 0.2 seconds later. Until then the next file would open in the other group.
+	while ((await activeGroup(page)) !== at) {
+		if (Date.now() > end) throw new Error(`Group ${at + 1} did not become the active one.`);
+		await page.waitForTimeout(20);
+	}
+	await page.keyboard.press('End');
+}
+
+/** Opens a file in the group that is active, which is this one. */
+async function openInGroup(page: Page, at: number, name: string): Promise<void> {
+	await (await explorerItem(page, name)).click();
+	const end = Date.now() + STEP_LIMIT_MS;
+	while ((await frontTab((await groupsInOrder(page))[at]!)) !== name) {
+		if (Date.now() > end) throw new Error(`"${name}" did not open in group ${at + 1}.`);
+		await page.waitForTimeout(50);
+	}
+}
+
+/** Two groups, both with `OTHER_FILE`. The right one is active. */
+async function openTwoGroups(page: Page): Promise<void> {
+	await openInGroup(page, 0, OTHER_FILE);
+	await goInto(page, 0);
+	await page.getByRole('button', { name: /^Split Editor Right/ }).first().click();
+	await expectCount(page.locator('.editor-group-container'), 2);
+	await goInto(page, 1);
+}
+
+/** What is open before the question comes. The user types in `typedIn`. */
+const PAGE_CASES: { typedIn: string; at: 0 | 1; open(page: Page): Promise<void> }[] = [
+	...[NOTES_FILE, PLAIN_NOTES_FILE].map((typedIn) => ({
+		typedIn,
+		at: 0 as const,
+		open: (page: Page) => openInGroup(page, 0, typedIn),
+	})),
+	{
+		typedIn: ANSWERED_FILE,
+		at: 0,
+		async open(page) {
+			await openInGroup(page, 0, ASKED_FILE);
+			await openInGroup(page, 0, ANSWERED_FILE);
+		},
+	},
+	{
+		typedIn: NOTES_FILE,
+		at: 0,
+		async open(page) {
+			await openTwoGroups(page);
+			await openInGroup(page, 1, ASKED_FILE);
+			await openInGroup(page, 1, OTHER_FILE);
+			await goInto(page, 0);
+			await openInGroup(page, 0, NOTES_FILE);
+		},
+	},
+	{
+		// In plain text VS Code does not give the group back by itself, as it does in a view after about 0.1 seconds.
+		typedIn: PLAIN_NOTES_FILE,
+		at: 0,
+		async open(page) {
+			await openTwoGroups(page);
+			await goInto(page, 0);
+			await openInGroup(page, 0, PLAIN_NOTES_FILE);
+		},
+	},
+	{
+		typedIn: NOTES_FILE,
+		at: 1,
+		async open(page) {
+			await openTwoGroups(page);
+			await openInGroup(page, 1, NOTES_FILE);
+		},
+	},
+];
+
+/** Asks the window in the way of the bridge, which itself opens only files with the name of a question file. */
+function askWindow({ port, token }: WindowFile, name: RequestName, path?: string): Promise<unknown> {
+	const body = JSON.stringify({ path });
+	const headers = {
+		Host: addressOf(port),
+		Authorization: keyHeader(token),
+		'Content-Type': 'application/json',
+		'Content-Length': Buffer.byteLength(body),
+	};
+	return new Promise((resolve, reject) => {
+		const asked = request({ host: HOST, port, path: `/${name}`, method: 'POST', agent: false, headers }, (response) => {
+			let text = '';
+			response.setEncoding('utf8').on('data', (part: string) => (text += part));
+			response.on('error', reject);
+			response.on('end', () => resolve(JSON.parse(text)));
+		});
+		asked.on('error', reject);
+		asked.end(body);
+	});
+}
+
+/** The small file that the window writes for the bridge when it listens. */
+async function windowFileOf(page: Page, folder: string): Promise<WindowFile> {
+	const windows = join(graspmarkHome(folder), WINDOWS_FOLDER);
+	const end = Date.now() + STEP_LIMIT_MS;
+	for (;;) {
+		const names = existsSync(windows) ? readdirSync(windows).filter((name) => name.endsWith(WINDOW_FILE_END)) : [];
+		if (names[0]) return JSON.parse(readFileSync(join(windows, names[0]), 'utf8')) as WindowFile;
+		if (Date.now() > end) throw new Error('The window does not listen for the bridge.');
+		await page.waitForTimeout(100);
+	}
+}
+
+/** Lets a question file open in each case while the user types. */
+async function openPages({ page, work, folder, seen }: Window): Promise<void> {
+	seen.pagesOpened = [];
+	const window = await windowFileOf(page, folder);
+	for (const { typedIn, at, open } of PAGE_CASES) {
+		const path = join(work, typedIn);
+		writeFileSync(path, `${OPENED_TEXT}\n`);
+		await open(page);
+		await goInto(page, at);
+		const before = await tabsInGroups(page);
+		const { lastFocus } = (await askWindow(window, 'hello')) as { lastFocus: number };
+		const hasFocus = Date.now() - lastFocus < 1000;
+		const asked = askWindow(window, 'open', join(work, ASKED_FILE));
+		await page.keyboard.type(KEYS_MEANWHILE, { delay: 100 });
+		const answer = await asked;
+		// A page that still loads could take the keyboard a moment later.
+		await page.waitForTimeout(2000);
+		await page.keyboard.type(KEYS_LATER);
+		await page.waitForTimeout(ANSWER_DELAY_MS);
+		await page.keyboard.press('Control+S');
+		await page.waitForTimeout(1000);
+		const after = await tabsInGroups(page);
+		seen.pagesOpened.push({
+			typedIn,
+			group: at === 0 ? 'left' : 'right',
+			file: ASKED_FILE,
+			hasFocus,
+			before,
+			after,
+			answer,
+			activeGroup: (await activeGroup(page)) === 0 ? 'left' : 'right',
+			openedText: OPENED_TEXT,
+			typedKeys: KEYS_MEANWHILE + KEYS_LATER,
+			savedText: readFileSync(path, 'utf8'),
+		});
+		await dropTabs(page);
+	}
+}
+
+/** The names of the files below a folder, with size and time. */
+function printOf(folder: string): string[] {
+	if (!existsSync(folder)) return [];
+	return readdirSync(folder).map((name) => {
+		const { size, mtimeMs } = statSync(join(folder, name));
+		return `${name} ${size} ${mtimeMs}`;
+	});
+}
+
+const copyFolder = (folder: string) => join(graspmarkHome(folder), 'bridge');
+
+/** The extension copies the bridge at its start, and nothing waits for that. */
+async function lookAtBridgeCopy({ page, folder, seen }: Window): Promise<void> {
+	const copy = copyFolder(folder);
+	const end = Date.now() + STEP_LIMIT_MS;
+	while (!existsSync(join(copy, 'bridge.js'))) {
+		if (Date.now() > end) throw new Error('The extension has not copied the bridge.');
+		await page.waitForTimeout(100);
+	}
+	const extensions = join(folder, 'extensions');
+	const installed = join(extensions, readdirSync(extensions).find((name) => name.startsWith(EXTENSION_ID))!, 'dist');
+	const isSame = (name: string) => readFileSync(join(copy, name)).equals(readFileSync(join(installed, name)));
+	seen.bridgeCopy = {
+		files: readdirSync(copy).sort(),
+		isInstalledBridge: isSame('bridge.js'),
+		areInstalledLicences: isSame('bridge.LICENSE.txt'),
+	};
+}
+
+/** Claude asks a round through the copy of the bridge. */
+async function handOverByBridge({ page, work, folder, seen }: Window): Promise<void> {
+	const claude = await startBridge(join(copyFolder(folder), 'bridge.js'), graspmarkHome(folder));
+	try {
+		const placed = await claude.call('place', { folder: work, work: 'Icons', headingPattern: '{work}, round {n}' });
+		const path = /^file: (.*)$/m.exec(placed)![1]!;
+		writeFileSync(path, `# Icons, round 1: the colours\n\n- [ ] yes\n\n- [ ] done ${SEND_SIGN}\n`);
+		const [handedOver] = (await claude.call('hand_over', { file: path })).split('\n');
+		const view = formatted(page);
+		await view.locator('.cm-content').waitFor();
+		seen.realBridge = {
+			handedOver: /^\w+/.exec(handedOver!)?.[0] ?? '',
+			file: basename(path),
+			frontTab: await frontTab(page.locator('.editor-group-container')),
+			text: await view.locator('.cm-content').innerText(),
+			sendButtons: await view.getByRole('button', { name: 'Send', exact: true }).count(),
+		};
+	} finally {
+		await claude.close();
+	}
+}
+
+const SET_UP_COMMAND = 'Graspmark: Set up Claude Code';
+const falseClaudeFolder = (portable: string) => join(portable, 'programs');
+
+/** `cmd` runs no settings of the user, which could put the real Claude Code first. */
+const CONNECT_SETTINGS = {
+	...{ 'terminal.integrated.tabs.hideCondition': 'never', 'terminal.integrated.gpuAcceleration': 'off' },
+	'terminal.integrated.defaultProfile.windows': 'Command Prompt',
+};
+
+/** The stand-in is found before the real Claude Code. That one would write into the folder of this test copy too. */
+function withFalseClaude(env: Record<string, string>): void {
+	const programs = falseClaudeFolder(env[PORTABLE_VARIABLE]!);
+	writeFalseClaude(programs);
+	const name = Object.keys(env).find((one) => one.toUpperCase() === 'PATH')!;
+	env[name] = `${programs};${env[name]}`;
+}
+
+const SKILL_OF_REPOSITORY = join(ROOT, 'claude-plugin', 'skills', 'graspmark');
+
+/** The paths of the files in the folder and below, with "/". */
+const filesBelow = (folder: string) =>
+	readdirSync(folder, { recursive: true, withFileTypes: true })
+		.filter((entry) => entry.isFile())
+		.map(({ parentPath, name }) => relative(folder, join(parentPath, name)).replaceAll('\\', '/'))
+		.sort();
+
+/** Uses the command twice. The stand-in has written the entry then. */
+async function setUpClaude({ page, folder, seen }: Window): Promise<void> {
+	const runs = () => runsOfClaude(falseClaudeFolder(folder));
+	const dialog = page.locator('.monaco-dialog-box');
+	await chooseCommand(page, 'Notifications: Clear All Notifications');
+	if (!(await chooseCommand(page, SET_UP_COMMAND))) throw new Error(`The command palette does not offer "${SET_UP_COMMAND}".`);
+	await dialog.waitFor();
+	const asked = await dialog.innerText();
+	await page.waitForTimeout(ANSWER_DELAY_MS);
+	const runsBefore = runs().length;
+	const skillFolder = join(folder, 'claude', 'skills', 'graspmark');
+	const hadSkillBefore = existsSync(skillFolder);
+	await dialog.getByRole('button', { name: 'Set up', exact: true }).click();
+	const end = Date.now() + STEP_LIMIT_MS;
+	// The entry comes after the note of the run.
+	while (!existsSync(join(folder, 'claude', '.claude.json')) && Date.now() < end) await page.waitForTimeout(50);
+	// The terminal opens after the skill is there.
+	const skill = {
+		files: filesBelow(skillFolder),
+		isSkillOfRepository: filesBelow(SKILL_OF_REPOSITORY).every((name) =>
+			readFileSync(join(SKILL_OF_REPOSITORY, name)).equals(readFileSync(join(skillFolder, name))),
+		),
+	};
+	const first = {
+		...{ bridge: join(copyFolder(folder), 'bridge.js'), asked, runsBefore, runs: runs(), terminals: await terminalNames(page) },
+		...{ hadSkillBefore, skillFolder, skill },
+	};
+
+	await chooseCommand(page, 'Notifications: Clear All Notifications');
+	await chooseCommand(page, SET_UP_COMMAND);
+	const message = page.locator('.notifications-toasts .notification-list-item').first();
+	await message.or(dialog).waitFor();
+	seen.claudeSetUp = { ...first, runsLater: runs(), messages: await shownMessages(page), askedAgain: await dialog.isVisible() };
+}
+
 const ACCENTS = 'tűrő';
 const SCRIPT_WORD = `${SECRET} ${ACCENTS}`;
 /** Each writes the word into a file with accents in its name. The empty line would end the `if` in a terminal. */
@@ -2137,10 +2498,14 @@ const WINDOWS: WindowPlan[] = [
 		settings: { 'workbench.editorAssociations': { '*-dialogue.md': 'graspmark.formattedView' } },
 		opened: [TAB_QUESTIONS, IN_FRONT],
 	},
-	{ steps: [ringForQuestions], settings: { 'files.exclude': { [WAITING_FOLDER]: true } }, prepare: writeWaitingQuestions },
-	// The only window that uses the clipboard.
-	{ steps: [pastePlain, drawDiagrams, copyError, drawEndless] },
-	{ steps: [sendQuestions] },
+	{
+		// The bridge steps have nothing to do with the bell. They are here because this window is ready early.
+		steps: [ringForQuestions, lookAtBridgeCopy, handOverByBridge, setUpClaude],
+		settings: { 'files.exclude': { [WAITING_FOLDER]: true }, ...CONNECT_SETTINGS },
+		prepare: writeWaitingQuestions,
+		changeEnvironment: withFalseClaude,
+	},
+	{ steps: [sendQuestions, answerStep] },
 	{ steps: [sendWhileWritten, revertFile, closeAfterRefusal] },
 	{
 		steps: [
@@ -2171,6 +2536,16 @@ const WINDOWS: WindowPlan[] = [
 		project: BRACKETS_FOLDER,
 		changeEnvironment: withoutPowerShell7,
 	},
+];
+
+/**
+ * They start when the others have ended. PlantUML stops a drawing after 10 seconds, and beside 18 other copies of VS Code
+ * the first one took longer now and then. At most 3 copies may run here, with the one of `runProbe.ts`.
+ */
+const DRAWING_WINDOWS: WindowPlan[] = [
+	// The only window that uses the clipboard.
+	{ steps: [pastePlain, drawDiagrams, copyError, drawEndless] },
+	{ steps: [openPages], settings: PAGE_SETTINGS, prepare: writePageFiles },
 ];
 
 async function useWindow(executable: string, temporary: string, plan: WindowPlan): Promise<WindowObservations> {
@@ -2214,6 +2589,7 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 		}
 		for (const file of [...JOIN_CASES.map((one) => one.file), REVERTED_FILE, HELD_FILE]) writeFileSync(join(work, file), JOIN_TEXT);
 		for (const name of QUESTION_FILES) writeFileSync(join(work, name), QUESTION_TEXT);
+		writeFileSync(join(work, STEPS_FILE), STEPS_TEXT);
 		writeImagesDocument(work);
 		writeDiagramDocuments(work);
 		writeFileSync(join(work, CODE_FILE), `${OPENED_TEXT}\n\n\`\`\`csharp\nreturn;\n\`\`\`\n\n\`\`\`gherkin\nGiven a\n\`\`\`\n`);
@@ -2285,18 +2661,44 @@ function isInHistoryOfUser(text: string): boolean {
 	return [...files, join(homedir(), '.bash_history')].some((file) => existsSync(file) && readFileSync(file, 'utf8').includes(text));
 }
 
+/** With all windows at once, some of them did not react within `STEP_LIMIT_MS`. */
+const WINDOWS_AT_ONCE = 10;
+
+/** Starts the next one as soon as one has ended. The results keep the order of the items. */
+async function atMost<T, R>(count: number, items: T[], use: (item: T, index: number) => Promise<R>): Promise<R[]> {
+	const results: R[] = [];
+	const waiting = items.entries();
+	const work = async () => {
+		for (const [index, item] of waiting) results[index] = await use(item, index);
+	};
+	await Promise.all(Array.from({ length: count }, work));
+	return results;
+}
+
 /** Failures are written into the observations; the steps that ask then turn red. */
 export async function observeRealVsCode(executable: string, temporary: string): Promise<void> {
-	const all = await Promise.all(
-		WINDOWS.map((plan, index) => useWindow(executable, join(temporary, `window-${index + 1}`), plan)),
-	);
-	const errors = all.flatMap(({ harnessError }, index) => (harnessError ? [`VS Code ${index + 1}: ${harnessError}`] : []));
+	const bridgeOfUser = join(homedir(), '.graspmark', 'bridge');
+	const before = printOf(bridgeOfUser);
+	const skillOfUser = join(homedir(), '.claude', 'skills', 'graspmark');
+	const printOfSkill = () => [...printOf(skillOfUser), ...printOf(join(skillOfUser, 'scripts'))];
+	const skillBefore = printOfSkill();
+	const useAtOnce = (plans: WindowPlan[], kind: string) =>
+		atMost(WINDOWS_AT_ONCE, plans, async (plan, index) => {
+			const name = `${kind}-${index + 1}`;
+			const seen = await useWindow(executable, join(temporary, name), plan);
+			if (seen.harnessError) seen.harnessError = `${name}: ${seen.harnessError}`;
+			return seen;
+		});
+	const all = [...(await useAtOnce(WINDOWS, 'window')), ...(await useAtOnce(DRAWING_WINDOWS, 'drawing'))];
+	const errors = all.flatMap(({ harnessError }) => (harnessError ? [harnessError] : []));
 	if (isInHistoryOfUser(basename(temporary))) errors.push('A terminal of the tests wrote into the history of the user.');
 	const seen: WindowObservations = Object.assign({}, ...all, {
 		switches: all.flatMap(({ switches }) => switches),
 		joinedFiles: all.flatMap(({ joinedFiles }) => joinedFiles ?? []),
 		inGroups: all.flatMap(({ inGroups }) => inGroups ?? []),
 		openedLinks: all.flatMap(({ openedLinks }) => openedLinks ?? []),
+		bridgeOfUser: { before, after: printOf(bridgeOfUser) },
+		skillOfUser: { before: skillBefore, after: printOfSkill() },
 		...(errors.length ? { harnessError: errors.join('\n') } : {}),
 	});
 	writeFileSync(WINDOW_OBSERVATIONS_PATH, JSON.stringify(seen, null, '\t'));

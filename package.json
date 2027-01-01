@@ -1,7 +1,7 @@
 {
 	"name": "graspmark",
 	"displayName": "Graspmark",
-	"description": "Review Markdown together with Claude",
+	"description": "Enhanced communication between Claude and you: diagrams, sounds and text for well-informed decisions",
 	"version": "0.2.0",
 	"publisher": "zzt108",
 	"private": true,
@@ -56,6 +56,10 @@
 			{
 				"command": "graspmark.toggleToolbar",
 				"title": "Graspmark: Show or hide the toolbar"
+			},
+			{
+				"command": "graspmark.setUpClaudeCode",
+				"title": "Graspmark: Set up Claude Code"
 			}
 		],
 		"configuration": {
@@ -107,7 +111,7 @@
 						"off"
 					],
 					"enumDescriptions": [
-						"One sound, the signal.",
+						"The signal.",
 						"A short wake-up sound, about 12 seconds later the signal. For a Bluetooth speaker that sleeps.",
 						"No sound."
 					],
@@ -116,39 +120,63 @@
 					"order": 4,
 					"markdownDescription": "The sound when an AI waits for you. Graspmark gives it for new questions in a question file, while VS Code runs and finds the file: in an opened folder, on a tab, among the files it has seen before, or in a trusted project of Claude Code. For a file outside the opened folders, only the value of the user counts. The graspmark skill gives it when the work for an answer is finished, and when the work goes on in a new session. On Windows only."
 				},
+				"graspmark.questions.signal": {
+					"type": "string",
+					"enum": [
+						"spoken",
+						"soundFile"
+					],
+					"enumDescriptions": [
+						"The sound, and then a voice that says the name of the project and the number of the question file, such as \"Shop 2\". When Claude has finished the work, it says \"Shop finished\".",
+						"Only the sound."
+					],
+					"default": "spoken",
+					"scope": "application",
+					"order": 5,
+					"markdownDescription": "The signal for new questions. `#graspmark.questions.soundFile#` chooses the sound. The voice is the one of Windows, and it needs no network. If it cannot speak, you hear only the sound. For finished work, only the bridge to Claude Code uses the voice; the skill plays only the sound."
+				},
+				"graspmark.questions.voiceVolume": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 100,
+					"default": 100,
+					"scope": "application",
+					"order": 6,
+					"markdownDescription": "How loud the voice is, from 0 to 100, when `#graspmark.questions.signal#` is `spoken`. 100 is as loud as the volume of Windows allows. The sounds do not change."
+				},
 				"graspmark.questions.soundFile": {
 					"type": "string",
 					"default": "",
 					"scope": "application",
-					"order": 5,
-					"markdownDescription": "The signal for a question, and for finished work. The absolute path of a `.wav` file on a drive of this computer, for example `C:\\Sounds\\ring.wav`. Empty, or when the file cannot be played: `Ring01.wav` of Windows. For a new question, Graspmark stops a sound after 60 seconds."
+					"order": 7,
+					"markdownDescription": "The sound of the signal, for new questions and for finished work. The absolute path of a `.wav` file on a drive of this computer, for example `C:\\Sounds\\ring.wav`. Empty, or when the file cannot be played: `Ring01.wav` of Windows. For a new question, Graspmark stops a sound after 60 seconds."
 				},
 				"graspmark.questions.wakeSoundFile": {
 					"type": "string",
 					"default": "",
 					"scope": "application",
-					"order": 6,
+					"order": 8,
 					"markdownDescription": "The wake-up sound before the signal for a question, when `#graspmark.questions.sound#` is `twice`. Take a short one: the signal waits for its end. The absolute path of a `.wav` file on a drive of this computer, for example `C:\\Sounds\\ring.wav`. Empty, or when the file cannot be played: `chimes.wav` of Windows. For a new question, Graspmark stops a sound after 60 seconds."
 				},
 				"graspmark.questions.handoffSoundFile": {
 					"type": "string",
 					"default": "",
 					"scope": "application",
-					"order": 7,
+					"order": 9,
 					"markdownDescription": "The signal when the work goes on in a new session. The absolute path of a `.wav` file on a drive of this computer, for example `C:\\Sounds\\ring.wav`. Empty, or when the file cannot be played: `Alarm01.wav` of Windows."
 				},
 				"graspmark.questions.handoffWakeSoundFile": {
 					"type": "string",
 					"default": "",
 					"scope": "application",
-					"order": 8,
+					"order": 10,
 					"markdownDescription": "The wake-up sound before the signal for a new session, when `#graspmark.questions.sound#` is `twice`. Take a short one: the signal waits for its end. The absolute path of a `.wav` file on a drive of this computer, for example `C:\\Sounds\\ring.wav`. Empty, or when the file cannot be played: `chord.wav` of Windows."
 				},
 				"graspmark.view.toolbar": {
 					"type": "boolean",
 					"default": true,
 					"scope": "application",
-					"order": 9,
+					"order": 11,
 					"description": "Show the toolbar of the formatted view."
 				},
 				"graspmark.view.keywordStyle": {
@@ -163,7 +191,7 @@
 					],
 					"default": "colour",
 					"scope": "application",
-					"order": 10,
+					"order": 12,
 					"markdownDescription": "How the first word of a Gherkin step and the labels of a commit message or pull request text stand out in the code blocks of the formatted view."
 				}
 			}
@@ -213,12 +241,12 @@
 	},
 	"scripts": {
 		"check:page": "tsc -p tsconfig.page.json",
-		"vscode:prepublish": "npm run check:page && node scripts/buildEditor.ts && webpack --mode production",
-		"webpack": "npm run check:page && node scripts/buildEditor.ts --if-outdated && webpack --mode development",
+		"vscode:prepublish": "npm run check:page && node scripts/buildEditor.ts && node scripts/buildBridge.ts && webpack --mode production",
+		"webpack": "npm run check:page && node scripts/buildEditor.ts --if-outdated && node scripts/buildBridge.ts && webpack --mode development",
 		"webpack-dev": "webpack --mode development --watch",
 		"package": "node scripts/package.ts",
 		"test-compile": "tsc -p ./",
-		"lint": "eslint src test scripts --ext .ts,.js,.mjs --report-unused-disable-directives",
+		"lint": "eslint src test scripts",
 		"test": "npm --prefix test test --",
 		"test:skill": "npm --prefix test run test:skill --",
 		"test:all": "npm --prefix test run test:all --"
@@ -229,23 +257,26 @@
 		"@codemirror/language": "6.13.1",
 		"@codemirror/state": "6.7.6",
 		"@codemirror/view": "6.44.4",
+		"@eslint/js": "10.0.1",
 		"@lezer/highlight": "1.2.5",
 		"@lezer/markdown": "1.8.3",
+		"@modelcontextprotocol/sdk": "1.32.3",
 		"@plantuml/core": "1.2026.10",
 		"@shikijs/engine-javascript": "4.8.2",
 		"@shikijs/primitive": "4.8.2",
 		"@shikijs/vscode-textmate": "10.1.0",
-		"@types/node": "^12.12.0",
+		"@types/node": "24.19.5",
 		"@types/vscode": "1.150.0",
-		"@typescript-eslint/eslint-plugin": "^4.16.0",
-		"@typescript-eslint/parser": "^4.16.0",
 		"@vscode/vsce": "4.1.1",
 		"esbuild": "0.28.2",
-		"eslint": "^7.21.0",
+		"eslint": "10.17.0",
+		"globals": "17.15.1",
 		"tm-grammars": "1.34.5",
-		"ts-loader": "^7.0.5",
-		"typescript": "^4.4.3",
+		"ts-loader": "9.6.2",
+		"typescript": "6.0.3",
+		"typescript-eslint": "8.79.0",
 		"webpack": "^5.75.0",
-		"webpack-cli": "^5.0.1"
+		"webpack-cli": "^5.0.1",
+		"zod": "4.6.7"
 	}
 }

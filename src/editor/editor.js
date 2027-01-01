@@ -15,13 +15,14 @@ import { DiagramFrame } from './diagramFrame.js';
 import { diagramMouse } from './diagramMouse.js';
 import { Diagrams, diagrams, drawnBlocksOfDiagrams } from './diagrams.js';
 import { drawnBlocks } from './drawnBlocks.js';
+import { stepButtons } from './guidedSteps.js';
 import { Images, images } from './images.js';
 import { linkMouse } from './linkMouse.js';
 import { mouse } from './mouse.js';
 import { parseWholly, preview } from './preview.js';
 import { paragraphKey, secondKey, shortcutKeymap } from './shortcuts.js';
 import { tableMouse } from './tableMouse.js';
-import { doneBox } from './doneBox.js';
+import { doneBox, tickSteps } from './doneBox.js';
 import { readableColours } from './readableColours.js';
 import { SendBar } from './sendBar.js';
 import { drawnTables } from './tables.js';
@@ -146,6 +147,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		merge: () => pageText.merge(),
 		keepOpen: () => post({ type: 'keepOpen' }),
 		isWaiting: () => pageText.isWaiting,
+		text: () => text(),
 		draw: (shown, change) =>
 			changeLayout(view, () => {
 				change();
@@ -172,6 +174,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		drawnTables,
 		diagrams.of(plantUml),
 		drawnBlocksOfDiagrams,
+		stepButtons({ save: () => pageText.saveAnswer() }),
 		// Before the other two: they must not get the second press of a double click on a link.
 		linkMouse((address) => (address.startsWith('#') ? goTo(address.slice(1)) : post({ type: 'openLink', address }))),
 		tableMouse,
@@ -192,6 +195,8 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 			// The emptying comes back here as a change of its own, so that both are posted as one edit.
 			if (byUser && !sendBar.changedByUser(update)) pageText.edited(update.state.doc.toString());
 		}),
+		// Last, because it can change the text.
+		tickSteps,
 	];
 	// Nothing can be typed until the document's text has arrived.
 	const view = new EditorView({

@@ -9,6 +9,9 @@ Feature: Package
   #   for each, in the folder `dist/code/`. They come from the library `tm-grammars`.
   # - Licence text: the terms under which the author of a library or of a grammar allows its use.
   # - Licence file: `dist/editor.LICENSE.txt`, with the licence texts of the editor file and of the grammars.
+  # - Bridge: `dist/bridge.js`, the small program through which Claude reaches Graspmark. Its licence file is
+  #   `dist/bridge.LICENSE.txt`.
+  # - Skill: the files in `claude-plugin/skills/graspmark/`, which teach Claude to ask the user in a file.
   # - Page: the formatted view, which is a web page inside VS Code. Host: the part of Graspmark that saves the text
   #   and talks to VS Code. The two send messages to each other.
   # - Page's script: `src/markdownEditorInitScript.js`, the small script that starts the page. The editor file is not
@@ -27,6 +30,12 @@ Feature: Package
         | [Content_Types].xml                                    |
         | extension.vsixmanifest                                 |
         | extension/LICENSE.txt                                  |
+        | extension/claude-plugin/skills/graspmark/SKILL.md      |
+        | extension/claude-plugin/skills/graspmark/references/scripts.md |
+        | extension/claude-plugin/skills/graspmark/scripts/question-file.ps1 |
+        | extension/claude-plugin/skills/graspmark/scripts/question-file.sh |
+        | extension/dist/bridge.LICENSE.txt                      |
+        | extension/dist/bridge.js                               |
         | extension/dist/code/                                   |
         | extension/dist/diagramEmoji.js                         |
         | extension/dist/diagramEngine.LICENSE.txt               |
@@ -55,6 +64,13 @@ Feature: Package
       Then its licence file has a text for each of the libraries "@codemirror/state, @codemirror/view, @lezer/common, @lezer/markdown, @shikijs/primitive"
       And its licence file has a text for each grammar in the package, with the address of its source
 
+    # The first one speaks the protocol between Claude and the bridge. It brings the others along, but not the last one,
+    # which finds the headings of a text.
+    @slow
+    Scenario: The licence file of the bridge names its libraries
+      Given the package built by "npm run package"
+      Then the licence file of the bridge has a text for each of the libraries "@modelcontextprotocol/sdk, zod, ajv, ajv-formats, fast-uri, @lezer/markdown"
+
     Scenario Outline: A missing licence text stops the build
       Given an editor with the library "some-library" and the grammar "some-grammar"
       And the licence text of "<part>" is missing
@@ -65,6 +81,12 @@ Feature: Package
         | part         |
         | some-library |
         | some-grammar |
+
+    Scenario: A missing licence text of a library in the bridge stops the build
+      Given a bridge with the library "some-library"
+      And the licence text of "some-library" is missing
+      When the licence file of the bridge is made
+      Then there is no licence file, and the error names "some-library"
 
   Rule: Package.VersionFromPr
     The last number of the version of Graspmark is the highest pull request number in the folder `.version/`, so that a package with a newer pull request has a higher version. If a name in the folder or the version in `package.json` does not have the expected form, no package is built, and the error names what is wrong.
@@ -138,6 +160,8 @@ Feature: Package
         | src/headings.ts changed                 | yes   |
         | src/shownAddress.ts changed             | yes   |
         | src/script.ts changed                   | yes   |
+        | src/guidedSteps.ts changed              | yes   |
+        | src/stateLine.ts changed                | yes   |
         | a file in scripts/licences/ changed     | yes   |
         | package-lock.json changed               | yes   |
         | node_modules/.package-lock.json changed | yes   |
