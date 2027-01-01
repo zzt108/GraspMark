@@ -77,6 +77,37 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			const colourOfText = async () => (await page.diagrams())[0]?.colours.find((found) => found.text === text)?.colour;
 			await expect.poll(colourOfText, PATIENCE).toBe(colour);
 		});
+		// VS Code takes the view out of the layout, and tells the page afterwards.
+		const cover = async (isCovered: boolean) => {
+			await page.inPage(isCovered ? () => void (document.documentElement.style.display = 'none') : () => void (document.documentElement.style.display = ''));
+			await page.receiveShown(!isCovered);
+		};
+		/** Long enough for a drawing: a fault has to have its chance. */
+		const whileCovered = () => new Promise((resolve) => setTimeout(resolve, 1500));
+		Given('the theme is {string}, and another tab covers the formatted view so that nothing in it has a size', async (_ctx, theme: Theme) => {
+			page = await openEditorPage(builtPageHtml());
+			await page.setTheme(theme);
+			await page.receive('Above\n');
+			await cover(true);
+		});
+		When('another program writes a diagram with the source {string} into the file', async (_ctx, source: string) => {
+			await page.receive(block(lines(source)));
+			await whileCovered();
+		});
+		And('the user looks at the view again', () => cover(false));
+		let plantUmlArrives: () => void;
+		Given('the theme is {string}, and PlantUML is still loading for a diagram that has the text {string} in a light red box', async (_ctx, theme: Theme, text: string) => {
+			page = await openEditorPage(builtPageHtml());
+			await page.setTheme(theme);
+			plantUmlArrives = page.holdEngine();
+			await page.receive(block(`rectangle "${text}" as a #FFD9D9`));
+			await expect.poll(() => page.inPage(() => document.querySelectorAll('iframe').length), PATIENCE).toBe(1);
+		});
+		When('another tab covers the view so that nothing in it has a size, and PlantUML arrives', async () => {
+			await cover(true);
+			plantUmlArrives();
+			await whileCovered();
+		});
 		let hostile: string;
 		let checked: Awaited<ReturnType<typeof checkedDrawing>>;
 		Given('a drawing with a style sheet, a reload, a script and an image from the web', () => {

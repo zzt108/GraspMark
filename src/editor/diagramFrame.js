@@ -25,6 +25,21 @@ const frameHtml = (nonce) => `<!DOCTYPE html>
 	</body>
 </html>`;
 
+/** While another tab covers the view, VS Code takes it out of the layout, and nothing in it has a size. */
+const hasSize = () => document.body.getBoundingClientRect().width > 0;
+
+/** Resolves as soon as the view is in the layout. */
+function sized() {
+	return new Promise((resolve) => {
+		const observer = new ResizeObserver(() => {
+			if (!hasSize()) return;
+			observer.disconnect();
+			resolve();
+		});
+		observer.observe(document.body);
+	});
+}
+
 /** As an image, nothing in the drawing can run, load or be clicked. Resolves to nothing if the browser cannot show it. */
 function asImage(svg) {
 	return new Promise((resolve) => {
@@ -69,14 +84,20 @@ export class DiagramFrame {
 	 * after the answer.
 	 */
 	async draw(source, dark, isChecked) {
-		this.isDrawing = true;
-		clearTimeout(this.resting);
-		if (isChecked && this.isBroken) this.remove();
 		const asked = this.askedIncludes;
-		const result = await this.resultOf(source, dark);
-		this.isDrawing = false;
-		this.isBroken = result.error === NO_ENGINE;
-		this.rest();
+		let result;
+		// `readableDrawing.js` finds what is behind a text by its place. Without sizes it cannot, so the view has to
+		// be in the layout before and after. Nobody sees the drawing until then.
+		do {
+			if (!hasSize()) await sized();
+			this.isDrawing = true;
+			clearTimeout(this.resting);
+			if (isChecked && this.isBroken) this.remove();
+			result = await this.resultOf(source, dark);
+			this.isDrawing = false;
+			this.isBroken = result.error === NO_ENGINE;
+			this.rest();
+		} while (result.address && !hasSize());
 		return { ...result, canChange: this.askedIncludes > asked || this.isBroken || result.error === TOO_LONG };
 	}
 	async resultOf(source, dark) {
