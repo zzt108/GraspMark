@@ -50,13 +50,15 @@ export function worker(readable) {
 			includes.delete(message.id);
 			return message.text === undefined ? refuse('') : loaded(message.file, message.text);
 		}
+		/** While another tab covers the view, nothing has a size here, so `readable` cannot check the colours. */
+		const hasSize = () => document.documentElement.getBoundingClientRect().width > 0;
 		const answer = (part) => port.postMessage({ type: 'drawn', id: message.id, ...part });
 		// The file held something else.
 		if (!window.diagramEngine) return answer({ hasNoEngine: true });
 		try {
 			window.diagramEngine.renderToString(
 				message.source.split('\n'),
-				(svg) => answer({ svg: readable(svg, message.dark) }),
+				(svg) => answer({ isMeasured: hasSize(), svg: readable(svg, message.dark) }),
 				(reason) => answer({ reason: String(reason) }),
 				// The default of 8192 refuses a long sequence.
 				{ dark: message.dark, maxSvgSize: 32768 }

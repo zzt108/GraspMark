@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, promises, readdirSync, readFileSync, rmSync, sta
 import { basename, dirname, join } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect, vi } from 'vitest';
+import { finishAnswer } from '../../../src/bridge/answers';
 import type { Told } from '../../../src/bridge/elsewhere';
 import type { Finished } from '../../../src/bridge/finish';
 import type { HandedOver } from '../../../src/bridge/handOver';
@@ -1076,7 +1077,21 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		When('Claude tells the stage {string} and the pull request {number} of the work {string}', (_ctx, stage: string, pr: number, work: string) =>
 			tell({ work, stage, pr }),
 		);
-		When('Claude tells that the work has ended', () => tell({ done: true }));
+		step('Claude has read the answers of a round without a pull request', async () => {
+			await handOverNext('Guided tests', {});
+			disk.send(disk.path(1));
+			await takeAnswers();
+		});
+		step('there is a second record {string}, and both have the pull request {number}', async (_ctx, work: string, pr: number) => {
+			await disk.progress({ work, stage: 'Planning' });
+			for (const { path, text } of disk.records()) writeFileSync(path, JSON.stringify({ ...JSON.parse(text), pr }));
+			expect(disk.records()).toHaveLength(2);
+		});
+		step('Claude tells that the work has ended', () => tell({ done: true }));
+		Then('the bridge says "replaced", and how Claude can end the work with "progress"', () => {
+			expect(answered).toMatchObject({ is: 'replaced' });
+			expect(finishAnswer(answered as Finished)).toMatch(/has ended.*"progress".*"done"/);
+		});
 		When('Claude tells it a second time', () => tell({ done: true }));
 		When('Claude finishes the work without its file', async () => {
 			answered = await disk.finish(disk.path(1)).catch((error: Error) => error) as Error;
@@ -1115,9 +1130,11 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		Then('there is no record', () => {
 			expect(disk.records()).toEqual([]);
 		});
-		Then('the number of records is {any}', (_ctx, number: string) => {
-			expect(disk.records()).toHaveLength(Number(number));
-		});
+		for (const keyword of [Then, And]) {
+			keyword('the number of records is {any}', (_ctx, number: string) => {
+				expect(disk.records()).toHaveLength(Number(number));
+			});
+		}
 		And('the question in file {number} still waits for the user', async (_ctx, number: number) => {
 			expect(disk.text(number).startsWith(WAITING)).toBe(true);
 			await place('Guided tests');

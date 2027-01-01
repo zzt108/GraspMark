@@ -934,6 +934,31 @@ Feature: Bridge
         | nothing   | 0      |
         | the merge | 1      |
 
+    # Two sessions have written at the same moment, so there are two records of one work.
+    Scenario: The work has ended, and a second record has its pull request
+      Given Claude has told the stage "Planning"
+      And there is a second record "Test guide", and both have the pull request 25
+      When Claude tells that the work has ended
+      Then there is no record
+
+    Scenario: Claude finishes the work, and a second record has its pull request
+      Given Claude has read the answers of a round without a pull request
+      And Claude has told the stage "Planning"
+      And there is a second record "Test guide", and both have the pull request 25
+      When Claude finishes the work, and "nothing" is open
+      Then there is no record
+
+    Scenario: The work has ended, and another program has written into its question file
+      Given the answers were read
+      And Claude has told the stage "Planning"
+      And "another program writes a round of its own"
+      When Claude finishes the work, and "nothing" is open
+      Then the bridge says "replaced", and how Claude can end the work with "progress"
+      And the number of records is 1
+      When the user has deleted file 1
+      And Claude tells that the work has ended
+      Then there is no record
+
     Scenario: Claude tells a stage and finishes the work at the same moment
       Given the answers were read
       And Claude has told the stage "Planning"

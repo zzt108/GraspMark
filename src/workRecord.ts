@@ -81,3 +81,12 @@ export function recordsOfWork<T extends { record: WorkRecord }>(ofProject: T[], 
 		.filter((one) => isOfPr(one) || isSameWork(one.record.work, work))
 		.sort((a, b) => Number(isOfPr(b)) - Number(isOfPr(a)) || b.record.changed - a.record.changed);
 }
+
+/**
+ * The same, and also the records that have the pull request of the first one. They are of the same work, although `work`
+ * says nothing about a pull request. The order of `recordsOfWork` does not count here.
+ */
+export function allRecordsOfWork<T extends { record: WorkRecord }>(ofProject: T[], work: NamedWork): T[] {
+	const [first] = recordsOfWork(ofProject, work);
+	return first ? recordsOfWork(ofProject, { work: work.work, pr: work.pr ?? first.record.pr }) : [];
+}

@@ -3,7 +3,7 @@ import { promises } from 'fs';
 import { isAbsolute, resolve } from 'path';
 import { isNetworkPath } from '../questionPlaces';
 import { isOneLine } from '../stateLine';
-import { type NamedWork, recordsOfWork, type WorkRecord } from '../workRecord';
+import { allRecordsOfWork, type NamedWork, recordsOfWork, type WorkRecord } from '../workRecord';
 import { type Dialogue, factsOf, isSameWork, lookAt, standOf } from './dialogue';
 import { hashOfPath, projectMemory } from './memory';
 import { type Outside, Refusal } from './outside';
@@ -80,13 +80,13 @@ export async function progress(asked: Progress, outside: Outside): Promise<Recor
 	const works = projectWorks(hashOfPath(project.main), outside);
 	const stored = await works.read();
 	const named = { work, pr: asked.pr };
-	const belonging = recordsOfWork(stored, named);
-	const [found] = belonging;
+	const [found] = recordsOfWork(stored, named);
 	const othersThan = (own: typeof stored) =>
 		stored.filter((one) => !own.includes(one)).map(({ record }) => ({ work: record.work, pr: record.pr }));
 
 	if (asked.done) {
-		const names = [work, ...(found ? [found.record.work] : [])];
+		const belonging = allRecordsOfWork(stored, named);
+		const names = [work, ...belonging.map(({ record }) => record.work)];
 		await checkEnd(project, { names, pr: asked.pr ?? found?.record.pr }, outside);
 		await works.remove(named);
 		return { is: 'ended', work: found?.record.work ?? work, others: othersThan(belonging) };

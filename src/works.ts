@@ -9,7 +9,7 @@ import { KnownFiles, type LookDisk, lookDisk } from './knownFiles';
 import { isNetworkPath, keyOf, LOOK_MS } from './questionPlaces';
 import { stateLineOf } from './stateLine';
 import { type TaskCount, tasksIn } from './taskList';
-import { type NamedWork, projectOfRecord, readRecord, recordsOfWork, type WorkRecord, WORKS_FOLDER } from './workRecord';
+import { allRecordsOfWork, type NamedWork, projectOfRecord, readRecord, recordsOfWork, type WorkRecord, WORKS_FOLDER } from './workRecord';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** After so many days without activity, a work has no progress, or is not shown any more. */
@@ -246,21 +246,23 @@ export class WorksLook {
 		const list: Work[] = [];
 		let onServers = 0;
 		for (const [hash, project] of projects) {
-			let records = runningRecords(project);
-			/** The records of a work, the one that counts first. No other work gets them. */
-			const take = (work: NamedWork) => {
-				const [first] = recordsOfWork(records, work);
-				const own = first ? recordsOfWork(records, { work: work.work, pr: work.pr ?? first.record.pr }) : [];
-				return { record: first?.record, own };
-			};
+			const records = runningRecords(project);
 			const taken = new Set<{ record: WorkRecord }>();
+			/** The record that counts for a work. No other work gets it, and none of the others that belong to this work. */
+			const take = (work: NamedWork) => {
+				const free = records.filter((one) => !taken.has(one));
+				allRecordsOfWork(free, work).forEach((one) => taken.add(one));
+				return recordsOfWork(free, work)[0]?.record;
+			};
+			/** The pull request comes before the name, so these dialogues choose first. */
+			const isOfPr = ({ dialogue }: { dialogue: Dialogue }) => dialogue.pr !== undefined && records.some(({ record }) => record.pr === dialogue.pr);
 			/** Dialogues whose file says nothing about the work. They still show when it had an activity. */
 			const silent: Dialogue[] = [];
-			for (const { project: ofProject, dialogue } of last) {
+			for (const { project: ofProject, dialogue } of [...last].sort((a, b) => Number(isOfPr(b)) - Number(isOfPr(a)))) {
 				if (ofProject !== hash || dialogue.state === 'finished') continue;
 				if (isNetworkPath(dialogue.file)) {
 					onServers++;
-					take(dialogue).own.forEach((one) => taken.add(one));
+					take(dialogue);
 					continue;
 				}
 				const { value: text, time } = await this.questions.see(dialogue.file);
@@ -269,17 +271,15 @@ export class WorksLook {
 					silent.push(dialogue);
 					continue;
 				}
-				const { record, own } = take(dialogue);
-				own.forEach((one) => taken.add(one));
+				const record = take(dialogue);
 				const times = [dialogue.changed, ...(stand === 'answered' && time !== undefined ? [time] : [])];
 				const isForUser = stand === 'paused' || stand === 'waiting' || stand === 'elsewhere';
 				list.push(...(await this.workOf({ dialogue, record, times, isForUser, questions: questionsOf(dialogue, stand, text) })));
 			}
-			records = records.filter((one) => !taken.has(one)).sort((a, b) => b.record.changed - a.record.changed);
-			while (records.length > 0) {
-				const [{ record }] = records as [{ record: WorkRecord }];
-				const { own } = take(record);
-				records = records.filter((one) => !own.includes(one));
+			for (const one of [...records].sort((a, b) => b.record.changed - a.record.changed)) {
+				if (taken.has(one)) continue;
+				const { record } = one;
+				take(record);
 				const times = silent.filter((dialogue) => recordsOfWork([{ record }], dialogue).length > 0).map(({ changed }) => changed);
 				list.push(...(await this.workOf({ record, times, isForUser: false })));
 			}

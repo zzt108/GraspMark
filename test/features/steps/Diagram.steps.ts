@@ -108,6 +108,19 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			plantUmlArrives();
 			await whileCovered();
 		});
+		When('PlantUML arrives, and another tab covers the view until the colours are checked', async () => {
+			await cover(true);
+			// The page makes an image out of the drawing directly after the check.
+			await page.inPage(() => {
+				const RealImage = window.Image;
+				window.Image = function () {
+					window.Image = RealImage;
+					document.documentElement.style.display = '';
+					return new RealImage();
+				} as unknown as typeof Image;
+			});
+			plantUmlArrives();
+		});
 		let hostile: string;
 		let checked: Awaited<ReturnType<typeof checkedDrawing>>;
 		Given('a drawing with a style sheet, a reload, a script and an image from the web', () => {

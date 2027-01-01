@@ -24,10 +24,14 @@ Decided by the user on 2027-01-01:
 
 What the page looks like:
 
-```markdown
+````markdown
 # Work
 
-## Waiting for you
+```plantuml
+(the picture, see section 3)
+```
+
+## ⏳ Waiting for you
 
 ### Shop: Export to PDF
 
@@ -36,19 +40,19 @@ Round 2: the page size. [Open the questions](<file:///C:/Git/Shop/Shop-dialogue.
 - **Stage:** Phase 1, design (told 2027-01-01 10:12)
 - **Pull request:** 25
 
-## Claude's turn
+## 🛠️ Claude's turn
 
 ### GraspMark: Workflow panel
 
 Claude has read your answers. Last activity: 2027-01-01 11:40.
 
 - **Stage:** Phase 3, implementation (told 2027-01-01 09:05)
-- **Tasks:** 4 of 11. Next: [5. Count the tasks](<file:///C:/Git/GraspMark/.doc/27-01-01%20Workflow%20panel/todo.md#L31>)
+- **Tasks:** 🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 4 of 11. Next: [5. Count the tasks](<file:///C:/Git/GraspMark/.doc/27-01-01%20Workflow%20panel/todo.md#L31>)
 
-## No progress for more than 7 days
+## 💤 No progress for more than 7 days
 
 - Chess: Opening book. Last activity: 2026-12-20 18:02.
-```
+````
 
 **Not part of it:** buttons on the page, a history of finished works, the steps inside one task, requests to GitHub for the state of a pull request, and any knowledge of `dev-workflow`. The stage is free text, so each way of working fits.
 
@@ -67,11 +71,14 @@ Claude has read your answers. Last activity: 2027-01-01 11:40.
 | `src/works.ts` | new: makes the list of works out of the memories, the records and the question files. Knows no VS Code |
 | `src/workPage.ts` | new: writes the list as Markdown, with all foreign texts escaped. Knows no VS Code |
 | `src/workPicture.ts` | new: writes the picture at the top of the page as PlantUML, with all foreign texts escaped. Knows no VS Code |
-| `src/vsCodeWork.ts` | new: the look every 3 seconds, the file in memory, the command and the status bar |
-| `src/vsCodeQuestions.ts` | tells which question files it knows |
+| `src/knownFiles.ts` | new: reads a file again only if its time or size has changed. Knows no VS Code |
+| `src/workWatch.ts` | new: decides when to look, every 3 seconds. Knows no VS Code |
+| `src/vsCodeWork.ts` | new: the file in memory, the command and the status bar |
+| `src/vsCodeQuestions.ts`, `src/questionPlaces.ts` | tell which question files Graspmark knows |
 | `src/extension.ts`, `package.json` | the start, the command `graspmark.showWork`, the setting `graspmark.work.statusBar`, the activation `onFileSystem:graspmark-work`, without which the page shows an error after a restart |
-| `src/markdownEditor.ts`, `src/openDocument.ts`, `src/editor/editor.js`, `src/editor/styles.css` | a page that can only be read |
+| `src/markdownEditor.ts`, `src/openDocument.ts`, `src/messages.ts`, `src/editor/editor.js`, `src/editor/toolbar.js`, `src/editor/styles.css` | a page that can only be read |
 | `src/editor/preview.js`, `src/editor/tables.js`, `test/features/View.feature` | in every document, the backslash of an escape such as `\[` is hidden, except at the cursor |
+| `src/editor/diagramFrame.js`, `src/editor/diagramWorker.js`, `src/editor/readableDrawing.js`, `test/features/Diagram.feature` | a diagram that is drawn behind another tab stays readable |
 | `webpack.config.js`, `tsconfig.json`, `eslint.config.mjs` | only if the shared file needs it |
 | `claude-plugin/skills/graspmark/SKILL.md` | one paragraph: when Claude calls `progress` |
 | `test/features/Work.feature` and its steps | new |
@@ -107,7 +114,7 @@ The host only reads. Only the bridge writes and deletes in `~/.graspmark/works/`
 
 - What a call leaves out keeps its value. The time of the stage changes with each call that gives a stage.
 - `tasks` has to be an existing `.md` file in the main folder of the project or in one of its linked working trees. Else the call is refused with the reason, and nothing changes.
-- An empty `stage` or `work` is refused. A record of a newer form is refused too, and a broken one is replaced.
+- An empty `stage` or `work` is refused. If a record of this project has a newer form, every call for this project is refused, because that record could be the one of any work. A broken record is replaced.
 - The answer names the other works that are recorded for this project. So Claude notices when it has used a second name for the same work.
 - The record holds: `form`, the main folder of the project, `work`, `pr`, `stage` with its time, `tasks`, `changed`. It holds no text of a document.
 - It is written like the memories: first a temporary file, then a rename. So a reader never sees half a record.
@@ -117,7 +124,7 @@ Claude calls it when a work begins, when its stage changes, and when the work en
 
 ### Which section
 
-A record belongs to a work if it has the same project and the same pull request, else if it has the same project and the same name. This is the order of `place`. `progress`, `finish` and the page use the same function. So a second name with a known pull request changes the record that is there, and the record keeps its first name. The name of its file is `<hash of the project>-<hash of the name>`, with the name in small letters and without spaces at its ends. If several records fit, the one with the latest change counts, and the others are not shown. The end of the work deletes all of them. If the memory and the record have different pull requests, the later change counts.
+A record belongs to a work if it has the same project and the same pull request, else if it has the same project and the same name. This is the order of `place`. `progress`, `finish` and the page use the same function. So a second name with a known pull request changes the record that is there, and the record keeps its first name. The name of its file is `<hash of the project>-<hash of the name>`, with the name in small letters and without spaces at its ends. If several records fit, the one with the latest change counts, and the others are not shown. The end of the work deletes all of them, also those that have the pull request of the first one. A record belongs to one work only: if two question files fit, the one with its pull request gets it. If the memory and the record have different pull requests, the later change counts.
 
 The first row that fits counts. "Box" is the done box of the question file, and the words in code are the results of `lookAt`. If the file is empty or cannot be read, the result of the last look stays for one more look.
 
@@ -158,7 +165,7 @@ The user has asked for this after the first look at the texts of the page (round
 
 - **The picture** stands directly below the heading "Work". It is a PlantUML block that the formatted view draws like every other one, without the network. On the left is one box for each section that is not empty, with its name and the number of its works. An arrow leads from "Waiting for you" and "Claude's turn" to one box for each of their works: project and name in bold, then the stage and the pull request, then the bar and the number of the tasks. What is not known is left out.
 - **"No progress"** has only its box with the number, so the picture stays small. If no work waits and none is Claude's turn, there is no picture.
-- **At most 12 works** are in the picture, in the order of the page. A box "and 3 more" stands for the rest. A name or a stage with more than 40 characters is cut, with "…" at the end.
+- **At most 12 works** are in the picture, in the order of the page. A box "and 3 more" stands for the rest. The name of a project, the name of a work or a stage with more than 40 characters is cut, with "…" at the end.
 - **The colours** are those of `.doc/style.puml`, written into the block itself: a file in memory can include nothing. Each box has dark text on a light background, so it is readable in both themes.
 - **No times in the picture,** so it is drawn again only if something else has changed.
 - **It cannot be clicked** to open a file. The links stay in the text. A click shows its source, as in every document.
@@ -181,7 +188,9 @@ The text is "Waiting for you: 2", or "Work" if nothing waits. A click opens the 
 - **Claude works with the scripts.** Waiting questions are shown, "Claude's turn" is not: the files do not say it in a form that a program can read.
 - **macOS and Linux:** question files of the scripts are found only in the opened folders. Those of the bridge are found everywhere.
 - **A record or a memory that cannot be read,** because it comes from a newer Graspmark or is broken in two looks in a row: the page shows all others, and one line says how many are left out and that an update can help. Files with other names, such as `...-wait` and `new-...`, do not count.
-- **Two sessions use the same name of a work:** the last call wins.
+- **Two sessions use the same name of a work:** the last call wins. If both call `progress` at the same moment, one value can get lost, for example the pull request. Claude can tell it again. No record is broken by this.
+- **`progress` with a stage comes after `finish`:** the work is on the page again, because a work can begin again. `progress` with `done` ends it.
+- **Another program has written into the question file:** `finish` cannot end the work, and says what to do: the user deletes the file, and `progress` with `done` ends it.
 - **A session ends in the middle of the work:** the work moves to "No progress" after 7 days and is gone after 30.
 - **Claude calls `finish` while `progress` runs:** one bridge carries them out one after the other. If the record is already gone, this is no error.
 - **A session with the old bridge finishes the work,** so the record stays: the page ignores a record that is not newer than a finished memory of the same work. It looks at all memories of the project for this.

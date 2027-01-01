@@ -224,6 +224,27 @@ Feature: Work
         | 25    | 26   |
         | 26    | 25   |
 
+    Scenario Outline: Claude asks with another pull request than the one it has told, and the later one counts
+      Given Claude has told the pull request <told> of the work "Guided tests" of "Shop"
+      When an hour later Claude asks in the work "Guided tests" of "Shop", with the pull request <asked>
+      Then the details are "- **Pull request:** <asked>"
+
+      Examples:
+        | told | asked |
+        | 25   | 26    |
+        | 26   | 25    |
+
+    Scenario Outline: Two works have questions, and the stage belongs to the one with its pull request
+      Given Claude has told the stage "Planning" of the work "Guided tests" of "Shop", with the pull request 25
+      And Claude has asked in the new work "<first>" of "Shop", with the pull request <first pr>
+      And Claude has asked in the new work "<second>" of "Shop", with the pull request <second pr>
+      Then only the work "Shop: Test guide" shows the stage "Planning"
+
+      Examples:
+        | first        | first pr | second       | second pr |
+        | Guided tests | none     | Test guide   | 25        |
+        | Test guide   | 25       | Guided tests | none      |
+
     Scenario: Two projects have a work with the same name
       Given Claude has told the stage "Planning" of the work "Icons" of "Shop"
       When an hour later Claude has told the stage "Building" of the work "Icons" of "Chess"

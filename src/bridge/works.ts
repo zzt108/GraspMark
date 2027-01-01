@@ -1,7 +1,7 @@
 /** The records of works on the disk. Their form is in `src/workRecord.ts`. */
 import { promises } from 'fs';
 import { join } from 'path';
-import { type NamedWork, projectOfRecord, readRecord, recordFileName, recordsOfWork, textOfRecord, type WorkRecord, WORKS_FOLDER } from '../workRecord';
+import { allRecordsOfWork, type NamedWork, projectOfRecord, readRecord, recordFileName, textOfRecord, type WorkRecord, WORKS_FOLDER } from '../workRecord';
 import { patiently, replaceMemory } from './memory';
 import { bridgeFolder, ifThere, type Outside, Refusal } from './outside';
 
@@ -50,7 +50,7 @@ export function projectWorks(project: string, outside: Outside) {
 		async remove(work: NamedWork): Promise<void> {
 			const { whole, broken } = await look();
 			const own = recordFileName(project, work.work);
-			const names = [...recordsOfWork(whole, work).map(({ name }) => name), ...broken.filter((name) => name === own)];
+			const names = [...allRecordsOfWork(whole, work).map(({ name }) => name), ...broken.filter((name) => name === own)];
 			for (const name of names) await patiently(() => ifThere(promises.unlink(join(folder, name))));
 		},
 	};

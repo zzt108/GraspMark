@@ -588,6 +588,11 @@ Feature: Diagram
       And the user looks at the view again
       Then the text "Import" of the drawing has the colour "#000000"
 
+    Scenario: Another tab covers the view only while Graspmark checks the colours
+      Given the theme is "dark", and PlantUML is still loading for a diagram that has the text "Import" in a light red box
+      When PlantUML arrives, and another tab covers the view until the colours are checked
+      Then the text "Import" of the drawing has the colour "#000000"
+
     Scenario: An error of PlantUML stays an error in a dark theme
       Given the theme is "dark", and the formatted view holds a diagram with the source "@startuml\nAlice -> Bob: Hi\nfoo bar baz\n@enduml"
       Then the view shows the source, and below it the message "Line 3: Syntax Error? (Assumed diagram type: sequence)"

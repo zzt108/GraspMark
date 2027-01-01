@@ -122,4 +122,16 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
   **Verification:** the new examples red without the repair and green with it, `npm test` green, and the same in a real VS Code.
   **Bug class:** made impossible by these examples.
 
+## Part 7: the findings of the QA review
+
+**Decision (user, 2027-01-01):** F1, F2, F3 and the missing example of F6 are repaired now. For F5 and F7 only the texts change. For F4, `finish` gets one sentence with the way out, and the rest goes into the backlog. **Why:** the repairs are small, the lost value of F5 is rare and can be told again, and the circle of F4 is older than this feature.
+
+**Decision (Claude, 2027-01-01):** if two question files fit to one record, the one with its pull request gets it, and the other one shows no stage. **Why:** the pull request comes before the name everywhere else.
+
+- [x] **19. Repair the rare cases (review.md F1, F2, F3, F6).** F1: the frame tells whether the drawing had a size while its colours were checked, and the view draws again if not, at most three times more. F2 and F3: `allRecordsOfWork` in `src/workRecord.ts`, used by the bridge and the page. F6: two examples of `Work.StageShown`. Fault caught: a cover only during the check; a second record that stays after the end; one record shown under two works; the pull request of an older record counts.
+  **Verification:** the new examples of F1, F2 and F3 red before the repair and green after it. Those of F6 red if the pull request of the record always counts. `npm test` green.
+  **Bug class:** of F1, noticed by the new example of `Diagram.TextReadable`. This also corrects the words "made impossible" in task 18.
+- [x] **20. The way out, and the texts (review.md F4, F5, F7).** The answer "replaced" of `finish`, `spec.md`, `manual-check.md` and the backlog. Fault caught: `finish` names only `place`, so the work cannot be ended.
+  **Verification:** the new example of `Bridge.ProgressKept` red before the repair and green after it. `dwf lint` finds no problem.
+
 After this feature: a line in the `dev-workflow` skill that names `progress` at the start of each phase. It lies in another repository.

@@ -67,10 +67,12 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		work?: string;
 		project?: string;
 		pr?: number;
+		/** Other works of the project run, and this is none of them. */
+		isNew?: boolean;
 		handsOver?: boolean;
 	}
-	async function ask({ topic = 'the size', work = WORK, project = 'Shop', pr, handsOver = true }: Asked): Promise<void> {
-		const placed = await scene.bridge.place({ folder: scene.project(project), work, pr });
+	async function ask({ topic = 'the size', work = WORK, project = 'Shop', pr, isNew, handsOver = true }: Asked): Promise<void> {
+		const placed = await scene.bridge.place({ folder: scene.project(project), work, pr, isNew });
 		if (placed.is !== 'free') throw new Error(`There is no place for the questions: ${placed.is}`);
 		file = placed.file;
 		const text = roundText(`${placed.heading}${topic}`);
@@ -115,6 +117,13 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		does('Claude has asked in the work {string} of {string}, with the pull request {any}', (_ctx, work: string, project: string, pr: unknown) =>
 			ask({ work, project, pr: Number(pr) }),
 		);
+		does('Claude has asked in the new work {string} of {string}, with the pull request {any}', (_ctx, work: string, project: string, pr: string) =>
+			ask({ work, project, pr: pr === 'none' ? undefined : Number(pr), isNew: true }),
+		);
+		does('an hour later Claude asks in the work {string} of {string}, with the pull request {any}', (_ctx, work: string, project: string, pr: unknown) => {
+			scene.bridge.pass(HOUR_MS);
+			return ask({ work, project, pr: Number(pr) });
+		});
 		does('an hour later Claude asks in the work {string} of {string}', (_ctx, work: string, project: string) => {
 			scene.bridge.pass(HOUR_MS);
 			return ask({ work, project });
@@ -179,8 +188,13 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			scene.setTime(time);
 			return tell({ stage });
 		});
-		does('Claude tells the stage {string} of the work {string} of {string}, with the pull request {number}', (_ctx, stage: string, work: string, project: string, pr: number) =>
-			tell({ stage, pr }, work, project),
+		for (const words of ['Claude has told', 'Claude tells']) {
+			does(`${words} the stage {string} of the work {string} of {string}, with the pull request {number}`, (_ctx, stage: string, work: string, project: string, pr: number) =>
+				tell({ stage, pr }, work, project),
+			);
+		}
+		does('Claude has told the pull request {any} of the work {string} of {string}', (_ctx, pr: unknown, work: string, project: string) =>
+			tell({ pr: Number(pr) }, work, project),
 		);
 		does('an hour later Claude tells the pull request {any} of this work', (_ctx, pr: unknown) => {
 			scene.bridge.pass(HOUR_MS);
@@ -312,6 +326,10 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		checks('the page shows no work', async () => expect(await works()).toEqual([]));
 		checks('the page shows the works {string} in this order', async (_ctx, names: string) => {
 			expect((await works()).map(({ name }) => name)).toEqual(names.split(', '));
+		});
+		checks('only the work {string} shows the stage {string}', async (_ctx, name: string, stage: string) => {
+			expect(await works()).toHaveLength(2);
+			expect((await works()).filter(({ details }) => details.includes(`**Stage:** ${stage} `)).map((work) => work.name)).toEqual([name]);
 		});
 		checks('the page says {string}', async (_ctx, says: string) => expect(await works()).toMatchObject([{ says }]));
 		checks('the details are {string}', async (_ctx, details: string) => {

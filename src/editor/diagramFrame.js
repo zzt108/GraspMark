@@ -25,6 +25,9 @@ const frameHtml = (nonce) => `<!DOCTYPE html>
 	</body>
 </html>`;
 
+/** How often a drawing is repeated because its colours were not checked. The frame says so, and nobody trusts it. */
+const LONGEST_REPEAT = 3;
+
 /** While another tab covers the view, VS Code takes it out of the layout, and nothing in it has a size. */
 const hasSize = () => document.body.getBoundingClientRect().width > 0;
 
@@ -86,8 +89,9 @@ export class DiagramFrame {
 	async draw(source, dark, isChecked) {
 		const asked = this.askedIncludes;
 		let result;
+		let repeated = 0;
 		// `readableDrawing.js` finds what is behind a text by its place. Without sizes it cannot, so the view has to
-		// be in the layout before and after. Nobody sees the drawing until then.
+		// be in the layout before, meanwhile and after. Nobody sees the drawing until then.
 		do {
 			if (!hasSize()) await sized();
 			this.isDrawing = true;
@@ -97,13 +101,13 @@ export class DiagramFrame {
 			this.isDrawing = false;
 			this.isBroken = result.error === NO_ENGINE;
 			this.rest();
-		} while (result.address && !hasSize());
+		} while (result.address && (!hasSize() || (!result.isMeasured && ++repeated <= LONGEST_REPEAT)));
 		return { ...result, canChange: this.askedIncludes > asked || this.isBroken || result.error === TOO_LONG };
 	}
 	async resultOf(source, dark) {
 		if (!this.port) this.start();
 		if (!(await this.engine)) return { error: NO_ENGINE };
-		const { svg, reason, hasNoEngine, isTooLate } = await new Promise((resolve) => {
+		const { svg, isMeasured, reason, hasNoEngine, isTooLate } = await new Promise((resolve) => {
 			const limit = setTimeout(() => this.stop(), LIMIT_MS);
 			this.open = { id: ++this.requests, resolve, limit };
 			this.port.postMessage({ type: 'draw', id: this.open.id, source, dark });
@@ -112,7 +116,9 @@ export class DiagramFrame {
 		if (hasNoEngine) return { error: NO_ENGINE };
 		if (typeof svg !== 'string') return { error: failed(String(reason)) };
 		const answer = readAnswer(svg);
-		return answer.error ? answer : ((await asImage(answer.svg)) ?? { error: NOT_SHOWN });
+		if (answer.error) return answer;
+		const image = await asImage(answer.svg);
+		return image ? { ...image, isMeasured } : { error: NOT_SHOWN };
 	}
 	start() {
 		const { port1, port2 } = new MessageChannel();

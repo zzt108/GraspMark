@@ -469,6 +469,14 @@ Found by the random test `test/support/sendOrder.test.ts`, which mixes typing, u
 - A typed letter is lost while another program writes the file again and again during saves and reloads. One of these runs happens with one view too (run 5344). The order of events in runs 10624 and 16739 is not known.
 - A save is left out (run 13633, order not known), or a tick is in the document and not in the file. With one view this was 3 of 40,000 runs, and the bar then offers "Save".
 
+### The tools of the bridge send Claude in a circle after a strange round (2027-01-01)
+
+Found by the QA review of "Workflow panel" (F4). Low.
+
+- After Claude has read the answers, another program writes a round with another heading into the question file. Then `place` names `hand_over`, and `hand_over` refuses the file and names `place`. With a ticked done box, `place` names `take`, and `take` names `place`.
+- Since "Workflow panel", `finish` names a way out if the work has ended: the user deletes the file. If the work goes on, no tool names one.
+- Wanted: `place` says how the file gets free, or takes the strange round over.
+
 ### One stuck test window turns all slow tests red (2027-01-01)
 
 In the slow run of the review of "Guided tests", one window got stuck in the preparation of a link test: a tab did not move into a second group within the time limit (`openLinks` in `test/window/realVsCode.ts`). 392 tests were red, and they hid a test that was red for a reason of its own.

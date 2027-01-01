@@ -167,7 +167,13 @@ export function elsewhereAnswer(told: Told): string {
 
 export function finishAnswer(finished: Finished): string {
 	const facts = [`file: ${finished.file}`];
-	if (finished.is === 'replaced') return answer('replaced', facts, REPLACED);
+	if (finished.is === 'replaced') {
+		return answer(
+			'replaced',
+			facts,
+			`${REPLACED} But if the work has ended, ask the user in the chat whether the file can be deleted. When the user has deleted it, call "progress" with the name of the work and with "done" set to true.`,
+		);
+	}
 	if (finished.is === 'answered') return answer('answered', facts, 'The user has sent a correction that you have not read, so the file stays as it is. Call "take" now, and "finish" after the work with it.');
 	if (finished.is === 'paused') {
 		return answer(

@@ -2,7 +2,7 @@
 
 **What it shows:** the page "Work" is easy to read, tells the truth about real projects, and a new Claude session tells its stage by itself. The automatic tests cannot show this.
 
-**Package:** `graspmark-0.3.26.vsix`, built on 2027-01-01 from commit `88f679a` and the documents of task 16. Before it, `npm run test:skill` (546 tests) and `npm test` (8,816 tests) were green.
+**Package:** `graspmark-0.3.26.vsix`, built on 2027-01-01 from commit `88f679a` and the documents of task 16. Before it, `npm run test:skill` (546 tests) and `npm test` (8,816 tests) were green. Step 5 used a second package with the same name, built on the same day with the repair of task 18 (commit `c459dd1`). Before it, `npm test` was green, apart from one test of the generated overview, which was green after the overview was written anew.
 
 ## Setup
 
