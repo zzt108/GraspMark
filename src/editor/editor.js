@@ -146,6 +146,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		merge: () => pageText.merge(),
 		keepOpen: () => post({ type: 'keepOpen' }),
 		isWaiting: () => pageText.isWaiting,
+		text: () => text(),
 		draw: (shown, change) =>
 			changeLayout(view, () => {
 				change();

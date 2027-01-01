@@ -2,6 +2,7 @@
 import { findDoneBox, withDoneBoxEmptied } from '../doneBox';
 import type { MessageFromPage, TextMessage } from '../messages';
 import { joinOutsideChange, type Joined } from '../outsideChange';
+import { lineOfClaude } from '../stateLine';
 
 /** What a change from outside means for the sending. */
 export interface OutsideText {
@@ -9,6 +10,8 @@ export interface OutsideText {
 	hasNewText: boolean;
 	/** Its done box is ticked. */
 	isTicked: boolean;
+	/** Its first line, if that says that Claude has the answers. */
+	lineOfClaude: string | undefined;
 }
 
 export interface TextView {
@@ -100,6 +103,7 @@ export class PageText {
 		this.view.join(joinOutsideChange(this.documentText, this.view.text(), text), {
 			hasNewText: withDoneBoxEmptied(text) !== withDoneBoxEmptied(this.documentText),
 			isTicked: findDoneBox(text)?.ticked === true,
+			lineOfClaude: lineOfClaude(text),
 		});
 		this.documentText = text;
 		// The host does not write what was made without knowing this change, so it gets the joined text,

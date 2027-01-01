@@ -3,7 +3,7 @@
  * over the text that it has just read. It changes the first line, and only `finish` replaces the whole text.
  */
 import { closeSync, ftruncateSync, openSync, promises, readFileSync, writeSync } from 'fs';
-import { withStateLine } from '../questionRound';
+import { withStateLine } from '../stateLine';
 import { ifThere } from './outside';
 
 /** A program can empty a file for a moment while it saves. */

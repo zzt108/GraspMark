@@ -1,6 +1,7 @@
 import { describe, expect, it, test } from 'vitest';
 import { roundOf } from '../../src/questionBell.ts';
-import { hasStateLine, headingBeginning, reasonsAgainst, stateLine, withStateLine } from '../../src/questionRound.ts';
+import { headingBeginning, reasonsAgainst } from '../../src/questionRound.ts';
+import { hasStateLine, stateLine, withStateLine } from '../../src/stateLine.ts';
 
 const NEW = '> ✅ **READ.** Claude works.';
 

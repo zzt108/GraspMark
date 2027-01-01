@@ -1,7 +1,7 @@
 /** Reads the answers of the user for Claude, and says so in the first line of the question file. */
 import { guidedSteps, type GuidedStep } from '../guidedSteps';
 import { withPlainLineEnds } from '../headings';
-import { stateLine } from '../questionRound';
+import { stateLine } from '../stateLine';
 import { waitStep, type WaitStep } from './command';
 import { answersRead, factsOf, isOtherRound, roundIn } from './dialogue';
 import { runningMemory, saveMemory } from './memory';

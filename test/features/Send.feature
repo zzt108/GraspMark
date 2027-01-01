@@ -568,7 +568,7 @@ Feature: Send
       And the bar never said that the file has changed
 
   Rule: Send.ChangeAfterSending
-    If the user changes the text in the formatted view after sending, Graspmark empties the done box, so that Claude does not read a half-changed answer. The box stays empty, also after Ctrl+Z, until the user sends again or ticks it.
+    If the user changes the text in the formatted view after sending, Graspmark empties the done box, so that Claude does not read a half-changed answer. If the user takes the change back and the text is exactly the one that was sent, Graspmark sends it again by itself. If one letter differs, or if the user emptied the box, the box stays empty until the user sends again or ticks it.
 
     Scenario: A letter after sending empties the box
       Given the question file was sent
@@ -577,18 +577,82 @@ Feature: Send
       And the document holds "xquestion\n\n- [ ] done SIGN\n"
       And VS Code got the letter and the empty box as one change
 
-    Scenario: Ctrl+Z takes back the letter, but the box stays empty
+    Scenario: Ctrl+Z takes back the letter, and the answers are sent again
       Given the question file was sent
       When "x" is typed at the start
       And Ctrl+Z is pressed
-      Then the document holds "question\n\n- [ ] done SIGN\n"
+      Then the file holds "question\n\n- [x] done SIGN\n"
+      And the bar says "Sent" and shows no button
 
-    Scenario: Ctrl+Z twice leaves the done box empty
+    # A tick by a click is no step for Ctrl+Z, so the second one has nothing to take back.
+    Scenario: Ctrl+Z twice after a box that was ticked by a click
       Given the question file is open
       When the done box is clicked
       And "Save" is pressed
       And "x" is typed at the start
       And Ctrl+Z is pressed twice
+      Then the document holds "question\n\n- [x] done SIGN\n"
+      And the file holds "question\n\n- [x] done SIGN\n"
+
+    Scenario: The user deletes the letter again
+      Given the question file was sent
+      When "x" is typed at the start
+      And "the last letter" is deleted
+      Then the file holds "question\n\n- [x] done SIGN\n"
+
+    Scenario: One letter still differs
+      Given the question file was sent
+      When "xy" is typed at the start
+      And "the last letter" is deleted
+      Then the document holds "xquestion\n\n- [ ] done SIGN\n"
+      And the bar says "Changed after sending" with the button "Send"
+
+    Scenario: The user empties the box, types a letter and takes it back
+      Given the question file was sent
+      When the done box is clicked
+      And "x" is typed at the start
+      And Ctrl+Z is pressed
+      Then the document holds "question\n\n- [ ] done SIGN\n"
+      And the done box is empty in the file
+
+    Scenario: The user types a letter, clicks the box twice and takes the letter back
+      Given the question file was sent
+      When "x" is typed at the start
+      And the done box is clicked twice
+      And Ctrl+Z is pressed
+      Then the document holds "question\n\n- [ ] done SIGN\n"
+      And the done box is empty in the file
+
+    Scenario: The user deletes the line of the done box and brings it back
+      Given the question file was sent
+      When the line of the done box is deleted
+      And Ctrl+Z is pressed
+      Then the file holds "question\n\n- [x] done SIGN\n"
+      And the bar says "Sent" and shows no button
+
+    Scenario: The line of the done box comes back, but the user has changed something before
+      Given the question file is open
+      When the line of the done box is deleted
+      And Ctrl+Z is pressed
+      Then the document holds "question\n\n- [ ] done SIGN\n"
+
+    Scenario: A letter taken back while the save runs
+      Given the question file is open
+      When VS Code stops reacting
+      And "Send" is pressed and 5 seconds pass
+      And VS Code ticks the box and starts to save
+      And "x" is typed at the start
+      And Ctrl+Z is pressed
+      And VS Code reacts again
+      Then the file holds "question\n\n- [x] done SIGN\n"
+      And the bar says "Sent" and shows no button
+
+    Scenario: The user empties the box in the second view while the first one has taken a letter back
+      Given the question file is open in two views
+      When "Send" is pressed in the first and 5 seconds pass there
+      And the done box is clicked in the second view
+      And "x" is typed at the start
+      And Ctrl+Z is pressed
       Then the document holds "question\n\n- [ ] done SIGN\n"
 
     Scenario: A letter while the save runs
@@ -757,3 +821,74 @@ Feature: Send
       Then the bar says "Not saved, so Claude does not know that you paused." with the button "Save"
       When another program writes "new\n\n- [ ] done SIGN\n"
       Then the button "Send" is in view, and there is no bar
+
+  Rule: Send.PauseShown
+    The first line of a question file says whose turn it is. If it says that Claude has the answers, and the user changes the text or takes the tick away, Graspmark writes "PAUSED" there and saves it together with the empty done box. After the next Send, the line is as before. So the file never says that Claude works while Claude waits.
+
+    # In the examples, READ is "> ✅ **ANSWERS READ.** Claude works on them.", PAUSED is
+    # "> ⏳ **PAUSED.** Press Send again when you have finished." and WAITING is
+    # "> ⏳ **WAITING FOR YOU.** Press Send when you have finished."
+    Scenario Outline: The user changes something after Claude has read the answers
+      Given a sent file with "<first line>\n\nquestion\n\n- [x] done SIGN\n" is open
+      When the user "<does>"
+      Then the file holds "<text>"
+      And VS Code has saved the file 1 times since then
+      And VS Code got the whole change at once
+
+      Examples:
+        | first line                 | does                             | text                                                 |
+        | READ                       | types a letter in the question   | PAUSED\n\nqxuestion\n\n- [ ] done SIGN\n            |
+        | READ                       | clicks the done box              | PAUSED\n\nquestion\n\n- [ ] done SIGN\n             |
+        | READ                       | deletes the line of the done box | PAUSED\n\nquestion\n\n                             |
+        | READ                       | types a letter at the start      | xPAUSED\n\nquestion\n\n- [ ] done SIGN\n            |
+        | READ                       | types a letter in the first line | PAUSEDx\n\nquestion\n\n- [ ] done SIGN\n            |
+        | READ                       | deletes the first line           | \nquestion\n\n- [ ] done SIGN\n                     |
+        | > ✅ **Elolvastam.** Megy. | types a letter in the question   | PAUSED\n\nqxuestion\n\n- [ ] done SIGN\n            |
+        | WAITING                    | types a letter in the question   | WAITING\n\nqxuestion\n\n- [ ] done SIGN\n           |
+        | no state line              | types a letter in the question   | no state line\n\nqxuestion\n\n- [ ] done SIGN\n     |
+
+    Scenario Outline: The pause ends
+      Given a sent file with "READ\n\nquestion\n\n- [x] done SIGN\n" is open
+      When the user "types a letter in the question"
+      And the user "<does>"
+      Then the file holds "<text>"
+
+      Examples:
+        | does                                | text                                          |
+        | sends again                         | READ\n\nqxuestion\n\n- [x] done SIGN\n       |
+        | ticks the done box and saves        | READ\n\nqxuestion\n\n- [x] done SIGN\n       |
+        | sends again and clicks the done box | PAUSED\n\nqxuestion\n\n- [ ] done SIGN\n     |
+        | presses Ctrl+Z                      | READ\n\nquestion\n\n- [x] done SIGN\n        |
+
+    Scenario: The user deletes a part of the first line and takes it back
+      Given a sent file with "READ\n\nquestion\n\n- [x] done SIGN\n" is open
+      When the user "deletes a letter of the first line"
+      And the user "presses Ctrl+Z"
+      Then the file holds "READ\n\nquestion\n\n- [x] done SIGN\n"
+
+    # Nobody knows the line from before any more. Claude writes its own one when it reads the answers.
+    Scenario: The file was closed during the pause
+      Given a file with "PAUSED\n\nquestion\n\n- [ ] done SIGN\n" is open
+      When "Send" is pressed and 5 seconds pass
+      Then the file holds "WAITING\n\nquestion\n\n- [x] done SIGN\n"
+
+    Scenario: The pause is in one view and "Send" in the other
+      Given a sent file with "READ\n\nquestion\n\n- [x] done SIGN\n" is open in two views
+      When the user "types a letter in the question"
+      And the done box is clicked in the second view and saved there
+      Then the file holds "READ\n\nqxuestion\n\n- [x] done SIGN\n"
+
+    Scenario: Claude writes the first line at the moment of the change
+      Given a sent file with "WAITING\n\nquestion\n\n- [x] done SIGN\n" is open
+      And VS Code takes half a second to load a file
+      When another program writes "READ\n\nquestion\n\n- [x] done SIGN\n"
+      And the user "types a letter in the question"
+      Then the file holds "PAUSED\n\nqxuestion\n\n- [ ] done SIGN\n"
+      When the user "sends again"
+      Then the file holds "READ\n\nqxuestion\n\n- [x] done SIGN\n"
+
+    Scenario: The next questions of Claude stay
+      Given a sent file with "READ\n\nquestion\n\n- [x] done SIGN\n" is open
+      When the user "types a letter in the question"
+      And another program writes "WAITING\n\nnew\n\n- [ ] done SIGN\n"
+      Then the document holds "WAITING\n\nnew\n\n- [ ] done SIGN\n"

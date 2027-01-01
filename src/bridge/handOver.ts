@@ -1,13 +1,12 @@
 /** Hands a round that Claude has written to the user: checks it, says in its first line who has the turn, and opens it. */
-import { reasonsAgainst, stateLine } from '../questionRound';
+import { reasonsAgainst } from '../questionRound';
+import { WAITING_FOR_YOU } from '../stateLine';
 import { waitStep, type WaitStep } from './command';
 import { factsOf, handedOver, roundToCheck } from './dialogue';
 import { runningMemory, saveMemory } from './memory';
 import { type Outside, Refusal } from './outside';
 import { readQuestions, writeStateLine } from './questionFile';
 import type { Opening, Windows } from './windows';
-
-const WAITING = stateLine('⏳', 'WAITING FOR YOU.', 'Press Send when you have finished.')!;
 
 export type HandedOver =
 	/** The user can answer, also when the page is not there. Claude then names the file in the chat, and waits all the same. */
@@ -24,7 +23,7 @@ export async function handOver(asked: string, windows: Windows, outside: Outside
 		const text = found.toString('utf8');
 		const reasons = reasonsAgainst(text, roundToCheck(dialogue, factsOf(text)));
 		if (reasons.length > 0) return { is: 'refused', file, reasons };
-		const written = writeStateLine(file, found, WAITING);
+		const written = writeStateLine(file, found, WAITING_FOR_YOU);
 		// Somebody has saved the file meanwhile, and this can be the answer of the user.
 		if (!written) continue;
 		const handed = handedOver(dialogue, written.toString('utf8'));

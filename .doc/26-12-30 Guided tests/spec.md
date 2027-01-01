@@ -41,7 +41,8 @@ Not part of this feature: comments, suggestions, unsaved text for Claude, Claude
 | `src/bridgeMessages.ts` | new: the requests and answers between bridge and extension, and the number of the protocol. Both sides use it |
 | `src/bridgeServer.ts` | new: the listener in the extension: token, checks, answers. Knows no VS Code |
 | `src/vsCodeBridge.ts` | new: opens the page, tells the folders and the last focus, copies the bridge, the command "Connect Claude Code" |
-| `src/questionRound.ts` | new: heading, state line and checks of a question file. The bell keeps its own, weaker condition: a heading and an empty done box |
+| `src/stateLine.ts` | new: the state line, also during a pause, for the bridge, the host and the page |
+| `src/questionRound.ts` | new: heading and checks of a question file. The bell keeps its own, weaker condition: a heading and an empty done box |
 | `src/guidedSteps.ts` | new: finds the steps in a text. Shared by the page and the bridge |
 | `src/editor/guidedSteps.js`, `src/editor/editor.js`, `src/editor/styles.css` | the buttons of the steps |
 | `src/editor/preview.js` | hides the signs of the steps, and leaves the tick boxes that become buttons to the steps |
@@ -109,11 +110,28 @@ Each answer also says what Claude does next, for example "Start this command in 
 - **Git:** the main folder's Git has to ignore the file, its images and the files with other numbers. If not, `place` adds one line to `info/exclude`. A file that Git already tracks counts as taken.
 - **The folder** from the settings holds only if `folderInProject` in `src/questionPlaces.ts` accepts it. Else the usual place counts: `.doc`, or the main folder.
 
-**The state line.** The bridge writes it: the sign, the bold type and the text. The four lines are always in English, also in a file in another language (user, 2026-12-31), and the bridge holds their fixed words: `> ⏳ **WAITING FOR YOU.** Press Send when you have finished.`, `> ✅ **ANSWERS READ.** Claude works on them.`, `> ⏳ **WAITING FOR YOU ELSEWHERE: the terminal.** One task: start the trial.` and `> ✅ **FINISHED.**`. The questions, the heading and the closing page stay in the user's language. Claude writes the file from the heading on. A state line is a first line that begins with `> ` and one of the signs ⏳ and ✅. If the first line is none, `hand_over` and `take` put one in front. 
+**The state line.** The bridge writes it: the sign, the bold type and the text. The four lines are always in English, also in a file in another language (user, 2026-12-31), and the bridge holds their fixed words: `> ⏳ **WAITING FOR YOU.** Press Send when you have finished.`, `> ✅ **ANSWERS READ.** Claude works on them.`, `> ⏳ **WAITING FOR YOU ELSEWHERE: the terminal.** One task: start the trial.` and `> ✅ **FINISHED.**`. The questions, the heading and the closing page stay in the user's language. Claude writes the file from the heading on. A state line is a first line that begins with `> ` and one of the signs ⏳ and ✅. If the first line is none, `hand_over` and `take` put one in front. Graspmark itself writes one more line, `> ⏳ **PAUSED.** Press Send again when you have finished.`, see "The pause in the state line".
 
 **The steps in the answer of `take`.** For each step: its heading, and `ok`, `other`, `checked` or `open`, or `both` if both boxes are ticked. The remark is the text below the boxes.
 
 **Writing the state line.** Only the first line changes, or `hand_over` or `take` puts it in front. Only `finish` replaces the whole text. The byte order mark, the line end of the first line and every other byte stay. Just before writing, the bridge reads the file again. If it has changed, the bridge starts over with the new text, also with the checks for `paused` and `replaced`. It writes into the file itself and does not replace it by renaming.
+
+**The pause in the state line.** Since 2027-01-01 (user). While Claude waits after a pause, the first line must not say that Claude works.
+
+- **When:** the user changes the text in the formatted view after sending, empties the done box or deletes its line, and the first line is a state line with the sign ✅. This sign says that Claude has the answers, or has finished. The text behind the sign does not matter, because Claude chooses it when it uses the scripts.
+- **What:** Graspmark writes `> ⏳ **PAUSED.** Press Send again when you have finished.` in the place of this line. It belongs to the same change and the same save as the empty done box. Every other byte stays. If the user has typed something into the line, these letters stay beside the new text. If the user has deleted the sign of the line, there is no state line any more, and Graspmark writes none.
+- **What stays as it is:** a file without a state line gets none. A line with ⏳ stays, because it already says that the file waits for the user, or where else Claude needs the user.
+- **After the next "Send",** or when the user ticks the box in the formatted view, Claude's line from before the pause is there again. Graspmark keeps it in memory only. If the document was closed in between, it is not known any more, and the file gets `> ⏳ **WAITING FOR YOU.** Press Send when you have finished.`, the line that also stands there after the first "Send" of a round, until Claude reads the answers. `take` then writes its own line, as always.
+- **If Claude writes the first line at the same moment,** the line of Claude counts for the time after the pause, and the file says "PAUSED" until then. So the file never holds two state lines.
+- **The bridge and the scripts** need no change: they leave the state line out when they compare texts, and they see the pause in the done box. The sign ⏳ and the empty done box both say that the file is not free, also when the line of the done box is deleted. The heading stays, so the bell gives no signal.
+- **In the plain text** nothing changes by itself. If the user ticks the box there and saves, "PAUSED" stands there until Claude reads the answers.
+
+**A change taken back.** Since 2027-01-01 (user). If the user takes the change after sending back, with Ctrl+Z or by typing, and the text is the same to the letter as the text that was sent, Graspmark sends it again by itself, without a countdown: the tick and Claude's line come back, and the file is saved. So the program that waits says `answered`, or has not noticed anything.
+
+- The done box does not count in this comparison, and of the state line only what Graspmark has written there. If one letter differs, it stays a pause.
+- If the user has emptied the done box, it stays a pause, also after Ctrl+Z of other changes. A tick by a click is no step for Ctrl+Z, as before.
+- If the user has deleted the line of the done box and brings it back, this is a change taken back like any other. If another letter differs then, the box comes back empty. The same holds whenever Ctrl+Z brings back an old tick.
+- The text that was sent is kept in the memory of the page only. After the view was closed and opened again, it is not known any more, and it stays a pause.
 
 **Waiting.** The bridge reads the file from the disk once a second. The file is the only truth: a failed save leaves the box empty, so the bridge goes on waiting. No window has to be open. The bridge remembers a round in `~/.graspmark/rounds/`: a number for the form of the memory, the path of the question file, the work, the pull request, the number of the round, the heading, whether the box was ticked, and a checksum of the text without its state line. It stores no other text.
 
@@ -223,7 +241,7 @@ Remark:
 
 ## 5. Verification Strategy — Rules & Examples
 
-All rules in the block are new. Existing rules that change: `Package.OnlyNeededFiles` (one more file, `dist/bridge.js`, and its licence file), `Package.EditorUpToDate` (`src/guidedSteps.ts` as a source of the editor), `Package.LicencesIncluded` (the licences of the bridge), `Privacy.NoDocumentTextInLogs` (an example for the bridge: a request fails → its error output holds the full error with the path, but no text of the document; user, 2026-12-31), and `QuestionFile.FinishedTold`, whose first sentence becomes: "After the work for an answer is finished, Claude writes this into the first line of the question file, and the user hears the sound file that is set as the signal." `Sound.Chosen` keeps its examples for sound files, now with `signal` `soundFile`.
+All rules in the block are new. Existing rules that change: `Package.OnlyNeededFiles` (one more file, `dist/bridge.js`, and its licence file), `Package.EditorUpToDate` (`src/guidedSteps.ts` as a source of the editor), `Package.LicencesIncluded` (the licences of the bridge), `Privacy.NoDocumentTextInLogs` (an example for the bridge: a request fails → its error output holds the full error with the path, but no text of the document; user, 2026-12-31), and `QuestionFile.FinishedTold`, whose first sentence becomes: "After the work for an answer is finished, Claude writes this into the first line of the question file, and the user hears the sound file that is set as the signal." `Sound.Chosen` keeps its examples for sound files, now with `signal` `soundFile`. `Send.ChangeAfterSending` becomes: "If the user changes the text in the formatted view after sending, Graspmark empties the done box, so that Claude does not read a half-changed answer. If the user takes the change back and the text is exactly the one that was sent, Graspmark sends it again by itself. If one letter differs, or if the user emptied the box, the box stays empty until the user sends again or ticks it."
 
 ```gherkin
 Rule: Sound.NameSpoken
@@ -259,6 +277,9 @@ Rule: Bridge.OwnCopyKept
 Rule: Bridge.OtherPlaceTold
     If Claude tells the bridge that it needs the user outside of the question file, for example in the chat or in a terminal, the first line of the file says where and what to do, and the user hears the signal. Otherwise the user would read there that Claude is working.
 
+Rule: Send.PauseShown
+    The first line of a question file says whose turn it is. If it says that Claude has the answers, and the user changes the text or takes the tick away, Graspmark writes "PAUSED" there and saves it together with the empty done box. After the next Send, the line is as before. So the file never says that Claude works while Claude waits.
+
 Rule: GuidedStep.ButtonsShown
     In a manual check, the user tries out the program step by step. Each step has two buttons, for "OK" and for "Something else". If Claude has already carried out the step, the buttons appear only after the user clicks on "Repeat".
 
@@ -279,6 +300,8 @@ Rule: GuidedStep.AnswerKept
 | `Bridge.OutcomeShown` | finished with an outcome → state line, heading and outcome, no question and no done box; an empty outcome → refused; an answer changed after `take` and sent again → `answered`, the file stays as it is; a correction that is not saved yet → `paused`, the file stays as it is; handed over, never sent, unchanged → `finished`; handed over, never sent, one box ticked → `paused`, the file stays as it is; the user saves while `finish` works → the text of the save is kept; the closing page → no signal | `Bridge.feature` |
 | `Bridge.OwnCopyKept` | no copy → copied; an older copy → replaced; the same version with other content → replaced; a newer copy → kept; the copying is interrupted → the old copy works; two windows copy at once → one whole copy; a copy without a readable version → replaced | `Bridge.feature` |
 | `Bridge.OtherPlaceTold` | answers read, Claude needs the user in the terminal → the first line names the terminal and the task, one signal; a Hungarian file → the line is in English all the same; then `take` → the first line says that the answers were read; a second task → the first line names the second one; then `finish` → the closing page; an empty task → refused; the answers were not read → refused, the file stays as it is; an answer was corrected and sent after `take` → `answered`, the file stays as it is; the done box was emptied → `paused`, the file stays as it is; a `wait` runs → it goes on waiting; no window → `written`, no signal, and the answer says so; `sound` is `off` → `written`, nothing is heard | `Bridge.feature` |
+| `Send.PauseShown` | `> ✅ **ANSWERS READ.** Claude works on them.`, a letter typed → `> ⏳ **PAUSED.** Press Send again when you have finished.`, one change and one save; a line that Claude wrote with a script → the same; the box emptied by a click → the same; its line deleted → the same; the letter typed in front of the first line → the letter stays, "PAUSED" behind it; the user deletes the first line → no state line; no state line → none; a line with ⏳ → it stays; "Send" again → the line from before; the view closed and opened in between → `> ⏳ **WAITING FOR YOU.** Press Send when you have finished.`; the box ticked by a click → the line from before, emptied again → "PAUSED"; Claude writes the first line at the same moment → "PAUSED", and after "Send" the line of Claude; Windows line ends and a byte order mark → they stay | `Send.feature` |
+| `Send.ChangeAfterSending` | a letter and Ctrl+Z → sent again, the file as before; a letter typed and deleted → the same; a letter in an answer and Ctrl+Z of only a part → the box stays empty; the box emptied by a click, a letter, Ctrl+Z → it stays empty; the box ticked by a click and saved, a letter, Ctrl+Z twice → sent, because the tick is no step for Ctrl+Z; the line of the done box deleted, Ctrl+Z → sent again; a part of the first line deleted, Ctrl+Z → sent again, the line as before; a letter and Ctrl+Z while the save runs → sent | `Send.feature` |
 | `GuidedStep.ButtonsShown` | both signs → two buttons with the texts of the file; Hungarian texts → the same; `ok` or `other` missing → plain tasks; the sign `expect` missing → two buttons; a title above two steps → two steps, each with its own buttons; two pairs under one heading → plain tasks; signs in a code block → no buttons; checked by Claude → "Repeat" only, after a click both buttons; checked by Claude and answered by the user, view opened again → both buttons | `GuidedStep.feature` |
 | `GuidedStep.AnswerKept` | "OK" → ticked and saved; "Something else" after "OK" → only the second one is ticked; a click on the ticked button → both empty; every other byte is the same, also with Windows line ends; after "Send" → the done box is empty again; "OK" on step 1 → step 2 comes into sight, and step 3 if Claude has checked step 2; "Something else" with a remark of two lines → the cursor is at its end; the file changes at the moment of the click → both are in the file | `GuidedStep.feature` |
 
@@ -337,7 +360,7 @@ Waiting --> InProgress : Send, take
 Waiting --> Finished : never sent, unchanged:\nfinish
 Waiting --> Paused : Send, then the box is emptied\nbefore take
 InProgress --> Paused : the user empties the box
-Paused --> InProgress : Send, take
+Paused --> InProgress : Send, take, or\nthe change is taken back
 InProgress --> Elsewhere : Claude needs the user\nin another place
 Elsewhere --> InProgress : done, take
 Elsewhere --> Paused : the user empties the box

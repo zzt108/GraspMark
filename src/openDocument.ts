@@ -1,12 +1,13 @@
 /** One document with all its pages: carries out what the pages ask for. Knows no VS Code. */
 import { DocumentSync, type SyncedDocument } from './documentSync';
-import { findDoneBox } from './doneBox';
+import { findDoneBox, withDoneBoxTicked } from './doneBox';
 import type { IncludedFile } from './includeFiles';
 import type { EnginePart, MessageFromPage, MessageToPage } from './messages';
 import type { Disk } from './fileOnDisk';
 import { FileSync } from './fileSync';
 import { SaveState } from './saveState';
 import { Pause, saveDocument, sendDocument } from './sending';
+import { lineOfClaude, resuming, withChange } from './stateLine';
 
 export interface HostDocument extends SyncedDocument {
 	/** VS Code's mark for unsaved changes. */
@@ -29,6 +30,8 @@ export class OpenDocument {
 	private readonly pause: Pause;
 	/** At the last change of the text. */
 	private hasTickedBox: boolean;
+	/** The last first line that said that Claude has the answers. It comes back when the user sends after a pause. */
+	private lineOfClaude: string | undefined;
 	private readonly pages = new Set<(message: MessageToPage) => void>();
 
 	constructor(
@@ -38,6 +41,7 @@ export class OpenDocument {
 		onEnd: () => void,
 	) {
 		this.hasTickedBox = this.readTickedBox();
+		this.noteLine(document.readText());
 		this.sync = new DocumentSync(document, onRefused, () => {
 			void this.file.close();
 			onEnd();
@@ -61,7 +65,12 @@ export class OpenDocument {
 		);
 		this.pause = new Pause(
 			{
-				joinFile: () => this.file.joinFile(),
+				joinFile: async () => {
+					const inFile = await this.file.joinFile();
+					// Claude can have written it during the change of the user, so the document never had it.
+					if (inFile !== undefined) this.noteLine(inFile);
+					return inFile;
+				},
 				save: (isWanted) => this.save(isWanted),
 			},
 			(isUnsaved) => this.saveState.pauseChanged(isUnsaved),
@@ -71,6 +80,16 @@ export class OpenDocument {
 	private readTickedBox(): boolean {
 		return findDoneBox(this.document.readText())?.ticked === true;
 	}
+
+	private noteLine(text: string): void {
+		this.lineOfClaude = lineOfClaude(text) ?? this.lineOfClaude;
+	}
+
+	/** The text as it is sent. */
+	private readonly ticked = (text: string): string | undefined => {
+		const ticked = withDoneBoxTicked(text);
+		return ticked === undefined ? undefined : withChange(ticked, resuming(ticked, this.lineOfClaude));
+	};
 
 	addPage(send: (message: MessageToPage) => void) {
 		const view = this.sync.addView(send);
@@ -91,7 +110,7 @@ export class OpenDocument {
 						view.pageEdited(message);
 						return;
 					case 'send':
-						void sendDocument(view, message, this.file, () => this.saveSent()).then((result) =>
+						void sendDocument(view, message, this.file, () => this.saveSent(), this.ticked).then((result) =>
 							answer({ type: 'sendEnded', result })
 						);
 						return;
@@ -137,6 +156,7 @@ export class OpenDocument {
 		this.saveState.textChanged();
 		this.file.textChanged();
 		const isFromView = this.sync.documentChanged();
+		if (!isFromView) this.noteLine(this.document.readText());
 		if (this.hasTickedBox) this.pause.ends();
 		else if (hadTickedBox && isFromView) this.pause.begins();
 	}

@@ -118,6 +118,7 @@ Feature: QuestionFile
         | does                              |
         | empties the done box              |
         | deletes the line of the done box  |
+        | pauses in Graspmark               |
 
     Scenario Outline: Before the answers are read
       Given both scripts and the bridge
@@ -131,21 +132,23 @@ Feature: QuestionFile
         | does                              |
         | empties the done box              |
         | deletes the line of the done box  |
+        | pauses in Graspmark               |
 
     Scenario Outline: The user goes on after a pause
       Given both scripts and the bridge
       And the question file was written
       And the user "ticks the done box"
       And the answers were read
-      And the user "empties the done box"
+      And the user "<pauses>"
       And the scripts have said "paused"
       When the user "<does>"
       Then watching "<result>"
 
       Examples:
-        | does                 | result             |
-        | ticks the done box   | ends with answered |
-        | ticks an answer only | goes on            |
+        | pauses               | does                 | result             |
+        | empties the done box | ticks the done box   | ends with answered |
+        | empties the done box | ticks an answer only | goes on            |
+        | pauses in Graspmark  | ticks the done box   | ends with answered |
 
     Scenario: The file is empty for a moment and comes back as it was
       Given both scripts and the bridge
@@ -293,6 +296,7 @@ Feature: QuestionFile
         | does                              |
         | empties the done box              |
         | deletes the line of the done box  |
+        | pauses in Graspmark               |
 
     Scenario: Another round is in the file
       Given both scripts

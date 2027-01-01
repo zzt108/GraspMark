@@ -1,12 +1,14 @@
 /**
  * Sending in every order of events: two pages, the host, VS Code and the disk, with random delays,
- * while letters are typed and another program writes the file. Our own code is the real one, also the bar.
+ * while letters are typed and taken back and another program writes the file. Our own code is the real one, also the bar.
  */
-import { Annotation, EditorState, type TransactionSpec } from '@codemirror/state';
+import { history, isolateHistory, undo } from '@codemirror/commands';
+import { Annotation, Compartment, EditorState, Transaction, type TransactionSpec } from '@codemirror/state';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { findDoneBox, SEND_SIGN } from '../../src/doneBox.ts';
 import type { MessageFromPage, MessageToPage, SaveStateSeen } from '../../src/messages.ts';
 import { OpenDocument } from '../../src/openDocument.ts';
+import { lineOfClaude, PAUSED, stateLineOf, WAITING_FOR_YOU, withStateLine } from '../../src/stateLine.ts';
 import { type OutsideText, PageText } from '../../src/editor/pageText.ts';
 import { COLLECT_MS } from '../../src/pageSync.ts';
 import { VsCodeFile } from './vsCodeFile.ts';
@@ -21,12 +23,14 @@ const SLOW_SAVE_MS = 2000;
 /** So long our code tries to read the file before a save. */
 const HANDLER_LIMIT_MS = 900;
 const START = `a\n\nb\n\n- [ ] done ${SEND_SIGN}\n`;
+const ANSWERS_READ = '> ✅ **ANSWERS READ.** Claude works on them.';
 /** Each typed or written letter is a new one, so that it can be followed. */
 const FIRST_LETTER = 0xe000;
 const lettersOf = (text: string) => [...text].filter((letter) => letter.charCodeAt(0) >= FIRST_LETTER && letter.charCodeAt(0) < 0xf900);
 
 interface Bar {
 	pressed(event: { detail: number }): void;
+	timePassed(): void;
 	changedByUser(update: Record<string, unknown>): boolean;
 	changedOutside(view: Record<string, unknown>, annotations: unknown[], outside: OutsideText): void;
 	loaded(box: unknown): void;
@@ -44,8 +48,9 @@ interface Button {
 	disabled: boolean;
 	textContent: string;
 }
-let SendBar: new (host: { send(): void; save(): void; merge(): void; keepOpen(): void; isWaiting(): boolean; draw(shown: boolean, change: () => void): void }) => Bar;
+let SendBar: new (host: { send(): void; save(): void; merge(): void; keepOpen(): void; isWaiting(): boolean; text(): string; draw(shown: boolean, change: () => void): void }) => Bar;
 let doneBox: Parameters<EditorState['field']>[0];
+let tickOutsideHistory: (state: EditorState, letter: number) => Annotation<unknown>[];
 
 class World {
 	private letters = FIRST_LETTER;
@@ -80,7 +85,7 @@ class World {
 	readonly writes: (() => void)[] = [];
 	readonly readings: (() => void)[] = [];
 	private readonly vsCode: VsCodeFile;
-	private textBefore = START;
+	private textBefore: string;
 	/** A box was ticked by "Send", and the save for it was not asked yet. */
 	private saveIsNext = false;
 	/** Saves that a page asked for with "Save", and that did not come yet. */
@@ -102,10 +107,28 @@ class World {
 	/** Lost letters of other programs that wrote again and again during a save of more than 2 seconds. */
 	lostInSlowSave = 0;
 
-	constructor(readonly random: (count: number) => number, readonly othersWrite = true) {
+	/** How often a pause was shown in the first line, and how often Claude's line was there again after one. */
+	linesPaused = 0;
+	linesBack = 0;
+	/**
+	 * Pauses that were not saved after Ctrl+Z: our code emptied the box itself, because it put back text that VS Code
+	 * had saved over, and a page with other changes shows the same text. The file has an older text that was sent.
+	 */
+	pausesMissed = 0;
+
+	constructor(
+		readonly random: (count: number) => number,
+		readonly othersWrite = true,
+		/** At the start: no first line that says whose turn it is, or one before or after Claude has read the answers. */
+		readonly firstLine: 'none' | 'waiting' | 'read' = 'none',
+		/** The user also presses Ctrl+Z. */
+		readonly undoes = false,
+	) {
+		const start = { none: START, waiting: `${WAITING_FOR_YOU}\n\n${START}`, read: `${ANSWERS_READ}\n\n${START.replace('[ ]', '[x]')}` }[firstLine];
+		this.textBefore = start;
 		const later = <T>(waiting: (() => void)[], run: () => T) =>
 			new Promise<T>((resolve) => waiting.push(() => resolve(run())));
-		this.vsCode = new VsCodeFile(START, START, {
+		this.vsCode = new VsCodeFile(start, start, {
 			step: (run, what) => later(what === 'write' ? this.writes : this.steps, run),
 			reading: (run) => later(this.readings, run),
 		});
@@ -155,6 +178,10 @@ class World {
 		for (let i = 0; i < 2; i++) this.pages.push(new Page(this));
 	}
 
+	get hasStateLine(): boolean {
+		return this.firstLine !== 'none';
+	}
+
 	get text(): string {
 		return this.vsCode.text;
 	}
@@ -176,6 +203,7 @@ class World {
 		if (this.saveIsNext) this.savesDue--;
 		this.saveIsNext = isTick === true;
 		if (isTick) this.savesDue++;
+		if (stateLineOf(this.textBefore) === PAUSED && lineOfClaude(this.text)) this.linesBack++;
 		this.textBefore = this.text;
 		this.host.textChanged();
 	}
@@ -214,6 +242,20 @@ class World {
 		return this.vsCode.save().finally(() => this.userSavesNow--);
 	}
 
+	/** Somebody takes a typed letter away again. */
+	takenBack(letters: string[]): void {
+		for (const letter of letters) this.expected.delete(letter);
+	}
+
+	/** Claude reads the answers and says so in the first line. */
+	take(): void {
+		if (!this.hasStateLine || !findDoneBox(this.disk)?.ticked) return;
+		const text = withStateLine(this.disk, ANSWERS_READ);
+		this.takenBack(lettersOf(this.disk).filter((letter) => !text.includes(letter)));
+		this.isTooLate = this.vsCode.isWriting;
+		this.vsCode.writeOnDisk(text, 'another length');
+	}
+
 	/** Claude adds a line, or writes the next questions with an empty box. */
 	writeOnDisk(): void {
 		const letter = this.newLetter();
@@ -223,10 +265,13 @@ class World {
 			this.released.add(letter);
 			this.seen.add(letter);
 		}
-		const nextQuestions = (filler: string) => `${letter}${filler}\n\n- [ ] done ${SEND_SIGN}\n`;
+		const first = this.hasStateLine ? `${WAITING_FOR_YOU}\n\n` : '';
+		const nextQuestions = (filler: string) => `${first}${letter}${filler}\n\n- [ ] done ${SEND_SIGN}\n`;
 		// VS Code does not notice a text of the same length, or one with an older time.
 		const missing = Math.max(0, this.vsCode.knownLength - nextQuestions('').length);
-		const text = next ? nextQuestions(this.random(2) === 0 ? 'z'.repeat(missing) : '') : `${letter}\n${this.disk}`;
+		const from = stateLineOf(this.disk) === undefined ? 0 : this.disk.indexOf('\n') + 1;
+		const withLine = `${this.disk.slice(0, from)}${letter}\n${this.disk.slice(from)}`;
+		const text = next ? nextQuestions(this.random(2) === 0 ? 'z'.repeat(missing) : '') : withLine;
 		// The program takes away what it does not write again.
 		for (const old of lettersOf(this.disk)) if (!text.includes(old)) this.expected.delete(old);
 		this.isTooLate = this.vsCode.isWriting;
@@ -243,8 +288,14 @@ class World {
 
 	/** When everything has arrived: Claude can notice the pause, or the user is told that it is not saved. */
 	checkPauseIsSaved(): void {
+		if (findDoneBox(this.disk)?.ticked && stateLineOf(this.disk) === PAUSED) this.faults.add('the first line says "PAUSED" after the sending');
 		if (!this.isPaused) return;
+		if (!findDoneBox(this.disk)?.ticked) {
+			if (stateLineOf(this.disk) === PAUSED) this.linesPaused++;
+			if (lineOfClaude(this.disk)) this.faults.add('the first line says that Claude works during a pause');
+		}
 		if (!findDoneBox(this.disk)?.ticked) this.pausesSaved++;
+		else if (!this.isRefused && this.undoes) this.pausesMissed++;
 		else if (!this.isRefused) this.faults.add('the file keeps the tick that the user has taken away');
 		else if (this.pages.some(({ bar }) => bar.phase() !== 'pause')) this.faults.add('nobody says that the pause is not saved');
 		else this.pausesTold++;
@@ -263,6 +314,7 @@ class World {
 }
 
 const received = Annotation.define<boolean>();
+const undoHistory = new Compartment();
 
 /** What `editor.js` does, without an editor. */
 class Page {
@@ -275,13 +327,17 @@ class Page {
 	private barIsShown = false;
 	/** When "Send" was pressed last. */
 	private begun = 0;
+	private isCountdownOver = false;
 
 	constructor(private readonly world: World) {
 		this.host = world.host.addPage((message) => this.toPage.push(message));
 		this.bar = new SendBar({
 			send: () => {
-				this.release(this.text());
-				this.seesAll();
+				// The bar also sends by itself after a change taken back: only what was sent before.
+				if (this.isCountdownOver) {
+					this.release(this.text());
+					this.seesAll();
+				}
 				this.pageText.send();
 			},
 			save: () => {
@@ -291,21 +347,34 @@ class Page {
 			merge: () => this.pageText.merge(),
 			keepOpen: () => undefined,
 			isWaiting: () => this.pageText.isWaiting,
+			text: () => this.text(),
 			draw: (shown, change) => {
 				change();
 				this.barIsShown = shown;
 				if (this.buttons().length > 1) world.faults.add('more than one button to press');
 			},
 		});
+		const timePassed = this.bar.timePassed.bind(this.bar);
+		this.bar.timePassed = () => {
+			this.isCountdownOver = true;
+			timePassed();
+			this.isCountdownOver = false;
+		};
 		this.pageText = new PageText(
 			{
 				load: (text) => {
-					this.state = EditorState.create({ doc: text, extensions: [doneBox] });
+					this.state = EditorState.create({ doc: text, extensions: [doneBox, undoHistory.of(history())] });
 					this.bar.loaded(this.state.field(doneBox));
 				},
 				join: ({ changes, kept }, outside) => {
-					if (changes.length) this.dispatch({ changes, annotations: received.of(true) });
-					if (kept.length) this.dispatch({ changes: kept, annotations: received.of(true) });
+					if (changes.length) {
+						this.dispatch({ changes, annotations: [received.of(true), Transaction.addToHistory.of(false)] });
+					}
+					if (kept.length) {
+						this.dispatch({ effects: undoHistory.reconfigure([]) });
+						this.dispatch({ effects: undoHistory.reconfigure(history()) });
+						this.dispatch({ changes: kept, annotations: [received.of(true), isolateHistory.of('full')] });
+					}
 					if (changes.length || kept.length) {
 						this.bar.changedOutside(this.view, this.pageText.isWaiting ? [received.of(true)] : [], outside);
 					}
@@ -326,11 +395,15 @@ class Page {
 	}))(this);
 
 	private dispatch(spec: TransactionSpec): void {
-		const startState = this.state;
-		const transaction = startState.update(spec);
-		this.state = transaction.state;
-		if (transaction.annotation(received)) return;
-		if (!this.bar.changedByUser({ startState, state: this.state, view: this.view })) this.pageText.edited(this.text());
+		this.apply(this.state.update(spec));
+	}
+
+	private apply(transaction: Transaction): void {
+		const { startState, state, changes } = transaction;
+		this.state = state;
+		if (transaction.annotation(received) || !transaction.docChanged) return;
+		const update = { startState, state, changes, transactions: [transaction], view: this.view };
+		if (!this.bar.changedByUser(update)) this.pageText.edited(this.text());
 	}
 
 	private release(text: string): void {
@@ -358,7 +431,18 @@ class Page {
 			this.releaseAll();
 			this.seesAll();
 		}
-		this.dispatch({ changes: { from: box.letter, to: box.letter + 1, insert: box.ticked ? ' ' : 'x' } });
+		this.dispatch({ changes: { from: box.letter, to: box.letter + 1, insert: box.ticked ? ' ' : 'x' }, annotations: tickOutsideHistory(this.state, box.letter) });
+	}
+
+	/** Ctrl+Z. */
+	undo(): void {
+		if (!this.state) return;
+		const before = lettersOf(this.text());
+		const hadBox = findDoneBox(this.text()) !== undefined;
+		undo({ state: this.state, dispatch: (transaction) => this.apply(transaction) });
+		this.world.takenBack(before.filter((letter) => !this.text().includes(letter)));
+		// It can have come back together with the user's own lines, as one step.
+		if (hadBox && !findDoneBox(this.text())) this.world.isBoxDeleted = true;
 	}
 
 	/** Empties the box or deletes its line. */
@@ -376,7 +460,10 @@ class Page {
 		if (!this.state) return;
 		const box = this.text().indexOf('- [');
 		const at = this.world.random(box < 0 ? this.text().length + 1 : box);
-		this.dispatch({ changes: { from: at, insert: this.world.newLetter() } });
+		const letter = this.world.newLetter();
+		// This line belongs to Claude, who writes over it with the next reading.
+		if (at <= (lineOfClaude(this.text())?.length ?? -1)) this.world.takenBack([letter]);
+		this.dispatch({ changes: { from: at, insert: letter } });
 	}
 
 	/** The names of those that can be pressed. */
@@ -459,7 +546,7 @@ async function run(seed: number): Promise<World> {
 		return Math.floor((state / 2 ** 32) * count);
 	};
 	// Every second run is one in which nobody else writes the file.
-	const world = new World(random, seed % 2 === 0);
+	const world = new World(random, seed % 2 === 0, (['none', 'waiting', 'read'] as const)[seed % 3], Math.floor(seed / 8) % 2 === 0);
 	// A tick by hand asks for no save, and nobody can tell it from the tick of "Send".
 	const countsSaves = seed % 4 === 1;
 	// The disk is mostly faster than the user, but an order with a slow one has to be safe too.
@@ -473,8 +560,11 @@ async function run(seed: number): Promise<World> {
 	};
 	await allArrives(world);
 	for (let i = 0; i < EVENTS; i++) {
-		const kind = random(25);
+		// Without the two last kinds of events the runs stay as they were before there were such events.
+		const kind = random(25 + (world.hasStateLine ? 1 : 0) + (world.undoes ? 2 : 0));
 		if (kind < 2) world.pages[random(2)]!.type();
+		else if (kind === 25 && world.hasStateLine) world.take();
+		else if (kind >= 25) world.pages[random(2)]!.undo();
 		else if (kind < 3 && world.othersWrite) world.writeOnDisk();
 		else if (kind < 3) world.userSaves();
 		else if (kind < 4) world.revert();
@@ -522,7 +612,7 @@ beforeAll(async () => {
 	// @ts-expect-error The scripts of the page have no types.
 	({ SendBar } = await import('../../src/editor/sendBar.js'));
 	// @ts-expect-error The same.
-	({ doneBox } = await import('../../src/editor/doneBox.js'));
+	({ doneBox, tickOutsideHistory } = await import('../../src/editor/doneBox.js'));
 });
 afterAll(() => {
 	vi.unstubAllGlobals();
@@ -539,6 +629,9 @@ it(
 		let pausesTold = 0;
 		let unread = 0;
 		let lostInSlowSave = 0;
+		let pausesMissed = 0;
+		let linesPaused = 0;
+		let linesBack = 0;
 		for (let seed = 1; seed <= RUNS; seed++) {
 			const world = await run(seed);
 			for (const how of ['done', 'changed', 'failed'] as const) ended[how] += world.ended[how];
@@ -547,6 +640,9 @@ it(
 			pausesTold += world.pausesTold;
 			unread += world.unread;
 			lostInSlowSave += world.lostInSlowSave;
+			pausesMissed += world.pausesMissed;
+			linesPaused += world.linesPaused;
+			linesBack += world.linesBack;
 			if (world.faults.size) failed.push(`run ${seed}: ${[...world.faults].join(', ')}`);
 		}
 		expect(failed.slice(0, 5), `${failed.length} of ${RUNS} runs failed`).toEqual([]);
@@ -557,6 +653,9 @@ it(
 		expect(refused).toBeGreaterThan(RUNS / 100);
 		expect(pausesSaved).toBeGreaterThan(RUNS / 100);
 		expect(pausesTold).toBeGreaterThan(RUNS / 1000);
+		expect(pausesMissed).toBeLessThan(RUNS / 1000);
+		expect(linesPaused).toBeGreaterThan(RUNS / 200);
+		expect(linesBack).toBeGreaterThan(RUNS / 200);
 		// Written between the last reading and the save, or during a reading of about a second.
 		// Measured: 2.5 percent.
 		expect(unread).toBeLessThan(RUNS * 0.04);

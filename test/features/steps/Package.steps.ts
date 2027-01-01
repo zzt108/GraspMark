@@ -121,6 +121,7 @@ async function change(what: string): Promise<void> {
 		case 'src/shownAddress.ts changed':
 		case 'src/script.ts changed':
 		case 'src/guidedSteps.ts changed':
+		case 'src/stateLine.ts changed':
 		case 'package-lock.json changed':
 		case 'node_modules/.package-lock.json changed':
 			add(what.replace(' changed', ''));

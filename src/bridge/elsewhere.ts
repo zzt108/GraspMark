@@ -1,5 +1,5 @@
 /** Says in the first line of the question file that Claude needs the user in another place, and asks for the signal. */
-import { isOneLine, stateLine } from '../questionRound';
+import { isOneLine, stateLine } from '../stateLine';
 import { waitStep, type WaitStep } from './command';
 import { factsOf, lookAtEnd } from './dialogue';
 import { runningMemory } from './memory';

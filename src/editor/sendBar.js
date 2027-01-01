@@ -1,10 +1,13 @@
 /**
  * The sending of a question file: the button "Send" on the toolbar or floating over the text, and the bar
  * below the text, which is there only while it has something to say, also about newer text of the file. The host ticks the done box and saves
- * after a countdown; the page only empties the box again.
+ * after a countdown; the page only empties the box again, and says so in the first line.
  */
+import { undoDepth } from '@codemirror/commands';
+import { Transaction } from '@codemirror/state';
 import { showPanel } from '@codemirror/view';
-import { doneBox, tickOutsideHistory } from './doneBox.js';
+import { isSentText, lineOfClaude, PAUSED, pausing, resuming } from '../stateLine.ts';
+import { doneBox } from './doneBox.js';
 
 const COUNTDOWN_MS = 5000;
 /** A click that comes this soon after "Undo", "Save" or "Merge" became "Send" was meant for the old name. */
@@ -36,7 +39,8 @@ const REASONS = {
 export class SendBar {
 	/**
 	 * `host` can `send`, `save`, `merge` and `keepOpen` the tab; `isWaiting` tells whether an edit is on its way to the
-	 * document. `draw(shown, change)` makes the change and puts the bar into the page or takes it out.
+	 * document, and `text` is that of the view. `draw(shown, change)` makes the change and puts the bar into the page
+	 * or takes it out.
 	 */
 	constructor(host) {
 		this.host = host;
@@ -58,6 +62,14 @@ export class SendBar {
 		this.asked = false;
 		/** The user changed the text after sending. */
 		this.changed = false;
+		/** The text that was sent last, while the user can still take a change back. Never in a log. */
+		this.sent = undefined;
+		/** The number of undo steps that there were at the first change after it. */
+		this.sentDepth = undefined;
+		/** The last first line that said that Claude has the answers, as Claude wrote it. */
+		this.lineOfClaude = undefined;
+		/** The bar itself changes the text just now. */
+		this.isCorrecting = false;
 		/** Why the last sending did not happen. */
 		this.reason = undefined;
 		/** Whether the file has the whole text, as the host says. */
@@ -116,6 +128,7 @@ export class SendBar {
 	/** The first text is there. */
 	loaded(box) {
 		this.box = box;
+		this.lineOfClaude = lineOfClaude(this.host.text());
 		this.isLoaded = true;
 	}
 
@@ -144,11 +157,26 @@ export class SendBar {
 	timePassed() {
 		if (this.end <= Date.now()) {
 			this.stop();
-			this.sending = true;
-			this.asked = true;
-			this.host.send();
+			this.startSending();
 		}
 		this.show();
+	}
+
+	startSending() {
+		this.sending = true;
+		this.asked = true;
+		this.changed = false;
+		this.sent = this.host.text();
+		this.sentDepth = undefined;
+		this.host.send();
+	}
+
+	/** The user has taken the change after the sending back, so the same text is sent again. */
+	sendAgain(isLineBack = false) {
+		// Only the line of the done box can bring a tick back with it.
+		const isPause = this.box && (!this.box.ticked || isLineBack);
+		if (!isPause || this.sending || this.problem || this.sent === undefined) return;
+		if (isSentText(this.host.text(), this.sent)) this.startSending();
 	}
 
 	setTimer() {
@@ -168,10 +196,11 @@ export class SendBar {
 	}
 
 	/**
-	 * To be called before the change is posted. Returns whether it emptied the box, which is a change of
-	 * its own.
+	 * To be called before the change is posted. Returns whether the bar has changed the text too, for example emptied
+	 * the box, which is a change of its own.
 	 */
-	changedByUser({ startState, state, view }) {
+	changedByUser(update) {
+		const { startState, state, view } = update;
 		const before = startState.field(doneBox);
 		this.box = state.field(doneBox);
 		this.tickedOutside = false;
@@ -182,28 +211,93 @@ export class SendBar {
 		if (this.sending && !before?.ticked && !this.problem) {
 			// The tick is still to come.
 			this.changed = true;
-		} else if (wasSent && this.box?.ticked) {
+			this.sentDepth ??= undoDepth(startState);
+		} else if (wasSent && !this.isCorrecting) {
+			this.sent = startState.doc.toString();
+			this.sentDepth = undoDepth(startState);
 			this.changed = true;
-			this.empty(view, []);
-			return true;
-		} else if (this.box?.ticked) {
+		} else if (this.box?.ticked && (before || this.sent === undefined)) {
 			this.changed = false;
 		}
+		if (before?.ticked && !this.isCorrecting && this.box && !this.box.ticked) {
+			// The user has emptied the box, so only the user ticks it again.
+			this.sent = undefined;
+			this.changed = false;
+		}
+		if (!this.isCorrecting && this.correct(view, this.correctionsFor(update, before, wasSent))) return true;
 		if (!this.sending && !this.box?.ticked) this.asked = false;
 		// The edit counts as waiting only after it was posted.
-		queueMicrotask(() => this.show());
+		queueMicrotask(() => {
+			// The change that begins a pause never ends it.
+			if (!before?.ticked) this.sendAgain(!before);
+			this.show();
+		});
 		return false;
+	}
+
+	/** What the bar has to change after a change by the user. */
+	correctionsFor({ changes, startState, state, transactions }, before, wasSent) {
+		const text = state.doc.toString();
+		const isEvent = (name) => transactions.some((one) => one.isUserEvent(name));
+		if (before?.ticked) {
+			const tick = wasSent && this.box?.ticked ? [this.emptying()] : [];
+			const line = this.box?.ticked && !wasSent ? undefined : pausing(startState.doc.toString(), this.lineOfClaude);
+			if (!line) return tick;
+			// Without its sign it is no state line any more.
+			let isDeleted = false;
+			const end = line.from + '> ✅'.length;
+			changes.iterChangedRanges((from, to) => (isDeleted ||= from < to && from < end && to > line.from));
+			// What the user has typed into the line stays beside the new one.
+			return isDeleted ? tick : [...tick, startState.changes(line).map(changes)];
+		}
+		if (this.sent !== undefined && !isSentText(text, this.sent)) {
+			// Undo has put back what the user had deleted from the first line, but another line stands there now.
+			const isUndone = isEvent('undo') && undoDepth(state) === this.sentDepth;
+			const { to, text: first } = state.doc.line(1);
+			if (isUndone && first.includes(PAUSED) && isSentText(PAUSED + text.slice(to), this.sent)) {
+				return [{ from: 0, to, insert: PAUSED }];
+			}
+			// Its line has come back with the tick, but the answers are others.
+			if (!before && this.box?.ticked) return [this.emptying()];
+		}
+		if (!this.box?.ticked) return [];
+		// Its line has come back with the same answers, and the host sends them again.
+		if (this.sent !== undefined && !before) return [];
+		// An old tick is no new "Send".
+		if (isEvent('undo') || isEvent('redo')) return [this.emptying()];
+		// Ticked by hand.
+		this.sent = undefined;
+		const line = resuming(text, this.lineOfClaude);
+		return line ? [line] : [];
+	}
+
+	/** Returns whether there was something to change. */
+	correct(view, changes, annotations = []) {
+		if (!changes.length) return false;
+		this.isCorrecting = true;
+		// No undo step: the host changes these places too, and undo would put old letters beside the new ones.
+		view.dispatch({ changes, annotations: [...annotations, Transaction.addToHistory.of(false)] });
+		this.isCorrecting = false;
+		return true;
+	}
+
+	emptying() {
+		const { letter } = this.box;
+		return { from: letter, to: letter + 1, insert: ' ' };
 	}
 
 	/**
 	 * After a change from outside, also after the host's tick. `annotations` are for a change by the bar.
 	 * The last parameter is an `OutsideText`.
 	 */
-	changedOutside(view, annotations, { hasNewText, isTicked }) {
+	changedOutside(view, annotations, { hasNewText, isTicked, lineOfClaude: line }) {
 		const wasTicked = this.box?.ticked;
 		// The user has not read the new text, and the host may not know the tick yet.
 		const isUnread = wasTicked && hasNewText && !isTicked && !this.wasSaved;
 		this.box = view.state.field(doneBox);
+		this.lineOfClaude = line ?? this.lineOfClaude;
+		// Somebody else has paused or sent.
+		if (wasTicked ? !this.box?.ticked : this.box?.ticked && !this.sending) this.sent = undefined;
 		if (!this.box?.ticked) this.tickedOutside = false;
 		// A later change keeps the tick, for example by a formatter that runs with the save.
 		else if (!wasTicked) this.tickedOutside = !this.sending;
@@ -220,17 +314,18 @@ export class SendBar {
 			this.empty(view, annotations);
 			this.box = view.state.field(doneBox);
 			this.tickedOutside = false;
+		} else if (isTicked && !this.box?.ticked) {
+			// Claude has written the first line while the user took the tick away.
+			const paused = pausing(view.state.doc.toString(), this.lineOfClaude);
+			this.correct(view, paused ? [paused] : [], annotations);
 		}
 		if (isUnread) this.reason = 'changed';
 		if (!this.box?.ticked) this.wasSaved = false;
 	}
 
 	empty(view, annotations) {
-		const { letter } = this.box;
-		view.dispatch({
-			changes: { from: letter, to: letter + 1, insert: ' ' },
-			annotations: [...annotations, ...tickOutsideHistory(view.state, letter)],
-		});
+		const line = pausing(view.state.doc.toString(), this.lineOfClaude);
+		this.correct(view, [this.emptying(), ...(line ? [line] : [])], annotations);
 	}
 
 	/** As `SaveStateSeen`. */
@@ -257,12 +352,15 @@ export class SendBar {
 		if (!this.box?.ticked) this.asked = false;
 		if (result !== 'done') {
 			this.asked = false;
+			this.sent = undefined;
 			// The user's own change needs no message.
 			if (!this.changed && !this.problem) this.reason = result;
 			this.changed = false;
 		} else {
 			// Nothing stopped the countdown, so nobody is about to press "Undo".
 			this.renamed = 0;
+			// The user can have taken a change back before the end.
+			if (this.changed) this.sendAgain();
 		}
 		this.show();
 	}

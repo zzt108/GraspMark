@@ -3,6 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect, vi } from 'vitest';
 import { SEND_SIGN } from '../../../src/doneBox';
+import { PAUSED, withStateLine } from '../../../src/stateLine';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { WITH_DONE_BOX, WITHOUT_DONE_BOX } from '../../support/doneBoxExamples';
 import { QuestionScript, type Result, type Runner, SHELLS, SOUND } from '../../support/questionScripts';
@@ -32,6 +33,8 @@ const CHANGES: Record<string, (text: string) => string> = {
 	'changes the first line only': (text) => text.replace(/^.*/, '> ⏳ changed'),
 	'does nothing': (text) => text,
 	'empties the done box': (text) => text.replace('- [x] done', '- [ ] done'),
+	// As Graspmark writes it: in the first line too.
+	'pauses in Graspmark': (text) => withStateLine(text.replace('- [x] done', '- [ ] done'), PAUSED),
 	'deletes the line of the done box': (text) => text.replace(/^- \[.\] done.*\n/m, ''),
 	'adds an invisible sign to an answer': (text) => text.replace('yes', 'yes\u00ad'),
 };

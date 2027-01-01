@@ -9,6 +9,7 @@ import { isQuestionFile, QuestionBell } from '../../../src/questionBell';
 import { diskMemory } from '../../../src/questionMemory';
 import { type Place, playSound, soundsOf, type SoundSystem, thisSoundSystem } from '../../../src/questionSound';
 import { spokenSignal } from '../../../src/spokenSignal';
+import { PAUSED, withStateLine } from '../../../src/stateLine';
 import { ROOT } from '../../support/paths';
 import { Projects } from '../../support/projectsOnDisk';
 import { registerAllScenarios } from '../../support/allScenarios';
@@ -240,6 +241,11 @@ const HAPPENS: Record<string, (desk: Desk) => Promise<void>> = {
 		await desk.write(WAITING);
 		await desk.write(tick(WAITING));
 		await desk.write(WAITING);
+	},
+	'after the signal, the user answers, then pauses in Graspmark': async (desk) => {
+		await desk.write(WAITING);
+		await desk.write(tick(WAITING));
+		await desk.write(withStateLine(WAITING, PAUSED));
 	},
 	'after the signal, only the first line changes': async (desk) => {
 		await desk.write(WAITING);

@@ -5,7 +5,8 @@
 import { createHash } from 'crypto';
 import { findDoneBox } from '../doneBox';
 import { withPlainLineEnds } from '../headings';
-import { hasStateLine, headingOf, type RoundToCheck } from '../questionRound';
+import { headingOf, type RoundToCheck } from '../questionRound';
+import { hasStateLine } from '../stateLine';
 
 /** The number for the form of `Dialogue` on the disk. A change that an older bridge cannot read needs a new one. */
 export const FORM = 1;

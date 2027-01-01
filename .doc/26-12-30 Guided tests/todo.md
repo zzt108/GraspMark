@@ -141,9 +141,22 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (user, 2027-01-01):** after the merge of this pull request, a finished `.vsix` can be downloaded from the releases on GitHub. It is a task of its own, not of this feature, and each release needs the user's yes. **Why:** today the user has to build Graspmark first.
 
-- [ ] **22. The pause in the state line.** First the wording of the rules and examples in `spec.md`, with the exact text of the line, what happens in a file without a state line, and what the bridge and the scripts do with the new line. Then the code and the examples. Fault caught: the first line says that Claude works while Claude waits.
+**Decision (Claude, 2027-01-01):** details of the pause in task 22 that the user's wish leaves open. **Why:** nothing that the user typed may be lost, and a file that Claude has not read must not say that Claude works.
+  - Only a first line with `✅` becomes "PAUSED", because only that one says that Claude has the answers. A line with `⏳` already says that the file waits.
+  - Letters that the user has typed into the first line stay, behind the new line.
+  - If Graspmark was opened during the pause, it does not know the line from before. After "Send" the line then says "WAITING FOR YOU" until Claude reads the answers.
+  - If the user ticks the box in the plain text, "PAUSED" stays until Claude reads the answers.
+
+- [x] **22. The pause in the state line.** First the wording of the rules and examples in `spec.md`, with the exact text of the line, what happens in a file without a state line, and what the bridge and the scripts do with the new line. Then the code and the examples. Fault caught: the first line says that Claude works while Claude waits.
   **Verification:** `npm test` and `npm run test:skill` green.
-- [ ] **23. A change taken back.** `Send.ChangeAfterSending` and its two examples with Ctrl+Z get their new expected values. Fault caught: the tick comes back although the text differs from the sent one, or although the user emptied the box.
+**Decision (Claude, 2027-01-01):** details of a change taken back in task 23 that the user's decision leaves open. **Why:** Claude must never act on a text that the user did not send.
+  - The tick comes back like a "Send" without the countdown: the bar says "Sending" and "Sent".
+  - If the user deletes the line of the done box and brings back exactly the same text, that is a change taken back too, and it is sent.
+  - A page that was opened during the pause does not know the text that was sent, so the pause stays. The text is kept in memory only.
+  - After a tick by click and a typed letter, the first Ctrl+Z brings the sent state back. The second one has nothing to take back, because a click on the box is no undo step. So the box stays ticked.
+  - If Ctrl+Z brings back a line with an old tick, and the text is not the one that was sent, Graspmark empties the box.
+
+- [x] **23. A change taken back.** `Send.ChangeAfterSending` and its two examples with Ctrl+Z get their new expected values. Fault caught: the tick comes back although the text differs from the sent one, or although the user emptied the box.
   **Verification:** `npm test` green; the slow examples of `Send` run with the next `npm run test:all`.
 
 - [ ] **24. The skill comes with the command.** First the rule, its examples and the cases in `spec.md`: a skill that is there as a plugin, one that the user has changed, an older and a newer one. Then the code. Fault caught: the command replaces a skill that the user has changed.

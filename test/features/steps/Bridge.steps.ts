@@ -16,6 +16,7 @@ import { PROTOCOL, type WindowFile } from '../../../src/bridgeMessages';
 import { pathForm } from '../../../src/questionPlaces';
 import { type Sounds, soundsOf } from '../../../src/questionSound';
 import { giveSounds, playPlace } from '../../../src/soundSettings';
+import { PAUSED, withStateLine } from '../../../src/stateLine';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { BridgeClient } from '../../support/bridgeClient';
 import { BridgeOnDisk, HOUR_MS, READ, roundText, WAITING } from '../../support/bridgeOnDisk';
@@ -306,6 +307,10 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		'only the first line changes': () => edit('**ANSWERS READ.**', '**WAITING FOR YOU ELSEWHERE: the terminal.**'),
 		'the user corrects an answer and sends it': () => disk.send(disk.path(1), 'no'),
 		'the user empties the done box': () => disk.pauseAnswer(disk.path(1)),
+		'the user pauses in Graspmark': () => {
+			disk.pauseAnswer(disk.path(1));
+			disk.write(1, withStateLine(disk.text(1), PAUSED));
+		},
 		'the user ticks the done box again and changes nothing': () => {
 			edit('- [ ] **Paused**', '- [x] **Paused**');
 			expect(disk.text(1)).toBe(READ + changed(WAITING, '', sent));

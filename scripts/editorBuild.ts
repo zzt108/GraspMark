@@ -138,6 +138,7 @@ function hashInputs(root: string): string {
 		'src/headings.ts',
 		'src/shownAddress.ts',
 		'src/script.ts',
+		'src/stateLine.ts',
 		'scripts/buildEditor.ts',
 		'scripts/codeGrammars.ts',
 		'scripts/licences.ts',

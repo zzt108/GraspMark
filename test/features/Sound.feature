@@ -147,6 +147,7 @@ Feature: Sound
         | after the signal, the user changes an answer and saves                                | wake-up sound, signal                        |
         | after the signal, the user answers, then empties the done box                         | wake-up sound, signal                        |
         | after the signal, only the first line changes                                         | wake-up sound, signal                        |
+        | after the signal, the user answers, then pauses in Graspmark                          | wake-up sound, signal                        |
         | another round is written between the wake-up sound and the signal                     | wake-up sound, wake-up sound, signal         |
         | the file is deleted after the wake-up sound                                           | wake-up sound                                |
         | the file is written in two steps, and the done box comes last                         | wake-up sound, signal                        |

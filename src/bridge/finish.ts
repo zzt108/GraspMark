@@ -1,7 +1,8 @@
 /** Ends the work of a question file: a short page that says how it ended takes the place of the questions. */
 import { findDoneBox } from '../doneBox';
 import { withPlainLineEnds } from '../headings';
-import { nameOfWork, stateLine } from '../questionRound';
+import { nameOfWork } from '../questionRound';
+import { stateLine } from '../stateLine';
 import { waitStep, type WaitStep } from './command';
 import { type Dialogue, factsOf, finished, lookAtEnd } from './dialogue';
 import { memoryOfFile, saveMemory } from './memory';

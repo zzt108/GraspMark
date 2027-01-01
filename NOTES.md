@@ -42,6 +42,7 @@ The editor packages (`@codemirror/*`, `@lezer/*`), `@plantuml/core`, `@shikijs/*
 - `src/bridge/` is the bridge, a local MCP server that connects Claude Code with the VS Code windows. `src/bridgeCopy.ts` keeps its copy in the home folder, and `src/connectClaude.ts` adds it to Claude Code after the user agrees. `src/vsCodeBridge.ts` does both through VS Code.
 - `claude-plugin/` is the `graspmark` skill for Claude Code, listed in `.claude-plugin/marketplace.json`. It is not part of the extension's package. Its two scripts do the same in bash and in PowerShell, and `src/doneBox.ts` has the same definition of a done box; `QuestionFile.feature` compares all three.
 - `src/textChange.ts` finds the smallest change between two texts, for the host and the page: only that range of the document is replaced.
+- `src/stateLine.ts` knows the first line of a question file, which says whose turn it is, and what a pause after "Send" makes of it. The bridge, the host and the page use it.
 - `src/headings.ts` finds the line of a heading by its name, and `src/shownAddress.ts` makes an address safe to show, both for the host and the page.
 - `scripts/editorBuild.ts` bundles the editor with esbuild and decides whether it is up to date. `scripts/codeGrammars.ts` writes the grammars, and `scripts/licences.ts` the licence texts; the build stops if one is missing.
 - Host and webview talk with [`postMessage`](https://code.visualstudio.com/api/extension-guides/custom-editors#custom-text-editor).

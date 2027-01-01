@@ -185,6 +185,7 @@ Feature: Bridge
         | only the first line changes                         | 15      | still waits             |
         | the user corrects an answer and sends it            | 1       | has ended with answered |
         | the user empties the done box                       | 2       | has ended with paused   |
+        | the user pauses in Graspmark                        | 2       | has ended with paused   |
         | the file is empty for 1 second and comes back       | 15      | still waits             |
         | Claude writes a new round and does not hand it over | 10      | still waits             |
         | Claude writes a new round and does not hand it over | 11      | has ended with replaced |
@@ -358,6 +359,7 @@ Feature: Bridge
         | state | box      | hours | number |
         | ✅    | empty    | 48    | 2      |
         | ⏳    | ticked   | 48    | 2      |
+        | ⏳    | empty    | 48    | 2      |
         | ✅    | ticked   | 23    | 2      |
         | ✅    | ticked   | 25    | 1      |
 

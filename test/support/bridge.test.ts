@@ -10,6 +10,8 @@ import { Refusal } from '../../src/bridge/outside.ts';
 import { writeStateLine } from '../../src/bridge/questionFile.ts';
 import { folderSetting, settings } from '../../src/bridge/settings.ts';
 import { runWait } from '../../src/bridge/wait.ts';
+import { withDoneBoxEmptied, withoutDoneBoxLine } from '../../src/doneBox.ts';
+import { PAUSED, WAITING_FOR_YOU, withStateLine } from '../../src/stateLine.ts';
 import { BridgeOnDisk, HOUR_MS, READ, roundText, WAITING } from './bridgeOnDisk.ts';
 import { runIn, writeBridge } from './bridgeProgram.ts';
 import { Waiting } from './waiting.ts';
@@ -205,6 +207,27 @@ describe('the place of a round that the user has changed', () => {
 		disk.pauseAnswer(file);
 		changeTopic();
 		expect(await disk.place({ work: 'Icons' })).toMatchObject({ is: 'paused', round: 1, next: 'wait' });
+	});
+
+	it.each([
+		['emptied the done box', (text: string) => withDoneBoxEmptied(text)],
+		['deleted its line', (text: string) => withoutDoneBoxLine(text)],
+	])('is not free for other work while the first line says "PAUSED", because the user has %s', async (_what, pause) => {
+		const file = await handOver();
+		disk.send(file);
+		await disk.read(file);
+		const sent = disk.text(1);
+		const paused = withStateLine(pause(sent), PAUSED);
+		disk.write(1, paused);
+		disk.pass(48 * HOUR_MS);
+		expect(await disk.place({ work: 'Icons' })).toMatchObject({ is: 'paused', round: 1, next: 'wait' });
+		expect(await disk.place({ work: 'Sounds', isNew: true })).toMatchObject({ is: 'free', file: disk.path(2) });
+		expect(await disk.take(file)).toMatchObject({ is: 'paused' });
+		expect(disk.text(1)).toBe(paused);
+		// Graspmark did not know Claude's line any more.
+		disk.write(1, withStateLine(sent, WAITING_FOR_YOU));
+		expect(await disk.take(file)).toMatchObject({ is: 'taken' });
+		expect(disk.text(1)).toBe(sent);
 	});
 
 	it('still waits for the user when only the topic of a round without an answer has changed', async () => {
