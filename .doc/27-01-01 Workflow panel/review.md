@@ -86,7 +86,7 @@ stop
 
 ## Findings
 
-### F1 (low, open): A short cover during the drawing still keeps an unreadable diagram
+### F1 (low, fixed): A short cover during the drawing still keeps an unreadable diagram
 
 - **Where:** `src/editor/readableDrawing.js:68` and `src/editor/diagramFrame.js:100`.
 - **Input:** a dark theme and a diagram with a light box. Another tab covers the view while the boxes are measured, and the view is shown again before the image is ready.
@@ -96,7 +96,7 @@ stop
 - **Repair:** let the frame tell the page that it could not measure, and repeat in this case too. Or note each loss of the size during the drawing. Add an example with this order.
 - **Also:** `todo.md` task 18 says "Bug class: made impossible by these examples". Examples can notice a fault, but not make it impossible. This finding shows a case that they miss.
 
-### F2 (low, open): The end of a work by its name can leave a second record
+### F2 (low, fixed): The end of a work by its name can leave a second record
 
 - **Where:** `src/bridge/progress.ts:82` and `:91`, `src/bridge/finish.ts:85`, `src/bridge/works.ts:50`.
 - **Input:** two records of one project have pull request 25, with the names "Guided tests" (newer) and "Test guide". Claude calls `progress` with `done` and only the name "Guided tests", or `finish` for a question file without a pull request.
@@ -105,7 +105,7 @@ stop
 - **Expected:** the decision before task 5: the end deletes every record that fits, so that no older one comes back.
 - **Repair:** in `remove`, use the pull request of the first record that fits if the call gives none. `take` in `src/works.ts:251` does this already. One shared function for both would keep them the same.
 
-### F3 (low, open): Two question files can show the same record
+### F3 (low, fixed): Two question files can show the same record
 
 - **Where:** `src/works.ts:251`. The comment in line 250 says "No other work gets them".
 - **Input:** one record "Guided tests" with pull request 25. One question file belongs to "Guided tests" without a pull request, another one to "Test guide" with pull request 25.
@@ -114,7 +114,7 @@ stop
 - **Expected:** one record belongs to one work, as the comment says.
 - **Repair:** let `take` leave out the records in `taken`, or correct the comment if this is wanted.
 
-### F4 (low, open): With a round of another program, no tool can end the work
+### F4 (low, fixed): With a round of another program, no tool can end the work
 
 - **Where:** `src/bridge/progress.ts:72` (refusal), `src/bridge/finish.ts:75` (`replaced`), `src/bridge/place.ts:137`.
 - **Input:** Claude has read the answers of a round. Then another program, or Claude without `place`, writes a round with another heading into the question file.
@@ -124,7 +124,7 @@ stop
 - **Expected:** at least one tool leads out.
 - **Repair:** let the answer "replaced" of `finish` say what to do if the work has ended: ask the user, and delete or rename the question file. Then `progress` with `done` works. The older part fits into the backlog.
 
-### F5 (low, open): Two bridges that write at once can lose a value
+### F5 (low, fixed): Two bridges that write at once can lose a value
 
 - **Where:** `src/bridge/progress.ts:77` to `:107`. The queue in `src/bridge/server.ts` works only inside one bridge.
 - **Input:** two sessions call `progress` for the same work at the same moment, one with a stage and one with a pull request.
@@ -132,7 +132,7 @@ stop
 - **Expected:** `spec.md` §3 says "What a call leaves out keeps its value". §4 says "the last call wins", but only for two sessions with the same name, and not that a value can get lost.
 - **Repair:** one sentence in §4 is enough. The next call repairs the record. If it has to be safe, read the record again after the writing, and repeat if a value is missing.
 
-### F6 (low, open): Some faults are noticed by no test
+### F6 (low, fixed): Some faults are noticed by no test
 
 The reviewer planted faults in a copy and ran the tests of this feature. These stayed unseen:
 
@@ -147,7 +147,9 @@ The reviewer planted faults in a copy and ran the tests of this feature. These s
 - **Two bridges that write at once** have no test, see F5.
 - **Repair:** one more example for the pull request (an hour later Claude asks with another one), and one for F1. One unit test for the line ends is cheap. Leave the rest.
 
-### F7 (low, open): Some texts are out of date or too strong
+Re-review: the accepted part is done, the example for the pull request and the one for F1. By the decision of the user, these gaps stay: the line ends, the single escapes, and the check "PlantUML has asked for no file".
+
+### F7 (low, fixed): Some texts are out of date or too strong
 
 - `spec.md` §2 does not name `src/workWatch.ts`, `src/knownFiles.ts`, `src/questionPlaces.ts`, `src/messages.ts`, `src/editor/toolbar.js`, and the two files of task 18, `src/editor/diagramFrame.js` and `src/editor/readableDrawing.js`.
 - `spec.md` §1: the sample of the page has no signs, no bar and no picture. §3 and the user's decision before task 14 say that they are there.
@@ -155,6 +157,43 @@ The reviewer planted faults in a copy and ran the tests of this feature. These s
 - `spec.md` §3 says "A record of a newer form is refused too". In fact `progress` refuses every call for a project that has one such record, also for another work (task 3, "Done").
 - `spec.md` does not say what happens when `progress` with a stage comes after `finish`. It makes a new record, so the finished work is on the page again until `done` or for up to 30 days. Tried: `done` removes it. This is a sensible behaviour, because a work can begin again, but it needs a sentence.
 - `manual-check.md` names only the package from commit `88f679a`. Step 5 was accepted "with the repair of task 18", so it used another package. The record should name it.
+
+### F8 (low, open): `progress` with `done` can end a work while its own question file is not finished
+
+- **Where:** `src/bridge/progress.ts:63` and `:64`, called from `checkEnd`. The repair of F2 gives it all names of the records (`:89`).
+- **Input:** the two records of F2, "Guided tests" and "Test guide", both with pull request 25. Each work has a question file without a pull request. Claude has read the answers in the one of "Guided tests", and the one of "Test guide" waits for the user. Claude calls `progress` with `done` and the name "Guided tests".
+- **What happens:** `questionsOf` looks at only one question file, here the one of "Test guide". It waits for the user, so the end is accepted. Both records are deleted, and "Guided tests" stays under "Claude's turn" without a stage. Before the repair, the call was refused and named `finish` with the right file.
+- **Tried:** yes, with records written by hand. In normal use they need two bridges that write at the same moment.
+- **Older part:** the same happens with only one record, without any file written by hand, if the question file of "Test guide" has pull request 25. This was so before the repair too (tried with both versions).
+- **Expected:** the comment of `checkEnd`: while the question file shows a turn of Claude, only `finish` can end the work.
+- **Repair:** let `checkEnd` look at every running question file that fits by the pull request or a name, and refuse if one of them shows a turn of Claude. Add one example.
+
+### F9 (low, open): A record can go to the work with its name, and not to the one with its pull request
+
+- **Where:** `src/works.ts:252` to `:261`. The repair of F3 brought this.
+- **Input:** the question file of "Other" has pull request 26, and the one of "Guided tests" has 25. Claude has told a stage for "Guided tests" with pull request 26, and one for "Test guide" with pull request 25.
+- **What happens:** both question files have the pull request of some record, so the order of the memories decides. If "Guided tests" comes first, it takes the record with 25, and also the one with 26, because of the name. "Other" shows no stage. Before the repair it showed the stage of the record with 26.
+- **Tried:** yes, only with the tools `place`, `hand_over` and `progress`. One of the two orders goes wrong. The input is odd: a name and the pull requests are crossed.
+- **Expected:** `spec.md` §3: "if two question files fit, the one with its pull request gets it".
+- **Repair:** before a work takes a record only by the name, leave out the records whose pull request belongs to another running question file. Add one example.
+
+### F10 (low, open): The end of one work can delete the record that the page shows under another one
+
+- **Where:** `src/bridge/works.ts:53`, called from `src/bridge/finish.ts` and `src/bridge/progress.ts`.
+- **Input:** the two records of F2, both with pull request 25. The question file of "Guided tests" has no pull request, and its answers are read. The one of "Test guide" has pull request 25 and waits for the user. Claude calls `finish` for "Guided tests".
+- **What happens:** the page has shown the stage only under "Test guide". After the call both records are gone, and "Test guide" shows no stage, although it goes on. Before the repair, its own record stayed.
+- **Tried:** yes, with records written by hand.
+- **Older part:** with only one record, "Guided tests" with pull request 25, the end by this name deletes it too, and the page has shown it under "Test guide". This was so before the repair (tried with `progress` and `done`, with both versions).
+- **Expected:** the page and the end agree on which work a record belongs to.
+- **Repair:** one sentence in `spec.md` §4 is enough: works with the same pull request count as one work, so the end of one deletes the record of both, and Claude can tell the stage again. Nothing else is lost.
+
+### F11 (low, open): No test notices the part of the repair of F2 in `progress.ts`
+
+- **Where:** `src/bridge/progress.ts:88` to `:92`, and the first new example in `test/features/Bridge.feature`.
+- **Input:** `src/bridge/progress.ts` as it was before the repair, with the rest of the repair.
+- **What happens:** all tests of the bridge stay green. But then the answer of `done` names "Test guide" under "Other works that are recorded for this project", although its record was just deleted. The names for `checkEnd` are not tested either, see F8.
+- **Tried:** yes, with all tests of `Bridge.feature` and `bridge*.test.ts`. The code itself is right: with the repair, the answer names only the works that are left.
+- **Repair:** let the example "The work has ended, and a second record has its pull request" also check that the answer names no other work.
 
 ## Do the new tests turn red?
 
@@ -213,3 +252,49 @@ It ran on 2027-01-01, see `manual-check.md`. The user accepted steps 2 to 5. Ste
 4. F5 and F7: correct the texts.
 5. F4: one sentence in the answer now, and the older circle into the backlog.
 6. In the other repository: the line in the `dev-workflow` skill that names `progress`.
+
+## Re-review
+
+2027-01-01, by a reviewer who did not write the code. Reviewed: the repairs of tasks 19 and 20, `git diff 888ce2b b71c5bb`, and the code that calls them.
+
+**Result:** F1 to F7 are fixed. There are four new findings, F8 to F11, all low. F8, F9 and F10 are rare: two works share a pull request, or their names and pull requests are crossed. In each of them the page shows a wrong or missing stage, or a work that stays too long. No document and no answer of the user gets lost.
+
+| Check | Result |
+| --- | --- |
+| `npm run lint` | no errors |
+| `npm --prefix test run typecheck` | no errors |
+| `npm run check:page` | no errors |
+| `npm test` | 8,863 passed, 748 skipped, no known failures |
+| `dwf lint` | no problem found |
+
+The checks ran shortly before the commit. The code and the tests in the commit are the same, compared byte by byte.
+
+**Do the new examples turn red?** Each part was taken out in a copy outside of the repository. Without a fault, the tests were green there.
+
+| Finding | Taken out | Result |
+| --- | --- | --- |
+| F1 | the old `diagramFrame.js`; the frame always says "measured" | red, 1 example each |
+| F2 | the old `src/bridge/works.ts` | red, 2 examples |
+| F2 | the old `src/bridge/progress.ts` | **green**, see F11 |
+| F3 | the old `src/works.ts`; only the order by pull request | red, 2 examples and 1 example |
+| F4 | the old answer of `finish` | red, 1 example |
+| F6 | the pull request of the record always counts | red, 2 examples |
+
+**Checked and fine:**
+
+- **Drawing again:** a normal diagram is drawn once. If the frame always says "not measured", or leaves the word out as a hostile frame could, the diagram is drawn 4 times and then shown. An error and a drawing that takes too long are not repeated for this reason. So a hostile frame can hold up the next diagram for at most about 40 seconds.
+- **The way out of F4:** the example goes the whole way: `finish` says "replaced", the user deletes the file, `progress` with `done` deletes the record. The entry in the backlog describes the rest.
+- **`others`:** after the end, the answer names only works that still have a record.
+- **The order on the page** comes from the last sorting, by the opened folder and the last activity. The repair does not change it. Only works with exactly the same time can change places.
+- **Silent question files** take no record, as before, and still count as an activity.
+- **Files on a server:** a question file there takes its record, as before, and no path of a server was asked for.
+- **The end with a pull request that no record has:** if both records of F2 have 25 and Claude says `done` with 30, "Test guide" stays. This was so before. `progress` without `done` acts in the same way.
+- **The texts:** the changed sentences of `spec.md` fit to the code, except for the one in F9. The sample of the page has the right signs, and 4 of 11 tasks give 3 green squares.
+
+**Bug class in task 19:** the wording "noticed by the new example" is right for F1, and it corrects task 18. The task says nothing about F2 and F3. There it could say: one function decides which records belong to a work, and the new examples notice a caller that does not use it, except for the gap in F11.
+
+**Not checked:**
+
+- `npm run test:all`, `npm run test:skill` and everything that opens VS Code. The cover by another tab was tried only in Chromium, by taking the page out of the layout.
+- The sentence in `manual-check.md` about the test results before the second package. The reviewer cannot see this run.
+- macOS and Linux, and two real bridge programs at once.

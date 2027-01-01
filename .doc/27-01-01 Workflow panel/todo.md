@@ -126,7 +126,7 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (user, 2027-01-01):** F1, F2, F3 and the missing example of F6 are repaired now. For F5 and F7 only the texts change. For F4, `finish` gets one sentence with the way out, and the rest goes into the backlog. **Why:** the repairs are small, the lost value of F5 is rare and can be told again, and the circle of F4 is older than this feature.
 
-**Decision (Claude, 2027-01-01):** if two question files fit to one record, the one with its pull request gets it, and the other one shows no stage. **Why:** the pull request comes before the name everywhere else.
+**Decision (Claude, approved by the user, 2027-01-01):** if two question files fit to one record, the one with its pull request gets it, and the other one shows no stage. **Why:** the pull request comes before the name everywhere else.
 
 - [x] **19. Repair the rare cases (review.md F1, F2, F3, F6).** F1: the frame tells whether the drawing had a size while its colours were checked, and the view draws again if not, at most three times more. F2 and F3: `allRecordsOfWork` in `src/workRecord.ts`, used by the bridge and the page. F6: two examples of `Work.StageShown`. Fault caught: a cover only during the check; a second record that stays after the end; one record shown under two works; the pull request of an older record counts.
   **Verification:** the new examples of F1, F2 and F3 red before the repair and green after it. Those of F6 red if the pull request of the record always counts. `npm test` green.
