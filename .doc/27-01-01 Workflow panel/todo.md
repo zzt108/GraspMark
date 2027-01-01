@@ -102,7 +102,8 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 - [x] **14. The signs and the bar.** `src/workPage.ts`: the signs in the headings, and the bar before the number of the tasks (`spec.md` §3, "The picture and the signs"). `Work.TasksCounted`. Fault caught: the bar is full although a task is open.
   **Verification:** the examples of `Work.feature` green, and a link to a heading of the page still works.
   **Done:** the sign stays out of the name of a heading, but the space behind it becomes a `-`, as on GitHub. So the link is now `#-waiting-for-you`.
-**Decision (Claude, 2027-01-01):** in the picture, the empty squares are darker than in the sample of round 11. The project and the name of a work are cut at 40 characters each. The box "and 2 more" is grey. **Why:** the formatted view turns the lighter grey black, and a long project name must not hide the name of the work.
+
+**Decision (Claude, approved by the user, 2027-01-01):** in the picture, the empty squares are darker than in the sample of round 11. The project and the name of a work are cut at 40 characters each. The box "and 2 more" is grey. **Why:** the formatted view turns the lighter grey black, and a long project name must not hide the name of the work.
 
 - [x] **15. The picture.** New `src/workPicture.ts`, without VS Code: the source of the picture, used by `src/workPage.ts`. `Work.OverviewDrawn`, and the new examples of `Work.TextShownAsWritten`, drawn by the real PlantUML in Chromium. Fault caught: a name from a strange project changes the picture, or asks for a file.
   **Verification:** `npm test` green, then `npm --prefix test run rules:overview`, then `npm run test:all` green (4 to 5 minutes), and no window on the user's screen.
@@ -110,7 +111,7 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 ## Part 6: documents and the last check
 
-- [ ] **16. Documents and the skill.** `docs/user-guide.md`, `README.md`, `NOTES.md`, `CLAUDE.md`, and one paragraph in `claude-plugin/skills/graspmark/SKILL.md`: when Claude calls `progress`. No test: the texts hold no logic.
+- [x] **16. Documents and the skill.** `docs/user-guide.md`, `README.md`, `NOTES.md`, `CLAUDE.md`, and one paragraph in `claude-plugin/skills/graspmark/SKILL.md`: when Claude calls `progress`. No test: the texts hold no logic.
   **Verification:** `npm run test:skill` green (about 2 minutes), and the setting, the command and the tool have the same names everywhere.
 - [ ] **17. Guided manual check (manual, with the user).** A round in the question file, and `manual-check.md` as the record. The test copy of VS Code with the package, and `GRASPMARK_HOME` with a copy of `~/.graspmark`. It shows the three points of `spec.md` §5: the page is easy to read in a light and a dark theme, a new Claude session tells its stage by itself, and with the real projects nothing wrong is on the page.
   **Verification:** the user has pressed "OK" in each step, and the record of the stage in the copied folder has the time of the new session.
