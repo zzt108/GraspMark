@@ -70,6 +70,17 @@ Finished:
 1. "A panel with the state of the workflow". Its data can come from `dwf status --json`.
 2. The rest of Milestone 2. Its icon libraries have a low priority.
 
+### Graspmark on the VS Code Marketplace (2027-01-01)
+
+The user's wish: everybody can find and install Graspmark from VS Code, with an impressive presentation. Wanted after the repair of "Set up Claude Code can fail in the terminal of VS Code", so that the first users get the good version. The same holds for a `.vsix` to download from the GitHub releases.
+
+Checked in the documentation of VS Code on 2027-01-01:
+
+- **Needed:** a publisher, made by the user with a Microsoft account. The package can be uploaded by hand on the page of the publisher, without an access token. Global access tokens of Azure DevOps end on 2027-01-27, so a later automatic way is "Trusted Publishing" from GitHub Actions.
+- **The page** is the `README.md`. Its images need `https` addresses and must not be SVG. A PNG icon of at least 128x128 pixels is missing, and so are `repository`, `keywords` (30 at most) and the colour of the banner in `package.json`.
+- **Cannot be undone:** the name of a removed extension can never be used again, and neither can the number of a deleted version.
+- **Not found there:** the price, and whether a GIF or a video is allowed.
+
 ### A second key after another first key than Ctrl+K is also typed (2026-12-27)
 
 Left out of the [bug package of 2026-12-27](<26-12-27 Shortcuts, switch and send/spec.md>): the formatted view knows only Ctrl+K as the first key of a shortcut. For a shortcut of the user's own with another first key, the second key is typed into the text.
@@ -221,6 +232,13 @@ High priority (user, 2026-12-29). A panel shows the phase, the progress, the nex
 The sound for question files outside the opened folders finds new projects in the project list of Claude Code (`~/.claude.json`). In the long run Graspmark must not depend on Claude Code: it has to work with other AI tools too. To decide: other project lists, or a way for any tool to announce a question file. See [the specification](<26-12-31 Question sound outside the workspace/spec.md>). (Decided by the user on 2026-12-31: later.)
 
 ## Issues
+
+### "Set up Claude Code" can fail in the terminal of VS Code (bug, 2027-01-01)
+
+The user ran "Graspmark: Set up Claude Code" of version 0.2.25 in the daily VS Code. The skill and the bridge were copied, but the line `claude mcp add ...` did not work in the terminal that the command opened (PowerShell 7). Copied by hand into a PowerShell window, the same line worked. The error message is gone.
+
+- **Hint, not a proof:** the history of PowerShell holds the line only once. So it probably did not start in the terminal of VS Code.
+- **To do:** try to reproduce it in the test copy with the same terminal profile, without touching the user's Claude settings. If that does not work, the command should at least say what to do when the line fails.
 
 ### A typed letter can get lost in a very rare order of saves (2026-12-29)
 

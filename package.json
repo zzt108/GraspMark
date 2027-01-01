@@ -2,7 +2,7 @@
 	"name": "graspmark",
 	"displayName": "Graspmark",
 	"description": "Enhanced communication between Claude and you: diagrams, sounds and text for well-informed decisions",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"publisher": "zzt108",
 	"private": true,
 	"license": "GPL-3.0-or-later",
