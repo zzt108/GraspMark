@@ -58,9 +58,11 @@ export const FALSE_PLAYER = `function global:Add-Note([string]$Text) {
 function global:New-TestObject {
 	if ("$($args[0])" -match 'SpeechSynthesizer$') {
 		$voice = Microsoft.PowerShell.Utility\\New-Object PSObject
+		$voice | Add-Member NoteProperty Volume 100
 		$voice | Add-Member ScriptMethod Speak {
 			if ($env:NO_VOICE) { throw 'no voice' }
-			Add-Note "spoken $($args[0])"
+			$volume = if ($this.Volume -eq 100) { '' } else { " at $($this.Volume) percent" }
+			Add-Note "spoken voice\${volume}: $($args[0])"
 		}
 		return $voice
 	}

@@ -227,3 +227,12 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 - [x] **21. Guided manual check,** the first use of the feature itself, with the five points of section 5. (manual, with the user) The steps and the setup stand in `manual-check.md`.
   **Verification:** the user has answered each step on the page; the outcome stands in `manual-check.md`.
+
+## After the manual check
+
+**Decision (user, 2027-01-01):** the signal is the sound, and right after it the voice, also without a wake-up sound and also for finished work. This replaces the voice in the place of the sound. **Why:** the sound draws attention, so that the user does not miss the beginning of the name.
+
+**Decision (user, 2027-01-01):** a setting says how loud the voice is. **Why:** not recorded.
+
+- [x] **26. The sound before the voice, and the volume of the voice.** `Sound.NameSpoken` and the sounds of `Bridge.OtherPlaceTold` and `Bridge.FinishedOnlyAtEnd` get the new expected values, then the code. New setting `graspmark.questions.voiceVolume`. Fault caught: the voice comes without the sound, or the volume does not reach the voice.
+  **Verification:** `npm test` and `npm run test:skill` green.

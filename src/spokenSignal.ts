@@ -18,7 +18,7 @@ export type News = 'new' | 'finished';
 /** Must differ from a question, so that the user does not come for nothing. A first file needs no number here. */
 const spokenEnd = (file: string) => `${spokenName(file).replace(/ 1$/, '')} finished`;
 
-/** The text for the signal of a file; nothing when the user wants the sound file. Any other value counts as `spoken`. */
+/** The text after the sound of the signal; nothing when the user wants only the sound. Any other value counts as `spoken`. */
 export function spokenSignal(setting: unknown, file: string, news: News = 'new'): string {
 	if (setting === 'soundFile') return '';
 	return news === 'new' ? spokenName(file) : spokenEnd(file);

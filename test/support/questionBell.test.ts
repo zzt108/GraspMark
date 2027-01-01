@@ -23,7 +23,7 @@ it('the extension starts with VS Code, also without a formatted view', () => {
 it('`sound` counts for each folder, and a project cannot choose the signal or name a file of a sound', () => {
 	const scopeOf = (name: string) => contributes.configuration.properties[`graspmark.questions.${name}`]!.scope;
 	expect(scopeOf('sound')).toBe('resource');
-	for (const name of ['signal', 'soundFile', 'wakeSoundFile', 'handoffSoundFile', 'handoffWakeSoundFile']) {
+	for (const name of ['signal', 'voiceVolume', 'soundFile', 'wakeSoundFile', 'handoffSoundFile', 'handoffWakeSoundFile']) {
 		expect(scopeOf(name), name).toBe('application');
 	}
 });

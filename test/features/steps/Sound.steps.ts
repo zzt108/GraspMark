@@ -8,6 +8,7 @@ import { SEND_SIGN } from '../../../src/doneBox';
 import { isQuestionFile, QuestionBell } from '../../../src/questionBell';
 import { diskMemory } from '../../../src/questionMemory';
 import { type Place, playSound, soundsOf, type SoundSystem, thisSoundSystem } from '../../../src/questionSound';
+import { playPlace } from '../../../src/soundSettings';
 import { spokenSignal } from '../../../src/spokenSignal';
 import { PAUSED, withStateLine } from '../../../src/stateLine';
 import { ROOT } from '../../support/paths';
@@ -29,6 +30,7 @@ class Computer {
 	private readonly real = thisSoundSystem(false);
 	questionFile = '';
 	hasVoice = true;
+	volume: unknown = 100;
 	system: SoundSystem;
 
 	constructor() {
@@ -70,7 +72,7 @@ class Computer {
 	get heard(): string {
 		const { happened } = this;
 		const heard = happened.flatMap((line, at) => {
-			if (line.startsWith('spoken ')) return [`voice: ${line.slice(7)}`];
+			if (line.startsWith('spoken ')) return [line.slice(7)];
 			return line.startsWith('start ') && happened[at + 1] === `end ${line.slice(6)}` ? [basename(line.slice(6))] : [];
 		});
 		return heard.join(', ') || 'nothing';
@@ -81,7 +83,8 @@ class Computer {
 	}
 
 	giveSignal(): Promise<void> {
-		return playSound(this.system, 'signal', this.files.signal, spokenSignal('spoken', this.questionFile));
+		const settings = { signal: 'spoken', voiceVolume: this.volume, soundFile: this.files.signal, wakeSoundFile: '' };
+		return playPlace(this.system, (name) => settings[name], this.questionFile, 'signal');
 	}
 
 	close(): void {
@@ -162,13 +165,13 @@ class Desk {
 					{
 						...system,
 						run: async (_program, _args, { env }) => {
-							const usual = env.SPOKEN_TEXT ? `voice: ${env.SPOKEN_TEXT}` : env.USUAL_SOUND!;
+							const usual = `${env.USUAL_SOUND}${env.SPOKEN_TEXT ? `, voice: ${env.SPOKEN_TEXT}` : ''}`;
 							this.heard.push({ at: this.clock.now, place, usual });
 						},
 					},
 					place,
 					'',
-					spokenSignal(this.signal, file),
+					{ text: spokenSignal(this.signal, file), volume: 100 },
 				),
 		});
 		this.windows.push(bell);
@@ -512,12 +515,15 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 		Given('the question file has a name of 70 letters "a"', () => {
 			here().questionFile = `C:\\Work\\${'a'.repeat(70)}-dialogue.md`;
 		});
+		And('the setting "voiceVolume" is {string}', (_ctx, volume: string) => {
+			here().volume = /^-?\d+$/.test(volume) ? Number(volume) : volume;
+		});
 		And('no voice can speak', () => {
 			here().hasVoice = false;
 		});
 		When('the signal for its questions is given', () => here().giveSignal());
 		Then('the voice says 60 letters "a" and the number 1', () => {
-			expect(here().heard).toBe(`voice: ${'a'.repeat(60)} 1`);
+			expect(here().heard).toBe(`Ring01.wav, voice: ${'a'.repeat(60)} 1`);
 		});
 		Given('the setting "sound" is {string} for the user and {string} for the project', (_ctx, _user: string, project: string) => {
 			// VS Code gives the bell the value for the folder. The scope in `package.json` is checked beside these rules.

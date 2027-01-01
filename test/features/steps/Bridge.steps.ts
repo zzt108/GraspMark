@@ -465,7 +465,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 				environment: { SystemRoot: 'C:\\Windows' },
 				isRemote: false,
 				run: async (_program: string, _args: string[], { env }: { env: NodeJS.ProcessEnv }) =>
-					void played.push(env.SPOKEN_TEXT ? `voice: ${env.SPOKEN_TEXT}` : env.USUAL_SOUND!),
+					void played.push(`${env.USUAL_SOUND}${env.SPOKEN_TEXT ? `, voice: ${env.SPOKEN_TEXT}` : ''}`),
 			};
 			const read = (setting: string) => (setting === 'signal' ? spoken : '');
 			await giveSounds(

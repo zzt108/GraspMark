@@ -699,16 +699,16 @@ Feature: Bridge
       Then the window plays "<played>"
 
       Examples:
-        | sound | signal    | asked         | file               | played                                                       |
-        | once  | spoken    | signal        | Shop-dialogue-2.md | voice: Shop 2                                                |
-        | once  | soundFile | signal        | Shop-dialogue-2.md | Ring01.wav                                                   |
-        | twice | spoken    | signal        | Shop-dialogue-2.md | chimes.wav, 12 seconds after its end, voice: Shop 2          |
-        | off   | spoken    | signal        | Shop-dialogue-2.md | nothing                                                      |
-        | once  | spoken    | finished work | Shop-dialogue.md   | voice: Shop finished                                         |
-        | once  | spoken    | finished work | Shop-dialogue-2.md | voice: Shop 2 finished                                       |
-        | once  | soundFile | finished work | Shop-dialogue-2.md | Ring01.wav                                                   |
-        | twice | spoken    | finished work | Shop-dialogue-2.md | chimes.wav, 12 seconds after its end, voice: Shop 2 finished |
-        | off   | spoken    | finished work | Shop-dialogue-2.md | nothing                                                      |
+        | sound | signal    | asked         | file               | played                                                                   |
+        | once  | spoken    | signal        | Shop-dialogue-2.md | Ring01.wav, voice: Shop 2                                                |
+        | once  | soundFile | signal        | Shop-dialogue-2.md | Ring01.wav                                                               |
+        | twice | spoken    | signal        | Shop-dialogue-2.md | chimes.wav, 12 seconds after its end, Ring01.wav, voice: Shop 2          |
+        | off   | spoken    | signal        | Shop-dialogue-2.md | nothing                                                                  |
+        | once  | spoken    | finished work | Shop-dialogue.md   | Ring01.wav, voice: Shop finished                                         |
+        | once  | spoken    | finished work | Shop-dialogue-2.md | Ring01.wav, voice: Shop 2 finished                                       |
+        | once  | soundFile | finished work | Shop-dialogue-2.md | Ring01.wav                                                               |
+        | twice | spoken    | finished work | Shop-dialogue-2.md | chimes.wav, 12 seconds after its end, Ring01.wav, voice: Shop 2 finished |
+        | off   | spoken    | finished work | Shop-dialogue-2.md | nothing                                                                  |
 
     Scenario: The question file is in Hungarian
       Given the answers of a Hungarian round were read

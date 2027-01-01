@@ -339,9 +339,9 @@ The texts of the buttons can be in any language. If a step has only one of the t
 - Outside the opened folders Graspmark looks every 3 seconds, so the sound can come a moment later. There only your own value of "Sound" counts, not the one of that project. It does not watch those folders, so you can still rename them.
 - To find new projects, Graspmark reads the list of Claude Code (`.claude.json` in your home folder, or in the folder of `CLAUDE_CONFIG_DIR` when VS Code has that variable). It takes only the folders of the projects from it. It keeps the paths of the question files that it has seen in its own storage, and no text of them.
 - If you answer before the signal, it is left out. A changed heading counts as a new round.
-- A voice of Windows says the name of the project and the number of the question file, for example "Shop 2". `Shop-dialogue.md` has the number 1. The setting "Signal" brings the sound file back.
+- After the sound, a voice of Windows says the name of the project and the number of the question file, for example "Shop 2". `Shop-dialogue.md` has the number 1. "Voice Volume" sets how loud the voice is, and the setting "Signal" turns it off.
 - The setting "Sound" chooses one sound, two sounds or none, and "Sound File" and "Wake Sound File" choose your own files. See [the settings](#settings-for-questions).
-- A sound for new questions stops after 60 seconds, also when your file is longer.
+- A sound for new questions stops after 60 seconds, also when your file is longer. The voice belongs to these 60 seconds.
 - There is no sound while VS Code is closed, on macOS and Linux, when VS Code works on another computer (WSL, SSH), and when the window of VS Code is in Restricted Mode. A project without Claude Code rings only when its folder is opened, or its question file is on a tab or was seen before. If you have turned off the watching of files (`files.watcherExclude`) for an opened folder, you hear it only at the start.
 
 ## Set up Claude Code
@@ -363,7 +363,7 @@ You need [Node.js](https://nodejs.org/) 18 or newer, and the command `claude` in
 - The page with new questions does not take the keyboard from you while you type in another page.
 - Each piece of work, such as a pull request, has a question file of its own until it is finished. With several, the names end with `-2`, `-3` and so on.
 - The first line of the file is always in English. It says whose turn it is, also when Claude needs you in another place, such as a terminal.
-- When Claude has finished the work, a voice says "Shop finished", and the file shows how the work ended. With `soundFile` in the setting "Signal" you hear the sound file.
+- When Claude has finished the work, you hear the sound and a voice that says "Shop finished", and the file shows how the work ended. With `soundFile` in the setting "Signal" you hear only the sound.
 
 **Where the questions are.** The question file is named after the project: `<Project>-dialogue.md`, in the folder `.doc` when the project has one, else in its main folder. Keep it open in a tab; each round of questions replaces the last one. Git does not see the file.
 
@@ -371,16 +371,17 @@ You need [Node.js](https://nodejs.org/) 18 or newer, and the command `claude` in
 
 ### Settings for questions
 
-The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first nine below, count from the next round of questions on. The extension reads Sound, Sound File and Wake Sound File for new questions. You can set the first four for yourself or for one project, and the four files of the sounds only for yourself. The `graspmark.view.*` settings, the last two, count at once, and only your user settings can set them.
+The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first ten below, count from the next round of questions on. The extension reads Sound, Signal, Voice Volume, Sound File and Wake Sound File for new questions. You can set the first four for yourself or for one project, and the others only for yourself. The `graspmark.view.*` settings, the last two, count at once, and only your user settings can set them.
 
 | Setting | Choices |
 | --- | --- |
 | Ask In File | `whenUseful`: several questions, or one that needs an explanation. `always`: every question. `onlyWhenAsked`: only when you ask for a file. |
 | Folder | Another folder for the question file, relative to the project. Its name may hold letters, digits, spaces and `.`, `_`, `-`, `/`; with any other sign the setting does not count. |
 | Diagrams | `plantuml`, `images` or `none`. |
-| Sound | `once`: one sound, the signal. `twice`: a short wake-up sound, and about 12 seconds after it the signal, for a Bluetooth speaker that sleeps. `off`: no sound. On Windows only. |
-| Signal | `spoken`: for new questions, a voice says the name of the project and the number of the question file, such as "Shop 2". When Claude Code is [connected](#set-up-claude-code), it also says "Shop finished". `soundFile`: you hear the sound file. If the voice cannot speak, you hear the sound file too. |
-| Sound File | Your own signal for finished work, and for new questions when "Signal" is `soundFile`: the absolute path of a `.wav` file on a drive of your computer. If the file cannot be played, you hear the usual sound. The same holds for the next three. |
+| Sound | `once`: the signal. `twice`: a short wake-up sound, and about 12 seconds after it the signal, for a Bluetooth speaker that sleeps. `off`: no sound. On Windows only. |
+| Signal | `spoken`: for new questions, you hear the sound, and then a voice says the name of the project and the number of the question file, such as "Shop 2". When Claude Code is [connected](#set-up-claude-code), it also says "Shop finished". `soundFile`: you hear only the sound, also when the voice cannot speak. |
+| Voice Volume | How loud the voice is, from 0 to 100. 100 is as loud as the volume of Windows allows. The sounds do not change. |
+| Sound File | Your own sound for new questions and for finished work: the absolute path of a `.wav` file on a drive of your computer. If the file cannot be played, you hear the usual sound. The same holds for the next three. |
 | Wake Sound File | Your own wake-up sound for a question. Take a short one, because the signal waits for its end. |
 | Handoff Sound File | Your own signal when the work goes on in a new session. |
 | Handoff Wake Sound File | Your own wake-up sound when the work goes on in a new session. |

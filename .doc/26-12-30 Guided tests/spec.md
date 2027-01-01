@@ -65,11 +65,12 @@ The `dev-workflow` skill lies in another repository. Its text about the manual c
 ### Spoken signal
 
 - The new setting `graspmark.questions.signal` has the values `spoken` (default) and `soundFile`. Only the user's value counts, not that of a project.
-- With `spoken`, the signal is the name of the project and the number of the question file, for example "GraspMark 2" for `GraspMark-dialogue-2.md`. The first file, without a number in its name, counts as number 1.
-- `graspmark.questions.sound` stays as it is. With `once` the spoken signal is the only sound. With `twice` the wake-up sound comes first, and the spoken signal about 12 seconds later. With `off` nothing is heard.
+- With `spoken`, the signal is the sound (the user's sound file, else `Ring01.wav`), and right after it a voice says the name of the project and the number of the question file, for example "GraspMark 2" for `GraspMark-dialogue-2.md`. The first file, without a number in its name, counts as number 1.
+- `graspmark.questions.sound` stays as it is. With `once` the signal comes alone: the sound, then the voice. With `twice` the wake-up sound comes first, and the signal about 12 seconds later. With `off` nothing is heard.
 - The signs `-`, `_` and `.` in the name are spoken as a space. The name is cut after 60 letters.
-- The speech of Windows speaks (`System.Speech` through PowerShell), without a network. The text goes to PowerShell in an environment variable, never as a part of the command. If the speech fails, the sound file is played.
-- When the bridge finishes the work, the voice says so: "GraspMark finished", for a second file "GraspMark 2 finished". So finished work sounds different from a question. With `soundFile` it is the sound file.
+- The speech of Windows speaks (`System.Speech` through PowerShell), without a network. The text goes to PowerShell in an environment variable, never as a part of the command. If the speech fails, only the sound is heard.
+- The new setting `graspmark.questions.voiceVolume` (0 to 100, default 100) says how loud the voice is. 100 is as loud as the volume of Windows allows. The sounds do not change. Only the user's value counts, and any other value counts as 100.
+- When the bridge finishes the work, the sound comes first too, and the voice says: "GraspMark finished", for a second file "GraspMark 2 finished". So finished work sounds different from a question. With `soundFile` it is only the sound.
 - The script's sounds for finished work and for a new session do not change: they are sound files.
 
 ### Bridge
@@ -263,7 +264,7 @@ Remark:
 **Spoken signal**
 
 - **The name is spoken with the voice of Windows,** on the user's computer an English one. Hungarian names can sound odd.
-- **After the update** the user hears speech instead of the own sound file, until the setting says `soundFile`.
+- **After the update** the user hears speech after the sound, until the setting says `soundFile`.
 - **Not on Windows:** silence, as today.
 
 **Risk:** the change listens on a port, writes files from several programs and depends on the order of events. So the spec review (Phase 1b) follows.
@@ -274,7 +275,7 @@ All rules in the block are new. Existing rules that change: `Package.OnlyNeededF
 
 ```gherkin
 Rule: Sound.NameSpoken
-    If a question file has new questions, a voice says the name of the project and the number of the file, so that the user knows which project waits. With a setting, the user can have a sound file played instead.
+    If a question file has new questions, a sound is played, and then a voice says the name of the project and the number of the file, so that the user knows which project waits. With settings, the user can choose how loud the voice is, or have only the sound played.
 
 Rule: Bridge.PageOpened
     The bridge is the small program through which Claude reaches Graspmark. When Claude hands a file to it, the file opens in the VS Code window that has the project of the file open, else in the window that the user used last. If no window is open, Claude learns that at once.
@@ -321,7 +322,7 @@ Rule: GuidedStep.AnswerKept
 
 | Rule ID | Examples (input → expected) | Feature file |
 | --- | --- | --- |
-| `Sound.NameSpoken` | `GraspMark-dialogue-2.md` → "GraspMark 2"; `GraspMark-dialogue.md` → "GraspMark 1"; `dev-wf-cli-dialogue.md` → "dev wf cli 1"; signal `soundFile` → the sound file; the speech fails → the sound file; `twice` → wake-up sound, then speech; `off` → nothing; a name that reads like a command → spoken, nothing runs; the project sets `soundFile`, the user `spoken` → spoken | `Sound.feature` |
+| `Sound.NameSpoken` | `GraspMark-dialogue-2.md` → the sound, then "GraspMark 2"; `GraspMark-dialogue.md` → "GraspMark 1"; `dev-wf-cli-dialogue.md` → "dev wf cli 1"; signal `soundFile` → only the sound; the speech fails → only the sound; `twice` → wake-up sound, sound, speech; volume 40 → the speech at 40 percent; volume 250 or `loud` → at 100; `off` → nothing; a name that reads like a command → spoken, nothing runs; the project sets `soundFile`, the user `spoken` → spoken | `Sound.feature` |
 | `Bridge.PageOpened` | one window with the project → opened there; two windows, one with a longer folder → the longer one; two equal windows → the last focus; a file outside all folders → the last focus; the page is already on a tab → that tab comes to the front; no window → "no window", at once; a window that is gone → left out, its file deleted; a window that does not answer, its process lives → left out, its file stays; no window, then the same file again with a window → opened; the user types in another page → opened beside it, and the next letter goes to the page of the user; two question files on tabs of one group, the user types in the second, a round comes in the first → shown beside it; `C:/Git/Shop/a.md` with the folder `c:\Git\Shop` → opened there; `C:\Git\Shop2\a.md` with the folder `C:\Git\Shop` → not taken for this folder; another protocol number → the answer names the one to update | `Bridge.feature` |
 | `Bridge.OnlyKeyAccepted` | no token → refused; wrong token → refused; the file with the token → only the user can read it (Linux and macOS); right token with `Origin` → refused; another `Host` → refused; right token, `.txt` file → refused; a network path → refused; right token, `.md` file → accepted | `Bridge.feature` |
 | `Bridge.AnswerNoticed` | ticked and saved → `answered`; ticked, the save fails → goes on waiting; answers read, nothing new → goes on waiting; box emptied after the answer → `paused`; sent again → `answered`; another heading → `replaced`; the bridge starts again in between → the same results; only the first line changes → goes on waiting; ticked before `hand_over`, then `take` → `taken`; ticked before `hand_over`, no state line → `take` puts one in front, the heading stays; the first line is another quote → it stays; `take` twice → the same text; a new round is written, `hand_over` comes 5 seconds later → no `paused`; `finish` while a `wait` runs → `finished`; the user changes the file right after `take` → the answer still holds the text that was sent; three steps with "OK", "Something else" and nothing → `ok`, `other` with its remark, `open`; `hand_over` of a new round → the old wait ends with `replaced` at once; the server has a `GRASPMARK_HOME` of its own, the command is started without it → `answered`; a home folder with a space → the command runs in Git Bash and in PowerShell; the project is in `C:\Git\$hop` → `answered`; `wait` after a pause, nothing new → goes on waiting; then the box is ticked again, nothing else is new → `answered`; the memory is half written at a look → goes on waiting; a second `wait` starts → the first ends with `replaced`, and one `answered` comes; a memory with an unknown number for its form → no answer, the output names a new Claude session | `Bridge.feature` |

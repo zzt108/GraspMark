@@ -70,7 +70,7 @@ Feature: Sound
         | loud   | Ring01.wav                                      |
 
   Rule: Sound.NameSpoken
-    If a question file has new questions, a voice says the name of the project and the number of the file, so that the user knows which project waits. With a setting, the user can have a sound file played instead.
+    If a question file has new questions, a sound is played, and then a voice says the name of the project and the number of the file, so that the user knows which project waits. With settings, the user can choose how loud the voice is, or have only the sound played.
 
     # A false voice notes what it would say. A name that reads like a command is spoken, and nothing in it runs.
     Scenario Outline: What the voice says
@@ -79,13 +79,13 @@ Feature: Sound
       Then the user hears "<heard>"
 
       Examples:
-        | file                           | heard                    |
-        | GraspMark-dialogue-2.md        | voice: GraspMark 2       |
-        | GraspMark-dialogue.md          | voice: GraspMark 1       |
-        | dev-wf-cli-dialogue.md         | voice: dev wf cli 1      |
-        | my_shop.v2-dialogue-3.md       | voice: my shop v2 3      |
-        | Csengő ő-dialogue.md           | voice: Csengő ő 1        |
-        | $(Add-Note ran)'-dialogue.md   | voice: $(Add Note ran)' 1 |
+        | file                         | heard                                 |
+        | GraspMark-dialogue-2.md      | Ring01.wav, voice: GraspMark 2        |
+        | GraspMark-dialogue.md        | Ring01.wav, voice: GraspMark 1        |
+        | dev-wf-cli-dialogue.md       | Ring01.wav, voice: dev wf cli 1       |
+        | my_shop.v2-dialogue-3.md     | Ring01.wav, voice: my shop v2 3       |
+        | Csengő ő-dialogue.md         | Ring01.wav, voice: Csengő ő 1         |
+        | $(Add-Note ran)'-dialogue.md | Ring01.wav, voice: $(Add Note ran)' 1 |
 
     Scenario: A long name is cut after 60 letters
       Given the question file has a name of 70 letters "a"
@@ -99,6 +99,21 @@ Feature: Sound
       When the signal for its questions is given
       Then the user hears "ring.wav"
 
+    # 100 is as loud as the volume of Windows allows. The sound before the voice does not change.
+    Scenario Outline: How loud the voice is
+      Given the question file is "Shop-dialogue.md"
+      And the setting "voiceVolume" is "<volume>"
+      When the signal for its questions is given
+      Then the user hears "<heard>"
+
+      Examples:
+        | volume | heard                                   |
+        | 100    | Ring01.wav, voice: Shop 1               |
+        | 40     | Ring01.wav, voice at 40 percent: Shop 1 |
+        | 0      | Ring01.wav, voice at 0 percent: Shop 1  |
+        | 250    | Ring01.wav, voice: Shop 1               |
+        | loud   | Ring01.wav, voice: Shop 1               |
+
     Scenario Outline: The settings
       Given the setting "sound" is "<sound>"
       And the setting "signal" is "<user>" for the user and "<project>" for the project
@@ -106,13 +121,13 @@ Feature: Sound
       Then the user hears the sounds of Windows "<heard>"
 
       Examples:
-        | sound | user      | project   | heard                                              |
-        | once  | -         | -         | voice: Shop 1                                      |
-        | once  | soundFile | -         | Ring01.wav                                         |
-        | once  | spoken    | soundFile | voice: Shop 1                                      |
-        | once  | loud      | -         | voice: Shop 1                                      |
-        | twice | spoken    | -         | chimes.wav, 12 seconds after its end, voice: Shop 1 |
-        | off   | spoken    | -         | nothing                                            |
+        | sound | user      | project   | heard                                                           |
+        | once  | -         | -         | Ring01.wav, voice: Shop 1                                       |
+        | once  | soundFile | -         | Ring01.wav                                                      |
+        | once  | spoken    | soundFile | Ring01.wav, voice: Shop 1                                       |
+        | once  | loud      | -         | Ring01.wav, voice: Shop 1                                       |
+        | twice | spoken    | -         | chimes.wav, 12 seconds after its end, Ring01.wav, voice: Shop 1 |
+        | off   | spoken    | -         | nothing                                                         |
 
   Rule: Sound.NewQuestions
     Graspmark gives a sound once for each new round of questions that waits in a question file, so that the user does not have to look whether an AI waits for them. The AI only writes the file. If the user answers before the signal, the signal is left out.
