@@ -198,13 +198,13 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (user, 2026-12-31):** the steps are a round in the question file, hidden signs mark the buttons, "Something else" does not send, and Claude carries out in advance what it can. **Why:** place, sound and "Send" stay the same, and the text of a button can be in any language.
 
-**Decision (Claude, 2027-01-01):** while the cursor is in the lines of the two tasks, the view shows them as text, with their signs. A click beside the buttons does not move the cursor there, the arrow keys do. **Why:** tables and diagrams work the same way, and the texts of the buttons stay editable in the formatted view.
+**Decision (Claude, approved by the user, 2027-01-01):** while the cursor is in the lines of the two tasks, the view shows them as text, with their signs. A click beside the buttons does not move the cursor there, the arrow keys do. **Why:** tables and diagrams work the same way, and the texts of the buttons stay editable in the formatted view.
 
 - [x] **16. The buttons.** New `src/editor/guidedSteps.js`, with `editor.js`, `preview.js` and `styles.css`: the two buttons, "Repeat", the hidden signs. `GuidedStep.ButtonsShown` in the new `test/features/GuidedStep.feature`. Fault caught: a step under a group heading gets the buttons of another one.
   **Verification:** `npm test` green, also in a dark theme.
-**Decision (Claude, 2027-01-01):** if the user has ticked the done box by hand and not saved yet, a click on a button of a step is not saved at once. The bar goes on saying "Ticked, but not saved. Save to send your answers.", and "Save" saves both. **Why:** saving a ticked done box sends the answers, and a click on a button never sends.
+**Decision (Claude, approved by the user, 2027-01-01):** if the user has ticked the done box by hand and not saved yet, a click on a button of a step is not saved at once. The bar goes on saying "Ticked, but not saved. Save to send your answers.", and "Save" saves both. **Why:** saving a ticked done box sends the answers, and a click on a button never sends.
 
-**Decision (Claude, 2027-01-01):** the second click of a double click on a button does nothing. **Why:** it would take the answer back, or answer a step right after "Repeat".
+**Decision (Claude, approved by the user, 2027-01-01):** the second click of a double click on a button does nothing. **Why:** it would take the answer back, or answer a step right after "Repeat".
 
 - [x] **17. The click.** Tick, save, the next step, the place of the cursor, a click while the file changes. `GuidedStep.AnswerKept`, with one slow example. Fault caught: a click is not in the file, or changes other bytes.
   **Verification:** `npm test` green; `npm run test:all` green.
@@ -212,9 +212,12 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 ## Closing work
 
-- [ ] **18. The skill.** `claude-plugin/skills/graspmark/SKILL.md`: shorter, the bridge first, the scripts as the reserve, the form of the steps, when a file is free. No new test: no fault that a test could catch; the tests of the scripts stay.
+**Decision (Claude, 2027-01-01):** what the scripts need stands in a second file, `references/scripts.md`, which Claude reads only in a session without the bridge. Claude does not change between the bridge and the scripts while a round waits. **Why:** most sessions load a shorter text, and each of the two remembers the text of the round for itself.
+
+- [x] **18. The skill.** `claude-plugin/skills/graspmark/SKILL.md`: shorter, the bridge first, the scripts as the reserve, the form of the steps, when a file is free. No new test: no fault that a test could catch; the tests of the scripts stay.
   **Verification:** `npm run test:skill` green; the text is read once against section 3 of the specification.
-- [ ] **19. Documents.** `docs/user-guide.md`, `README.md`, `NOTES.md`, `.doc/rules-overview.md`, and `CLAUDE.md`: how to connect, what Graspmark stores, the layout, one question file for each piece of work.
+  **Result:** `SKILL.md` has 1,835 words instead of 2,796. `test/support/plugin.test.ts` got one small test more than planned: the second file names both scripts and holds no variable of Claude Code, which replaces those only in `SKILL.md`.
+- [x] **19. Documents.** `docs/user-guide.md`, `README.md`, `NOTES.md`, `.doc/rules-overview.md`, and `CLAUDE.md`: how to connect, what Graspmark stores, the layout, one question file for each piece of work.
   **Verification:** `npm test` green, `npm --prefix test run typecheck` without errors.
 - [x] **20. Version marker.** `.version/pr-<N>` with the number of the pull request, after it is opened. No test: the build reads the marker.
   **Verification:** `npm run package` writes a higher version.

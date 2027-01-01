@@ -183,7 +183,7 @@ describe('the skill of the repository', () => {
 		writeFileSync(join(folder, 'notes.txt'), 'of the user');
 		const skill = new InstalledSkill(repository, folder, disk.bridgeFolder, '0.5.10');
 		await skill.install();
-		const names = ['SKILL.md', 'scripts/question-file.ps1', 'scripts/question-file.sh'];
+		const names = ['SKILL.md', 'references/scripts.md', 'scripts/question-file.ps1', 'scripts/question-file.sh'];
 		for (const name of names) expect(readFileSync(join(folder, name)).equals(readFileSync(join(repository, name))), name).toBe(true);
 		expect(readFileSync(join(folder, 'notes.txt'), 'utf8')).toBe('of the user');
 		expect(await skill.look()).toEqual({ state: 'current', isAgreed: true, isNews: false });

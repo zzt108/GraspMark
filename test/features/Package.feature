@@ -31,6 +31,7 @@ Feature: Package
         | extension.vsixmanifest                                 |
         | extension/LICENSE.txt                                  |
         | extension/claude-plugin/skills/graspmark/SKILL.md      |
+        | extension/claude-plugin/skills/graspmark/references/scripts.md |
         | extension/claude-plugin/skills/graspmark/scripts/question-file.ps1 |
         | extension/claude-plugin/skills/graspmark/scripts/question-file.sh |
         | extension/dist/bridge.LICENSE.txt                      |

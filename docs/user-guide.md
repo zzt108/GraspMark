@@ -316,6 +316,8 @@ The sign works in the line of a task, not inside a code block. With several, the
 
 **Do:** switch to a dark theme and look at the button.
 
+**You should see:** a button that stands out from the page. <!-- graspmark:expect -->
+
 - [ ] OK <!-- graspmark:ok -->
 - [ ] Something else <!-- graspmark:other -->
 

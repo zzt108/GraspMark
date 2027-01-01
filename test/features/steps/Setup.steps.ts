@@ -179,7 +179,10 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 
 		Then('the folder of Claude Code of the test copy has the skill of the repository', () => {
 			const { skill: installed } = readWindowObservations().claudeSetUp!;
-			expect(installed).toEqual({ files: ['SKILL.md', 'scripts/question-file.ps1', 'scripts/question-file.sh'], isSkillOfRepository: true });
+			expect(installed).toEqual({
+				files: ['SKILL.md', 'references/scripts.md', 'scripts/question-file.ps1', 'scripts/question-file.sh'],
+				isSkillOfRepository: true,
+			});
 		});
 		And('there was no skill before the user agreed', () => {
 			expect(readWindowObservations().claudeSetUp!.hadSkillBefore).toBe(false);

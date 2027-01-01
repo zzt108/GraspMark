@@ -21,6 +21,7 @@ When you work with an AI, the decisions are yours. But in a long chat, the quest
 - **"Send" is one click.** Claude notices it and goes on by itself. You have 5 seconds to take it back.
 - **You can change your mind.** If you change an answer after sending, Claude notices it, stops after the step that is running, and waits for your next "Send".
 - **You need not watch the screen.** On Windows, a voice says the name of the project that has new questions, so you can do something else meanwhile. When Claude Code is connected to Graspmark, the page with the questions opens by itself.
+- **You try things out step by step.** When Claude needs you to check a program, each step says what to do and what you should see, and has the buttons "OK" and "Something else".
 - **You approve what you see.** Claude can show the exact text of a commit or a script next to the box that you tick.
 
 One command, "Graspmark: Set up Claude Code", teaches Claude Code this way of asking.
@@ -45,7 +46,7 @@ Opening a document sends nothing to the network. Images from the web load only a
 
 ## Good to know
 
-- This is an early version. Comments in the text and guided manual checks together with Claude are planned.
+- This is an early version. Comments in the text are planned.
 - Graspmark is tested on Windows only.
 - VS Code's plain-text editor stays the default. **Shift+Alt+V** switches to the formatted page and back.
 - Graspmark makes no backups. Use Git or VS Code's Local History.
