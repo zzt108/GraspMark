@@ -103,6 +103,8 @@ One piece of work keeps its file over all its rounds and sessions. The file is f
 
 Finish only when the user has nothing left to decide. A commit, a push or a merge that the user has not decided is still open: ask about it in a new round. No tool can notice what you leave out of `stillOpen`.
 
+**A command that is left for the user goes into the file,** as a code block with a "Run" button (section 7), not only into the chat. This holds for every step that is still theirs, such as an installation after a merge. If you need to know how it went, ask in a round with a step of section 3. Else put it into `outcome`, with what the user sees when it has worked, because a finished file takes no further text.
+
 **When the user has to start a new session** to go on, the work is not finished, so do not call `finish`. Write down everything that the new session needs, also the name that you gave the work. Then play the sound for it, in the background. The bridge has no tool for this. With bash (on Windows: Git Bash, never started from PowerShell):
 
 ```
