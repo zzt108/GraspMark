@@ -1,0 +1,81 @@
+# Tasks: the page "Work"
+
+The details are in [spec.md](spec.md). Every rule and its examples stand in section 5 there.
+
+**Decision (user, 2027-01-01):** a Markdown page that Graspmark shows, not a panel in the side bar. Graspmark collects the information itself and does not use `dwf`. **Why:** the user picked this sketch. `dwf` holds the rules of the user's own process, and its code is private (facts.md).
+
+**Decision (user, 2027-01-01):** the page shows the opened folder, and all other projects where a question waits or work runs. **Why:** the user works on several projects at once.
+
+**Decision (user, 2027-01-01):** not part of it: buttons on the page, a history of finished works, requests to GitHub, and any knowledge of `dev-workflow`. **Why:** the page only has to show where each work stands, for each way of working.
+
+## Part 1: what has to hold first
+
+**Decision (user, 2027-01-01):** if VS Code does not open the formatted view for a file in memory, Phase 3 stops and the user decides. This replaces the real file as an automatic way out. **Why:** a real file would write names from other projects to the disk (spec-review.md F8).
+
+- [ ] **1. Trial: a file in memory.** A throwaway extension outside of the repository, or a throwaway change that is undone. It runs in the test copy of VS Code, only on the hidden desktop (`test/support/ownDesktop.ps1`). Questions: does the formatted view open `Work.md` of a read-only `FileSystemProvider` with the scheme `graspmark-work`; does it fill itself again after a restart; does a change of the file reach the open page; what do the plain text and the other way back do. No test: the outcome is a fact about VS Code.
+  **Verification:** each question has an answer in `facts.md`, and `git status` shows no other change. If the page does not open or stays empty after a restart, stop and ask the user.
+
+**Decision (user, 2027-01-01):** the formatted view hides the backslash of an escape in every document, and shows it while the cursor is beside it. **Why:** names from other projects are escaped, and the page has promised to show them letter by letter. Other Markdown viewers hide it too (spec-review.md F3).
+
+- [ ] **2. The hidden backslash.** `src/editor/preview.js`: a drawing for the node `Escape`. The new wording and the new examples of `View.MarksAtCursor` in `test/features/View.feature`. Fault caught: a backslash before a letter or in code disappears, or the hidden one cannot be reached with the cursor.
+  **Verification:** `npm test` green; the new examples fail without the drawing.
+
+## Part 2: the bridge
+
+**Decision (user, 2027-01-01):** Claude tells the stage and the file with the tasks, and Graspmark counts the tasks. **Why:** a count that Claude tells would be out of date after each task.
+
+**Decision (Claude, approved by the user, 2027-01-01):** a record is found by the project and the pull request first, then by the name, as in `place`. It keeps its first name. **Why:** `progress`, `finish` and the page have to find the same record, and a later work must not write over it (spec-review.md F4).
+
+- [ ] **3. The record of a work.** New `src/workRecord.ts`: the form, the reading of a record, the name of its file, and the one function that finds the record of a work. `src/bridge/git.ts` and `src/bridge/project.ts`: the list of the linked working trees. What the host needs from `src/bridge/memory.ts` and `src/bridge/dialogue.ts` becomes an export. Unit tests in `test/support/`. Fault caught: a second name with a known pull request makes a second record, or a broken record is taken for one of a newer form.
+  **Verification:** `npm test` green, also with a real linked working tree in a temporary folder.
+- [ ] **4. The tool `progress`.** New `src/bridge/progress.ts`, and `src/bridge/server.ts`, `src/bridge/answers.ts`, `src/bridge/instructions.ts`: the inputs, the refusals, the names of the other works, and the reminders in the answers of `take` and `place`. `Bridge.ProgressKept` in `test/features/Bridge.feature`, without its examples for `done` and `finish`. `test/support/bridgeTools.test.ts` expects seven tools. Fault caught: a call with only a pull request deletes the stage, or a file outside of the project is accepted.
+  **Verification:** `npm test` green; the instructions stay below 4,096 characters.
+
+**Decision (user, 2027-01-01):** `progress` refuses `done` while the question file alone would keep the work under "Claude's turn", and names `finish`. If the user has deleted the question file, `done` works. **Why:** each work with questions ends in one way, and its question file gets the outcome (spec-review.md F6).
+
+**Decision (user, 2027-01-01):** a finished work leaves the page also if an older session has finished it, or if the deletion has failed once. **Why:** otherwise it would stay there for up to 30 days (spec-review.md F5).
+
+- [ ] **5. The end of a work.** `done` in `src/bridge/progress.ts`. `src/bridge/finish.ts` deletes the record after the closing page is written and before the state `finished` is saved, and its refusal for a deleted question file names `progress` with `done`. One bridge carries out `progress` and `finish` one after the other. The other examples of `Bridge.ProgressKept`. Fault caught: `progress` writes a record back that `finish` has just deleted, or `done` and `finish` send Claude to each other for ever.
+  **Verification:** `npm test` green, also with both tools called at the same time.
+
+## Part 3: the content of the page
+
+- [ ] **6. Counting the tasks.** New `src/taskList.ts`. `Work.TasksCounted` in the new `test/features/Work.feature` and `test/features/steps/Work.steps.ts`, the examples for the count, the title and the line. Fault caught: a task in a code block or the done box counts, or Windows line ends move the line of the link.
+  **Verification:** `npm test` green.
+
+**Decision (user, 2027-01-01):** a question that waits for the user always stands under "Waiting for you", also if the user has changed its heading. The first row of the table in `spec.md` §3 that fits counts. **Why:** else the question is not counted in the status bar, and disappears after 30 days (spec-review.md F2).
+
+- [ ] **7. What waits for the user.** New `src/works.ts` (the list) and `src/workPage.ts` (the Markdown, with all foreign texts escaped): the rows 1 to 3 and 5, source 2, the order, the line for an opened folder without a work. `Work.WaitingShown` and `Work.TextShownAsWritten`, the second one in the real page in Chromium. Fault caught: a name makes a link or an image, or a round that waits is shown as Claude's turn.
+  **Verification:** `npm test` green; each of the 8 rows has an example after task 8.
+
+**Decision (user, 2027-01-01):** a work that is Claude's turn moves to "No progress for more than 7 days" after 7 days without activity, and is not shown after 30 days. **Why:** nobody ends a work whose session was closed, and the list would grow for ever.
+
+**Decision (user, 2027-01-01):** "Send" counts as an activity. **Why:** else a question that is answered after 31 days disappears at the moment of "Send", before Claude has read the answer (spec-review.md F1).
+
+- [ ] **8. What Claude works on.** `src/works.ts` and `src/workPage.ts`: the rows 4 and 6 to 8, the records, the stage, the tasks, the last activity, the 7 and the 30 days, with a false clock. `Work.ClaudeTurnShown`, `Work.StageShown`, `Work.NoProgressShown`, and the last examples of `Work.TasksCounted`. Fault caught: a save in VS Code sets the time of a file to 1990 for a moment, and the work leaves the page; or a record that an old bridge has left shows a finished work.
+  **Verification:** `npm test` green.
+- [ ] **9. Data that cannot be read.** `src/works.ts`: a newer form, a broken file in two looks in a row, paths to a server, other files in the two folders. `Work.RestShown`, and the new example of `Privacy.NoDocumentTextInLogs`. Fault caught: one broken file empties the page, the small file of the command `wait` counts as left out, or a server is asked.
+  **Verification:** `npm test` green.
+- [ ] **10. The look.** `src/works.ts`: reads only what has changed, goes on after a failed look, keeps the last result for one look while a file is empty. `Work.PageUpToDate`. Fault caught: a look that fails is the last one, or each look reads all files.
+  **Verification:** `npm test` green; an example counts the files that were read.
+
+## Part 4: the page in VS Code
+
+- [ ] **11. A page that can only be read.** `src/markdownEditor.ts`, `src/openDocument.ts`, `src/editor/editor.js`, `src/editor/styles.css`: a state of its own for "only read". `Work.PageOnlyRead`. Fault caught: a button of the toolbar or a tick box still changes the text, or a link with `#` goes to no place.
+  **Verification:** `npm test` and `npm run check:page` green.
+
+**Decision (user, 2027-01-01):** a small text in the status bar opens the page, and a setting turns it off. It also appears if Claude uses the bridge for the first time while VS Code runs. **Why:** the user wants to see without a click how many works wait (spec-review.md F7).
+
+- [ ] **12. The page, the command and the status bar.** New `src/vsCodeWork.ts`; `src/vsCodeQuestions.ts` tells which question files it knows; `src/extension.ts`; `package.json` with the command `graspmark.showWork`, the setting `graspmark.work.statusBar` and the activation. `Work.StatusBarText`. The existing tests that list the settings and commands get the new ones. Fault caught: the text stays away on a new computer until VS Code starts again.
+  **Verification:** `npm test` and `npm run lint` green.
+- [ ] **13. The slow examples.** The four examples with `@slow` of `spec.md` §5: the click on the text, a typed letter, the restart, a real bridge. They use the existing hidden desktop and no clipboard. Fault caught: the package lacks a part, or the page stays empty after a restart. Then `npm --prefix test run rules:overview`.
+  **Verification:** `npm run test:all` green (4 to 5 minutes), and no window on the user's screen.
+
+## Part 5: documents and the last check
+
+- [ ] **14. Documents and the skill.** `docs/user-guide.md`, `README.md`, `NOTES.md`, `CLAUDE.md`, and one paragraph in `claude-plugin/skills/graspmark/SKILL.md`: when Claude calls `progress`. No test: the texts hold no logic.
+  **Verification:** `npm run test:skill` green (about 2 minutes), and the setting, the command and the tool have the same names everywhere.
+- [ ] **15. Guided manual check (manual, with the user).** A round in the question file, and `manual-check.md` as the record. The test copy of VS Code with the package, and `GRASPMARK_HOME` with a copy of `~/.graspmark`. It shows the three points of `spec.md` §5: the page is easy to read in a light and a dark theme, a new Claude session tells its stage by itself, and with the real projects nothing wrong is on the page.
+  **Verification:** the user has pressed "OK" in each step, and the record of the stage in the copied folder has the time of the new session.
+
+After this feature: a line in the `dev-workflow` skill that names `progress` at the start of each phase. It lies in another repository.

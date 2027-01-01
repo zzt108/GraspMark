@@ -227,6 +227,16 @@ High priority (user, 2026-12-29). A panel shows the phase, the progress, the nex
 - Source of the data (checked 2026-12-30): `dwf status --json` gives the feature, the phase, the tasks with the next one, the open findings and the PR. It does not give the question that waits. That could come from the first line of the question file.
 - Graspmark is a public product, and `dev-workflow` is the user's own process. So the panel can be turned off, or is an extension of its own. To decide in Phase 1.
 
+### Merge `dwf` into Graspmark (2027-01-01)
+
+An idea of the user from Phase 1 of the page "Work". Decided on 2027-01-01: not now. `dwf` stays a program of its own, and the page does not use it. Facts: [facts.md](<27-01-01 Workflow panel/facts.md>).
+
+- For it: one installation, and `dwf commit` already reads the question files of Graspmark.
+- Against it: `dev-wf-cli` is private and has no licence. Inside Graspmark its code becomes public under the GPLv3, and that cannot be undone.
+- Against it: `dwf` holds the rules of the user's own process. In Graspmark, each change of a rule needs a release of a general product.
+- Against it: about 6060 lines of source and 8230 lines of tests. The part for `dwf status` alone has about 1240 lines, but `dwf lint` and `dwf close` use the same rules, so a copy has to be kept in step by hand.
+- Against it: `dwf` has to work on the command line, without VS Code.
+
 ### Find new projects without Claude Code (2026-12-31)
 
 The sound for question files outside the opened folders finds new projects in the project list of Claude Code (`~/.claude.json`). In the long run Graspmark must not depend on Claude Code: it has to work with other AI tools too. To decide: other project lists, or a way for any tool to announce a question file. See [the specification](<26-12-31 Question sound outside the workspace/spec.md>). (Decided by the user on 2026-12-31: later.)
