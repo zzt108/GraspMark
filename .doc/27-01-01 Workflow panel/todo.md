@@ -8,17 +8,21 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
 
 **Decision (user, 2027-01-01):** not part of it: buttons on the page, a history of finished works, requests to GitHub, and any knowledge of `dev-workflow`. **Why:** the page only has to show where each work stands, for each way of working.
 
+**Baseline (2027-01-01, commit 8ee9035):** `npm run lint` without errors, `npm test` green, no known failures. The slow tests did not run: the code has not changed since the last merge.
+
 ## Part 1: what has to hold first
 
 **Decision (user, 2027-01-01):** if VS Code does not open the formatted view for a file in memory, Phase 3 stops and the user decides. This replaces the real file as an automatic way out. **Why:** a real file would write names from other projects to the disk (spec-review.md F8).
 
-- [ ] **1. Trial: a file in memory.** A throwaway extension outside of the repository, or a throwaway change that is undone. It runs in the test copy of VS Code, only on the hidden desktop (`test/support/ownDesktop.ps1`). Questions: does the formatted view open `Work.md` of a read-only `FileSystemProvider` with the scheme `graspmark-work`; does it fill itself again after a restart; does a change of the file reach the open page; what do the plain text and the other way back do. No test: the outcome is a fact about VS Code.
+- [x] **1. Trial: a file in memory.** A throwaway extension outside of the repository, or a throwaway change that is undone. It runs in the test copy of VS Code, only on the hidden desktop (`test/support/ownDesktop.ps1`). Questions: does the formatted view open `Work.md` of a read-only `FileSystemProvider` with the scheme `graspmark-work`; does it fill itself again after a restart; does a change of the file reach the open page; what do the plain text and the other way back do. No test: the outcome is a fact about VS Code.
   **Verification:** each question has an answer in `facts.md`, and `git status` shows no other change. If the page does not open or stays empty after a restart, stop and ask the user.
+  **Done:** the page opens, follows each change and fills itself after a restart; see "Trial: a file in memory" in `facts.md`. Task 12 needs the activation `onFileSystem:graspmark-work`: without it, the page shows an error after a restart. Task 11 has to stop typing and tick boxes itself: VS Code lets both into the document, without a message.
 
 **Decision (user, 2027-01-01):** the formatted view hides the backslash of an escape in every document, and shows it while the cursor is beside it. **Why:** names from other projects are escaped, and the page has promised to show them letter by letter. Other Markdown viewers hide it too (spec-review.md F3).
 
-- [ ] **2. The hidden backslash.** `src/editor/preview.js`: a drawing for the node `Escape`. The new wording and the new examples of `View.MarksAtCursor` in `test/features/View.feature`. Fault caught: a backslash before a letter or in code disappears, or the hidden one cannot be reached with the cursor.
+- [x] **2. The hidden backslash.** `src/editor/preview.js`: a drawing for the node `Escape`. The new wording and the new examples of `View.MarksAtCursor` in `test/features/View.feature`. Fault caught: a backslash before a letter or in code disappears, or the hidden one cannot be reached with the cursor.
   **Verification:** `npm test` green; the new examples fail without the drawing.
+  **Done:** also in `src/editor/tables.js`, because drawn tables write their cells themselves and would have kept the backslash. A cell now knows the place of each letter in the source, so a click still finds the right one (example in `View.TableClicked`). Unchanged: a backslash at the end of a line stays visible, and copied text is the Markdown, with its backslashes.
 
 ## Part 2: the bridge
 

@@ -67,9 +67,9 @@ Claude has read your answers. Last activity: 2027-01-01 11:40.
 | `src/workPage.ts` | new: writes the list as Markdown, with all foreign texts escaped. Knows no VS Code |
 | `src/vsCodeWork.ts` | new: the look every 3 seconds, the file in memory, the command and the status bar |
 | `src/vsCodeQuestions.ts` | tells which question files it knows |
-| `src/extension.ts`, `package.json` | the start, the command `graspmark.showWork`, the setting `graspmark.work.statusBar`, the activation for the scheme `graspmark-work` |
+| `src/extension.ts`, `package.json` | the start, the command `graspmark.showWork`, the setting `graspmark.work.statusBar`, the activation `onFileSystem:graspmark-work`, without which the page shows an error after a restart |
 | `src/markdownEditor.ts`, `src/openDocument.ts`, `src/editor/editor.js`, `src/editor/styles.css` | a page that can only be read |
-| `src/editor/preview.js`, `test/features/View.feature` and its steps | in every document, the backslash of an escape such as `\[` is hidden, except at the cursor |
+| `src/editor/preview.js`, `src/editor/tables.js`, `test/features/View.feature` | in every document, the backslash of an escape such as `\[` is hidden, except at the cursor |
 | `webpack.config.js`, `tsconfig.json`, `eslint.config.mjs` | only if the shared file needs it |
 | `claude-plugin/skills/graspmark/SKILL.md` | one paragraph: when Claude calls `progress` |
 | `test/features/Work.feature` and its steps | new |

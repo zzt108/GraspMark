@@ -203,7 +203,7 @@ Feature: View
         | one, two, three | one             |
 
   Rule: View.MarksAtCursor
-    The formatted view hides the signs of a formatting and shows the text as it is meant, for example bold. The signs appear only where the cursor or the selection is, so that the user can change them: those of a bold word while the cursor is in it or directly beside it, the `#` of a heading while it is in this line, those of a code block while it is in the block. If the focus is outside the text, these signs do not appear.
+    The formatted view hides the signs of a formatting and shows the text as it is meant, for example bold. It also hides a backslash that makes the next sign an ordinary one, as in "\*". The signs appear only where the cursor or the selection is, so that the user can change them: those of a bold word while the cursor is in it or directly beside it, a backslash while the cursor is directly beside it or its sign, the `#` of a heading while it is in this line, those of a code block while it is in the block. If the focus is outside the text, these signs do not appear.
 
     # The sign of a list item is drawn as a bullet, a number or a tick box. It shows as source only while the cursor is
     # inside the sign itself.
@@ -232,6 +232,34 @@ Feature: View
         | > q\n\ntext           | > ^q    | > q\n\ntext           |
         | ```\ncode\n```\n\ntext | ^text   | \ncode\n\n\ntext       |
         | ```\ncode\n```\n\ntext | ^code   | ```\ncode\n```\n\ntext |
+
+    # A backslash in code or before a letter is an ordinary sign. One at the end of a line makes a line break.
+    Scenario Outline: The backslash of an escaped sign shows where the cursor is
+      Given the formatted view holds the Markdown "<text>"
+      When the cursor is placed at "<at>"
+      Then the view shows "<shown>"
+
+      Examples:
+        | text             | at     | shown           |
+        | a \* b           | ^a     | a * b           |
+        | a \* b           | a ^\*  | a \* b          |
+        | a \* b           | a \^*  | a \* b          |
+        | a \* b           | a \*^  | a \* b          |
+        | a \* b           | ^b     | a * b           |
+        | a \*\*b\*\*      | ^a     | a **b**         |
+        | a \*\*b\*\*      | \*^b   | a *\*b**        |
+        | a **b\*c**       | ^a     | a b*c           |
+        | a **b\*c**       | **^b   | a **b*c**       |
+        | a [b\]c](u)      | ^a     | a b]c           |
+        | # h\*i\n\ntext   | # ^h   | # h*i\n\ntext   |
+        | a `b\*c`         | ^a     | a b\*c          |
+        | ```\nb\*c\n```\n\na | ^a  | \nb\*c\n\n\na   |
+        | a b\c            | ^a     | a b\c           |
+        | a·\\nb           | ^a     | a·\\nb          |
+
+    Scenario: A drawn table shows an escaped sign without its backslash
+      Given the formatted view holds the Markdown "| a\*b | **c\_d** |\n| --- | --- |\n| `e\*f` | g\h [i\_j] |"
+      Then the view shows a table with the cells "a*b, c_d, e\*f, g\h [i_j]"
 
     # The hidden signs of a list show while the cursor is inside them. "·" is a space.
     Scenario Outline: Text typed inside a hidden list sign keeps its order
@@ -405,6 +433,7 @@ Feature: View
         | ¦ a ¦ b ¦\n¦ - ¦ - ¦\n¦ quick ¦ 2 ¦     | ^quick  | ¦ a ¦ b ¦\n¦ - ¦ - ¦\n¦ Xquick ¦ 2 ¦     |
         | ¦ a ¦ b ¦\n¦ - ¦ - ¦\n¦ is **bold** ¦ ¦ | bo^ld   | ¦ a ¦ b ¦\n¦ - ¦ - ¦\n¦ is **boXld** ¦ ¦ |
         | ¦ a ¦ b ¦\n¦ - ¦ - ¦\n¦ one\¦two ¦ 2 ¦  | one¦t^wo | ¦ a ¦ b ¦\n¦ - ¦ - ¦\n¦ one\¦tXwo ¦ 2 ¦  |
+        | ¦ a ¦ b ¦\n¦ - ¦ - ¦\n¦ qu\*ick ¦ 2 ¦   | qu*i^ck | ¦ a ¦ b ¦\n¦ - ¦ - ¦\n¦ qu\*iXck ¦ 2 ¦   |
 
     Scenario Outline: A click into a cell without text puts the cursor into that cell
       Given the formatted view holds the Markdown "<table>"

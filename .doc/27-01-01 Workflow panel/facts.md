@@ -86,3 +86,16 @@ Backlog, 2026-12-29, high priority (user): "A panel shows the phase, the progres
 - A work that is Claude's turn moves to a list of its own after 7 days without activity, and is not shown after 30 days.
 - The name "Quiet" was not clear. It is now "No progress for more than 7 days", in Hungarian "7 napja áll".
 - Test readers for the brief and for the rules: yes, done.
+
+## Trial: a file in memory (2027-01-01)
+
+A throwaway extension gave the read-only file `graspmark-work:/Work.md`. It ran beside the real package in VS Code 1.151.1, in a portable copy on the hidden desktop.
+
+1. **Open:** yes. `vscode.openWith` with `graspmark.formattedView` opens the page and shows its text. The tab has a lock.
+2. **Restart:** yes, the page comes back and fills itself with the new text, if the extension has the activation `onFileSystem:graspmark-work`. With only `onStartupFinished`, the tab shows "The editor could not be opened due to an unexpected error" and the button "Try Again". It was still empty after more than 10 seconds.
+3. **Change:** the open page shows the new text after the event of the provider, before and after a restart. VS Code asks and warns nothing. The time of the file (`mtime`) was newer at each change.
+4. **Typing today:** the letters get into the page and into the document, and a click on a tick box does too. The document is not marked as unsaved, and there is no message. Ctrl+S does nothing that can be seen, `document.save()` returns `false`, and the provider gets no write. The next change of the file replaces the typed text without a question. If the tab is closed, the typed text is gone, also without a question.
+5. **Plain text:** the button switches to it and back. There, typing changes nothing, and VS Code says "Editor is read-only because the file system of the file is read-only."
+6. **Link:** a click with Ctrl on `file:///C:/...md#L201` opens the file in the formatted view, with line 201 at the top.
+
+Not tried: the same with the provider inside Graspmark itself, and `files.autoSave`.
