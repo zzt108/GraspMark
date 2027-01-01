@@ -1,14 +1,17 @@
 /** What the bridge can ask of this window, through VS Code. No path, no text of a file and no key goes into a log. */
 import { homedir } from 'os';
 import * as vscode from 'vscode';
-import { bridgeFolder } from './bridge/outside';
+import { bridgeFolder, fullError } from './bridge/outside';
+import { keepBridgeCopy } from './bridgeCopy';
 import type { BridgeWindow } from './bridgeServer';
 import { FocusTime, listenUntilStopped } from './bridgeWindow';
+import { connectClaude } from './connectClaude';
 import { commandsFor, type OpenCommand, type OpenGroup, PageOpener, type PagePlace } from './pageOpening';
 import { keyOf } from './questionPlaces';
 import { FORMATTED_VIEW } from './switchView';
 import { fileTabOf } from './vsCodeLinks';
 import { giveSoundsFor } from './vsCodeQuestions';
+import { openTerminal } from './vsCodeTerminal';
 
 /** The views of Graspmark, which know more about unsaved changes than VS Code. */
 interface Views {
@@ -70,13 +73,40 @@ function bridgeWindow(views: Views, focus: FocusTime): BridgeWindow {
 	};
 }
 
+const thisComputer = () => ({ environment: process.env, home: homedir() });
+
+const copyOf = (context: vscode.ExtensionContext) => keepBridgeCopy(context.asAbsolutePath('dist'), bridgeFolder(thisComputer()));
+
+/** Nothing waits for the copy, and a failure does not end the extension: an old copy still works. */
+export function copyBridge(context: vscode.ExtensionContext): void {
+	copyOf(context).catch((error: unknown) => console.error(`Graspmark: the bridge was not copied. ${fullError(error)}`));
+}
+
+/** The command "Connect Claude Code". */
+export function connectClaudeCode(context: vscode.ExtensionContext): Promise<void> {
+	const run = 'Run in a terminal';
+	return connectClaude(
+		{
+			openTerminal,
+			warn: (message) => void vscode.window.showWarningMessage(message),
+			tell: (message) => void vscode.window.showInformationMessage(message),
+			async agreesTo(line) {
+				const detail = `This line adds Graspmark to your Claude Code, for all projects. You need it only once:\n\n${line}\n\nThen start a new Claude Code session.`;
+				return (await vscode.window.showInformationMessage('Connect Claude Code to Graspmark?', { modal: true, detail }, run)) === run;
+			},
+		},
+		() => copyOf(context),
+		thisComputer(),
+	);
+}
+
 /** Listens for Claude until it is disposed. Nothing waits for the start, and a failure does not end the extension. */
 export function listenForBridge(views: Views): vscode.Disposable {
 	const focus = new FocusTime(vscode.window.state.focused);
 	const changes = vscode.window.onDidChangeWindowState(({ focused }) => focus.changed(focused));
 	const listener = listenUntilStopped(
 		bridgeWindow(views, focus),
-		bridgeFolder({ environment: process.env, home: homedir() }),
+		bridgeFolder(thisComputer()),
 		(line) => console.error(line),
 	);
 	return vscode.Disposable.from(changes, new vscode.Disposable(() => listener.stop()));

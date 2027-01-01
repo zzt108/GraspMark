@@ -56,6 +56,10 @@
 			{
 				"command": "graspmark.toggleToolbar",
 				"title": "Graspmark: Show or hide the toolbar"
+			},
+			{
+				"command": "graspmark.connectClaudeCode",
+				"title": "Graspmark: Connect Claude Code"
 			}
 		],
 		"configuration": {
@@ -129,7 +133,7 @@
 					"default": "spoken",
 					"scope": "application",
 					"order": 5,
-					"markdownDescription": "The signal for new questions. The voice is the one of Windows, and it needs no network. If it cannot speak, you hear the sound file. For finished work you always hear the sound file."
+					"markdownDescription": "The signal for new questions. The voice is the one of Windows, and it needs no network. If it cannot speak, you hear the sound file. For finished work, only the bridge to Claude Code uses the voice; the skill plays the sound file."
 				},
 				"graspmark.questions.soundFile": {
 					"type": "string",

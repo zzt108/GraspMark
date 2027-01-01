@@ -9,6 +9,8 @@ Graspmark is a VS Code extension that shows Markdown as a formatted view. When a
 
 What the user says in the chat, in a `CLAUDE.md` or in another skill wins over this skill and its settings.
 
+**If you have the tools of the server `graspmark`** (`place`, `hand_over`, `take` and others), use them instead of the scripts. The tools then say which file a round goes into, what its first line and its heading hold, how you wait, and how the work ends. Where this skill says something else, the tools win. The scripts are the reserve for when the tools do not work. The advice on writing in sections 3 and 6 always holds.
+
 ## 1. Read the settings
 
 Do this before every round of questions, because the user can change them at any time. If the path of the main folder holds `$`, a backtick or a quotation mark, it cannot go into the commands of this skill: ask in the chat then.

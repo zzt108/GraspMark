@@ -10,16 +10,20 @@ import type { MessageToPage } from './messages';
 import { isEmptyScript, lineOfInvisibleSign, type Shell, shellOf } from './script';
 import { scriptFile, startOf } from './scriptStart';
 
-/** What a new terminal needs. */
-export interface TerminalStart {
+/** What a new terminal needs, with the shell that the user has chosen in VS Code. */
+export interface UsualTerminalStart {
 	name: string;
+	folder: string;
+	/** Else VS Code opens the terminal again after a restart, and a script of `cmd` runs once more without a click. */
+	isTransient: true;
+}
+
+/** The same with a shell of its own. */
+export interface TerminalStart extends UsualTerminalStart {
 	/** The full path of the shell. */
 	program: string;
 	/** One string and no list: VS Code passes it on to the program on Windows as it is. */
 	arguments?: string;
-	folder: string;
-	/** Else VS Code opens the terminal again after a restart, and a script of `cmd` runs once more without a click. */
-	isTransient: true;
 }
 
 export interface RunTerminal {
@@ -170,7 +174,7 @@ async function programOf(shell: Shell, window: RunWindow, system: RunSystem): Pr
 }
 
 /** Sends the line once: through the shell integration, or typed if that does not come in time. */
-function sendLine(terminal: RunTerminal, line: string): void {
+export function sendLine(terminal: RunTerminal, line: string): void {
 	let isOver = false;
 	const send = (way: (line: string) => void) => {
 		if (isOver) return;

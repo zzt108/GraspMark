@@ -16,15 +16,23 @@ export function bundled(contents: string): string {
 /** The version that the bridge of the tests names. */
 export const VERSION = '4.7.11';
 
-let bridge: string | undefined;
+const bridges = new Map<string, string>();
+
+/** The program as the package of this version has it. */
+export function bridgeText(version = VERSION): string {
+	const text = bridges.get(version) ?? bundleBridge(ROOT, version).text;
+	bridges.set(version, text);
+	return text;
+}
 
 /** Writes the program as the package has it. In a temporary folder it finds no `node_modules`. */
 export function writeBridge(path: string): void {
 	mkdirSync(dirname(path), { recursive: true });
-	writeFileSync(path, (bridge ??= bundleBridge(ROOT, VERSION).text));
+	writeFileSync(path, bridgeText());
 }
 
 const SHELLS: Record<string, [program: string, ...args: string[]]> = {
+	cmd: [join(process.env.SystemRoot ?? '', 'System32', 'cmd.exe'), '/d', '/s', '/c'],
 	'Git Bash': [join(process.env.ProgramFiles ?? '', 'Git', 'bin', 'bash.exe'), '-c'],
 	PowerShell: [
 		join(process.env.SystemRoot ?? '', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
@@ -32,12 +40,21 @@ const SHELLS: Record<string, [program: string, ...args: string[]]> = {
 	],
 };
 
-/** Runs a command and gives what it prints, also its errors. `home` takes the place of the user's home folder. */
-export function runIn(shell: string, command: string, home: string): Promise<{ code: number | null; out: string }> {
+/**
+ * Runs a command and gives what it prints, also its errors. `home` takes the place of the user's home folder, also for
+ * Claude Code. Programs in the folder `first` are found before all others.
+ */
+export function runIn(shell: string, command: string, home: string, first?: string): Promise<{ code: number | null; out: string }> {
 	const { GRASPMARK_HOME: _left, ...environment } = process.env;
-	const env = { ...environment, HOME: home, USERPROFILE: home, PATH: `${dirname(process.execPath)};${process.env.PATH}` };
+	const path = [first, dirname(process.execPath), process.env.PATH].filter(Boolean).join(';');
+	const env = { ...environment, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: home, PATH: path };
 	const [program, ...args] = SHELLS[shell]!;
-	const child = spawn(program, [...args, command], { env, cwd: home, windowsHide: true, timeout: 20_000 });
+	// `cmd` takes away the outer quotation marks, and does not know the backslash that Node would put before the inner ones.
+	const isCmd = shell === 'cmd';
+	const child = spawn(program, [...args, isCmd ? `"${command}"` : command], {
+		...{ env, cwd: home, windowsHide: true, timeout: 20_000 },
+		windowsVerbatimArguments: isCmd,
+	});
 	let out = '';
 	for (const stream of [child.stdout, child.stderr]) stream.on('data', (part: Buffer) => (out += part.toString()));
 	return new Promise((resolve, reject) => {

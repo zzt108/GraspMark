@@ -324,6 +324,35 @@ export interface WindowObservations {
 	joinedFiles?: JoinedFile[];
 	openedLinks?: OpenedLink[];
 	pagesOpened?: PageOpened[];
+	/** The folder of the bridge that this test copy of VS Code uses, compared with the installed extension. */
+	bridgeCopy?: { files: string[]; isInstalledBridge: boolean; areInstalledLicences: boolean };
+	/** The files of the bridge in the home folder of the user, with size and time, before and after the run. */
+	bridgeOfUser?: { before: string[]; after: string[] };
+	/** The copy of the bridge got a round for the project of the window. */
+	realBridge?: {
+		/** The first word of the answer. */
+		handedOver: string;
+		/** The name of the question file. */
+		file: string;
+		frontTab: string;
+		/** What the page shows. */
+		text: string;
+		sendButtons: number;
+	};
+	/** The command "Graspmark: Connect Claude Code", twice, with a stand-in for Claude Code. */
+	claudeConnected?: {
+		bridge: string;
+		/** The text of the question, and how often the stand-in had run before the answer. */
+		asked: string;
+		runsBefore: number;
+		/** The arguments of each run, after the first and after the second use of the command. */
+		runs: string[][];
+		runsLater: string[][];
+		terminals: string[];
+		/** What VS Code said at the second time, and whether it asked again. */
+		messages: string[];
+		askedAgain: boolean;
+	};
 	/** The toolbar of two views of one file, side by side. */
 	toolbar?: {
 		before: ToolbarState;

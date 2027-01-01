@@ -20,7 +20,7 @@ When you work with an AI, the decisions are yours. But in a long chat, the quest
 - **All questions stand in one file,** each with its explanation and with boxes to tick. You read them when you have time, and write a remark where a tick is not enough.
 - **"Send" is one click.** Claude notices it and goes on by itself. You have 5 seconds to take it back.
 - **You can change your mind.** If you change an answer after sending, Claude notices it, stops after the step that is running, and waits for your next "Send".
-- **You need not watch the screen.** On Windows, a voice says the name of the project that has new questions, so you can do something else meanwhile.
+- **You need not watch the screen.** On Windows, a voice says the name of the project that has new questions, so you can do something else meanwhile. When Claude Code is connected to Graspmark, the page with the questions opens by itself.
 - **You approve what you see.** Claude can show the exact text of a commit or a script next to the box that you tick.
 
 Claude Code learns this way of asking from a skill that comes with Graspmark.

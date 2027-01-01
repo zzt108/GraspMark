@@ -146,6 +146,13 @@ Feature: Bridge
         | notes.txt      | other.md, [notes.txt]          | [other.md]               | other.md, [notes.txt]          | other.md, [questions.md] |
         | notes.md       | [other.md]                     | other.md, [notes.md]     | other.md, [questions.md]       | other.md, [notes.md]     |
 
+    # The bridge is the copy that the installed Graspmark has made, and it runs as Claude Code starts it.
+    @slow
+    Scenario: The real bridge reaches a real window
+      Given a project is open in VS Code with the installed Graspmark
+      When Claude hands a round to the copy of the bridge
+      Then the question file is on the tab in front, as a page with the button "Send"
+
   Rule: Bridge.AnswerNoticed
     The bridge tells Claude that the user has sent the answers when the file on the disk has a ticked done box and a text that Claude has not read yet. It also tells Claude when the user has emptied the box after sending, or when the file holds other questions.
 
@@ -625,6 +632,48 @@ Feature: Bridge
       And the user has heard the signal 1 time
       When Claude finishes the work, and "nothing" is open
       Then the user has heard the signal 1 time
+
+  Rule: Bridge.OwnCopyKept
+    Graspmark puts a copy of the bridge into the user's home folder. An older Graspmark never replaces a newer copy, and if the copying is interrupted, the old copy still works.
+
+    # Claude Code starts the copy, so it needs the path only once. Graspmark looks at the copy each time VS Code starts.
+    # The first line of the copy names its version.
+    Scenario Outline: VS Code starts
+      Given the home folder has "<copy>"
+      When VS Code starts with Graspmark 0.5.10
+      Then the home folder has "<then>"
+
+      Examples:
+        | copy                                      | then                                      |
+        | no copy                                   | the bridge of Graspmark 0.5.10            |
+        | a copy of version 0.5.9                   | the bridge of Graspmark 0.5.10            |
+        | a copy of version 0.5.10 with other bytes | the bridge of Graspmark 0.5.10            |
+        | a copy of version 0.5.11                  | a copy of version 0.5.11                  |
+        | a copy of version 0.6.0                   | a copy of version 0.6.0                   |
+        | a copy of version 1.0.0                   | a copy of version 1.0.0                   |
+        | a copy without a readable version         | the bridge of Graspmark 0.5.10            |
+
+    # As when the computer is switched off while the new copy is being written.
+    Scenario: The copying is interrupted
+      Given the home folder has "a copy of version 0.5.9"
+      When VS Code starts with Graspmark 0.5.10, and the copying stops in the middle
+      Then the copy still runs, and it is version 0.5.9
+      When VS Code starts with Graspmark 0.5.10
+      Then the home folder has "the bridge of Graspmark 0.5.10"
+
+    Scenario: Two windows start at the same moment
+      Given the home folder has "a copy of version 0.5.9"
+      When two windows of VS Code start at once with Graspmark 0.5.10
+      Then every look at the copy meanwhile finds a whole one
+      And the home folder has "the bridge of Graspmark 0.5.10"
+      And no other files are left beside the copy
+
+    # In a real VS Code with the installed Graspmark. In the tests, another folder stands for the one in the home folder.
+    @slow
+    Scenario: The installed Graspmark starts
+      When a test copy of VS Code starts
+      Then its own folder has the bridge of the installed Graspmark, with the licences
+      And the copy in the home folder of the user is as it was
 
   Rule: Bridge.OtherPlaceTold
     If Claude tells the bridge that it needs the user outside of the question file, for example in the chat or in a terminal, the first line of the file says where and what to do, and the user hears the signal. Otherwise the user would read there that Claude is working.

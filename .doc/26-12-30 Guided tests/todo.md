@@ -124,8 +124,30 @@ The details are in [spec.md](spec.md). Every rule and its examples stand in sect
   **From task 12:** the answer `written` of `elsewhere` names no next step. The words for Claude have to say that the running `wait` goes on, and that the task also goes into the chat.
   **Verification:** `npm run package` writes the `.vsix` with the bridge; `npm test` green.
   **For task 15:** a `package.json` with `"type": "module"` in the user's home folder would stop the copy from running, and the copy needs its licence file beside it. The skill and the instructions of the server have to say the same before Claude Code is connected. The user guide gets the bridge: how to connect it, the voice "Shop finished", and that an error of the bridge can name a path.
-- [ ] **15. Copy and connect.** The copy in the user's home folder, the command "Graspmark: Connect Claude Code". `Bridge.OwnCopyKept`, and the slow examples with a real bridge and a real window on the hidden desktop. `test/support/portableVsCode.ts` gives each test copy a `GRASPMARK_HOME` of its own. Fault caught: an older Graspmark replaces a newer copy, or a test changes the user's bridge.
+**Decision (Claude, 2027-01-01):** details of the copy in task 15 that the specification leaves open. A small `package.json` with `"type": "commonjs"` and the licence file lie beside the copy. If the copying fails, the log and the command show the full error, as the user decided on 2026-12-31. **Why:** Node.js takes the nearest `package.json`, so one in the home folder cannot stop the copy, and the path of the copy stays as agreed.
+
+**Decision (Claude, approved by the user, 2027-01-01):** details of the command in task 15 that the specification leaves open. It reads the settings file of Claude Code to see whether the entry is there. The terminal has the shell that the user has chosen in VS Code, and starts in the folder of the copy, not in the project. The path stands in quotation marks, with `/`. If the path has a sign that a shell would change (`$`, a backtick, a double quotation mark), the command says so and runs nothing. If Claude Code has an entry of the same name with another path, its own error stands in the terminal, and the user guide says what to do. **Why:** no program starts before the user agrees, no program of a project can take the place of `claude`, and one line works in Git Bash, PowerShell and cmd.
+
+**Decision (user, 2027-01-01):** the tests open at most 10 windows of VS Code at once. **Why:** with 19 at once, two windows stopped in each of two runs, each time other ones, and all 387 window examples turned red. The cause is not proven. With 10, all 8,633 passed in the same time of 4.5 minutes, although the start of the windows still used up to 95 % of the processor, a large part of it by the virus scanner.
+
+- [x] **15. Copy and connect.** The copy in the user's home folder, the command "Graspmark: Connect Claude Code". `Bridge.OwnCopyKept`, and the slow examples with a real bridge and a real window on the hidden desktop. `test/support/portableVsCode.ts` gives each test copy a `GRASPMARK_HOME` of its own. Fault caught: an older Graspmark replaces a newer copy, or a test changes the user's bridge.
   **Verification:** `npm run test:all` green (3 to 4 minutes, no window on the user's screen).
+
+**Decision (user, 2027-01-01):** if the user changes a question file after sending, Graspmark itself changes the state line to "PAUSED. Press Send again.", in the save that empties the done box. After "Send" the line changes back. **Why:** the file said "ANSWERS READ" while Claude waited for the next "Send", so the user could not see whose turn it was.
+
+**Decision (user, 2027-01-01):** if the user takes back a change after sending, and the text is the same to the letter as the text that was sent, the tick of the done box comes back and Claude goes on. If one letter differs, or if the user emptied the box, it stays a pause. This replaces the rule that the box stays empty after Ctrl+Z. **Why:** a key pressed by mistake should not need a second "Send".
+
+**Decision (user, 2027-01-01):** the command that connects Claude Code also installs the skill, and is then called "Graspmark: Set up Claude Code". After an update of Graspmark the skill is updated too. If the user has changed the installed skill, Graspmark asks before it replaces it. **Why:** one step instead of two, and the bridge and the skill always fit together.
+
+**Decision (user, 2027-01-01):** after the merge of this pull request, a finished `.vsix` can be downloaded from the releases on GitHub. It is a task of its own, not of this feature, and each release needs the user's yes. **Why:** today the user has to build Graspmark first.
+
+- [ ] **22. The pause in the state line.** First the wording of the rules and examples in `spec.md`, with the exact text of the line, what happens in a file without a state line, and what the bridge and the scripts do with the new line. Then the code and the examples. Fault caught: the first line says that Claude works while Claude waits.
+  **Verification:** `npm test` and `npm run test:skill` green.
+- [ ] **23. A change taken back.** `Send.ChangeAfterSending` and its two examples with Ctrl+Z get their new expected values. Fault caught: the tick comes back although the text differs from the sent one, or although the user emptied the box.
+  **Verification:** `npm test` green; the slow examples of `Send` run with the next `npm run test:all`.
+
+- [ ] **24. The skill comes with the command.** First the rule, its examples and the cases in `spec.md`: a skill that is there as a plugin, one that the user has changed, an older and a newer one. Then the code. Fault caught: the command replaces a skill that the user has changed.
+  **Verification:** `npm test` and `npm run test:skill` green.
 
 ## Part 3: the guided steps
 

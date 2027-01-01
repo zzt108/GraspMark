@@ -3,7 +3,7 @@ import { MarkdownEditorProvider } from './markdownEditor';
 import { removeOldRuns, thisSystem } from './runScript';
 import { FORMATTED_VIEW, switchView } from './switchView';
 import { isToolbarShown, setToolbarShown } from './toolbarSetting';
-import { listenForBridge } from './vsCodeBridge';
+import { connectClaudeCode, copyBridge, listenForBridge } from './vsCodeBridge';
 import { watchQuestionFiles } from './vsCodeQuestions';
 
 let formattedViews: MarkdownEditorProvider | undefined;
@@ -17,6 +17,7 @@ export function activate(context: vscode.ExtensionContext) {
 	context.subscriptions.push(watchQuestionFiles(context));
 	// Nothing waits for this one either.
 	bridge = listenForBridge(formattedViews);
+	copyBridge(context);
 
 	// Helper method to register commands and push subscription
 	function registerCommand(command: string, callback: (...args: any[]) => any) {
@@ -42,6 +43,8 @@ export function activate(context: vscode.ExtensionContext) {
 	);
 
 	registerCommand('graspmark.toggleToolbar', () => setToolbarShown(!isToolbarShown()));
+
+	registerCommand('graspmark.connectClaudeCode', () => connectClaudeCode(context));
 }
 
 /** VS Code waits for this when it ends, but only a few seconds. */

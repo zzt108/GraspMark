@@ -1,5 +1,5 @@
-import { existsSync, promises, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname } from 'node:path';
+import { existsSync, mkdirSync, promises, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect, vi } from 'vitest';
 import type { Told } from '../../../src/bridge/elsewhere';
@@ -10,14 +10,16 @@ import type { Placed } from '../../../src/bridge/place';
 import type { Taken } from '../../../src/bridge/take';
 import { runWait } from '../../../src/bridge/wait';
 import { windowsOf } from '../../../src/bridge/windows';
+import { keepBridgeCopy } from '../../../src/bridgeCopy';
 import { QuestionBell } from '../../../src/questionBell';
 import { PROTOCOL, type WindowFile } from '../../../src/bridgeMessages';
 import { pathForm } from '../../../src/questionPlaces';
 import { type Sounds, soundsOf } from '../../../src/questionSound';
 import { giveSounds, playPlace } from '../../../src/soundSettings';
 import { registerAllScenarios } from '../../support/allScenarios';
+import { BridgeClient } from '../../support/bridgeClient';
 import { BridgeOnDisk, HOUR_MS, READ, roundText, WAITING } from '../../support/bridgeOnDisk';
-import { runIn, writeBridge } from '../../support/bridgeProgram';
+import { bridgeText, runIn, writeBridge } from '../../support/bridgeProgram';
 import { ask, endedProcess, FalseWindow, type Got, rightHeaders, StrangeWindow, SYSTEM_PROCESS } from '../../support/falseWindow';
 import { readWindowObservations } from '../../support/observed';
 import { placeAtOnce } from '../../support/twoBridges';
@@ -142,6 +144,18 @@ const DEEDS: Record<string, (disk: BridgeOnDisk, file: string) => void | Promise
 	},
 };
 
+const COPY_VERSION = '0.5.10';
+/** What the home folder has as its copy of the bridge. */
+const COPIES: Record<string, () => string> = {
+	'the bridge of Graspmark 0.5.10': () => bridgeText(COPY_VERSION),
+	'a copy of version 0.5.9': () => bridgeText('0.5.9'),
+	'a copy of version 0.5.10 with other bytes': () => `${bridgeText(COPY_VERSION)}// other\n`,
+	'a copy of version 0.5.11': () => bridgeText('0.5.11'),
+	'a copy of version 0.6.0': () => bridgeText('0.6.0'),
+	'a copy of version 1.0.0': () => bridgeText('1.0.0'),
+	'a copy without a readable version': () => '// a bridge\n',
+};
+
 /** The number of a process that is in this state. */
 const PROCESSES: Record<string, () => number> = {
 	'has ended': endedProcess,
@@ -199,6 +213,8 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	/** What the file of the window holds, or held before it closed. */
 	let held: WindowFile;
 	let got: Got;
+	/** What a reader of the copy has found meanwhile. */
+	let looks: string[];
 	/** What Graspmark has asked the system for when the window opened. */
 	let rights: { folder: unknown[][]; file: unknown[][] };
 
@@ -858,6 +874,90 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 				expect(signals).toBe(times);
 			});
 		}
+
+		const copyPath = () => join(disk.bridgeFolder, 'bridge', 'bridge.js');
+		const startGraspmark = () => {
+			const folder = join(disk.home, 'package');
+			mkdirSync(folder, { recursive: true });
+			writeFileSync(join(folder, 'bridge.js'), bridgeText(COPY_VERSION));
+			writeFileSync(join(folder, 'bridge.LICENSE.txt'), 'the licences\n');
+			return keepBridgeCopy(folder, disk.bridgeFolder);
+		};
+		Given('the home folder has {string}', (_ctx, copy: string) => {
+			if (copy === 'no copy') return expect(existsSync(copyPath())).toBe(false);
+			mkdirSync(dirname(copyPath()), { recursive: true });
+			writeFileSync(copyPath(), COPIES[copy]!());
+		});
+		When('VS Code starts with Graspmark 0.5.10', async () => {
+			expect(await startGraspmark()).toBe(copyPath());
+		});
+		When('VS Code starts with Graspmark 0.5.10, and the copying stops in the middle', async () => {
+			const writeFile = promises.writeFile;
+			const stopped = new Promise<void>((resolve) => {
+				vi.spyOn(promises, 'writeFile').mockImplementation(async (path, text, options) => {
+					const whole = bridgeText(COPY_VERSION);
+					const isBridge = text === whole;
+					await writeFile(path, isBridge ? whole.slice(0, whole.length / 2) : text, options);
+					if (!isBridge) return;
+					resolve();
+					// The rest never comes.
+					await new Promise(() => undefined);
+				});
+			});
+			void startGraspmark();
+			await stopped;
+			vi.restoreAllMocks();
+		});
+		Then('the copy still runs, and it is version 0.5.9', async () => {
+			const claude = new BridgeClient();
+			await claude.startCopy(copyPath(), disk);
+			expect(claude.version).toBe('0.5.9');
+			await claude.close();
+		});
+		When('two windows of VS Code start at once with Graspmark 0.5.10', async () => {
+			looks = [];
+			let isOver = false;
+			const looking = (async () => {
+				while (!isOver) looks.push(await promises.readFile(copyPath(), 'utf8'));
+			})();
+			await Promise.all([startGraspmark(), startGraspmark()]);
+			isOver = true;
+			await looking;
+		});
+		Then('every look at the copy meanwhile finds a whole one', () => {
+			const whole = [COPIES['a copy of version 0.5.9']!(), COPIES['the bridge of Graspmark 0.5.10']!()];
+			expect(looks.length).toBeGreaterThan(0);
+			expect(looks.filter((text) => !whole.includes(text))).toEqual([]);
+		});
+		for (const keyword of [Then, And]) {
+			keyword('the home folder has {string}', (_ctx, copy: string) => {
+				expect(readFileSync(copyPath(), 'utf8') === COPIES[copy]!(), copy).toBe(true);
+			});
+		}
+		And('no other files are left beside the copy', () => {
+			expect(readdirSync(dirname(copyPath())).sort()).toEqual(['bridge.LICENSE.txt', 'bridge.js', 'package.json']);
+		});
+		When('a test copy of VS Code starts', () => undefined);
+		Then('its own folder has the bridge of the installed Graspmark, with the licences', () => {
+			expect(readWindowObservations().bridgeCopy).toEqual({
+				files: ['bridge.LICENSE.txt', 'bridge.js', 'package.json'],
+				isInstalledBridge: true,
+				areInstalledLicences: true,
+			});
+		});
+		And('the copy in the home folder of the user is as it was', () => {
+			const { before, after } = readWindowObservations().bridgeOfUser!;
+			expect(after).toEqual(before);
+		});
+		Given('a project is open in VS Code with the installed Graspmark', () => undefined);
+		When('Claude hands a round to the copy of the bridge', () => {
+			expect(readWindowObservations().realBridge).toMatchObject({ handedOver: 'opened' });
+		});
+		Then('the question file is on the tab in front, as a page with the button "Send"', () => {
+			const { file, frontTab, sendButtons, text } = readWindowObservations().realBridge!;
+			expect({ frontTab, sendButtons }).toEqual({ frontTab: file, sendButtons: 1 });
+			expect(text).toContain('the colours');
+		});
 
 		const openWindow = async () => {
 			window ??= new FalseWindow();

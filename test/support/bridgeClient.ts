@@ -32,9 +32,14 @@ export class BridgeClient {
 	}
 
 	/** The real program, as Claude Code starts it. `before` is a script that runs in it first. */
-	async start(disk: BridgeOnDisk, before?: string): Promise<this> {
-		const { program, environment, home } = disk.outside;
-		writeBridge(program);
+	start(disk: BridgeOnDisk, before?: string): Promise<this> {
+		writeBridge(disk.outside.program);
+		return this.startCopy(disk.outside.program, disk, before);
+	}
+
+	/** The same with a program that is there already. */
+	async startCopy(program: string, disk: BridgeOnDisk, before?: string): Promise<this> {
+		const { environment, home } = disk.outside;
 		const transport = new StdioClientTransport({
 			command: process.execPath,
 			args: [...(before ? ['--import', `data:text/javascript,${encodeURIComponent(before)}`] : []), program],

@@ -6,7 +6,7 @@ Graspmark is an enhanced communication system between Claude and you: diagrams, 
 
 1. [Install](#install) the extension.
 2. Open a `.md` file and press Shift+Alt+V, see [Open the formatted view](#open-the-formatted-view).
-3. If you use Claude Code, install [the skill](#the-skill-for-claude-code) too. Then ask Claude: "Ask me in a file."
+3. If you use Claude Code, install [the skill](#the-skill-for-claude-code) too, and [connect Claude Code](#connect-claude-code). Then ask Claude: "Ask me in a file."
 4. Answer in the file and press ["Send"](#question-files-and-the-send-button).
 
 This guide describes what works today. Comments in the text are planned, not built yet.
@@ -23,6 +23,7 @@ This guide describes what works today. Comments in the text are planned, not bui
 - [Code blocks: copy and run](#code-blocks-copy-and-run)
 - [Question files and the Send button](#question-files-and-the-send-button)
 - [The skill for Claude Code](#the-skill-for-claude-code)
+- [Connect Claude Code](#connect-claude-code)
 - [Changes from outside](#changes-from-outside)
 - [Getting an older text back](#getting-an-older-text-back)
 - [Privacy](#privacy)
@@ -346,7 +347,7 @@ In an older version, run `/plugin marketplace add zzt108/GraspMark`, then `/plug
 | Folder | Another folder for the question file, relative to the project. Its name may hold letters, digits, spaces and `.`, `_`, `-`, `/`; with any other sign the setting does not count. |
 | Diagrams | `plantuml`, `images` or `none`. |
 | Sound | `once`: one sound, the signal. `twice`: a short wake-up sound, and about 12 seconds after it the signal, for a Bluetooth speaker that sleeps. `off`: no sound. On Windows only. |
-| Signal | `spoken`: for new questions, a voice says the name of the project and the number of the question file, such as "Shop 2". `soundFile`: you hear the sound file. If the voice cannot speak, you hear the sound file too. |
+| Signal | `spoken`: for new questions, a voice says the name of the project and the number of the question file, such as "Shop 2". When Claude Code is [connected](#connect-claude-code), it also says "Shop finished". `soundFile`: you hear the sound file. If the voice cannot speak, you hear the sound file too. |
 | Sound File | Your own signal for finished work, and for new questions when "Signal" is `soundFile`: the absolute path of a `.wav` file on a drive of your computer. If the file cannot be played, you hear the usual sound. The same holds for the next three. |
 | Wake Sound File | Your own wake-up sound for a question. Take a short one, because the signal waits for its end. |
 | Handoff Sound File | Your own signal when the work goes on in a new session. |
@@ -362,8 +363,52 @@ What you write in the chat or in a `CLAUDE.md` wins over the settings.
 - Claude notices a pause only between two steps. What it did before that stays done.
 - Claude does not find the settings of VS Code Insiders, of a VS Code profile, of a `.code-workspace` file, or of a VS Code on another computer (WSL, SSH). Write your wishes into the `CLAUDE.md` of the project instead.
 - The scripts are tested on Windows only, and they play sounds only there.
-- Without the skill there is no sound for finished work and for a new session. The sound for new questions needs the extension, not the skill.
+- Without the skill there is no sound for a new session, and none for finished work unless Claude Code is [connected](#connect-claude-code). The sound for new questions needs the extension, not the skill.
 - The extension finds the settings of VS Code Insiders, of a profile and of a `.code-workspace` file, the scripts do not.
+
+## Connect Claude Code
+
+When Claude Code is connected to Graspmark, the file with new questions opens by itself in the VS Code window of the project. It does not take the keyboard from you while you type in another page.
+
+**Connect it once:**
+
+1. Run "Graspmark: Connect Claude Code" from the command palette (Ctrl+Shift+P).
+2. Graspmark shows a line that adds it to Claude Code. Press "Run in a terminal". You see in the terminal what Claude Code answers.
+3. Start a new Claude Code session.
+
+You need [Node.js](https://nodejs.org/) 18 or newer, and the command `claude` in your terminal. After an update of Graspmark you do not have to connect again. If Claude Code is connected already, the command says so and runs nothing. You can also run the line yourself, with your own home folder in it:
+
+```
+claude mcp add --scope user graspmark -- node "<home folder>/.graspmark/bridge/bridge.js"
+```
+
+**What changes for you:**
+
+- Each piece of work, such as a pull request, has a question file of its own until it is finished. With several, the names end with `-2`, `-3` and so on.
+- The first line of the file is always in English. It says whose turn it is, also when Claude needs you in another place, such as a terminal.
+- When Claude has finished the work, a voice says "Shop finished", and the file shows how the work ended. With `soundFile` in the setting "Signal" you hear the sound file.
+
+**What it stores.** Claude Code reaches Graspmark through a small program, the bridge. It keeps its files in the folder `.graspmark` of your home folder:
+
+- `bridge`: a copy of the program, with its licences. Graspmark renews it when VS Code starts, and never replaces a newer copy.
+- `windows`: a small file for each open VS Code window, with a key. Only a program that can read this key can open a page. The file goes away when the window closes.
+- `rounds`: for each question file its path, the name of the work, the number of the pull request, the number and the heading of the round, whether it is answered, times, and a checksum. It holds no other text of the file.
+
+If Git would see the question files, the bridge adds a line to `.git/info/exclude` of the project.
+
+An error of the bridge can name the path of a file, and Claude Code can write it into its logs. It never holds the text of a document.
+
+**If it does not work:**
+
+| What you see | What to do |
+| --- | --- |
+| The terminal does not find `claude` | Install [Claude Code](https://claude.com/claude-code) for the terminal, then close VS Code and start it again. |
+| `/mcp` in Claude Code says that `graspmark` has failed | Often `node` is missing: run `node --version` in a terminal. Install [Node.js](https://nodejs.org/), then start a new session. |
+| Claude Code says that `graspmark` exists already | It has an entry with another path. Run `claude mcp remove --scope user graspmark`, then connect again. |
+| The page does not open | Open the project in VS Code. A window in Restricted Mode does not open pages. |
+| Claude says that the bridge or Graspmark needs an update | For the bridge, start a new Claude Code session. For Graspmark, install the newest version and reload the window. |
+
+**To disconnect,** run `claude mcp remove --scope user graspmark`. Then you can delete the folder `.graspmark`.
 
 ## Changes from outside
 
@@ -412,7 +457,7 @@ Local History does not hold:
 ## Privacy
 
 - Opening a document sends nothing to the network. The only requests are for web images, after your click. A link to a website opens in your browser, and a mail address in your mail program, after Ctrl+click.
-- The text and the paths of your documents are not written to logs.
+- Graspmark does not write the text or the paths of your documents to logs. Only an error of [the bridge](#connect-claude-code) can name a path, in the logs of Claude Code.
 
 ## Limits
 

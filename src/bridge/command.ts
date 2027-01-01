@@ -13,10 +13,19 @@ export type WaitStep =
 /** Signs that Bash or PowerShell read between quotation marks. For PowerShell the curved ones are quotation marks too. */
 const READ_BY_SHELL = /[$`"\u201c-\u201e]/;
 
+/**
+ * A path between quotation marks, as Bash, PowerShell and cmd read it in the same way. Nothing if one of them would
+ * change it.
+ */
+export function pathForShells(path: string): string | undefined {
+	// Bash would take away each backslash of a path without quotation marks, and some with them.
+	const written = process.platform === 'win32' ? path.replace(/\\/g, '/') : path;
+	return READ_BY_SHELL.test(written) ? undefined : `"${written}"`;
+}
+
 /** `memory` is the path of the memory of the dialogue. After a pause, the command does not tell the same pause again. */
 export function waitStep(memory: string, { program }: Outside, isAfterPause = false): WaitStep {
-	// Bash would take away each backslash of a path without quotation marks, and some with them.
-	const [bridge, dialogue] = [program, memory].map((path) => (process.platform === 'win32' ? path.replace(/\\/g, '/') : path));
-	if (READ_BY_SHELL.test(`${bridge}${dialogue}`)) return { next: 'chat' };
-	return { next: 'wait', command: `node "${bridge}" wait "${dialogue}"${isAfterPause ? ` ${AFTER_PAUSE}` : ''}` };
+	const [bridge, dialogue] = [program, memory].map(pathForShells);
+	if (!bridge || !dialogue) return { next: 'chat' };
+	return { next: 'wait', command: `node ${bridge} wait ${dialogue}${isAfterPause ? ` ${AFTER_PAUSE}` : ''}` };
 }

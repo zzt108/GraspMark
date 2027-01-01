@@ -14,7 +14,9 @@ import { diskMemory } from '../../src/questionMemory.ts';
 import { PAGE_READY_LINE, SECRET } from '../probe/observations.ts';
 import { PACKAGE_PATH, WINDOW_OBSERVATIONS_PATH } from '../support/paths.ts';
 import { picture } from '../support/picture.ts';
+import { runsOfClaude, writeFalseClaude } from '../support/falseClaude.ts';
 import { graspmarkHome, PORTABLE_VARIABLE, type PortableVsCode, portableVsCode } from '../support/portableVsCode.ts';
+import { startBridge } from './realBridge.ts';
 import type { CrossedState, GroupState, JoinedFile, LinkState, NewerText, OpenedLink, PageOpened, SavedBy, ScriptRun, SwitchWith, TabsInGroups, ToolbarState, View, WindowObservations } from './observations.ts';
 
 const RUN_LIMIT_MS = 300000;
@@ -2031,7 +2033,7 @@ const PAGE_CASES: { typedIn: string; at: 0 | 1; open(page: Page): Promise<void> 
 	},
 ];
 
-/** Asks the window in the way of the bridge. The bridge itself comes later: its program is no part of the package yet. */
+/** Asks the window in the way of the bridge, which itself opens only files with the name of a question file. */
 function askWindow({ port, token }: WindowFile, name: RequestName, path?: string): Promise<unknown> {
 	const body = JSON.stringify({ path });
 	const headers = {
@@ -2101,6 +2103,96 @@ async function openPages({ page, work, folder, seen }: Window): Promise<void> {
 		});
 		await dropTabs(page);
 	}
+}
+
+/** The names of the files below a folder, with size and time. */
+function printOf(folder: string): string[] {
+	if (!existsSync(folder)) return [];
+	return readdirSync(folder).map((name) => {
+		const { size, mtimeMs } = statSync(join(folder, name));
+		return `${name} ${size} ${mtimeMs}`;
+	});
+}
+
+const copyFolder = (folder: string) => join(graspmarkHome(folder), 'bridge');
+
+/** The extension copies the bridge at its start, and nothing waits for that. */
+async function lookAtBridgeCopy({ page, folder, seen }: Window): Promise<void> {
+	const copy = copyFolder(folder);
+	const end = Date.now() + STEP_LIMIT_MS;
+	while (!existsSync(join(copy, 'bridge.js'))) {
+		if (Date.now() > end) throw new Error('The extension has not copied the bridge.');
+		await page.waitForTimeout(100);
+	}
+	const extensions = join(folder, 'extensions');
+	const installed = join(extensions, readdirSync(extensions).find((name) => name.startsWith(EXTENSION_ID))!, 'dist');
+	const isSame = (name: string) => readFileSync(join(copy, name)).equals(readFileSync(join(installed, name)));
+	seen.bridgeCopy = {
+		files: readdirSync(copy).sort(),
+		isInstalledBridge: isSame('bridge.js'),
+		areInstalledLicences: isSame('bridge.LICENSE.txt'),
+	};
+}
+
+/** Claude asks a round through the copy of the bridge. */
+async function handOverByBridge({ page, work, folder, seen }: Window): Promise<void> {
+	const claude = await startBridge(join(copyFolder(folder), 'bridge.js'), graspmarkHome(folder));
+	try {
+		const placed = await claude.call('place', { folder: work, work: 'Icons', headingPattern: '{work}, round {n}' });
+		const path = /^file: (.*)$/m.exec(placed)![1]!;
+		writeFileSync(path, `# Icons, round 1: the colours\n\n- [ ] yes\n\n- [ ] done ${SEND_SIGN}\n`);
+		const [handedOver] = (await claude.call('hand_over', { file: path })).split('\n');
+		const view = formatted(page);
+		await view.locator('.cm-content').waitFor();
+		seen.realBridge = {
+			handedOver: /^\w+/.exec(handedOver!)?.[0] ?? '',
+			file: basename(path),
+			frontTab: await frontTab(page.locator('.editor-group-container')),
+			text: await view.locator('.cm-content').innerText(),
+			sendButtons: await view.getByRole('button', { name: 'Send', exact: true }).count(),
+		};
+	} finally {
+		await claude.close();
+	}
+}
+
+const CONNECT_COMMAND = 'Graspmark: Connect Claude Code';
+const falseClaudeFolder = (portable: string) => join(portable, 'programs');
+
+/** `cmd` runs no settings of the user, which could put the real Claude Code first. */
+const CONNECT_SETTINGS = {
+	...{ 'terminal.integrated.tabs.hideCondition': 'never', 'terminal.integrated.gpuAcceleration': 'off' },
+	'terminal.integrated.defaultProfile.windows': 'Command Prompt',
+};
+
+/** The stand-in is found before the real Claude Code. That one would write into the folder of this test copy too. */
+function withFalseClaude(env: Record<string, string>): void {
+	const programs = falseClaudeFolder(env[PORTABLE_VARIABLE]!);
+	writeFalseClaude(programs);
+	const name = Object.keys(env).find((one) => one.toUpperCase() === 'PATH')!;
+	env[name] = `${programs};${env[name]}`;
+}
+
+/** Uses the command twice. The stand-in has written the entry then. */
+async function connectClaude({ page, folder, seen }: Window): Promise<void> {
+	const runs = () => runsOfClaude(falseClaudeFolder(folder));
+	const dialog = page.locator('.monaco-dialog-box');
+	await chooseCommand(page, 'Notifications: Clear All Notifications');
+	if (!(await chooseCommand(page, CONNECT_COMMAND))) throw new Error(`The command palette does not offer "${CONNECT_COMMAND}".`);
+	await dialog.waitFor();
+	const asked = await dialog.innerText();
+	await page.waitForTimeout(ANSWER_DELAY_MS);
+	const runsBefore = runs().length;
+	await dialog.getByRole('button', { name: 'Run in a terminal' }).click();
+	const end = Date.now() + STEP_LIMIT_MS;
+	// The entry comes after the note of the run.
+	while (!existsSync(join(folder, 'claude', '.claude.json')) && Date.now() < end) await page.waitForTimeout(50);
+	const connected = { bridge: join(copyFolder(folder), 'bridge.js'), asked, runsBefore, runs: runs(), terminals: await terminalNames(page) };
+
+	await chooseCommand(page, CONNECT_COMMAND);
+	const message = page.locator('.notifications-toasts .notification-list-item').first();
+	await message.or(dialog).waitFor();
+	seen.claudeConnected = { ...connected, runsLater: runs(), messages: await shownMessages(page), askedAgain: await dialog.isVisible() };
 }
 
 const ACCENTS = 'tűrő';
@@ -2362,7 +2454,13 @@ const WINDOWS: WindowPlan[] = [
 		settings: { 'workbench.editorAssociations': { '*-dialogue.md': 'graspmark.formattedView' } },
 		opened: [TAB_QUESTIONS, IN_FRONT],
 	},
-	{ steps: [ringForQuestions], settings: { 'files.exclude': { [WAITING_FOLDER]: true } }, prepare: writeWaitingQuestions },
+	{
+		// The bridge steps have nothing to do with the bell. They are here because this window is ready early.
+		steps: [ringForQuestions, lookAtBridgeCopy, handOverByBridge, connectClaude],
+		settings: { 'files.exclude': { [WAITING_FOLDER]: true }, ...CONNECT_SETTINGS },
+		prepare: writeWaitingQuestions,
+		changeEnvironment: withFalseClaude,
+	},
 	{ steps: [sendQuestions] },
 	{ steps: [sendWhileWritten, revertFile, closeAfterRefusal] },
 	{
@@ -2518,17 +2616,31 @@ function isInHistoryOfUser(text: string): boolean {
 	return [...files, join(homedir(), '.bash_history')].some((file) => existsSync(file) && readFileSync(file, 'utf8').includes(text));
 }
 
+/** With all windows at once, some of them did not react within `STEP_LIMIT_MS`. */
+const WINDOWS_AT_ONCE = 10;
+
+/** Starts the next one as soon as one has ended. The results keep the order of the items. */
+async function atMost<T, R>(count: number, items: T[], use: (item: T, index: number) => Promise<R>): Promise<R[]> {
+	const results: R[] = [];
+	const waiting = items.entries();
+	const work = async () => {
+		for (const [index, item] of waiting) results[index] = await use(item, index);
+	};
+	await Promise.all(Array.from({ length: count }, work));
+	return results;
+}
+
 /** Failures are written into the observations; the steps that ask then turn red. */
 export async function observeRealVsCode(executable: string, temporary: string): Promise<void> {
+	const bridgeOfUser = join(homedir(), '.graspmark', 'bridge');
+	const before = printOf(bridgeOfUser);
 	const useAtOnce = (plans: WindowPlan[], kind: string) =>
-		Promise.all(
-			plans.map(async (plan, index) => {
-				const name = `${kind}-${index + 1}`;
-				const seen = await useWindow(executable, join(temporary, name), plan);
-				if (seen.harnessError) seen.harnessError = `${name}: ${seen.harnessError}`;
-				return seen;
-			}),
-		);
+		atMost(WINDOWS_AT_ONCE, plans, async (plan, index) => {
+			const name = `${kind}-${index + 1}`;
+			const seen = await useWindow(executable, join(temporary, name), plan);
+			if (seen.harnessError) seen.harnessError = `${name}: ${seen.harnessError}`;
+			return seen;
+		});
 	const all = [...(await useAtOnce(WINDOWS, 'window')), ...(await useAtOnce(DRAWING_WINDOWS, 'drawing'))];
 	const errors = all.flatMap(({ harnessError }) => (harnessError ? [harnessError] : []));
 	if (isInHistoryOfUser(basename(temporary))) errors.push('A terminal of the tests wrote into the history of the user.');
@@ -2537,6 +2649,7 @@ export async function observeRealVsCode(executable: string, temporary: string): 
 		joinedFiles: all.flatMap(({ joinedFiles }) => joinedFiles ?? []),
 		inGroups: all.flatMap(({ inGroups }) => inGroups ?? []),
 		openedLinks: all.flatMap(({ openedLinks }) => openedLinks ?? []),
+		bridgeOfUser: { before, after: printOf(bridgeOfUser) },
 		...(errors.length ? { harnessError: errors.join('\n') } : {}),
 	});
 	writeFileSync(WINDOW_OBSERVATIONS_PATH, JSON.stringify(seen, null, '\t'));
