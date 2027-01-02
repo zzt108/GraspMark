@@ -65,6 +65,10 @@ Finished:
 
 ## Ideas
 
+### The name of the connected harness instead of "Claude" (2027-01-02)
+
+- The user wants other harnesses than Claude Code to work with Graspmark. The page "Work" shows the real name of the harness in which a work runs; the bridge can take it from the MCP handshake (`clientInfo.name`). Other texts that say "Claude", such as the state lines of a question file, need a look too. A feature of its own, after PR 30 (user).
+
 **Next (chosen by the user, 2026-12-30), in this order:**
 
 1. "A panel with the state of the workflow". Its data can come from `dwf status --json`.
@@ -489,10 +493,11 @@ Wanted by the user: Graspmark must not be coupled to one harness. Target design:
   - Registration of the bridge, and the check for an existing entry: `src/setUpClaude.ts`.
   - The folder of the skill and the update of its copy: `src/questionPlaces.ts` (`claudeFolder`), `src/skillCopy.ts`.
   - Discovery of projects through the trusted folders in `.claude.json`: `src/questionPlaces.ts` (`claudeListFile`, `trustedProjects`).
-  - Notification of the agent: the command `wait` relies on a harness that resumes the agent when a background process exits. OpenCode 2.7.0 does this (tried). For Codex it is not known.
-  - Texts for the agent and for the user that name Claude.
+  - Notification of the agent: the command `wait` relies on a harness that resumes the agent when a background process exits. OpenCode 2.7.0 does this (tried). Codex did not in the only trial, see below.
+  - Texts for the agent and for the user that name Claude. The first line of the question file says "Claude works on them" also while OpenCode works (seen on 2027-01-02).
 - Already independent of the harness: the protocol of the bridge. Codex 0.164.0-alpha.11.1 starts it, lists its seven tools, and `settings` and `place` answer (tried on 2027-01-02, without a model).
-- Before the design: the trial of Graspmark in Codex, in Milestone 2 of the project dev-wf-cli.
+- OpenCode can take over a work from Claude Code between two rounds and give it back, also after a broken session (tried on 2027-01-02, with OpenCode 2.7.0 and a free model).
+- Codex asked a question with Graspmark, but did not go on after Send (tried on 2027-01-02 with `gpt-6-luna`, through `codex app-server`). It started the command `wait` with `Start-Process`, as a program of its own. Not tried: the same command in a terminal of Codex itself.
 
 ### The page "Work" as a dashboard (2027-01-02)
 

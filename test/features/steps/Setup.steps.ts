@@ -29,6 +29,7 @@ const SETTINGS: Record<string, (bridge: string) => string> = {
 	'other settings, no hooks': () => '{\n    "env": {"KEY": "1"},\n    "permissions": { "allow": ["Read",  "Edit"] }\n}\n',
 	'another hook for the same event': () => `{\n  "hooks": { "PostToolUse": [ ${JSON.stringify(OTHER_HOOK)} ] },\n  "env": {"KEY": "1"}\n}\n`,
 	'the hook is there': (bridge) => JSON.stringify({ hooks: { PostToolUse: [hookOf(bridge)] } }),
+	'an empty file': () => '',
 	'no valid JSON': () => '{ "env": {"KEY": "1"}',
 	'a link to a file in another folder': () => '{\n\t"env": {"KEY": "1"}\n}\n',
 };
@@ -84,8 +85,8 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	/** The settings have these hooks, and every character that was there before, in its order. */
 	function expectHooks(hooks: object[], file = skill.settings): void {
 		const text = readFileSync(file, 'utf8');
-		expect(JSON.parse(text)).toEqual({ ...JSON.parse(settings ?? '{}'), hooks: { PostToolUse: hooks } });
-		if (settings === undefined) return;
+		expect(JSON.parse(text)).toEqual({ ...JSON.parse(settings || '{}'), hooks: { PostToolUse: hooks } });
+		if (!settings) return;
 		const sameStart = [...settings].findIndex((letter, at) => letter !== text[at]);
 		expect(text.endsWith(settings.slice(sameStart)), text).toBe(true);
 	}
@@ -210,7 +211,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		});
 		Then('the dialog names only the hook, and no terminal opens', () => {
 			expect(skill.questions).toHaveLength(1);
-			expect(skill.questions[0]!.detail).toMatch(/^It adds a check of diagrams to the settings of Claude Code/);
+			expect(skill.questions[0]!.detail).toMatch(/^"Set up" does this for you, for all your projects:\n\nIt adds a check of diagrams to /);
 			expect(skill.questions[0]!.detail).not.toMatch(/It (connects|installs|updates)/);
 			expect(skill.noted.terminals).toEqual([]);
 		});

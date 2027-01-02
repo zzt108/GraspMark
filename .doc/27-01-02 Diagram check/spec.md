@@ -58,11 +58,12 @@ Changed:
 - **The hook.** An entry under `hooks.PostToolUse` in `settings.json` of Claude Code, with the matcher `Write|Edit` and the command `node` with the `args` `<home>/.graspmark/bridge/bridge.js` and `check-edit`, so no shell runs. Claude Code knows `args` since version 2.1.139. Its `timeout` is 60 seconds. Exit code 2 and the faults on the standard error: Claude Code gives them to Claude. Exit code 0 without a text: nothing to say. Exit code 1: the check did not run.
 - **Installing the hook.** The dialog of "Set up Claude Code" names it as a step of its own, also when the connection and the skill are there. `jsonc-parser` inserts the entry into the text of the file, so every other character stays. Graspmark follows a link to the real file. If the file changed meanwhile, it reads again, at most 3 times, and then tells the user. It recognises its entry by the path of the bridge and `check-edit`. If the entry is there, it does nothing.
 - **The dialog with a changed skill.** If the hook or the connection is missing, the user can choose to keep the skill.
+- **Text of the dialog (user, 2027-01-02, manual check).** Two setup steps (connection, skill), then as third what the user gets: the page "Work". The check of diagrams is one line after "Also:". The text about the page names no harness, because others than Claude Code can connect.
 - **Number of the question file.** `GraspMark-dialogue.md` is 1, `GraspMark-dialogue-2.md` is 2. The page, its picture and the list of works without progress show `GraspMark-1: Diagram check`. A work without a question file has no number. The order of the works stays.
 
 ## 4. Edge Cases & Risks
 
-- **The settings of Claude Code are the user's file.** If it is no valid JSON, or `hooks` has an unknown form, Graspmark changes nothing and says so. Indentation, line ends and a byte order mark stay as they were. If the settings cannot be used, the other steps still run.
+- **The settings of Claude Code are the user's file.** If it is no valid JSON (also because of a comment), or `hooks` has an unknown form, Graspmark changes nothing and says so. It fills an empty file. Indentation, line ends and a byte order mark stay as they were. If the settings cannot be used, the other steps still run.
 - **The check fails** (the engine is missing, or asks the stand-in for a function that it does not have): the file passes. `hand_over` says in its answer that the diagrams were not checked, and why. The hook ends with 1, which Claude Code shows to the user, not to Claude. An error with `(JavaScript)` and `TypeError` or `ReferenceError` is one of the stand-in. Any other one is a fault of the diagram.
 - **A new version of the engine** can need more of the browser. A test checks all diagrams of the repository with the stand-in and compares the result with that of the formatted view. It also has a sprite, `<math>`, JSON, YAML, a mind map, WBS, Gantt, a timing diagram and a `!theme`, and one old form of each kind that PlantUML warns about in the examples.
 - **An old fault in a file:** the hook reports it after each edit of the file, also when Claude has changed something else.
@@ -150,6 +151,7 @@ Rule: Setup.HookInstalled
       | other settings, no hooks           | the same settings and the hook             |
       | another hook for the same event    | both hooks                                 |
       | the hook is there                  | unchanged, and the dialog does not name it |
+      | an empty file                      | a file with the hook                       |
       | no valid JSON                      | unchanged, and the user gets a warning     |
       | a link to a file in another folder | the link stays, the other file has the hook |
 

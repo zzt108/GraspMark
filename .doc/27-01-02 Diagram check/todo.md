@@ -51,17 +51,21 @@ Seen after task 8 (2027-01-02), in four runs of `npm test` with the same product
 
 **Decision (user, 2027-01-02):** `jsonc-parser` 3.3.1 (MIT) inserts the entry into the settings. **Why:** every other character of the user's file stays (spec-review.md F1).
 
-**Decision (Claude, 2027-01-02):** an entry for the check that the user has changed counts as installed. **Why:** else Graspmark adds a second one, and each edit is checked twice.
+**Decision (Claude, approved by the user, 2027-01-02):** an entry for the check that the user has changed counts as installed. **Why:** else Graspmark adds a second one, and each edit is checked twice.
 
 **Decision (Claude, 2027-01-02):** Graspmark adds nothing to settings with comments, an empty file, or a form that it does not know, and names the reason. **Why:** it must not damage a file that it does not understand.
 
-**Decision (Claude, 2027-01-02):** a message of its own says that the check is installed. **Why:** the message about the terminal does not cover it, and a failure must be visible.
+**Decision (user, 2027-01-02):** Graspmark fills an empty settings file, and does not touch the others that it does not understand. This replaces the part about the empty file above. **Why:** not recorded.
+
+**Decision (Claude, approved by the user, 2027-01-02):** a message of its own says that the check is installed. **Why:** the message about the terminal does not cover it, and a failure must be visible.
 
 - [x] **9. Install the hook** (`src/claudeHook.ts`, `src/wholeFile.ts`, `src/setUpClaude.ts`, `src/vsCodeBridge.ts`, `package.json`, the licence text in the package). Rule `Setup.HookInstalled`; `test/support/setUpClaude.test.ts` adjusted as `spec.md` §5 says (spec-review.md F1, F4, F13). Every test uses a home folder of its own. Fault: another setting is lost or reformatted, a link is replaced, or a write that failed is reported as done.
   - **Verification:** `npm test` green; `~/.claude/settings.json` of the user is unchanged after the run.
 - [x] **10. Docs** (`docs/user-guide.md` with the minimum version of Claude Code and the removal, `claude-plugin/skills/graspmark/SKILL.md`, `CLAUDE.md`), `npm --prefix test run rules:overview`, and a check of the list of changed files and tests against `spec.md` §2 (spec-review.md F9).
   - **Verification:** `npm test`, `npm run test:skill` and `npm run lint` green.
 Seen after task 10 (2027-01-02): one of five full runs of `npm test` had a red example in `CodeBlock.LanguageGuessed` (Python). The three runs after it were green. Probable cause, in older code: `src/editor/codeReader.js` leaves a line plain for good if reading it takes more than 100 ms, so a short stop of the computer is enough. With a limit of 1 ms, the same step fails in all languages. The text of the one red run was not kept, so it is not proven that this was its cause.
+
+**Decision (user, 2027-01-02):** the fault in `codeReader.js` goes into the backlog as a bug of its own, when this feature is closed. **Why:** it is not code of this feature.
 
 - [ ] **11. Guided manual check** (`manual-check.md`, test copy, a configuration folder of its own for Claude Code): "Set up Claude Code" shows the new step; then Claude Code writes a file with an old colour, and Claude gets the message.
   - **Verification:** the user has sent the result of each step.

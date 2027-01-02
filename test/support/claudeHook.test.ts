@@ -79,6 +79,12 @@ describe('the form of the settings', () => {
 		}
 	});
 
+	it.each(['', ' \r\n', '\uFEFF'])('fills an empty file: %j', (settings) => {
+		const changed = withHook(settings, BRIDGE);
+		expect(JSON.parse(changed.replace(/^\uFEFF/, '')).hooks.PostToolUse).toHaveLength(1);
+		expect(changed.startsWith('\uFEFF')).toBe(settings.startsWith('\uFEFF'));
+	});
+
 	it.each([
 		['"hooks" is a list', '{ "hooks": [] }'],
 		['"hooks" is null', '{ "hooks": null }'],
@@ -87,7 +93,6 @@ describe('the form of the settings', () => {
 		['an entry has no hooks', '{ "hooks": { "PostToolUse": [{ "matcher": "Edit" }] } }'],
 		['"hooks" is there twice', '{ "hooks": {}, "hooks": {} }'],
 		['the file is a list', '[]'],
-		['the file is empty', ''],
 		['the file has a comment', '{ /* mine */ }'],
 	])('refuses settings that it does not know: %s', (_what, settings) => {
 		expect(() => withHook(settings, BRIDGE)).toThrow(/^(Its part "hooks" has a form that Graspmark does not know|The file (is no valid JSON|holds no JSON object))\.$/);

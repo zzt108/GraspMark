@@ -158,7 +158,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | ID | Rule | Status | Scenarios | Cases | Gaps | Feature |
 |---|---|---|---|---|---|---|
 | Setup.SkillInstalled | The skill is the text that teaches Claude to ask the user in a file. Graspmark installs it only after the user has agreed. From then on, an update of Graspmark updates the skill too. If the user has changed the skill, Graspmark asks before it replaces it. | ✅ | 11 | 30 |  | Setup.feature |
-| Setup.HookInstalled | "Graspmark: Set up Claude Code" adds the check of diagrams to the settings of Claude Code, after the user has agreed. Everything else in these settings stays as it was. If Graspmark cannot read the settings, it changes nothing and tells the user. | ✅ | 4 | 9 |  | Setup.feature |
+| Setup.HookInstalled | "Graspmark: Set up Claude Code" adds the check of diagrams to the settings of Claude Code, after the user has agreed. Everything else in these settings stays as it was. If Graspmark cannot read the settings, it changes nothing and tells the user. | ✅ | 4 | 10 |  | Setup.feature |
 
 ## Sound
 

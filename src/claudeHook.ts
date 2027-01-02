@@ -18,6 +18,9 @@ const BYTE_ORDER_MARK = '\uFEFF';
 /** Why Graspmark leaves the settings alone. The text is for the user. */
 export class UnusableSettings extends Error {}
 
+/** The user has written nothing there yet. */
+export const isBlank = (settings: string) => !settings.trim();
+
 const entryFor = (bridge: string) => ({
 	matcher: 'Write|Edit',
 	hooks: [{ type: 'command', command: 'node', args: [bridge, COMMAND], timeout: 60 }],
@@ -34,6 +37,7 @@ function runsCheck(hook: unknown, bridge: string): boolean {
 
 /** Whether the settings, as text, have the hook. Stops if they have a form that Graspmark does not know. */
 function hasHook(settings: string, bridge: string): boolean {
+	if (isBlank(settings)) return false;
 	let whole: unknown;
 	try {
 		whole = JSON.parse(settings.replace(/^\uFEFF/, ''));
@@ -73,7 +77,7 @@ function insertInto(text: string, place: Node, member: (indent: string) => strin
 export function withHook(settings: string, bridge: string): string {
 	if (hasHook(settings, bridge)) return settings;
 	const mark = settings.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : '';
-	const text = settings.slice(mark.length);
+	const text = isBlank(settings) ? '{}\n' : settings.slice(mark.length);
 	const root = parseTree(text)!;
 	const entry = entryFor(bridge);
 	const [hooks, list] = [['hooks'], ['hooks', 'PostToolUse']].map((path) => findNodeAtLocation(root, path));
@@ -120,7 +124,7 @@ export async function installHook(settingsFile: string, bridge: string): Promise
 	await promises.mkdir(dirname(file), { recursive: true });
 	for (let count = 0; count < TRIES; count++) {
 		const settings = await readSettings(file);
-		const changed = withHook(settings ?? '{}\n', bridge);
+		const changed = withHook(settings ?? '', bridge);
 		if (changed === settings) return;
 		// The settings can hold a key, so nobody else may read the new file who could not read the old one.
 		const mode = (await ifThere(promises.stat(file)))?.mode;

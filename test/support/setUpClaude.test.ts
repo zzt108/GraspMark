@@ -107,10 +107,10 @@ describe('the command', () => {
 
 	it('names two parts when the hook is there, then installs the skill and runs the line in a terminal, outside of the project', async () => {
 		const { questions, told, messages, terminals } = await setUp({ answer: 'Set up' });
-		expect(questions).toEqual([{ text: 'Set up Claude Code for Graspmark?', detail: expect.any(String), buttons: ['Set up'] }]);
+		expect(questions).toEqual([{ text: 'Set up Claude Code to work with Graspmark?', detail: expect.any(String), buttons: ['Set up'] }]);
 		const { detail } = questions[0]!;
-		expect(detail).toMatch(/^1\. It connects Claude Code to Graspmark/);
-		expect(detail).toContain(`\n\n${bridgeLine()}\n\n2. It installs the skill into this folder:\n\n${skill.folder}\n\n`);
+		expect(detail).toMatch(/^"Set up" does this for you, for all your projects:\n\n1\. It connects Claude Code to Graspmark/);
+		expect(detail).toContain(`\n\n${bridgeLine()}\n\n2. It installs a skill (instructions for Claude) into this folder:\n\n${skill.folder}\n\n`);
 		expect(skill.files()).toEqual(namedSkill('the skill of 0.5.10'));
 		expect(terminals.map(({ start }) => start)).toEqual([
 			{ name: 'Graspmark: Claude Code', folder: join(disk.home, 'bridge'), isTransient: true },
@@ -131,7 +131,7 @@ describe('the command', () => {
 	it('names only the skill when Claude Code has the bridge', async () => {
 		skill.connect();
 		const { questions, terminals } = await setUp({ answer: 'Set up' });
-		expect(questions[0]!.detail).toMatch(/^It installs the skill/);
+		expect(questions[0]!.detail).toMatch(/^"Set up" does this for you, for all your projects:\n\nIt installs a skill/);
 		expect(questions[0]!.detail).not.toContain('claude mcp add');
 		expect(skill.files()).toEqual(namedSkill('the skill of 0.5.10'));
 		expect(terminals).toEqual([]);
@@ -140,8 +140,9 @@ describe('the command', () => {
 	it('names only the bridge when the skill is up to date', async () => {
 		await skill.graspmark('0.5.10').install();
 		const { questions, told, terminals } = await setUp({ answer: 'Set up' });
-		expect(questions[0]!.detail).toMatch(/^It connects Claude Code/);
+		expect(questions[0]!.detail).toMatch(/^"Set up" does this for you, for all your projects:\n\n1\. It connects Claude Code/);
 		expect(questions[0]!.detail).not.toContain('skill');
+		expect(questions[0]!.detail).toContain('\n\n2. The page "Work"');
 		expect(terminals[0]!.lines()).toEqual([bridgeLine()]);
 		expect(told).toEqual([]);
 	});
@@ -185,17 +186,18 @@ describe('the command', () => {
 		skill.setSettings(withHook('{}', 'C:\\Users\\$hop\\bridge.js'));
 		const { questions, messages, terminals } = await setUp({ answer: 'Set up', copyBridge: async () => 'C:\\Users\\$hop\\bridge.js' });
 		expect(messages).toEqual([expect.stringContaining('a terminal would change this path: C:\\Users\\$hop\\bridge.js')]);
-		expect(questions[0]!.detail).toMatch(/^It installs the skill/);
+		expect(questions[0]!.detail).toMatch(/^"Set up" does this for you, for all your projects:\n\nIt installs a skill/);
 		expect(terminals).toEqual([]);
 	});
 
 	it('names all three parts with the file of the settings, and does all three', async () => {
 		rmSync(skill.settings);
 		const { questions, told, messages, terminals } = await setUp({ answer: 'Set up' });
-		const [connects, installs, checks] = questions[0]!.detail!.split(/\n\n(?=[23]\. )/);
-		expect(connects).toMatch(/^1\. It connects Claude Code/);
-		expect(installs).toMatch(/^2\. It installs the skill/);
-		expect(checks).toContain(`3. It adds a check of diagrams to the settings of Claude Code, for all projects:\n\n${skill.settings}\n\n`);
+		const [connects, installs, work, checks] = questions[0]!.detail!.split(/\n\n(?=[23]\. |Also: )/);
+		expect(connects).toMatch(/\n\n1\. It connects Claude Code/);
+		expect(installs).toMatch(/^2\. It installs a skill/);
+		expect(work).toMatch(/^3\. The page "Work"/);
+		expect(checks).toContain(`Also: it adds a check of diagrams to ${skill.settings} (Claude Code 2.1.139 or newer).`);
 		expect(told).toEqual([
 			'The skill of Graspmark is installed. Start a new Claude Code session.',
 			'The check of diagrams is in the settings of Claude Code. Start a new Claude Code session.',

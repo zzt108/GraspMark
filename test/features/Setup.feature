@@ -99,8 +99,8 @@ Feature: Setup
       Examples:
         | plugin         | said                                                                | then                |
         | turned on      | Graspmark does not install it a second time                         | no skill            |
-        | turned off     | It installs the skill into this folder                              | the skill of 0.5.10 |
-        | not installed  | It installs the skill into this folder                              | the skill of 0.5.10 |
+        | turned off     | It installs a skill (instructions for Claude) into this folder      | the skill of 0.5.10 |
+        | not installed  | It installs a skill (instructions for Claude) into this folder      | the skill of 0.5.10 |
         | not readable   | it does not know whether you have the skill as a plugin too         | the skill of 0.5.10 |
 
     # As when the computer is switched off. Each run stops one step later than the one before, until nothing is left to stop.
@@ -149,6 +149,7 @@ Feature: Setup
         | other settings, no hooks           | the same settings and the hook             |
         | another hook for the same event    | both hooks                                 |
         | the hook is there                  | unchanged, and the dialog does not name it |
+        | an empty file                      | a file with the hook                       |
         | no valid JSON                      | unchanged, and the user gets a warning     |
         | a link to a file in another folder | the link stays, the other file has the hook |
 
