@@ -30,8 +30,9 @@ Limit: Graspmark cannot fetch anything from Claude. Claude reports only between 
 - The record gets `reports?: { text: string; told: number }[]` and `end?: { at: number; told: number }`. The host does not need a new record form: an older program ignores the new fields.
 - A new report is added at the end. A new estimate replaces the old one.
 - The page, only in the section "Claude's turn": `Estimated end: 14:30.`, with ` Overdue.` after that time; `No news for 12 minutes.` from 7 minutes after the last activity, from one hour on in whole hours, from one day on in whole days; the reports as a list, oldest first, each with its time. A time of today is shown as hour and minute, a time of another day with its date. The picture shows none of this. Order in a work: questions and last activity, estimated end and silence, the reports, then stage, tasks and pull request.
-- `take` notes in the memory when the answers were read. An estimate that was told before is not shown, and none is shown while sent answers are not read.
+- Every `take` notes in the memory when the answers were read, also without new answers. An estimate that was told before is not shown, and none is shown while sent answers are not read.
 - The instructions, the description of `progress`, and the answers `recorded`, `taken` and `free` of `progress`, `take` and `place` ask (sentences that name only a change of the stage are replaced; the answers `waiting` and `paused` do not ask): while it is your turn, call `progress` with a report and the minutes that are left, about every 5 minutes, and before a step that takes longer. A sign of life of a subagent goes in the same way.
+- The works under "Claude's turn" are in the order of project and work name, numbers as numbers, so that a report does not move a work. The works of the opened folder still come first, and the other lists keep the latest activity first.
 - Reports and estimate go away with the record (`finish`, or `progress` with `done`).
 
 ## 4. Edge Cases & Risks
@@ -45,6 +46,7 @@ Limit: Graspmark cannot fetch anything from Claude. Claude reports only between 
 - A record with a broken report list counts as broken, as for other fields.
 - An old bridge that writes the record drops the new fields.
 - Claude can forget to report. The silence line then shows it.
+- Accepted (user, 2027-01-02): if the user pauses and sends the same answers again, the page can show the old estimate and the silence until Claude calls `take` (review.md F8).
 
 ## 5. Verification Strategy — Rules & Examples
 
@@ -64,7 +66,7 @@ Rule: Work.Reports
   While it is Claude's turn, the page lists all that Claude has reported about the work, with the time of each report. The list ends with the work.
 
 Rule: Work.EstimatedEnd
-  While it is Claude's turn, the page shows when Claude expects to be done. When that time has passed, the page says that the work is overdue. An estimate from before the user's last answers does not count any more.
+  While it is Claude's turn, the page shows when Claude expects to be done. When that time has passed, the page says that the work is overdue. An estimate from before Claude last read the user's answers does not count any more.
 
 Rule: Work.Silence
   If Claude's turn shows no activity for 7 minutes, the page says how long there has been no news.

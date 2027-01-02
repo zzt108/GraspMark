@@ -15,7 +15,7 @@ Feature: Work
   # "[Open](Shop/a.md)" leads to the file "a.md" of the project "Shop". "\n" stands for a line end, and "¦" for the sign "|".
 
   Rule: Work.WaitingShown
-    A work is one job that Claude does in a project, for example "Export to PDF". The page "Work" lists the works of all projects on this computer. If a question of Claude waits for the user, the page shows the work under "Waiting for you", with a link to the file with the questions. It waits until the user sends the answers. So the user does not have to look for this file. The works of the folder that is opened in VS Code come first, then those with the latest activity.
+    A work is one job that Claude does in a project, for example "Export to PDF". The page "Work" lists the works of all projects on this computer. If a question of Claude waits for the user, the page shows the work under "Waiting for you", with a link to the file with the questions. It waits until the user sends the answers. So the user does not have to look for this file. The works of the folder that is opened in VS Code come first. Under "Claude's turn" the other order is by project and name, so that a report does not move a work. In the other lists, those with the latest activity come first.
 
     Scenario Outline: A question waits, whether its project is opened or not
       Given the folder of "<opened>" is opened in VS Code
@@ -225,7 +225,7 @@ Feature: Work
       And the work has the reports "none"
 
   Rule: Work.EstimatedEnd
-    While it is Claude's turn, the page shows when Claude expects to be done. When that time has passed, the page says that the work is overdue. An estimate from before the user's last answers does not count any more.
+    While it is Claude's turn, the page shows when Claude expects to be done. When that time has passed, the page says that the work is overdue. An estimate from before Claude last read the user's answers does not count any more.
 
     Scenario Outline: The time of the estimate passes
       Given Claude tells 20 minutes left at "<told>"
@@ -255,6 +255,21 @@ Feature: Work
       And Claude tells 20 minutes left at "14:10"
       And the user has sent the answers
       When Claude reads the answers at "14:11"
+      Then the work has the news "none"
+
+    Scenario: Claude reads the same answers again after a wait for the user
+      Given Claude has read the answers of round 1
+      And Claude tells 20 minutes left at "14:10"
+      And Claude needs the user in "the terminal" to "start the trial"
+      When Claude reads the answers at "15:00"
+      Then the work has the news "none"
+
+    Scenario: The question file is deleted after the answers were read
+      Given Claude has asked about "the page size"
+      And Claude tells 20 minutes left at "14:10"
+      And the user has sent the answers
+      And Claude reads the answers at "14:20"
+      When the user deletes the question file
       Then the work has the news "none"
 
     Scenario: Claude asks for a place after the estimate
@@ -581,8 +596,8 @@ Feature: Work
 
     Scenario: A work above the place of the reader gets a report
       Given the works "1" to "12" of the project have a stage
-      And the user has scrolled to the work "Work 1" in the formatted view
-      When the work "Work 12" gets the report "Task 1 is done", and the open view shows it
+      And the user has scrolled to the work "Work 6" in the formatted view
+      When the work "Work 1" gets the report "Task 1 is done", and the open view shows it
       Then the line at the top of the view is the same
 
     Scenario: The question file is deleted while the page is open

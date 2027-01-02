@@ -50,7 +50,7 @@ export interface Dialogue {
 	known?: TextFacts;
 	/** The last rounds of the pull requests, or of the work without one, that this dialogue had before. */
 	earlier: { number: number; pr?: number }[];
-	/** The time at which Claude has read the answers that it has not read before. */
+	/** The time at which Claude has read the answers last. */
 	readAt?: number;
 	/** The time of the last change of this memory. */
 	changed: number;
@@ -231,12 +231,11 @@ export function handedOver(dialogue: Dialogue, text: string): Dialogue {
 	return isAgain ? dialogue : withText(dialogue, 'waiting', text);
 }
 
-/** After `take`, also for a round that was never handed over. The same answers read again keep their time. */
-export function answersRead(dialogue: Dialogue, text: string, time: number): Dialogue {
-	const read = withText(dialogue, 'read', text);
-	const isAgain = dialogue.state === 'read' && read.known!.checksum === dialogue.known?.checksum;
-	return isAgain ? read : { ...read, readAt: time };
-}
+/** After `take`, also for a round that was never handed over. */
+export const answersRead = (dialogue: Dialogue, text: string, time: number): Dialogue => ({
+	...withText(dialogue, 'read', text),
+	readAt: time,
+});
 
 /** After `finish`. `text` is the closing page. */
 export const finished = (dialogue: Dialogue, text: string): Dialogue => ({

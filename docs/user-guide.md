@@ -454,7 +454,7 @@ Claude can work on several projects at once. The page "Work" shows in one place 
 
 **Open it** with a click on the text in the status bar of VS Code, or with the command "Graspmark: Show work". The text is "Waiting for you: 2" when two works wait for you, and "Work" when none waits. It appears only after Claude has used the bridge for the first time on this computer. To turn it off, set `graspmark.work.statusBar` to `false`. The command still opens the page then.
 
-The page has up to three lists. The works of the opened folder come first.
+The page has up to three lists. The works of the opened folder come first. Then "Claude's turn" is in the order of project and work name, so that a report does not move a work. The other two lists have the latest activity first.
 
 | List | Which works it shows |
 | --- | --- |
@@ -474,7 +474,7 @@ For a work under "Waiting for you" or "Claude's turn", the page shows what it kn
 
 For a work under "Claude's turn", the page also shows:
 
-- when Claude expects to be done, and "Overdue" after that time. An estimate that Claude told before your last answers is not shown.
+- when Claude expects to be done, and "Overdue" after that time. An estimate that Claude told before it last read your answers is not shown.
 - "No news for 12 minutes", when there was no activity for 7 minutes or more
 - Claude's reports, the oldest first, each with its time. They stay until the work is finished.
 

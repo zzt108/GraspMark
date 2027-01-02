@@ -34,7 +34,7 @@ Reviewed: `git diff main...HEAD` at 18e8eb6.
 
 ## Findings
 
-### F1 (medium, open): The example for the place of the reader stays green when the page moves
+### F1 (medium, fixed): The example for the place of the reader stays green when the page moves
 
 `Work.PageUpToDate`, "A work above the place of the reader gets a report" (`test/features/Work.feature:582`, steps in `test/features/steps/Work.steps.ts:211-227`).
 
@@ -53,7 +53,7 @@ The product is right: as built, the line stays at the same pixel, at the end of 
 
 Recommendation: scroll to a heading such as "Shop: Work 3" with `scrollToTop`, and refuse an empty `topBefore`. Then try the fault once.
 
-### F2 (low, open): After a wait for the user without new answers, the page blames Claude
+### F2 (low, fixed): After a wait for the user without new answers, the page blames Claude
 
 `answersRead` keeps the old `readAt` when the text of the file is the same as at the last `take` (`src/bridge/dialogue.ts:235-239`). `spec.md` §3 and the Decision of 2027-01-02 say only that `take` notes the time. Two inputs, both tried on a copy with the real tools of the bridge:
 
@@ -64,7 +64,7 @@ In both cases it was the user's turn, not Claude's. The line goes away with the 
 
 The test "the time of the answers changes only with new answers" (`test/support/workRecord.test.ts:155`) fixes this behaviour on purpose, so it needs a decision. Recommendation: set `readAt` at every `take`. The price: if Claude calls `take` twice without a wait, the estimate is hidden until the next one. If the behaviour stays, write it into `spec.md` §3.
 
-### F3 (low, open): Each report moves its work to the top of the list
+### F3 (low, fixed): Each report moves its work to the top of the list
 
 The works are sorted by their last activity (`src/works.ts:212`), and a report is an activity. The sorting is older than this feature, but a report comes about every 5 minutes, much more often than a new stage. With several works in Claude's turn, they change places with each report. The source of the picture changes too, so it is drawn again. `spec-review.md` says that a new report does not change the picture, which holds only if the order stays.
 
@@ -74,7 +74,7 @@ For the reader: with 12 works and "Shop: Work 1" in view, a report of Work 1 tak
 
 Recommendation: let the user decide. One way is to sort the works of Claude's turn by something that a report does not change, such as the name. It can also go into the backlog.
 
-### F4 (low, open): No test covers the two parameters of the tool and the new lines of its answer
+### F4 (low, fixed): No test covers the two parameters of the tool and the new lines of its answer
 
 Tried on a copy, with the tests of `Work`, `Bridge`, `workRecord`, `works`, `bridge` and `bridgeTools`:
 
@@ -91,9 +91,42 @@ The tests call the function `progress` directly with the new values, so they do 
 
 The manual check shows that the parameters work today. Recommendation: in the test of `progress` in `test/support/bridgeTools.test.ts:241`, which talks to the real server, send `report` and `minutesLeft` once, and compare the lines `expected end:` and `reports: 1`. Check there too that the instructions and the description name `minutesLeft`.
 
-### F5 (low, open): Task 5 is open in `todo.md`, although its work is in the branch
+### F5 (low, fixed): Task 5 is open in `todo.md`, although its work is in the branch
 
 `todo.md:23` has `- [ ] **5. Docs:**`. The user guide is changed in both places, and the overview of the rules is up to date: `npm test` checks it and is green. Nothing seems to be missing. `dwf close --check` will report the open task. Recommendation: check the task against the guide and tick it.
+
+### F6 (medium, open): The repaired example for the place of the reader needs almost its whole time limit
+
+`test/features/steps/Work.steps.ts:211-218`. A step may take 5 seconds, the default of Vitest. The step "the user has scrolled to the work "Work 6" in the formatted view" took 4.8 seconds in the full run of `npm test`, and 4.4 seconds twice alone. No other step of the full run took 3 to 5 seconds. So a slower or busier computer turns `npm test` red without a fault.
+
+The loop scrolls down in steps of 5 percent, each with at least 0.2 seconds of waiting, until "Work 6" is drawn. `scrollToTop` then waits 1.2 seconds, and `topLine` 0.3.
+
+Tried on a copy: with the works in the order 1, 10, 11, 12, 2 and so on, "Work 6" is further down, and the step ends with "Test timed out in 5000ms".
+
+Recommendation: scroll in larger steps or begin near the middle, or give this step a longer limit.
+
+Note: two other steps took 3.4 and 3.3 seconds.
+
+### F7 (low, open): No test notices when a report moves its work again
+
+F3 is repaired in `src/works.ts:158-165`, but no example shows the new order under "Claude's turn", which the rule `Work.WaitingShown` now promises. Both faults were tried on a copy, with the tests of `Work`, `Bridge`, `workRecord`, `works`, `bridge` and `bridgeTools`:
+
+| Fault | Result |
+| --- | --- |
+| The sorting from before the repair, by the last activity | all green |
+| The names in the reverse order | all green |
+
+Recommendation: one example with "Work 2" and "Work 10" in Claude's turn. "Work 10" gets a report, and the page still shows "Work 2, Work 10".
+
+### F8 (low, rejected): After a pause without a change, the page says "Overdue" until Claude reads the answers
+
+Rejected by the user: accepted as a limit, written into spec.md section 4; it lasts only until Claude calls `take`.
+
+This is the part of the second input of F2 that the repair does not reach. `progress` with 20 minutes at 14:10, the user empties the done box at 14:12, and sends the same answers again at 15:00. Before `take`, the page shows "Claude has read your answers. Estimated end: 14:30. Overdue. No news for 49 minutes." (tried again on a copy). After `take` both lines are gone.
+
+The text is the one that Claude has read before, so the page does not see that answers wait (`src/bridge/dialogue.ts:146-155`). `spec.md` §3 says that no estimate is shown while sent answers are not read. Normally Claude calls `take` soon after the sending, so the line is wrong only for a short time. It stays longer if Claude's session has ended.
+
+Recommendation: accept it and write it into `spec.md` §4, or put it into the backlog.
 
 ## Do the new tests turn red?
 
@@ -119,6 +152,34 @@ The fault of task 3 "the place of the reader moves" does not turn its example re
 5. Run `npm run test:all` before the PR is ready. It has not run on this code.
 
 Two small points without a finding: the text of the rule `Work.TextShownAsWritten` names works, headings and tasks, but not the reports that its new example covers. And the user guide does not say that a work can look overdue while Claude waits for an answer in the chat, which `spec.md` §4 accepts.
+
+## Re-review after follow-ups (2027-01-02)
+
+**F1 to F5 are resolved, and the product code of the repairs is right. One new finding needs a repair before the PR is ready (F6).** Scope: the uncommitted changes on 66deb33, without `.doc/plans-issues.md`, and the code that calls them.
+
+| Check | Result |
+| --- | --- |
+| `npm test` | green: 9184 passed, 753 skipped (the `@slow` examples) |
+| `npm run lint` | green |
+| `npm --prefix test run typecheck` | green |
+| `npm run test:skill`, `npm run test:all` | not run |
+
+| Finding | How it was checked |
+| --- | --- |
+| F1 | On a copy, the editor kept its scroll position in pixels: the example turns red. But see F6. |
+| F2 | Every `take` sets `readAt`. With the old behaviour, an example and a test turn red. After `elsewhere` and `take`, the old estimate is gone, and a new one shows. One part is left: F8. |
+| F3 | Three works with reports: the order stays "Work 1, Work 2, Work 10" after a new report of "Work 10". The opened folder first is tested, the order by name is not: F7. |
+| F4 | All six faults of its table turn a test red now. |
+| F5 | The task is ticked, and the overview of the rules is up to date (`npm test`). |
+
+**The repairs broke nothing else that I found.** `list` is used only by the page, the picture and the status bar. The first two take one section after the other, and the third only counts, so the order between the sections does not matter.
+
+Small points without a finding:
+
+- Two comments in `src/works.ts` still describe the old rule, "before the last answers of the user" (line 43) and "if no answers have come" (line 148). Now the last reading counts.
+- With more than 12 works, the picture leaves out the last works of Claude by name, no longer those with the oldest activity.
+- The table in `spec.md` §5 does not name the two new examples of `Work.EstimatedEnd`.
+- `state.json` has `specApproved: "no"`, so the changed `spec.md` still needs the approval of the user.
 
 ## As-built design
 

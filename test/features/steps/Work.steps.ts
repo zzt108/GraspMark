@@ -211,8 +211,9 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		does('the user has scrolled to the work {string} in the formatted view', async (_ctx, name: string) => {
 			await openOnlyRead(workPage(await scene.look()));
 			await view!.resize(800, 300);
-			await view!.scrollToEnd();
-			expect((await view!.shownText()).includes(name)).toBe(true);
+			// The editor draws only what is near the window, so the line has to be there first.
+			for (let part = 1; part <= 20 && !(await shownLines()).includes(`Shop: ${name}`); part++) await view!.scrollTo(part / 20);
+			await view!.scrollToTop(`Shop: ${name}`);
 			topBefore = await view!.topLine();
 		});
 		does('the work {string} gets the report {string}, and the open view shows it', async (_ctx, name: string, report: string) => {
@@ -222,7 +223,8 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			await expect.poll(() => view!.editorText()).toBe(text);
 		});
 		checks('the line at the top of the view is the same', async () => {
-			expect(topBefore).not.toBe('Work');
+			// An empty line would stay the same wherever the view is.
+			expect(topBefore).toContain('Work 6');
 			expect(await view!.topLine()).toBe(topBefore);
 		});
 

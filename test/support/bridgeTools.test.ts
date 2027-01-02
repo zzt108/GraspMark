@@ -69,6 +69,29 @@ describe('what Claude learns at the start', () => {
 	});
 });
 
+describe('reports of a work', () => {
+	beforeEach(() => claude.connect(disk));
+
+	it('are asked for in the instructions and in the description of `progress`', async () => {
+		const progress = (await claude.tools()).find(({ name }) => name === 'progress')!;
+		for (const text of [claude.instructions, progress.description!]) {
+			expect(text).toMatch(/about every 5 minutes/);
+			expect(text).toContain('"report"');
+			expect(text).toContain('"minutesLeft"');
+		}
+	});
+
+	it('are kept by the tool, and its answer gives the end and their number, not their texts', async () => {
+		const { says } = await claude.call('progress', { folder: disk.project, work: 'Icons', report: 'Task 1 is done', minutesLeft: 20 });
+		expect(says).toMatch(/^expected end: \d{4}-\d\d-\d\d \d\d:\d\d$/m);
+		expect(says).toMatch(/^reports: 1$/m);
+		expect(says).not.toContain('Task 1 is done');
+		const record = JSON.parse(disk.records()[0]!.text);
+		expect(record.reports).toMatchObject([{ text: 'Task 1 is done' }]);
+		expect(record.end.at - record.end.told).toBe(20 * 60_000);
+	});
+});
+
 describe('the next step in the answer', () => {
 	beforeEach(() => claude.connect(disk));
 

@@ -152,7 +152,7 @@ describe('on the disk', () => {
 		expect(disk.records()).toEqual([]);
 	});
 
-	it('the time of the answers changes only with new answers', async () => {
+	it('every reading of the answers sets their time, also without new answers', async () => {
 		const placed = await disk.place({ work: 'Icons' });
 		if (placed.is !== 'free') throw new Error(placed.is);
 		await disk.handOver(placed.file, roundText(`${placed.heading}the colours`));
@@ -163,9 +163,6 @@ describe('on the disk', () => {
 		};
 		const first = await readAt();
 		disk.pass(60_000);
-		expect(await readAt()).toBe(first);
-		disk.pauseAnswer(placed.file);
-		disk.send(placed.file, 'no');
 		expect(await readAt()).toBeGreaterThanOrEqual(first + 60_000);
 	});
 

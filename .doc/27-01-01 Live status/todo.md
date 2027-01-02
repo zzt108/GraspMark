@@ -24,3 +24,20 @@ Spec: `spec.md`. Reviews: `spec-review.md`. Fast tests: `npm test`. Skill tests:
   - **Verification:** `npm test` green.
 - [x] **6. Guided manual check** (`manual-check.md`): a real session reports twice; estimate and both reports show; after the silence and the estimate pass, both lines appear.
   - **Verification:** the user has sent the result of each step.
+
+- [x] **7. The example for the place of the reader can turn red (review.md F1).** It scrolls to a heading in the middle and refuses another top line. Tried: with the editor keeping its scroll position in pixels, it is red.
+  - **Verification:** `npm test` green.
+
+**Decision (user, 2027-01-02):** every `take` sets the time of the answers, also without new answers; this replaces keeping the old time. **Why:** else the page says "Overdue" for a time in which it was the user's turn (review.md F2).
+
+- [x] **8. Every reading sets the time (review.md F2).** Rule `Work.EstimatedEnd`, two examples.
+  - **Verification:** `npm test` green.
+
+**Decision (user, 2027-01-02):** the works under "Claude's turn" keep a fixed order. **Why:** each report would move its work to the top (review.md F3).
+
+**Decision (Claude, 2027-01-02):** the fixed order is by project and work name, numbers as numbers; the opened folder still comes first. **Why:** it needs nothing new in the record.
+
+- [x] **9. A fixed order for Claude's works (review.md F3).** Rule `Work.WaitingShown` (wording).
+  - **Verification:** `npm test` green.
+- [x] **10. Tests for the tool and for the request (review.md F4).** `test/support/bridgeTools.test.ts`, and the example with a deleted question file.
+  - **Verification:** `npm test` green.

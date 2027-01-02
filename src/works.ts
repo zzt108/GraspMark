@@ -151,6 +151,19 @@ function endOf(record: WorkRecord | undefined, dialogues: Dialogue[]): number | 
 	return end && !dialogues.some(({ readAt }) => readAt !== undefined && end.told < readAt) ? end.at : undefined;
 }
 
+/**
+ * The works of the opened folder first. Those of Claude keep their order by name, because each report is a new activity
+ * and they would change places. The order between the sections does not count.
+ */
+function inOrder(a: Work, b: Work): number {
+	const named = ({ project, name }: Work) => `${project}: ${name}`;
+	return (
+		Number(b.isOpened) - Number(a.isOpened) ||
+		a.section.localeCompare(b.section) ||
+		(a.section === 'claude' ? named(a).localeCompare(named(b), undefined, { numeric: true }) : b.activity - a.activity)
+	);
+}
+
 /** Looks at all works again and again. It remembers what it has read. */
 export class WorksLook {
 	private readonly memories: KnownFiles<Dialogue | 'newer'>;
@@ -209,7 +222,7 @@ export class WorksLook {
 		const { list, onServers } = await this.worksOf(projects, last);
 		list.push(...(await this.otherQuestions(last)));
 		files.forEach((known) => known.end());
-		list.sort((a, b) => Number(b.isOpened) - Number(a.isOpened) || b.activity - a.activity);
+		list.sort(inOrder);
 		return { now: this.places.now(), isBridgeUsed, hasFolder, list, leftOut: lostMemories + lostRecords + onServers };
 	}
 
