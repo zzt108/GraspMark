@@ -4,7 +4,7 @@
  */
 import { findDoneBox, SEND_SIGN } from './doneBox';
 import { type GuidedStep, guidedSteps, STEP_SIGNS, type StepFault } from './guidedSteps';
-import { withPlainLineEnds } from './headings';
+import { plainText } from './headings';
 
 /** What the headings call a piece of work. Its own name counts only while there is no pull request. */
 export const nameOfWork = ({ work, pr }: { work: string; pr?: number }) => (pr === undefined ? work : `PR ${pr}`);
@@ -59,8 +59,6 @@ function reasonsOfStep(step: GuidedStep): string[] {
 		...others.map((fault) => reasonOfFault(step, fault)),
 	];
 }
-
-const plainText = (text: string) => withPlainLineEnds(text.replace(/^\uFEFF/, ''));
 
 export interface RoundToCheck {
 	/** How the heading has to begin, see `headingBeginning`. */

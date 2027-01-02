@@ -118,10 +118,15 @@ const DIAGRAMS: Record<string, string> = {
 	'a diagram that never ends, and another one': `${block(...ENDLESS)}\n${WRONG_DIAGRAM}`,
 };
 /** What Claude Code has written into `spec.md` or `main.ts`. A file that was deleted has no text. */
+const WITH_C4 = block('@startuml', '!include <C4/C4_Container>', 'A -> B', '@enduml');
 const EDITED: Record<string, string | undefined> = {
 	'with a correct diagram': block('@startuml', 'A -> B: Hi', '@enduml'),
 	'with a wrong diagram': WRONG_DIAGRAM,
 	'with old syntax': block('@startuml', 'start', '#FFE08A:text;', 'stop', '@enduml'),
+	'with the library C4': WITH_C4,
+	'with C4, then a wrong one': WITH_C4 + WRONG_DIAGRAM,
+	'with a web address': block('@startuml', '!include https://example.com/a.puml', 'A -> B', '@enduml'),
+	'with a missing file': block('@startuml', '!include missing.puml', 'A -> B', '@enduml'),
 	'without a diagram': '# The specification\n',
 	'that was deleted meanwhile': undefined,
 };
@@ -486,7 +491,10 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		Then('Claude gets {string}', (_ctx, message: string) => {
 			if (message === 'nothing') return expect(hook).toEqual({ code: 0, stdout: '', stderr: '' });
 			const isOld = message.endsWith('with the new form of the code');
-			const fault = isOld ? 'Line 4: This syntax is deprecated and the color is ignored' : `Line 4: ${SYNTAX_ERROR}`;
+			const text = disk.text(basename(edited));
+			const wrongLine = text.split('\n').indexOf('this is no plantuml') + 1;
+			const ofWrong = text.includes('missing.puml') ? 'Line 3: cannot include missing.puml' : `Line ${wrongLine}: ${SYNTAX_ERROR}`;
+			const fault = isOld ? 'Line 4: This syntax is deprecated and the color is ignored' : ofWrong;
 			const [first, second, ...rest] = hook.stderr.split('\n');
 			expect({ code: hook.code, stdout: hook.stdout, rest }).toEqual({ code: 2, stdout: '', rest: [''] });
 			expect(first).toContain(edited);
@@ -1023,7 +1031,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		When('VS Code starts with Graspmark 0.5.10', async () => {
 			expect(await startGraspmark()).toBe(copyPath());
 		});
-		When('VS Code starts with Graspmark 0.5.10, and the copying stops in the middle', async () => {
+		When('VS Code starts with Graspmark 0.5.10, and the copying stops in the middle of the bridge', async () => {
 			const writeFile = promises.writeFile;
 			const stopped = new Promise<void>((resolve) => {
 				vi.spyOn(promises, 'writeFile').mockImplementation(async (path, text, options) => {
@@ -1045,6 +1053,10 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			await claude.startCopy(copyPath(), disk);
 			expect(claude.version).toBe('0.5.9');
 			await claude.close();
+		});
+		And('the engine of Graspmark 0.5.10 is beside it already', () => {
+			const textsIn = (folder: string) => ENGINE_FILES.map((name) => readFileSync(join(folder, name), 'utf8'));
+			expect(textsIn(dirname(copyPath()))).toEqual(textsIn(join(disk.home, 'package')));
 		});
 		When('two windows of VS Code start at once with Graspmark 0.5.10', async () => {
 			looks = [];

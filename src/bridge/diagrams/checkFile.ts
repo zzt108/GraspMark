@@ -4,10 +4,10 @@
  */
 import { dirname, sep } from 'path';
 import { parentPort, Worker, workerData } from 'worker_threads';
-import { TOO_LONG } from '../../diagramResult';
+import { LIMIT_MS, TOO_LONG } from '../../diagramResult';
 import { fileDisk, readInclude } from '../../includeFiles';
 import { folderWithGit } from '../git';
-import { type CheckerNeeds, CHECKERS, type Verdict } from './checkers';
+import { type CheckerNeeds, CHECKERS, type Fault, type Verdict } from './checkers';
 import { type Diagram, findDiagrams } from './findDiagrams';
 
 export interface Limits {
@@ -18,7 +18,7 @@ export interface Limits {
 	memoryMb: number;
 }
 
-const LIMITS: Limits = { diagramMs: 10_000, fileMs: 30_000, memoryMb: 1024 };
+export const LIMITS: Limits = { diagramMs: LIMIT_MS, fileMs: 30_000, memoryMb: 1024 };
 
 /** The bridge that runs now. */
 export interface RunningBridge {
@@ -29,7 +29,7 @@ export interface RunningBridge {
 
 /** Both lists have the order of the file. The lines are those of the file, counted from 1. */
 export interface CheckedDiagrams {
-	faults: { line: number; text: string }[];
+	faults: (Fault & { line: number })[];
 	/** The line is the first one of the diagram. The reason is for Claude, and says nothing about the diagram. */
 	notChecked: { line: number; reason: string }[];
 }
@@ -46,7 +46,7 @@ interface Work {
 const OTHER_VERSION = 'other version';
 type Message = Verdict | typeof OTHER_VERSION;
 
-const UPDATED = 'Graspmark was updated during this session. A new session of Claude Code checks the diagrams again.';
+const UPDATED = 'Graspmark was updated during this session. A new session checks the diagrams again.';
 const STOPPED_BEFORE = 'The check stopped at a diagram before this one.';
 const TOO_MUCH_MEMORY = 'PlantUML needs too much memory for this diagram.';
 
@@ -73,7 +73,7 @@ export async function checkDiagrams(
 		const open = [...diagrams];
 		const take = (verdict: Verdict) => {
 			const { line } = open.shift()!;
-			if (verdict.faults) checked.faults.push(...verdict.faults.map((fault) => ({ line: line + (fault.line ?? 1) - 1, text: fault.text })));
+			if (verdict.faults) checked.faults.push(...verdict.faults.map((fault) => ({ ...fault, line: line + (fault.line ?? 1) - 1 })));
 			else checked.notChecked.push({ line, reason: verdict.notChecked });
 		};
 		/** Something can still come from the worker afterwards, and then there is nothing open. */

@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { checkDiagrams, type Limits } from '../../src/bridge/diagrams/checkFile.ts';
+import { checkDiagrams, LIMITS as USUAL_LIMITS, type Limits } from '../../src/bridge/diagrams/checkFile.ts';
+import { withHook } from '../../src/claudeHook.ts';
+import { TOO_LONG } from '../../src/diagramResult.ts';
 import { bundled, VERSION, writeBridge, writeEngine } from './bridgeProgram.ts';
 import { block as fenced, ENDLESS as ENDLESS_LINES } from './diagramTexts.ts';
 
@@ -20,14 +22,10 @@ const LIMITS: Limits = { diagramMs: 30_000, fileMs: 30_000, memoryMb: 1024 };
 let folder: string;
 /** The bridge beside its engine, as in the package. */
 let program: string;
-/** The bridge alone. */
-let bare: string;
 beforeAll(() => {
 	folder = mkdtempSync(join(tmpdir(), 'graspmark-check-'));
 	program = join(folder, 'bridge', 'bridge.js');
-	bare = join(folder, 'bare', 'bridge.js');
 	writeBridge(program);
-	writeBridge(bare);
 	writeEngine(program);
 });
 afterAll(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
@@ -44,13 +42,6 @@ test('the faults have the lines of the file', { timeout: 40_000 }, async () => {
 			{ line: 16, text: 'Your data does not sound like JSON data' },
 		],
 		notChecked: [],
-	});
-});
-
-test('a diagram that never ends has a fault, and the ones behind it are not checked', { timeout: 40_000 }, async () => {
-	expect(await checked(ENDLESS + CORRECT, { diagramMs: 500 })).toEqual({
-		faults: [{ line: 2, text: 'PlantUML did not finish in 10 seconds.' }],
-		notChecked: [{ line: 13, reason: 'The check stopped at a diagram before this one.' }],
 	});
 });
 
@@ -81,7 +72,6 @@ test('a diagram that needs too much memory has a fault', { timeout: 40_000 }, as
 });
 
 test.each([
-	['the engine is missing', () => ({ program: bare, version: VERSION }), /^The diagram engine could not be loaded\.$/],
 	['the bridge was updated meanwhile', () => ({ program, version: '4.7.10' }), /^Graspmark was updated during this session\./],
 	['the bridge is gone', () => ({ program: join(folder, 'gone.js'), version: VERSION }), /^The check has made a mistake: .*gone\.js/],
 ])('no diagram is checked, and none has a fault: %s', { timeout: 40_000 }, async (_what, bridge, reason) => {
@@ -92,6 +82,37 @@ test.each([
 			{ line: 8, reason: expect.stringMatching(reason) },
 		],
 	});
+});
+
+// Without this, the diagram would get the fault that it took too long.
+test('a bridge that ends at once checks nothing', async () => {
+	const empty = join(folder, 'empty.js');
+	writeFileSync(empty, '');
+	expect(await checked(CORRECT, {}, { program: empty, version: VERSION })).toEqual({
+		faults: [],
+		notChecked: [{ line: 2, reason: 'The check ended without a result.' }],
+	});
+});
+
+test('a diagram with an emoji is not checked when the file with the emoji is missing', { timeout: 40_000 }, async () => {
+	const withoutEmoji = join(folder, 'withoutEmoji', 'bridge.js');
+	writeBridge(withoutEmoji);
+	writeEngine(withoutEmoji);
+	rmSync(join(folder, 'withoutEmoji', 'diagramEmoji.js'));
+	expect(await checked(block('A -> B: <:smile:>'), {}, { program: withoutEmoji, version: VERSION })).toEqual({
+		faults: [],
+		notChecked: [{ line: 2, reason: 'The diagram engine could not be loaded.' }],
+	});
+});
+
+// The other tests use limits of their own.
+test('the usual limits fit the message and the time that Claude Code gives the hook', () => {
+	expect(TOO_LONG.text).toBe(`PlantUML did not finish in ${USUAL_LIMITS.diagramMs / 1000} seconds.`);
+	expect(USUAL_LIMITS.diagramMs).toBeLessThan(USUAL_LIMITS.fileMs);
+	const [{ hooks }] = JSON.parse(withHook('{}', 'bridge.js')).hooks.PostToolUse;
+	// The program needs some seconds for its start and for an engine that works until the limit.
+	expect(USUAL_LIMITS.fileMs / 1000).toBeLessThanOrEqual(hooks[0].timeout - 10);
+	expect(USUAL_LIMITS.memoryMb).toBeLessThanOrEqual(1024);
 });
 
 test('a file without a diagram starts no worker', async () => {

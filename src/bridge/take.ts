@@ -1,6 +1,6 @@
 /** Reads the answers of the user for Claude, and says so in the first line of the question file. */
 import { guidedSteps, type GuidedStep } from '../guidedSteps';
-import { withPlainLineEnds } from '../headings';
+import { plainText } from '../headings';
 import { stateLine } from '../stateLine';
 import { waitStep, type WaitStep } from './command';
 import { answersRead, factsOf, isOtherRound, roundIn } from './dialogue';
@@ -26,7 +26,7 @@ export type Taken =
 	| { is: 'replaced'; file: string; next: 'place' };
 
 function stepsIn(text: string) {
-	const steps = guidedSteps(withPlainLineEnds(text.replace(/^\uFEFF/, '')));
+	const steps = guidedSteps(plainText(text));
 	return steps.map(({ heading, answer, remark }) => ({ heading, answer, remark }));
 }
 

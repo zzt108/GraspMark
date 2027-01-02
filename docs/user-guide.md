@@ -374,8 +374,10 @@ You need [Node.js](https://nodejs.org/) 18 or newer, and the command `claude` in
 
 When Claude has written or changed a Markdown file, Claude Code starts the check of Graspmark. If a PlantUML diagram in the file is wrong or uses old syntax, Claude gets the line and the message, and can repair it before you see it. If all diagrams are correct, nobody notices the check.
 
-- It needs Claude Code 2.1.139 or newer. `claude --version` shows yours. With an older one, do not add the check: each edit would give an error.
+- It needs Claude Code 2.1.139 or newer. `claude --version` shows yours. With an older one, each edit would give an error, so update Claude Code before you run "Graspmark: Set up Claude Code": the command always adds the check. To go without the check, [remove its entry](#remove-it-from-claude-code) afterwards.
 - It works in all projects, also without the skill. A file that Claude writes with a command of the shell is not checked. A question file is always checked when Claude hands it over.
+- Claude hears nothing about a diagram with a library of PlantUML, such as `<C4/...>`, an archive (`!import`), a web address, a kind that Graspmark does not have, such as ditaa, or a drawing that is too large for Graspmark, because another program may draw it. So a wrong name of a library or an archive, or an error behind a library, stays silent too. In a question file, Claude has to replace such a diagram, because you read it in Graspmark.
+- Claude still gets a message in some rare cases in which another program may draw the diagram: a sprite from an SVG file, a comment in front of `@startditaa`, and an included file that is outside of the project, larger than 1 MB or named with its drive (`C:/...`).
 - If the check itself fails, Claude Code tells you, and the file stays as it is.
 - The check is an entry in `settings.json` in the folder `.claude` of your home folder, or in the folder of `CLAUDE_CONFIG_DIR` when VS Code has that variable. Graspmark inserts only this entry and leaves the rest of the file as it is. If it cannot read the file, it changes nothing and tells you why.
 

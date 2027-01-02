@@ -218,6 +218,13 @@ describe('the command', () => {
 		expect(terminals[0]!.lines()).toEqual([bridgeLine()]);
 	});
 
+	it.each(['', '\uFEFF', '\uFEFF{ "env": {} }'])('reads the settings %j, so it does not ask about the plugin', async (settings) => {
+		skill.setSettings(settings);
+		const { questions, messages } = await setUp({ answer: 'Set up' });
+		expect(questions[0]!.detail).not.toContain('could not read');
+		expect(messages).toEqual([]);
+	});
+
 	it('does not say that Claude Code is set up when its settings cannot be used', async () => {
 		skill.connect();
 		await skill.graspmark('0.5.10').install();

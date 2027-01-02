@@ -4,6 +4,9 @@ Feature: Bridge
   # - Round: a set of questions that Claude asks at once. The heading names it.
   # - State line: the first line of the file. It says whose turn it is.
   # - Done box: the last tick box of the file. The user sends the answers with it.
+  # - Engine: the part of PlantUML that reads and draws a diagram. Graspmark brings its own copy of it.
+  # - Hook: an entry in the settings of Claude Code. After Claude has written a file, Claude Code starts the program of
+  #   the entry. The program of Graspmark checks the diagrams of a Markdown file.
   # - Step: in a manual check, one thing for the user to try out, with the boxes "OK" and "Something else".
 
   Rule: Bridge.FileChecked
@@ -49,10 +52,11 @@ Feature: Bridge
         | a step with its signs outside of tick boxes                 | "2. The button" has no buttons                                 |
 
   Rule: Bridge.DiagramsChecked
-    Before a question file opens, the bridge checks its PlantUML diagrams. If a diagram has an error or uses old syntax, the file does not open, and Claude learns the line and the message of PlantUML. So Claude repairs the diagram before the user sees it. If the check itself does not work, the file opens, and Claude learns that nothing was checked.
+    Before a question file opens, the bridge checks its PlantUML diagrams. If a diagram has an error or uses old syntax, the file does not open, and Claude learns the line and the message of PlantUML. So Claude repairs the diagram before the user sees it. If the check itself does not work, for example because its engine is missing, the file opens, and Claude learns that nothing was checked.
 
     # The diagram begins in line 10 of the file, so its first line of source is line 11. A message of PlantUML can be
-    # longer than in this table.
+    # longer than in this table. The user reads a question file in Graspmark, so the bridge also refuses a diagram that
+    # only Graspmark cannot draw, such as one with the library C4.
     Scenario Outline: The file has a diagram
       Given Claude has written a question file with "<diagram>"
       When Claude hands the file to the bridge
@@ -66,6 +70,7 @@ Feature: Bridge
         | @startuml\nskinparam handwritten true\nA -> B\n@enduml | refused: Line 12: 'skinparam handwritten' is deprecated              |
         | @startuml\nA -> B: this syntax is deprecated\n@enduml  | accepted                                                             |
         | @startuml\n!include missing.puml\nA -> B\n@enduml      | refused: Line 12: cannot include missing.puml                        |
+        | @startuml\n!include <C4/C4_Container>\nA -> B\n@enduml  | refused: Line 12: cannot include <C4/C4_Container>                   |
         | @startjson\n{ "name": \n@endjson                       | refused: Line 11: Your data does not sound like JSON data            |
         | a wrong diagram inside a longer code block             | accepted                                                             |
         | a wrong block with the language mermaid                | accepted                                                             |
@@ -89,7 +94,7 @@ Feature: Bridge
       Then the bridge accepts the file, and says that the diagrams were not checked
 
   Rule: Bridge.EditChecked
-    After Claude Code has written a Markdown file, it starts the check of Graspmark. Claude gets a message only if a diagram is wrong. So a correct diagram costs no tokens, and Claude needs to know nothing about the check.
+    After Claude has written a Markdown file, the hook of Graspmark checks the PlantUML diagrams of the file. Claude gets a message only if a diagram is wrong, so a correct diagram costs no tokens. A diagram that only Graspmark cannot draw, for example with a library of PlantUML, counts as correct here, because the project may use another program for its diagrams.
 
     # Claude Code starts the check as a program of its own. Only its exit code 2 lets Claude see the message.
     Scenario Outline: Claude Code has written a file
@@ -102,6 +107,10 @@ Feature: Bridge
         | spec.md with a correct diagram     | nothing                                                           |
         | spec.md with a wrong diagram       | the path, the line and the message                                |
         | spec.md with old syntax            | the path, the line and the message, with the new form of the code |
+        | spec.md with the library C4        | nothing                                                           |
+        | spec.md with C4, then a wrong one  | the path, the line and the message                                |
+        | spec.md with a web address         | nothing                                                           |
+        | spec.md with a missing file        | the path, the line and the message                                |
         | spec.md without a diagram          | nothing                                                           |
         | main.ts with a wrong diagram       | nothing                                                           |
         | spec.md that was deleted meanwhile | nothing                                                           |
@@ -739,8 +748,9 @@ Feature: Bridge
     # As when the computer is switched off while the new copy is being written.
     Scenario: The copying is interrupted
       Given the home folder has "a copy of version 0.5.9"
-      When VS Code starts with Graspmark 0.5.10, and the copying stops in the middle
+      When VS Code starts with Graspmark 0.5.10, and the copying stops in the middle of the bridge
       Then the copy still runs, and it is version 0.5.9
+      And the engine of Graspmark 0.5.10 is beside it already
       When VS Code starts with Graspmark 0.5.10
       Then the home folder has "the bridge of Graspmark 0.5.10"
 

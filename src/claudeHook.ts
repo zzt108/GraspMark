@@ -19,7 +19,7 @@ const BYTE_ORDER_MARK = '\uFEFF';
 export class UnusableSettings extends Error {}
 
 /** The user has written nothing there yet. */
-export const isBlank = (settings: string) => !settings.trim();
+const isBlank = (settings: string) => !settings.trim();
 
 const entryFor = (bridge: string) => ({
 	matcher: 'Write|Edit',
@@ -35,9 +35,9 @@ function runsCheck(hook: unknown, bridge: string): boolean {
 	return words.some((word) => keyOf(word).includes(keyOf(bridge))) && words.some((word) => word.includes(COMMAND));
 }
 
-/** Whether the settings, as text, have the hook. Stops if they have a form that Graspmark does not know. */
-function hasHook(settings: string, bridge: string): boolean {
-	if (isBlank(settings)) return false;
+/** The settings, as text, as an object. Stops if they are none. */
+function objectIn(settings: string): Record<string, unknown> {
+	if (isBlank(settings)) return {};
 	let whole: unknown;
 	try {
 		whole = JSON.parse(settings.replace(/^\uFEFF/, ''));
@@ -46,7 +46,12 @@ function hasHook(settings: string, bridge: string): boolean {
 		throw new UnusableSettings('The file is no valid JSON.');
 	}
 	if (!isObject(whole)) throw new UnusableSettings('The file holds no JSON object.');
-	const { hooks = {} } = whole;
+	return whole;
+}
+
+/** Whether the settings, as text, have the hook. Stops if they have a form that Graspmark does not know. */
+function hasHook(settings: string, bridge: string): boolean {
+	const { hooks = {} } = objectIn(settings);
 	const { PostToolUse: entries = [] } = isObject(hooks) ? hooks : { PostToolUse: null };
 	if (!Array.isArray(entries) || !entries.every((entry) => isObject(entry) && Array.isArray(entry.hooks))) {
 		throw new UnusableSettings('Its part "hooks" has a form that Graspmark does not know.');
@@ -111,6 +116,9 @@ async function realFile(path: string): Promise<string> {
 	const target = await ifThere(promises.readlink(path));
 	return target === undefined ? path : realFile(resolve(dirname(path), target));
 }
+
+/** The settings of Claude Code, empty if there is no file. Fails if Graspmark cannot use them. */
+export const settingsIn = async (settingsFile: string) => objectIn((await readSettings(settingsFile)) ?? '');
 
 /** Whether the settings of Claude Code have the hook. Fails if Graspmark cannot use them. */
 export async function isHookThere(settingsFile: string, bridge: string): Promise<boolean> {

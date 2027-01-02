@@ -26,6 +26,7 @@ New:
 - `src/bridge/diagrams/plantUml.ts`: the checker for PlantUML
 - `src/bridge/diagrams/browserStandIn.ts`: what the engine needs of a browser
 - `src/bridge/diagrams/checkFile.ts`: checks a file in a worker thread, with the time limit
+- `src/bridge/diagrams/diagramLines.ts`: the lines that Claude gets, for `hand_over` and the hook
 - `src/bridge/claudeCode/editHook.ts`: the adapter for the hook
 - `src/claudeHook.ts`: puts the hook into the settings of Claude Code
 - `src/questionNumber.ts`: the number in the name of a question file, in the place of the two copies in `src/bridge/project.ts` and `src/spokenSignal.ts`
@@ -34,12 +35,14 @@ New:
 Changed:
 
 - `src/bridge/main.ts` (command `check-edit`, start of the worker), `src/bridge/handOver.ts`, `src/bridge/answers.ts`, the description of `hand_over` in `src/bridge/server.ts`
-- `src/bridgeCopy.ts` (engine, emoji and licence go into `~/.graspmark/bridge`), `src/wholeFile.ts` (tells whether it has written), `src/setUpClaude.ts`, `src/vsCodeBridge.ts`
+- `src/bridgeCopy.ts` (engine, emoji and licence go into `~/.graspmark/bridge`), `src/wholeFile.ts` (tells whether it has written), `src/setUpClaude.ts`
+- `src/bridge/git.ts` (the nearest folder with `.git`), `src/questionRound.ts` (the reasons that come alone)
+- `scripts/editorBuild.ts`, `scripts/licences.ts`, `NOTES.md` (the moved file, and the licence of `jsonc-parser`)
 - `src/editor/diagrams.js` and the other users of `diagramResult.js`, `test/support/ownDiagrams.check.ts` (uses the same functions), `test/support/diagramResult.test.ts`
 - `package.json`, `package-lock.json`: `jsonc-parser` 3.3.1 (MIT), with its licence text in the package
 - `src/works.ts`, `src/workPage.ts`, `src/workPicture.ts` (the number)
-- `docs/user-guide.md`, `claude-plugin/skills/graspmark/SKILL.md` (one sentence: Graspmark checks the diagrams)
-- `test/features/Bridge.feature`, `Setup.feature`, `Work.feature`, their steps, unit tests in `test/support/` (among them `setUpClaude.test.ts`, `bridgeProgram.ts`), `test/window/` where it names a work, `.doc/rules-overview.md` (generated)
+- `docs/user-guide.md`, `claude-plugin/skills/graspmark/SKILL.md` (Graspmark checks the diagrams; a step of a manual check names the window or panel with the result; why a path in a "Run" block is written in full)
+- `test/features/Bridge.feature`, `Setup.feature`, `Work.feature`, their steps, unit tests in `test/support/` (among them `setUpClaude.test.ts`, `bridgeProgram.ts`), `.doc/rules-overview.md` (generated)
 - `CLAUDE.md` (the layout; not in Git)
 
 ## 3. Architecture & Data Flow
@@ -56,7 +59,7 @@ Changed:
 - **Limits.** If a diagram takes more than 10 seconds, the worker is stopped. This diagram gets the fault "PlantUML did not finish in 10 seconds", as in the formatted view. The diagrams behind it are not checked. The whole file gets at most 30 seconds; what is left then is not checked. The worker has a limit of 1 GB for its memory; a diagram that exceeds it has a fault. The limits are parameters, so that a test does not wait for them.
 - **`hand_over`.** The faults are further reasons of `refused`, in the form `Line 42: <message of PlantUML>`. At most 10, then `and 3 more`. The other reasons come first, and two of them still come alone. If one diagram is wrong and another was not checked, the file is refused, and the answer names both.
 - **The hook.** An entry under `hooks.PostToolUse` in `settings.json` of Claude Code, with the matcher `Write|Edit` and the command `node` with the `args` `<home>/.graspmark/bridge/bridge.js` and `check-edit`, so no shell runs. Claude Code knows `args` since version 2.1.139. Its `timeout` is 60 seconds. Exit code 2 and the faults on the standard error: Claude Code gives them to Claude. Exit code 0 without a text: nothing to say. Exit code 1: the check did not run.
-- **Installing the hook.** The dialog of "Set up Claude Code" names it as a step of its own, also when the connection and the skill are there. `jsonc-parser` inserts the entry into the text of the file, so every other character stays. Graspmark follows a link to the real file. If the file changed meanwhile, it reads again, at most 3 times, and then tells the user. It recognises its entry by the path of the bridge and `check-edit`. If the entry is there, it does nothing.
+- **Installing the hook.** The dialog of "Set up Claude Code" names it in one line, also when the connection and the skill are there. `jsonc-parser` inserts the entry into the text of the file, so every other character stays. Graspmark follows a link to the real file. If the file changed meanwhile, it reads again, at most 3 times, and then tells the user. It recognises its entry by the path of the bridge and `check-edit`. If the entry is there, it does nothing.
 - **The dialog with a changed skill.** If the hook or the connection is missing, the user can choose to keep the skill.
 - **Text of the dialog (user, 2027-01-02, manual check).** Two setup steps (connection, skill), then as third what the user gets: the page "Work". The check of diagrams is one line after "Also:". The text about the page names no harness, because others than Claude Code can connect.
 - **Number of the question file.** `GraspMark-dialogue.md` is 1, `GraspMark-dialogue-2.md` is 2. The page, its picture and the list of works without progress show `GraspMark-1: Diagram check`. A work without a question file has no number. The order of the works stays.
@@ -66,6 +69,7 @@ Changed:
 - **The settings of Claude Code are the user's file.** If it is no valid JSON (also because of a comment), or `hooks` has an unknown form, Graspmark changes nothing and says so. It fills an empty file. Indentation, line ends and a byte order mark stay as they were. If the settings cannot be used, the other steps still run.
 - **The check fails** (the engine is missing, or asks the stand-in for a function that it does not have): the file passes. `hand_over` says in its answer that the diagrams were not checked, and why. The hook ends with 1, which Claude Code shows to the user, not to Claude. An error with `(JavaScript)` and `TypeError` or `ReferenceError` is one of the stand-in. Any other one is a fault of the diagram.
 - **A new version of the engine** can need more of the browser. A test checks all diagrams of the repository with the stand-in and compares the result with that of the formatted view. It also has a sprite, `<math>`, JSON, YAML, a mind map, WBS, Gantt, a timing diagram and a `!theme`, and one old form of each kind that PlantUML warns about in the examples.
+- **What only this engine cannot draw (user, 2027-01-02).** The engine has no library of PlantUML and no network, it lacks some kinds of diagrams, such as ditaa, and it refuses a very large drawing. The hook also runs in projects where another program draws the diagrams, and there Claude would "repair" a correct one. So the checker marks such a fault, and the hook leaves it out. `hand_over` still refuses the file, because the user reads it in Graspmark. The price: if the user reads another file in Graspmark, Claude does not learn that such a diagram shows only as source there. The hook also stays silent about a wrong name of a library, a missing archive of `!import`, and an error behind the include of a library, because without the libraries it cannot tell them from a correct diagram. It still reports some rare correct ones: a sprite from an SVG file, a comment in front of `@startditaa`, and an included file that is outside of the working tree, larger than 1 MB or named with its drive.
 - **An old fault in a file:** the hook reports it after each edit of the file, also when Claude has changed something else.
 - **Files written by a shell command** do not start the hook. A question file is still checked by `hand_over`.
 - **The hook runs for all projects,** because it is in the settings of the user. Measured start of the bridge: about 0.15 s for each edited Markdown file. Expected with a diagram: 0.5 s. For other files it ends after reading the path, which costs the same start.
@@ -92,7 +96,7 @@ No open questions.
 
 ```gherkin
 Rule: Bridge.DiagramsChecked
-  Before a question file opens, the bridge checks its PlantUML diagrams. If a diagram has an error or uses old syntax, the file does not open, and Claude learns the line and the message of PlantUML. So Claude repairs the diagram before the user sees it. If the check itself does not work, the file opens, and Claude learns that nothing was checked.
+  Before a question file opens, the bridge checks its PlantUML diagrams. If a diagram has an error or uses old syntax, the file does not open, and Claude learns the line and the message of PlantUML. So Claude repairs the diagram before the user sees it. If the check itself does not work, for example because its engine is missing, the file opens, and Claude learns that nothing was checked.
 
   # The diagram begins in line 10 of the file, so its first line of source is line 11.
   Scenario Outline: The file has a diagram
@@ -104,6 +108,7 @@ Rule: Bridge.DiagramsChecked
       | @startuml\nskinparam handwritten true\nA -> B\n@enduml | refused: Line 12: 'skinparam handwritten' is deprecated            |
       | @startuml\nA -> B: this syntax is deprecated\n@enduml | accepted                                                              |
       | @startuml\n!include missing.puml\nA -> B\n@enduml   | refused: Line 12: cannot include missing.puml                           |
+      | @startuml\n!include <C4/C4_Container>\nA -> B\n@enduml | refused: Line 12: cannot include <C4/C4_Container>                 |
       | @startjson\n{ "name": \n@endjson                   | refused: Line 11: Your data does not sound like JSON data               |
       | a wrong diagram inside a longer code block         | accepted                                                                |
       | a wrong block with the language mermaid            | accepted                                                                |
@@ -119,7 +124,7 @@ Rule: Bridge.DiagramsChecked
     Then the bridge accepts the file, and says that the diagrams were not checked
 
 Rule: Bridge.EditChecked
-  After Claude Code has written a Markdown file, it starts the check of Graspmark. Claude gets a message only if a diagram is wrong. So a correct diagram costs no tokens, and Claude needs to know nothing about the check.
+  After Claude has written a Markdown file, the hook of Graspmark checks the PlantUML diagrams of the file. Claude gets a message only if a diagram is wrong, so a correct diagram costs no tokens. A diagram that only Graspmark cannot draw, for example with a library of PlantUML, counts as correct here, because the project may use another program for its diagrams.
 
   Scenario Outline: Claude Code has written a file
     Examples:
@@ -127,6 +132,10 @@ Rule: Bridge.EditChecked
       | spec.md with a correct diagram     | nothing                                                            |
       | spec.md with a wrong diagram       | the path, the line and the message                                 |
       | spec.md with old syntax            | the path, the line and the message, with the new form of the code  |
+      | spec.md with the library C4        | nothing                                                            |
+      | spec.md with C4, then a wrong one  | the path, the line and the message                                 |
+      | spec.md with a web address         | nothing                                                            |
+      | spec.md with a missing file        | the path, the line and the message                                 |
       | spec.md without a diagram          | nothing                                                            |
       | main.ts with a wrong diagram       | nothing                                                            |
       | spec.md that was deleted meanwhile | nothing                                                            |
@@ -142,7 +151,7 @@ Rule: Bridge.OwnCopyKept
       | a copy of version 0.5.11 without the engine | a copy of version 0.5.11 without the engine     |
 
 Rule: Setup.HookInstalled
-  "Graspmark: Set up Claude Code" adds the check of diagrams to the settings of Claude Code, after the user has agreed. Everything else in these settings stays as it was. If Graspmark cannot read the settings, it changes nothing and tells the user.
+  "Graspmark: Set up Claude Code" adds the hook that checks diagrams to the settings of Claude Code, after the user has agreed. Everything else in these settings stays as it was. If Graspmark cannot read the settings, it changes nothing and tells the user.
 
   Scenario Outline: The user presses "Set up"
     Examples:
@@ -176,11 +185,11 @@ Rule: Work.FileNumbered
       | none, only a stage     | Shop: Export to PDF           |
 ```
 
-- **Expected values that change:** in `Work.feature`, each work with a question file shows the number of its file: `Shop-1: …`, `Shop-2: …`, `Chess-1: …`. Works with only a stage stay. Only the number is added. In `setUpClaude.test.ts`, the dialog has up to three steps, and "set up already" also needs the hook. The approval of this spec covers both.
+- **Expected values that change:** in `Work.feature`, each work with a question file shows the number of its file: `Shop-1: …`, `Shop-2: …`, `Chess-1: …`. Works with only a stage stay. Only the number is added. In `setUpClaude.test.ts`, the dialog has up to three steps and the line about the check, and "set up already" also needs the hook. The approval of this spec covers both.
 - **Unit tests:** `findDiagrams` (line ends, fences, line numbers), the entry in the settings (indentation, a file that changes meanwhile).
-- **One test for the real engine:** all diagrams of the repository through the worker. Fault that it finds: a new engine needs more than the stand-in offers.
+- **One test for the real engine:** all diagrams of the repository, without the worker. Fault that it finds: a new engine needs more than the stand-in offers.
 - **Runs:** `npm test`, `npm run test:skill`, `npm run lint`. Before the PR is ready: `npm run test:all`.
-- **Manual check:** two steps in the test copy. "Set up Claude Code" shows the new step. Then Claude Code writes a file with an old colour, and Claude gets the message. Claude Code runs with a configuration folder of its own, so the user's settings stay as they are. If this needs a sign-in, the user decides how to go on.
+- **Manual check:** two steps in the test copy. "Set up Claude Code" names the check. Then Claude Code writes a file with an old colour, and Claude gets the message. Claude Code runs with a configuration folder of its own, so the user's settings stay as they are. If this needs a sign-in, the user decides how to go on.
 
 ## 6. Diagrams
 

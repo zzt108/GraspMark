@@ -60,8 +60,7 @@ export function worker(readable) {
 				message.source.split('\n'),
 				(svg) => answer({ isMeasured: hasSize(), svg: readable(svg, message.dark) }),
 				(reason) => answer({ reason: String(reason) }),
-				// The default of 8192 refuses a long sequence.
-				{ dark: message.dark, maxSvgSize: 32768 }
+				{ dark: message.dark, maxSvgSize: message.maxSvgSize }
 			);
 		} catch (error) {
 			answer({ reason: String(error) });

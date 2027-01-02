@@ -67,5 +67,60 @@ Seen after task 10 (2027-01-02): one of five full runs of `npm test` had a red e
 
 **Decision (user, 2027-01-02):** the fault in `codeReader.js` goes into the backlog as a bug of its own, when this feature is closed. **Why:** it is not code of this feature.
 
-- [ ] **11. Guided manual check** (`manual-check.md`, test copy, a configuration folder of its own for Claude Code): "Set up Claude Code" shows the new step; then Claude Code writes a file with an old colour, and Claude gets the message.
+**Decision (user, 2027-01-02):** the dialog of "Set up Claude Code" names the connection and the skill, then the page "Work", then the check of diagrams in one line. The text about the page names no harness. **Why:** the first text was unclear, the page is what the user does first, and other harnesses than Claude Code can connect.
+
+**Decision (agent Claude, approved by the user, 2027-01-02):** the part about the page "Work" shows only when the command also connects Claude Code. With a changed skill the first line says "Graspmark does this" in place of ""Set up" does this". **Why:** the page follows from the connection, and that dialog has no button "Set up".
+
+**Decision (user, 2027-01-02):** the name of the connected harness on the page "Work" goes into the backlog, as a feature of its own after PR 30. **Why:** it is not part of the check of diagrams.
+
+- [x] **11. Guided manual check** (`manual-check.md`, test copy, a configuration folder of its own for Claude Code): "Set up Claude Code" shows the new step; then Claude Code writes a file with an old colour, and Claude gets the message.
   - **Verification:** the user has sent the result of each step.
+
+Follow-ups of the QA review (`review.md`):
+
+**Decision (user, 2027-01-02):** the risk of the unexplained red run is accepted (review.md F2). One run of `npm test` had 122 red page tests, and the next one, without a change, was green. The cause is unknown, and the output of the red run was not kept. Not proven: another command changed `dist/` during the run. The decision also covers the two tests over their time limit in "Seen after task 8". **Why:** not recorded.
+
+**Decision (user, 2027-01-02):** F3 to F8 of `review.md` are repaired now. **Why:** not recorded.
+
+- [x] **12. The small findings of the QA review (review.md F3, F4, F5, F6, F7, F8).** The scenario "The copying is interrupted" also looks for the engine; the checker finds a drawing that the view cannot show; the guide, the skill, `spec.md`, `manual-check.md` and the backlog are corrected. Faults: the bridge is copied before its engine; a control character in a label passes the check.
+  - **Verification:** `npm test`, `npm run test:skill` and `npm run lint` green; both new checks are red without the code.
+- [x] **13. Record the red run (review.md F2).** It stands in the decision above.
+  - **Verification:** read.
+
+**Decision (user, 2027-01-02):** the hook says nothing about a diagram that only the engine of Graspmark cannot draw; `hand_over` still refuses it (review.md F1). **Why:** the hook also runs in projects where another program draws the diagrams, and Claude would "repair" a correct one.
+
+- [x] **14. The hook is silent about what only this engine cannot draw (review.md F1)** (`plantUml.ts`, `checkers.ts`, `checkFile.ts` in `src/bridge/diagrams/`, `src/bridge/claudeCode/editHook.ts`). Rules `Bridge.EditChecked` and `Bridge.DiagramsChecked` get new examples. Faults: Claude changes a correct diagram with C4; a missing file of the project or a wrong name passes as "only this engine".
+  - **Verification:** `npm test` and `npm run lint` green; the new examples are red without the code.
+
+Follow-ups of the re-review, the test review (`test-quality.md`) and the DRY and SOLID analysis (`dry-solid.md`):
+
+**Decision (user, 2027-01-02):** all nine missing tests are written now (test-quality.md F1 to F9). The case of two windows with different versions goes into the backlog (F10). F11, F12 and F13 stay as they are. **Why:** 11 of 12 faults that were put in on purpose stayed unnoticed.
+
+**Decision (user, 2027-01-02):** three tests are deleted: "a missing file" under "no program can draw it", "a diagram that never ends", and "the engine is missing" under "no diagram is checked". **Why:** another test notices the same fault.
+
+- [x] **15. The missing tests (test-quality.md F1, F2, F3, F4, F5, F6, F7, F8, F9, F14).** Examples and tests for the rules `Bridge.EditChecked` and `Work.FileNumbered`, in `Bridge.feature`, `checkFile.check.ts`, `editHook.check.ts`, `plantUml.check.ts`, `setUpClaude.test.ts` and the new `workPicture.test.ts`. `spec.md` §5 says what the test of all diagrams does. Three tests are deleted. Faults: those that `test-quality.md` names for each finding.
+  - **Verification:** each of these faults was put in once, and a new test was red; `npm test` and `npm run lint` green.
+
+**Decision (user, 2027-01-02):** the repeated code is merged now (dry-solid.md F1 to F5). The function of the dialog (F6) goes into the backlog, and so do the texts that name PlantUML for every language (F7). **Why:** two copies of one rule can drift apart.
+
+- [x] **16. One place for each rule (dry-solid.md F1, F2, F3, F4, F5, F7).** `LIMIT_MS` and `MAX_SVG_SIZE` in `src/diagramResult.ts`, `plainText` and the parser in `src/headings.ts`, `questionName` in `works.ts` and `questionBell.ts`, `settingsIn` in `claudeHook.ts`. A text of the bridge no longer names Claude Code, and the comment in `checkers.ts` names what a second language needs. If the settings of Claude Code cannot be used, the dialog also says that it does not know about the plugin.
+  - **Verification:** `npm test`, `npm run lint` and both type checks green.
+
+**Decision (user, 2027-01-02):** the code of the hook stays, and the guide and `spec.md` name its limits (review.md F9, F10). **Why:** the cases are rare, and most of them cannot be told apart without the libraries.
+
+**Decision (agent Claude, approved by the user, 2027-01-02):** the skill has two new rules (review.md F7): a step of a manual check names the window or panel with the result, and how long it takes; a "Run" block has full paths. **Why:** else the user searches for the result, or the command runs in the wrong folder.
+
+- [x] **17. Write down the limits of the hook and the rules of the skill (review.md F7, F9, F10).** `docs/user-guide.md`, `spec.md` §2 and §4.
+  - **Verification:** read.
+
+Follow-up of the second re-review:
+
+- [x] **18. Name all limits of the hook (review.md F11).** `docs/user-guide.md` and `spec.md` §4, as the user has decided for F9 and F10.
+  - **Verification:** compared with `ONLY_HERE` in `plantUml.ts`, and with `placeOf` and `SIZE_LIMIT` in `includeFiles.ts`.
+
+Found by the slow tests before the closing (2027-01-02): 11 red examples of "Run" with Bash (`CodeBlock`, `Privacy`). Git for Windows 2.56, installed on this computer on the same day, has the folder `ucrt64` in the place of `mingw64`. If the Git extension names a path in it, and Git is not in a usual folder, Graspmark did not find Git Bash. The test takes the usual folders away on purpose.
+
+**Decision (agent Claude, approved by the user, 2027-01-02):** the fault is repaired in this PR, although "Run" is not part of the feature. **Why:** it is one word, and without it the slow tests stay red on each computer with the new Git.
+
+- [x] **19. Find Git Bash of Git for Windows 2.56** (`mainFolderOfGit` in `src/runScript.ts`). Bug class: two rows in `test/support/runScript.test.ts`. Fault: the folder `ucrt64` is not known.
+  - **Verification:** both rows red without the repair; `npm run test:all` green.

@@ -3,6 +3,7 @@
  * player come from outside. No text of a question file goes into a log or into the memory.
  */
 import { findDoneBox } from './doneBox';
+import { questionName } from './questionNumber';
 import { headingOf } from './questionRound';
 import { DELAY_MS, type Place, type Sounds } from './questionSound';
 
@@ -34,7 +35,7 @@ const STILL_MS = 1000;
 /** Whether the bell watches a file of this path. */
 export function isQuestionFile(path: string): boolean {
 	const parts = path.split(/[\\/]/);
-	return /-dialogue(-\d+)?\.md$/i.test(parts[parts.length - 1]!) && !parts.includes('node_modules');
+	return questionName(parts[parts.length - 1]!) !== undefined && !parts.includes('node_modules');
 }
 
 interface Round {

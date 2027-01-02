@@ -1,13 +1,10 @@
 /** Counts the tasks of a Markdown text. Knows neither VS Code nor the disk. */
-import { GFM, parser } from '@lezer/markdown';
 import { SEND_SIGN } from './doneBox';
-import { outlineOf, withPlainLineEnds } from './headings';
+import { markdown, outlineOf, plainText } from './headings';
 
 /** Only at the beginning of a line: an indented task is a part of another one. */
 const TASK = /^[-*+] \[([ xX])\] (?=.*\S)/;
 const LONGEST_TITLE = 80;
-
-const markdown = parser.configure([GFM]);
 
 export interface TaskCount {
 	ticked: number;
@@ -33,7 +30,7 @@ const titleOf = (text: string) => firstBold(text) ?? [...text].slice(0, LONGEST_
 
 /** The tasks outside of code blocks, without the done box of a question file. */
 export function tasksIn(text: string): TaskCount {
-	const plain = withPlainLineEnds(text.replace(/^\uFEFF/, ''));
+	const plain = plainText(text);
 	const { code } = outlineOf(plain);
 	const isCode = (at: number) => code.some(({ from, to }) => from <= at && at < to);
 	const count: TaskCount = { ticked: 0, all: 0 };

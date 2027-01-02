@@ -29,7 +29,8 @@ export async function runEditHook(input: string, bridge: RunningBridge): Promise
 	const text = await withPatience(() => ifThere(promises.readFile(file, 'utf8')));
 	if (text === undefined) return NOTHING_TO_SAY;
 	const checked = await checkDiagrams(file, text, bridge);
-	const faults = faultLines(checked);
+	// The project may use another program for its diagrams, and Claude would "repair" a correct one.
+	const faults = faultLines({ ...checked, faults: checked.faults.filter(({ onlyHere }) => !onlyHere) });
 	const lines = [...faults, ...notCheckedLines(checked)];
 	if (lines.length === 0) return NOTHING_TO_SAY;
 	return { line: [`The check of the PlantUML diagrams in ${file}:`, ...lines].join('\n'), code: faults.length > 0 ? 2 : 1 };

@@ -564,7 +564,7 @@ Feature: Work
         | Shop-dialogue-2.md | Shop-2: Export to PDF         |
         | none, only a stage | Shop: Export to PDF           |
 
-    Scenario: A work with a question file has no progress
+    Scenario: A work without progress for a week keeps its number
       Given Claude has read the answers of round 1
       When 8 days pass
       Then the page has the line "- Shop-1: Export to PDF. Last activity: 2027-03-01 09:00.": yes

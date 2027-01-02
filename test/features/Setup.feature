@@ -4,7 +4,7 @@ Feature: Setup
   # - Bridge: the small program through which Claude reaches Graspmark.
   # - The command: "Graspmark: Set up Claude Code". It connects Claude Code to the bridge, installs the skill and adds the hook.
   # - Hook: an entry in the settings of Claude Code. After Claude has written a file, Claude Code runs the command of the
-  #   entry. The hook of Graspmark checks the diagrams of the file.
+  #   entry. The hook of Graspmark checks the diagrams of a Markdown file.
   # - Plugin: another way to install the skill, from inside Claude Code.
   # - "Copied by hand": the user has put the skill into the folder without the command, so Graspmark knows nothing of it.
   # - "The user has agreed": the user has once used the command and pressed "Set up".
@@ -134,7 +134,7 @@ Feature: Setup
       And the skill in the home folder of the user is as it was
 
   Rule: Setup.HookInstalled
-    "Graspmark: Set up Claude Code" adds the check of diagrams to the settings of Claude Code, after the user has agreed. Everything else in these settings stays as it was. If Graspmark cannot read the settings, it changes nothing and tells the user.
+    "Graspmark: Set up Claude Code" adds the hook that checks diagrams to the settings of Claude Code, after the user has agreed. Everything else in these settings stays as it was. If Graspmark cannot read the settings, it changes nothing and tells the user.
 
     # Here Claude Code has neither the connection nor the skill, so the dialog has other steps too.
     Scenario Outline: The user presses "Set up"

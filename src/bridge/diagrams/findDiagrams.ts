@@ -1,6 +1,5 @@
 /** Finds the diagrams in a Markdown text. Pure. */
-import { GFM, parser } from '@lezer/markdown';
-import { withPlainLineEnds } from '../../headings';
+import { markdown, plainText } from '../../headings';
 
 export interface Diagram {
 	/** The word behind the fence, in small letters. */
@@ -11,14 +10,12 @@ export interface Diagram {
 	line: number;
 }
 
-const markdown = parser.configure([GFM]);
-
 /**
  * The closed code blocks that name one of these languages. As in the formatted view, a block in a list, a quote, HTML
  * or a longer fence does not count: the view does not draw it.
  */
 export function findDiagrams(text: string, languages: string[]): Diagram[] {
-	const plain = withPlainLineEnds(text.replace(/^\uFEFF/, ''));
+	const plain = plainText(text);
 	return markdown.parse(plain).topNode.getChildren('FencedCode').flatMap((node) => {
 		const info = node.getChild('CodeInfo');
 		if (!info || node.getChildren('CodeMark').length < 2) return [];

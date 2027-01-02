@@ -57,6 +57,8 @@ test.each([
 	['a screen sketch', '@startsalt\n{ [OK] | "x" }\n@endsalt'],
 	['states', '@startuml\n[*] --> A\nA --> [*]\n@enduml'],
 	['the word "deprecated"', '@startuml\nA -> B: this syntax is deprecated\n@enduml'],
+	// The formatted view repairs it.
+	['half of a character', '@startuml\nA -> B: a\uD83Db\n@enduml'],
 ])('a correct diagram: %s', async (_kind, source) => {
 	expect(await checked(source)).toEqual(CORRECT);
 });
@@ -65,8 +67,38 @@ test.each([
 	['no PlantUML', '@startuml\nA -> B\nthis is no plantuml\n@enduml', 3, SYNTAX_ERROR],
 	['broken JSON', '@startjson\n{ "name":\n@endjson', undefined, 'Your data does not sound like JSON data'],
 	['a missing file', '@startuml\n!include missing.puml\nA -> B\n@enduml', 2, 'cannot include missing.puml'],
+	// PlantUML draws it, but the formatted view cannot show the drawing.
+	['a control character', '@startuml\nA -> B: a\u0008b\n@enduml', undefined, 'The drawing cannot be shown.'],
 ])('a fault: %s', async (_what, source, line, text) => {
 	expect(await checked(source)).toEqual({ faults: [{ line, text }] });
+});
+
+// Another program may draw them.
+test.each([
+	['a library', '@startuml\n!include <C4/C4_Container>\nA -> B\n@enduml', /^cannot include <C4/],
+	['a library in an included file', '@startuml\n!include uses-c4.puml\nA -> B\n@enduml', /^uses-c4\.puml, line 1: cannot include <C4/],
+	['a web address', '@startuml\n!include https://example.com/a.puml\nA -> B\n@enduml', /^cannot include https:/],
+	['a theme from a web address', '@startuml\n!theme amiga from https://example.com\nA -> B\n@enduml', /^Cannot load theme amiga in https:/],
+	['a theme of a library', '@startuml\n!theme C4_blue from <C4/themes>\nA -> B\n@enduml', /^Cannot load theme C4_blue in <C4/],
+	['a sprite from a web address', '@startuml\nsprite $x https://example.com/a.svg\nA -> B\n@enduml', /^Cannot read: https:/],
+	['an archive', '@startuml\n!import shapes.zip\nA -> B\n@enduml', /^Cannot import/],
+	['ditaa', '@startditaa\n+--+\n@endditaa', /^Unsupported diagram type/],
+	['dot', '@startdot\ndigraph a {}\n@enddot', /^Diagram not supported by this release/],
+	['a very high drawing', `@startmindmap\n* a\n${'** b\n'.repeat(700)}@endmindmap`, /^Diagram too large for browser rendering/],
+])('only this engine cannot draw it: %s', async (_what, source, text) => {
+	write('uses-c4.puml', '!include <C4/C4_Container>');
+	expect(await checked(source)).toMatchObject({ faults: [{ text: expect.stringMatching(text), onlyHere: true }] });
+});
+
+test.each([
+	['a wrong name of a theme', '@startuml\n!theme ceruleann\nA -> B\n@enduml'],
+	['a theme in a missing folder', '@startuml\n!theme x from ./themes\nA -> B\n@enduml'],
+	['a wrong name of a kind', '@startfoo\nA\n@endfoo'],
+	['a label with such a message', '@startuml\nA -> B: cannot include <C4/x>\nthis is no plantuml\n@enduml'],
+])('no program can draw it: %s', async (_what, source) => {
+	const { faults } = await checked(source);
+	expect(faults).toHaveLength(1);
+	expect(faults![0]).not.toHaveProperty('onlyHere');
 });
 
 test.each([
@@ -122,6 +154,13 @@ describe('an error of JavaScript in the engine', () => {
 	test('is no fault of the diagram when the stand-in lacks a function', async () => {
 		document.createElementNS = undefined!;
 		expect(await checked(SOURCE)).toEqual({ notChecked: expect.stringContaining('createElementNS is not a function') });
+	});
+
+	test('is no fault of the diagram when the stand-in lacks a global name', async () => {
+		document.createElementNS = () => {
+			throw new ReferenceError('XMLSerializer is not defined');
+		};
+		expect(await checked(SOURCE)).toEqual({ notChecked: expect.stringContaining('XMLSerializer is not defined') });
 	});
 
 	// For example a loop that doubles a text. The real one takes too long for a test.

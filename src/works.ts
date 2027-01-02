@@ -108,7 +108,7 @@ function readWorkRecord(text: string): WorkRecord | 'newer' | undefined {
 	return read.is === 'whole' ? read.record : read.is === 'newer' ? 'newer' : undefined;
 }
 
-const projectOfFile = (file: string) => basename(file).replace(/(-dialogue(-\d+)?)?\.md$/i, '') || basename(dirname(file));
+const projectOfFile = (file: string) => (questionName(basename(file))?.before ?? basename(file).replace(/\.md$/i, '')) || basename(dirname(file));
 
 const withoutSign = (heading: string) => heading.replace(/^#\s+/, '');
 

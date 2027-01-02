@@ -31,6 +31,24 @@ test.each(['NOTES.MD', 'notes.Markdown', 'jegyzet é.md'])('%s is a Markdown fil
 	expect(stderr).toContain(file);
 });
 
+test.each(['page.mdx', 'spec.md.bak'])('%s is no Markdown file', { timeout: 40_000 }, (name) => {
+	expect(checkEdit(program, editInput(write(name, WRONG)))).toEqual({ code: 0, stdout: '', stderr: '' });
+});
+
+test('Claude learns of the fault and of the diagram that was not checked', { timeout: 40_000 }, () => {
+	const withoutEmoji = join(folder, 'withoutEmoji', 'bridge.js');
+	writeBridge(withoutEmoji);
+	writeEngine(withoutEmoji);
+	rmSync(join(folder, 'withoutEmoji', 'diagramEmoji.js'));
+	const file = write('both.md', WRONG + block('@startuml', 'A -> B: <:smile:>', '@enduml'));
+	const { code, stderr } = checkEdit(withoutEmoji, editInput(file));
+	expect(code).toBe(2);
+	expect(stderr.trimEnd().split('\n').slice(1)).toEqual([
+		expect.stringMatching(/^Line 3: /),
+		'The diagram in line 7 was not checked: The diagram engine could not be loaded.',
+	]);
+});
+
 test('Claude gets at most 10 faults', { timeout: 40_000 }, () => {
 	const { code, stderr } = checkEdit(program, editInput(write('many.md', WRONG.repeat(13))));
 	expect(code).toBe(2);

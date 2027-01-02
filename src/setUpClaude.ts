@@ -7,7 +7,7 @@ import { promises } from 'fs';
 import { dirname, join } from 'path';
 import { pathForShells } from './bridge/command';
 import { fullError, ifThere } from './bridge/outside';
-import { installHook, isBlank, isHookThere, UnusableSettings } from './claudeHook';
+import { installHook, isHookThere, settingsIn, UnusableSettings } from './claudeHook';
 import { claudeFolder, claudeListFile, keyOf } from './questionPlaces';
 import { type RunTerminal, sendLine, type UsualTerminalStart } from './runScript';
 import type { InstalledSkill, SkillLook, SkillState } from './skillCopy';
@@ -66,9 +66,8 @@ const settingsFile = ({ environment, home }: Computer) => join(claudeFolder(envi
 /** Whether the user has turned on the skill as a plugin, for all projects. Nothing if the settings cannot be read. */
 async function hasPlugin(computer: Computer): Promise<boolean | undefined> {
 	try {
-		const text = await ifThere(promises.readFile(settingsFile(computer), 'utf8'));
-		const plugins: Record<string, unknown> = (text === undefined || isBlank(text) ? {} : JSON.parse(text.replace(/^\uFEFF/, ''))).enabledPlugins ?? {};
-		return Object.entries(plugins).some(([id, isOn]) => id.startsWith(`${NAME}@`) && isOn === true);
+		const { enabledPlugins } = await settingsIn(settingsFile(computer));
+		return Object.entries(enabledPlugins ?? {}).some(([id, isOn]) => id.startsWith(`${NAME}@`) && isOn === true);
 	} catch {
 		return undefined;
 	}

@@ -3,6 +3,11 @@
  * clipboard. PlantUML draws most errors as a picture. Pure: the editor and the bridge both use it.
  */
 
+/** How long PlantUML may take for one diagram: a source can be a program that never ends. */
+export const LIMIT_MS = 10_000;
+/** The largest width and height of a drawing. The default of the engine, 8192, refuses a long sequence. */
+export const MAX_SVG_SIZE = 32_768;
+
 export interface DiagramError {
 	/** In the source of the block, counted from 1. Missing when it is not known. */
 	line?: number;
@@ -93,7 +98,7 @@ export const failed = (reason: string): DiagramError => ({ text: reason.replace(
 
 /** The browser refuses the picture, for example because of a character that no XML may hold. */
 export const NOT_SHOWN: DiagramError = { text: 'The drawing cannot be shown.' };
-export const TOO_LONG: DiagramError = { text: 'PlantUML did not finish in 10 seconds.' };
+export const TOO_LONG: DiagramError = { text: `PlantUML did not finish in ${LIMIT_MS / 1000} seconds.` };
 
 /** Says nothing about the source, so there is nothing to copy. */
 export const NO_ENGINE: DiagramError = { text: 'The diagram engine could not be loaded.', withoutCopy: true };

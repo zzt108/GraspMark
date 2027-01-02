@@ -12,7 +12,8 @@ export type Place =
 	| { kind: 'line'; line: number }
 	| { kind: 'notFound' };
 
-const markdown = parser.configure([GFM]);
+/** Parses Markdown as the formatted view does. */
+export const markdown = parser.configure([GFM]);
 type SyntaxNode = ReturnType<typeof markdown.parse>['topNode'];
 
 /** The text whose nodes are read, and the labels that it defines. */
@@ -28,6 +29,9 @@ const LEAF = /^(Paragraph|FencedCode|CodeBlock|HTMLBlock|CommentBlock|Processing
 
 /** The text with `\n` as its only line end. */
 export const withPlainLineEnds = (text: string) => text.replace(/\r\n?/g, '\n');
+
+/** The content of a file, without its byte order mark and with `\n` as its only line end. */
+export const plainText = (text: string) => withPlainLineEnds(text.replace(/^\uFEFF/, ''));
 
 /** Where the text behind the front matter begins, or 0. The same lines count as front matter as in the view. */
 function behindFrontMatter(text: string): number {
