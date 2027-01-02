@@ -27,7 +27,7 @@ describe('the works on the disk', () => {
 	it('without the folders of the bridge, a look that is not for the page asks for no file', async () => {
 		scene.questionFiles = [scene.path('Shop/Shop-dialogue.md')];
 		scene.write(scene.questionFiles[0]!, `> ⏳ **Your turn.**\n\n${roundText('# One')}`);
-		expect(await scene.look(false)).toEqual({ isBridgeUsed: false, hasFolder: true, list: [], leftOut: 0 });
+		expect(await scene.look(false)).toMatchObject({ isBridgeUsed: false, hasFolder: true, list: [], leftOut: 0 });
 		expect(scene.asked).toEqual([]);
 	});
 

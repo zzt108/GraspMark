@@ -47,6 +47,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	let shownLinesBefore: string[] | undefined;
 	/** The page before Claude told a stage again. */
 	let pageBefore: string | undefined;
+	let topBefore: string;
 
 	BeforeEachScenario(() => {
 		scene = new WorksOnDisk();
@@ -176,6 +177,57 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			}
 		});
 
+		does('Claude tells the report {string} at {string}', (_ctx, report: string, time: string) => {
+			scene.setTime(time);
+			return scene.bridge.progress({ folder: scene.project('Shop'), work: WORK, report });
+		});
+		does('Claude tells {number} minutes left at {string}', (_ctx, minutesLeft: number, time: string) => {
+			scene.setTime(time);
+			return scene.bridge.progress({ folder: scene.project('Shop'), work: WORK, minutesLeft });
+		});
+		// A little later in the minute, because the calls before this one take some time on the same clock.
+		does('the clock shows {string}', (_ctx, time: string) => {
+			scene.setTime(time);
+			scene.bridge.pass(20_000);
+		});
+		does('{number} days pass', (_ctx, days: number) => scene.passDays(days));
+		does('Claude has asked for a place for its next questions at {string}', (_ctx, time: string) => {
+			scene.setTime(time);
+			return scene.bridge.place({ work: WORK });
+		});
+		checks('the work has the reports {string}', async (_ctx, reports: string) => {
+			const shownReports = (await works())[0]?.reports?.split('\n').map((line) => line.replace(/^\* /, '')).join(' / ');
+			expect(shownReports ?? 'none').toBe(reports);
+		});
+		checks('the work has the news {string}', async (_ctx, news: string) => {
+			expect((await works())[0]?.news ?? 'none').toBe(news);
+		});
+		does('the works {string} to {string} of the project have a stage', async (_ctx, from: string, to: string) => {
+			for (let number = Number(from); number <= Number(to); number++) {
+				await tell({ stage: 'Planning' }, `Work ${number}`);
+				scene.bridge.pass(1000);
+			}
+		});
+		does('the user has scrolled to the work {string} in the formatted view', async (_ctx, name: string) => {
+			await openOnlyRead(workPage(await scene.look()));
+			await view!.resize(800, 300);
+			// The editor draws only what is near the window, so the line has to be there first.
+			for (let part = 1; part <= 8 && !(await shownLines()).includes(`Shop: ${name}`); part++) await view!.scrollTo(part / 8);
+			await view!.scrollToTop(`Shop: ${name}`);
+			topBefore = await view!.topLine();
+		});
+		does('the work {string} gets the report {string}, and the open view shows it', async (_ctx, name: string, report: string) => {
+			await scene.bridge.progress({ folder: scene.project('Shop'), work: name, report });
+			const text = workPage(await scene.look());
+			onlyRead!.writeOnDisk(text);
+			await expect.poll(() => view!.editorText()).toBe(text);
+		});
+		checks('the line at the top of the view is the same', async () => {
+			// An empty line would stay the same wherever the view is.
+			expect(topBefore).toContain('Work 6');
+			expect(await view!.topLine()).toBe(topBefore);
+		});
+
 		for (const words of ['Claude has told the stage {string}', 'Claude tells the stage {string}']) {
 			does(words, (_ctx, stage: string) => tell({ stage }));
 			does(`${words} of the work {string} of {string}`, (_ctx, stage: string, work: string, project: string) => tell({ stage }, work, project));
@@ -258,6 +310,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		does('the {any} of {string} is {any}', (_ctx, kind: 'memory' | 'record', project: string, state: string) => {
 			const path = scene.fileOfBridge(kind, project);
 			if (state === 'broken') scene.write(path, readFileSync(path, 'utf8').slice(0, 40));
+			else if (state === 'broken in its reports') scene.change(path, { reports: [{ text: 'Task 1 is done' }] });
 			else scene.change(path, state === 'from a newer version' ? { form: 2 } : { file: undefined });
 		});
 		does('the record names the tasks {string}', (_ctx, tasks: string) => scene.change(scene.fileOfBridge('record', 'Shop'), { tasks }));

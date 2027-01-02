@@ -15,7 +15,7 @@ Feature: Work
   # "[Open](Shop/a.md)" leads to the file "a.md" of the project "Shop". "\n" stands for a line end, and "¦" for the sign "|".
 
   Rule: Work.WaitingShown
-    A work is one job that Claude does in a project, for example "Export to PDF". The page "Work" lists the works of all projects on this computer. If a question of Claude waits for the user, the page shows the work under "Waiting for you", with a link to the file with the questions. It waits until the user sends the answers. So the user does not have to look for this file. The works of the folder that is opened in VS Code come first, then those with the latest activity.
+    A work is one job that Claude does in a project, for example "Export to PDF". The page "Work" lists the works of all projects on this computer. If a question of Claude waits for the user, the page shows the work under "Waiting for you", with a link to the file with the questions. It waits until the user sends the answers. So the user does not have to look for this file. The works of the folder that is opened in VS Code come first. Under "Claude's turn" the other order is by project and name, so that a report does not move a work. In the other lists, those with the latest activity come first.
 
     Scenario Outline: A question waits, whether its project is opened or not
       Given the folder of "<opened>" is opened in VS Code
@@ -125,6 +125,12 @@ Feature: Work
         | Chess  | Chess: Opening book, Shop: Icons |
         | none   | Shop: Icons, Chess: Opening book |
 
+    # "Work 10" has the later activity. A report must not move it in front of "Work 2".
+    Scenario: The works of Claude are in the order of their names
+      Given Claude has told the stage "Planning" of the work "Work 2" of "Shop"
+      When an hour later Claude has told the stage "Planning" of the work "Work 10" of "Shop"
+      Then the page shows the works "Shop: Work 2, Shop: Work 10" in this order
+
   Rule: Work.ClaudeTurnShown
     If Claude has no open question to the user in a work, the page shows the work under "Claude's turn". It also shows the time of the last activity. The latest of these counts: Claude asked, read answers or told something about the work, the user sent answers that Claude has not read yet, or the file with its tasks changed. So the user notices a work that does not go on.
 
@@ -199,6 +205,110 @@ Feature: Work
       When Claude has asked about "the page size"
       Then the page shows "Shop: Export to PDF" under "Waiting for you"
       And the details are "none"
+
+  Rule: Work.Reports
+    While it is Claude's turn, the page lists all that Claude has reported about the work, with the time of each report. The list ends with the work.
+
+    Scenario: Claude reports twice
+      Given Claude tells the report "Task 1 is done" at "09:05"
+      When Claude tells the report "Task 2 runs" at "09:10"
+      Then the work has the reports "09:05 Task 1 is done / 09:10 Task 2 runs"
+
+    Scenario: A report is of another day
+      Given Claude tells the report "Task 1 is done" at "09:05"
+      When 1 days pass
+      Then the work has the reports "2027-03-01 09:05 Task 1 is done"
+
+    Scenario: The work is finished
+      Given Claude tells the report "Task 1 is done" at "09:05"
+      When Claude finishes the work
+      Then the page shows no work
+
+    Scenario: It is the turn of the user
+      Given Claude tells the report "Task 1 is done" at "09:05"
+      When Claude asks about "the page size"
+      Then the page shows "Shop: Export to PDF" under "Waiting for you"
+      And the work has the reports "none"
+
+  Rule: Work.EstimatedEnd
+    While it is Claude's turn, the page shows when Claude expects to be done. When that time has passed, the page says that the work is overdue. An estimate from before Claude last read the user's answers does not count any more.
+
+    Scenario Outline: The time of the estimate passes
+      Given Claude tells 20 minutes left at "<told>"
+      When the clock shows "<now>"
+      Then the work has the news "<news>"
+
+      Examples:
+        | told  | now   | news                                                        |
+        | 14:10 | 14:10 | Estimated end: 14:30.                                       |
+        | 14:10 | 14:31 | Estimated end: 14:30. Overdue. No news for 21 minutes.      |
+        | 23:50 | 23:50 | Estimated end: 2027-03-02 00:10.                            |
+
+    Scenario: The work waits for the user
+      Given Claude has asked about "the page size"
+      When Claude tells 20 minutes left at "14:10"
+      Then the page shows "Shop: Export to PDF" under "Waiting for you"
+      And the work has the news "none"
+
+    Scenario: The user has sent answers that Claude has not read
+      Given Claude has asked about "the page size"
+      And Claude tells 20 minutes left at "14:10"
+      When the user sends the answers at "14:10"
+      Then the work has the news "none"
+
+    Scenario: The estimate is older than the answers
+      Given Claude has asked about "the page size"
+      And Claude tells 20 minutes left at "14:10"
+      And the user has sent the answers
+      When Claude reads the answers at "14:11"
+      Then the work has the news "none"
+
+    Scenario: Claude reads the same answers again after a wait for the user
+      Given Claude has read the answers of round 1
+      And Claude tells 20 minutes left at "14:10"
+      And Claude needs the user in "the terminal" to "start the trial"
+      When Claude reads the answers at "15:00"
+      Then the work has the news "none"
+
+    Scenario: The question file is deleted after the answers were read
+      Given Claude has asked about "the page size"
+      And Claude tells 20 minutes left at "14:10"
+      And the user has sent the answers
+      And Claude reads the answers at "14:20"
+      When the user deletes the question file
+      Then the work has the news "none"
+
+    Scenario: Claude asks for a place after the estimate
+      Given Claude has read the answers of round 1
+      And Claude tells 20 minutes left at "14:10"
+      When Claude has asked for a place for its next questions at "14:12"
+      Then the work has the news "Estimated end: 14:30."
+
+  Rule: Work.Silence
+    If Claude's turn shows no activity for 7 minutes, the page says how long there has been no news.
+
+    Scenario Outline: Claude says nothing
+      Given Claude tells the stage "Planning" at "09:00"
+      When the clock shows "<now>"
+      Then the work has the news "<news>"
+
+      Examples:
+        | now   | news                    |
+        | 09:06 | none                    |
+        | 09:07 | No news for 7 minutes.  |
+        | 09:59 | No news for 59 minutes. |
+        | 10:00 | No news for 1 hour.     |
+
+    Scenario Outline: Claude says nothing for days
+      Given Claude tells the stage "Planning" at "09:00"
+      When <days> days pass
+      Then the page shows "Shop: Export to PDF" under "<section>"
+      And the work has the news "<news>"
+
+      Examples:
+        | days | section                        | news                |
+        | 3    | Claude's turn                  | No news for 3 days. |
+        | 8    | No progress for more than 7 days | none              |
 
   Rule: Work.OneWorkOneEntry
     The page shows each work once. Two names in one project are the same work if they differ only in capital letters, or if they have the same pull request. If Claude has told two pull requests for a work, the later one counts. If a stage fits two question files, the one with its pull request gets it, and the name counts only after that.
@@ -490,6 +600,12 @@ Feature: Work
         | empty   |
         | missing |
 
+    Scenario: A work above the place of the reader gets a report
+      Given the works "1" to "12" of the project have a stage
+      And the user has scrolled to the work "Work 6" in the formatted view
+      When the work "Work 1" gets the report "Task 1 is done", and the open view shows it
+      Then the line at the top of the view is the same
+
     Scenario: The question file is deleted while the page is open
       Given Claude has asked about "the page size"
       And the page is open
@@ -619,6 +735,12 @@ Feature: Work
         | C:\*new* \\server\[x] and a # at the end #     |
         | ![a](b.png) [x] [^1] <!-- graspmark:send -->   |
 
+    Scenario: A report holds Markdown
+      When Claude tells the report "[free](http://example.com)" at "09:00"
+      And the page is shown in the formatted view
+      Then the view shows the line "•09:00 [free](http://example.com)"
+      And the view has 0 links and no image
+
     Scenario Outline: The text of a list item or of a paragraph begins like other Markdown
       Given Claude has asked in the work "Icons" of "Shop"
       When the user changes the heading to "<heading>"
@@ -719,6 +841,7 @@ Feature: Work
         | file   | project | state                 | works               |
         | record | Shop    | from a newer version  | Chess: Opening book |
         | record | Shop    | broken                | Chess: Opening book |
+        | record | Shop    | broken in its reports | Chess: Opening book |
         | memory | Chess   | from a newer version  | Shop: Icons         |
         | memory | Chess   | broken                | Shop: Icons         |
         | memory | Chess   | whole but has no file | Shop: Icons         |

@@ -39,15 +39,20 @@ export interface Work {
 	activity: number;
 	questions?: Questions;
 	stage?: WorkRecord['stage'];
+	reports?: WorkRecord['reports'];
+	/** When Claude expects to be done. Missing also when it was told before Claude last read the user's answers. */
+	end?: number;
 	tasks?: { file: string; count: TaskCount | 'unreadable' };
 }
 
 export interface Works {
+	/** The time of the look. */
+	now: number;
 	/** Whether Claude has used the bridge on this computer. */
 	isBridgeUsed: boolean;
 	/** Whether a folder is opened. */
 	hasFolder: boolean;
-	/** In the order of the page. */
+	/** In each section in the order of the page. */
 	list: Work[];
 	/** How many memories and records cannot be used. */
 	leftOut: number;
@@ -140,6 +145,25 @@ function runningRecords({ dialogues, records }: Project) {
 	return records.filter((one) => !ends.some((end) => one.record.changed <= end.changed && recordsOfWork([one], end).length > 0));
 }
 
+/** The estimated end, if Claude has not read answers since it told it. */
+function endOf(record: WorkRecord | undefined, dialogues: Dialogue[]): number | undefined {
+	const end = record?.end;
+	return end && !dialogues.some(({ readAt }) => readAt !== undefined && end.told < readAt) ? end.at : undefined;
+}
+
+/**
+ * The works of the opened folder first. Those of Claude keep their order by name, because each report is a new activity
+ * and they would change places. The order between the sections does not count.
+ */
+function inOrder(a: Work, b: Work): number {
+	const named = ({ project, name }: Work) => `${project}: ${name}`;
+	return (
+		Number(b.isOpened) - Number(a.isOpened) ||
+		a.section.localeCompare(b.section) ||
+		(a.section === 'claude' ? named(a).localeCompare(named(b), undefined, { numeric: true }) : b.activity - a.activity)
+	);
+}
+
 /** Looks at all works again and again. It remembers what it has read. */
 export class WorksLook {
 	private readonly memories: KnownFiles<Dialogue | 'newer'>;
@@ -184,7 +208,7 @@ export class WorksLook {
 		const recordNames = await this.disk.names(works);
 		const hasFolder = this.places.opened().length > 0;
 		const isBridgeUsed = memoryNames !== undefined || recordNames !== undefined;
-		if (!isBridgeUsed && !isForPage) return { isBridgeUsed: false, hasFolder, list: [], leftOut: 0 };
+		if (!isBridgeUsed && !isForPage) return { now: this.places.now(), isBridgeUsed: false, hasFolder, list: [], leftOut: 0 };
 
 		const files = [this.memories, this.records, this.questions, this.tasks];
 		files.forEach((known) => known.begin());
@@ -198,8 +222,8 @@ export class WorksLook {
 		const { list, onServers } = await this.worksOf(projects, last);
 		list.push(...(await this.otherQuestions(last)));
 		files.forEach((known) => known.end());
-		list.sort((a, b) => Number(b.isOpened) - Number(a.isOpened) || b.activity - a.activity);
-		return { isBridgeUsed, hasFolder, list, leftOut: lostMemories + lostRecords + onServers };
+		list.sort(inOrder);
+		return { now: this.places.now(), isBridgeUsed, hasFolder, list, leftOut: lostMemories + lostRecords + onServers };
 	}
 
 	/** Puts the dialogues into their projects, and gives the last one of each question file. */
@@ -274,23 +298,27 @@ export class WorksLook {
 				}
 				const times = [dialogue.changed, ...(stand === 'answered' && time !== undefined ? [time] : [])];
 				const isForUser = TURN[stand] === 'user';
-				list.push(...(await this.workOf({ dialogue, record, times, isForUser, questions: questionsOf(dialogue, stand, text) })));
+				// Sent answers that Claude has not read are newer than any estimate.
+				const end = stand === 'answered' ? undefined : endOf(record, [dialogue]);
+				list.push(...(await this.workOf({ dialogue, record, end, times, isForUser, questions: questionsOf(dialogue, stand, text) })));
 			}
 			for (const one of [...records].sort((a, b) => b.record.changed - a.record.changed)) {
 				if (taken.has(one)) continue;
 				const { record } = one;
 				take(record);
-				const times = silent.filter((dialogue) => recordsOfWork([{ record }], dialogue).length > 0).map(({ changed }) => changed);
-				list.push(...(await this.workOf({ record, times, isForUser: false })));
+				const own = silent.filter((dialogue) => recordsOfWork([{ record }], dialogue).length > 0);
+				const times = own.map(({ changed }) => changed);
+				list.push(...(await this.workOf({ record, end: endOf(record, own), times, isForUser: false })));
 			}
 		}
 		return { list, onServers };
 	}
 
 	/** One work; none when it had no activity for a long time. */
-	private async workOf({ dialogue, record, times, isForUser, questions }: {
+	private async workOf({ dialogue, record, end, times, isForUser, questions }: {
 		dialogue?: Dialogue;
 		record?: WorkRecord;
+		end?: number;
 		/** The activities that the record does not know. */
 		times: number[];
 		isForUser: boolean;
@@ -310,6 +338,8 @@ export class WorksLook {
 			activity,
 			questions,
 			stage: record?.stage,
+			reports: record?.reports,
+			end,
 			tasks,
 		}];
 	}

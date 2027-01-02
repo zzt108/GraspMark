@@ -50,6 +50,8 @@ export interface Dialogue {
 	known?: TextFacts;
 	/** The last rounds of the pull requests, or of the work without one, that this dialogue had before. */
 	earlier: { number: number; pr?: number }[];
+	/** The time at which Claude has read the answers last. */
+	readAt?: number;
 	/** The time of the last change of this memory. */
 	changed: number;
 }
@@ -230,7 +232,10 @@ export function handedOver(dialogue: Dialogue, text: string): Dialogue {
 }
 
 /** After `take`, also for a round that was never handed over. */
-export const answersRead = (dialogue: Dialogue, text: string) => withText(dialogue, 'read', text);
+export const answersRead = (dialogue: Dialogue, text: string, time: number): Dialogue => ({
+	...withText(dialogue, 'read', text),
+	readAt: time,
+});
 
 /** After `finish`. `text` is the closing page. */
 export const finished = (dialogue: Dialogue, text: string): Dialogue => ({

@@ -16,7 +16,7 @@ What the user says in the chat, in a `CLAUDE.md` or in another skill wins over t
 
 Do not change from one to the other while a round waits: each remembers the text for itself.
 
-`progress` tells the user where a piece of work stands, also when you have no questions. Call it when a work begins, when its stage changes, and with `done` when a work ends without `finish`. Name the file with its tasks too, if there is one. The scripts have nothing for this.
+`progress` tells the user where a piece of work stands, also when you have no questions. Call it when a work begins, when its stage changes, and with `done` when a work ends without `finish`. While it is your turn, call it also about every 5 minutes, and before a step that takes longer, with a `report` (one line on what is finished or runs now) and `minutesLeft` (your estimate until you are done). A sign of life of a subagent goes the same way. Name the file with its tasks too, if there is one. The scripts have nothing for this.
 
 If a question belongs in the chat, ask it there, and leave out sections 2 to 4.
 

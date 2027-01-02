@@ -69,6 +69,29 @@ describe('what Claude learns at the start', () => {
 	});
 });
 
+describe('reports of a work', () => {
+	beforeEach(() => claude.connect(disk));
+
+	it('are asked for in the instructions and in the description of `progress`', async () => {
+		const progress = (await claude.tools()).find(({ name }) => name === 'progress')!;
+		for (const text of [claude.instructions, progress.description!]) {
+			expect(text).toMatch(/about every 5 minutes/);
+			expect(text).toContain('"report"');
+			expect(text).toContain('"minutesLeft"');
+		}
+	});
+
+	it('are kept by the tool, and its answer gives the end and their number, not their texts', async () => {
+		const { says } = await claude.call('progress', { folder: disk.project, work: 'Icons', report: 'Task 1 is done', minutesLeft: 20 });
+		expect(says).toMatch(/^expected end: \d{4}-\d\d-\d\d \d\d:\d\d$/m);
+		expect(says).toMatch(/^reports: 1$/m);
+		expect(says).not.toContain('Task 1 is done');
+		const record = JSON.parse(disk.records()[0]!.text);
+		expect(record.reports).toMatchObject([{ text: 'Task 1 is done' }]);
+		expect(record.end.at - record.end.told).toBe(20 * 60_000);
+	});
+});
+
 describe('the next step in the answer', () => {
 	beforeEach(() => claude.connect(disk));
 
@@ -83,7 +106,7 @@ describe('the next step in the answer', () => {
 		const { is, says } = await place({ pr: 25 });
 		expect(is).toBe('free');
 		expect(says).toContain(`file: ${disk.path(1)}\nround: 1\nThe heading begins with exactly "# PR 25, round 1: ",`);
-		expect(says).toMatch(/Next: Replace the whole text.*"hand_over"\.$/);
+		expect(says).toMatch(/Next: Replace the whole text.*"hand_over"\. While it is your turn/);
 	});
 
 	it('of `place` is to ask again when the work is unknown', async () => {
@@ -232,17 +255,17 @@ describe('the next step in the answer', () => {
 	});
 
 	it('of `place` and `take` reminds of `progress`', async () => {
-		expect((await place()).says).toMatch(/Next: .*If the stage of the work has changed, tell it with "progress"\./);
+		expect((await place()).says).toMatch(/Next: .*call "progress" about every 5 minutes.*if it has changed\./);
 		const { file } = await handOver();
 		disk.send(file);
-		expect((await claude.call('take', { file })).says).toMatch(/If a new stage of the work begins with them, tell it with "progress"\./);
+		expect((await claude.call('take', { file })).says).toMatch(/call "progress" about every 5 minutes.*if it has changed\./);
 	});
 
 	it('of `progress` is to go on, with all that is recorded and the other works', async () => {
 		const tell = (more: object) => claude.call('progress', { folder: disk.project, work: 'Icons', ...more });
 		const first = await tell({ stage: 'Planning', pr: 25 });
 		expect(first.is).toBe('recorded');
-		expect(first.says).toBe('recorded\nwork: Icons\npr: 25\nstage: Planning\n\nNext: Go on with the work, and call "progress" again when its stage changes.');
+		expect(first.says).toMatch(/^recorded\nwork: Icons\npr: 25\nstage: Planning\n\nNext: Go on with the work\. While it is your turn, call "progress" about every 5 minutes.*if it has changed\.$/);
 		const second = await tell({ work: 'Sounds' });
 		expect(second.says).toContain('Other works that are recorded for this project:\n- the work "Icons", PR 25\n');
 		expect(second.says).toMatch(/Next: .*the same piece of work under another name, call "progress" with the name "Sounds" and "done"/);

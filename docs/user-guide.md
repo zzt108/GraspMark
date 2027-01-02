@@ -421,7 +421,7 @@ The skill is in the folder `.claude/skills/graspmark` of your home folder. Claud
 - `windows`: a small file for each open VS Code window, with a key. Only a program that can read this key can open a page. The file goes away when the window closes.
 - `skill.json`: which version of the skill Graspmark has installed, and a checksum of each of its files.
 - `rounds`: for each question file its path, the name of the work, the number of the pull request, the number and the heading of the round, whether it is answered, times, and a checksum. It holds no other text of the file.
-- `works`: for [the page Work](#the-page-work), a small file for each piece of work that Claude has told about: the main folder of the project, the name of the work, the number of the pull request, the stage and the time when Claude told it, the path of the file with the tasks, and the time of the last change. It holds no text of a document. The bridge deletes it when Claude finishes the work or says that it has ended. Else it stays, also when the page does not show the work any more.
+- `works`: for [the page Work](#the-page-work), a small file for each piece of work that Claude has told about: the main folder of the project, the name of the work, the number of the pull request, the stage and the time when Claude told it, Claude's reports with their times, the estimated end, the path of the file with the tasks, and the time of the last change. It holds no text of a document. The bridge deletes it when Claude finishes the work or says that it has ended. Else it stays, also when the page does not show the work any more.
 
 If Git would see the question files, the bridge adds a line to `.git/info/exclude` of the project.
 
@@ -454,7 +454,7 @@ Claude can work on several projects at once. The page "Work" shows in one place 
 
 **Open it** with a click on the text in the status bar of VS Code, or with the command "Graspmark: Show work". The text is "Waiting for you: 2" when two works wait for you, and "Work" when none waits. It appears only after Claude has used the bridge for the first time on this computer. To turn it off, set `graspmark.work.statusBar` to `false`. The command still opens the page then.
 
-The page has up to three lists. The works of the opened folder come first.
+The page has up to three lists. The works of the opened folder come first. Then "Claude's turn" is in the order of project and work name, so that a report does not move a work. The other two lists have the latest activity first.
 
 | List | Which works it shows |
 | --- | --- |
@@ -472,11 +472,18 @@ For a work under "Waiting for you" or "Claude's turn", the page shows what it kn
 - how many tasks are ticked, if Claude has named a file with tasks, and a link to the first open one
 - the number of the pull request
 
+For a work under "Claude's turn", the page also shows:
+
+- when Claude expects to be done, and "Overdue" after that time. An estimate that Claude told before it last read your answers is not shown.
+- "No news for 12 minutes", when there was no activity for 7 minutes or more
+- Claude's reports, the oldest first, each with its time. They stay until the work is finished.
+
 A work without progress has one line with its name and the time of the last activity. At the top of the page, a picture gives an overview: at most 12 works that wait for you or are Claude's turn, and only the number of the works without progress.
 
 - **The page is only for reading.** Links, search, copying and the switch to the plain text work. It is not saved as a file, and it adds nothing to your projects.
 - **While it is open, it refreshes itself** every few seconds.
 - **A stage can be out of date,** because Claude can forget to tell a new one. So the page shows when Claude told it.
+- **Claude reports only between two steps.** Graspmark asks it for a report about every 5 minutes, but it cannot fetch one. During a long command nothing new arrives, and the page says how long there has been no news.
 - **Claude sessions that ran before the update of Graspmark** do not tell stages or tasks. Start a new session.
 - **With the scripts of the skill instead of the bridge,** the page shows only the works that wait for you.
 - **If the data of a work cannot be read,** one line says how many works are left out. An update of Graspmark can help.

@@ -16,6 +16,9 @@ export interface ShownWork {
 	/** The text below the name. */
 	says: string;
 	details: string;
+	/** The estimated end and the silence. */
+	news?: string;
+	reports?: string;
 }
 
 /** The headings of the sections, and how the examples call them. */
@@ -42,6 +45,8 @@ export function worksIn(page: string): ShownWork[] {
 				works.push({ name: name!, section, says: says!, details: '' });
 			}
 		} else if (last && block.startsWith('- ')) last.details = block;
+		else if (last && block.startsWith('* ')) last.reports = block;
+		else if (last && /^(Estimated end:|No news for) /.test(block)) last.news = block;
 		else if (last && !block.startsWith('The data of ')) last.says = block;
 	}
 	return works;
