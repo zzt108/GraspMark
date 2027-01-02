@@ -131,6 +131,17 @@ VS Code keeps the choice in the setting `graspmark.view.toolbar`. It holds for a
 
 In Zen Mode, VS Code centres the editor and leaves an empty band at each side, so to fill the width of the screen, set `"zenMode.centerLayout": false` in your VS Code settings.
 
+### Text size
+
+To make the text of the formatted view larger or smaller, hold Ctrl (on a Mac, Ctrl or Cmd) and turn the mouse wheel over the text, or click "A-" or "A+" in the toolbar. A step is 1 pixel, between 8 and 40 pixels. Diagrams grow and shrink with the text; images keep their size.
+
+The size comes from one of two places, as the setting `graspmark.view.fontSizeSource` says:
+
+- `editor` (default): the size of the code editor, the setting `editor.fontSize`. A change in the formatted view writes this setting, so the code editors change too. If the project or the Markdown language has its own value, that one is changed.
+- `graspmark`: a size of its own, the setting `graspmark.view.fontSize`, 14 by default.
+
+To go back, run "Graspmark: Reset text size" from the command palette while a formatted view is active. It takes away the value that counts now, so the next one counts: for example your own after the one of the project, and the default size if there is no other.
+
 ## Lists and tasks
 
 - Enter at the end of an item starts the next one. In a numbered list the numbers below follow.
@@ -372,7 +383,7 @@ You need [Node.js](https://nodejs.org/) 18 or newer, and the command `claude` in
 
 ### Settings for questions
 
-The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first ten below, count from the next round of questions on. The extension reads Sound, Signal, Voice Volume, Sound File and Wake Sound File for new questions. You can set the first four for yourself or for one project, and the others only for yourself. The `graspmark.view.*` settings, the last two, count at once, and only your user settings can set them.
+The gear on the toolbar opens them, and so does "Graspmark: Open settings" in the command palette or in the "..." menu of the tab. The `graspmark.questions.*` settings, the first ten below, count from the next round of questions on. The extension reads Sound, Signal, Voice Volume, Sound File and Wake Sound File for new questions. You can set the first four for yourself or for one project, and the others only for yourself. The `graspmark.view.*` settings, the last four, count at once, and only your user settings can set them.
 
 | Setting | Choices |
 | --- | --- |
@@ -387,6 +398,8 @@ The gear on the toolbar opens them, and so does "Graspmark: Open settings" in th
 | Handoff Sound File | Your own signal when the work goes on in a new session. |
 | Handoff Wake Sound File | Your own wake-up sound when the work goes on in a new session. |
 | Toolbar | Shows or hides the toolbar. See [Hide the toolbar](#hide-the-toolbar). |
+| Font Size Source | `editor` or `graspmark`. See [Text size](#text-size). |
+| Font Size | The own text size in pixels. See [Text size](#text-size). |
 | Keyword Style | `colour` or `background`. See [Code blocks: colours](#code-blocks-colours). |
 
 What you write in the chat or in a `CLAUDE.md` wins over the settings.

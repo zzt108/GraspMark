@@ -130,6 +130,10 @@ body {
 }
 
 .cm-item-sign input {
+	/* An input does not inherit the size by itself. */
+	font-size: inherit;
+	width: 1em;
+	height: 1em;
 	margin: 0;
 	vertical-align: middle;
 }
@@ -428,9 +432,10 @@ body {
 	align-items: center;
 	gap: 4px 12px;
 	box-sizing: border-box;
-	min-height: 32px;
+	/* 32 px at the text size 14. */
+	min-height: calc(32em / 14);
 	padding: 4px 6px;
-	font: 13px var(--vscode-font-family, sans-serif);
+	font: 1em var(--vscode-font-family, sans-serif);
 	/* Room for the button even beside a message that is one long word. */
 	overflow-wrap: anywhere;
 }

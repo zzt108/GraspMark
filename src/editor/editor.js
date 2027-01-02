@@ -26,6 +26,7 @@ import { doneBox, tickSteps } from './doneBox.js';
 import { readableColours } from './readableColours.js';
 import { SendBar } from './sendBar.js';
 import { drawnTables } from './tables.js';
+import { textSizeTheme, watchWheel } from './textSize.js';
 import { toolbarPanel } from './toolbar.js';
 import './styles.css';
 
@@ -40,6 +41,9 @@ const toolbarPlace = new Compartment();
 
 /** The bar of a question file, or nothing. */
 const barPlace = new Compartment();
+
+/** The size of the text, once the host has told it. */
+const textSizePlace = new Compartment();
 
 /** Before CodeMirror's own keys, which they replace. */
 const writingKeymap = [
@@ -158,7 +162,10 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 	const { sendButton } = sendBar;
 	const jumps = jumpButtons({ view: () => view, change: (change) => changeLayout(view, change) });
 	const setToolbar = (shown) => post({ type: 'setToolbar', shown });
-	const toolbar = toolbarPanel({ openSettings: () => post({ type: 'openSettings' }), hide: () => setToolbar(false), jumps: jumps.element, sendButton });
+	const stepTextSize = (step) => post({ type: 'stepTextSize', step });
+	const toolbar = toolbarPanel({ openSettings: () => post({ type: 'openSettings' }), stepTextSize, hide: () => setToolbar(false), jumps: jumps.element, sendButton });
+	/** Empty until the host tells a size. */
+	let textSize = [];
 	const corner = floatingCorner(() => setToolbar(true), jumps.element, sendButton);
 	/** As the host says. It waits here for the first text, so that a hidden toolbar is never built. */
 	let toolbarShown = true;
@@ -207,6 +214,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		parent,
 		state: EditorState.create({ extensions: [EditorState.readOnly.of(true), EditorView.editable.of(false)] }),
 	});
+	watchWheel(view.scrollDOM, stepTextSize);
 	parent.append(sendBar.status);
 	returnFocus(view);
 	const text = () => view.state.doc.toString();
@@ -233,7 +241,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		/** A new state, so that undo cannot go back to the empty view. */
 		load(loaded) {
 			const place = toolbarPlace.of(toolbarShown ? toolbar : corner);
-			view.setState(EditorState.create({ doc: loaded, extensions: [extensions, place, barPlace.of([]), EditorState.readOnly.of(isOnlyRead)] }));
+			view.setState(EditorState.create({ doc: loaded, extensions: [extensions, place, barPlace.of([]), textSizePlace.of(textSize), EditorState.readOnly.of(isOnlyRead)] }));
 			hasText = true;
 			sendBar.loaded(view.state.field(doneBox));
 			parseWholly(view);
@@ -281,6 +289,11 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 			toolbarShown = message.shown;
 			// Without effect before the first text, which brings the compartment.
 			changeLayout(view, () => view.dispatch({ effects: toolbarPlace.reconfigure(toolbarShown ? toolbar : corner) }));
+		} else if (message.type === 'textSize') {
+			textSize = textSizeTheme(message.px);
+			// Without effect before the first text, which brings the compartment.
+			// The snapshot keeps the top line: a shorter text would else cut off the scroll position.
+			changeLayout(view, () => view.dispatch({ effects: [textSizePlace.reconfigure(textSize), view.scrollSnapshot()] }));
 		} else if (message.type === 'onlyRead') {
 			isOnlyRead = true;
 		} else if (message.type === 'keywordStyle') {

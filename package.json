@@ -59,6 +59,10 @@
 				"title": "Graspmark: Show or hide the toolbar"
 			},
 			{
+				"command": "graspmark.resetTextSize",
+				"title": "Graspmark: Reset text size"
+			},
+			{
 				"command": "graspmark.setUpClaudeCode",
 				"title": "Graspmark: Set up Claude Code"
 			},
@@ -184,6 +188,30 @@
 					"order": 11,
 					"description": "Show the toolbar of the formatted view."
 				},
+				"graspmark.view.fontSizeSource": {
+					"type": "string",
+					"enum": [
+						"editor",
+						"graspmark"
+					],
+					"enumDescriptions": [
+						"The size of the code editor, the setting editor.fontSize. A change of the size changes this setting.",
+						"A size of its own, the setting graspmark.view.fontSize."
+					],
+					"default": "editor",
+					"order": 12,
+					"scope": "application",
+					"description": "Where the text size of the formatted view comes from."
+				},
+				"graspmark.view.fontSize": {
+					"type": "number",
+					"default": 14,
+					"minimum": 6,
+					"maximum": 100,
+					"order": 13,
+					"scope": "application",
+					"description": "The text size of the formatted view in pixels, if graspmark.view.fontSizeSource is \"graspmark\"."
+				},
 				"graspmark.view.keywordStyle": {
 					"type": "string",
 					"enum": [
@@ -196,14 +224,14 @@
 					],
 					"default": "colour",
 					"scope": "application",
-					"order": 12,
+					"order": 14,
 					"markdownDescription": "How the first word of a Gherkin step and the labels of a commit message or pull request text stand out in the code blocks of the formatted view."
 				},
 				"graspmark.work.statusBar": {
 					"type": "boolean",
 					"default": true,
 					"scope": "application",
-					"order": 13,
+					"order": 15,
 					"description": "Show in the status bar how many works wait for you. A click on the text opens the page \"Work\" with the works of all projects on this computer. The text appears only after Claude has used the bridge for the first time. The command \"Graspmark: Show work\" opens the page too."
 				}
 			}
@@ -212,6 +240,10 @@
 			"commandPalette": [
 				{
 					"command": "graspmark.toggleToolbar",
+					"when": "graspmark.formattedViewActive"
+				},
+				{
+					"command": "graspmark.resetTextSize",
 					"when": "graspmark.formattedViewActive"
 				}
 			],

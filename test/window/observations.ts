@@ -174,6 +174,14 @@ export interface ScriptRun {
 /** The line of the next task in the file with the tasks. Far down, so that only a jump can bring it into the window. */
 export const NEXT_TASK_LINE = 150;
 
+/** The size of the text in the formatted view, and `editor.fontSize` of the user and of the folder that is open. */
+export interface TextSizeSeen {
+	after: string;
+	text: number;
+	user: number | undefined;
+	workspace: number | undefined;
+}
+
 export interface WindowObservations {
 	/** The view that opened when the file was clicked in the Explorer. */
 	openedFromExplorer?: { file: string; view: View };
@@ -393,6 +401,8 @@ export interface WindowObservations {
 	code?: { /** The text of the part with the role of a keyword. */ keyword: string | null; colour: string; textColour: string };
 	/** The names on the settings screen after a click on the gear. */
 	settingsScreen?: string[];
+	/** A folder whose settings have `editor.fontSize` 20, while the user's have 16. */
+	textSize?: TextSizeSeen[];
 	/** Whether the memory of the extension holds the round of a file that waited at the start, and of one written later. */
 	questionBells?: { waiting: boolean; written: boolean };
 	/** Question files outside the opened folder: whether the extension remembers each one, so has a bell for it. */

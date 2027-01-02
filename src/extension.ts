@@ -48,6 +48,8 @@ export function activate(context: vscode.ExtensionContext) {
 
 	registerCommand('graspmark.toggleToolbar', () => setToolbarShown(!isToolbarShown()));
 
+	registerCommand('graspmark.resetTextSize', () => formattedViews?.resetTextSize());
+
 	registerCommand('graspmark.setUpClaudeCode', () => setUpClaudeCode(context));
 }
 

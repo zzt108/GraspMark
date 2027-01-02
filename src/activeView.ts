@@ -22,6 +22,9 @@ export function viewStateChanged(panel: vscode.WebviewPanel): void {
 	}
 }
 
+/** The formatted view that was active last. Only for what is offered while one is active. */
+export const activePanelNow = (): vscode.WebviewPanel | undefined => activePanel;
+
 /** The view was closed or is not active any more; another one may be active already. */
 export function viewLeft(panel: vscode.WebviewPanel): void {
 	if (panel === activePanel) setFormattedViewActive(false);

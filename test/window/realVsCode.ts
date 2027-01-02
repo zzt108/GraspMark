@@ -917,6 +917,41 @@ async function showCode(page: Page, seen: WindowObservations): Promise<void> {
 
 const KEYWORD_STYLE = 'background';
 
+const SIZED_FILE = 'sized.md';
+const USER_SIZE = 16;
+const FOLDER_SIZE = 20;
+const folderSettings = (work: string) => join(work, '.vscode', 'settings.json');
+
+function writeSizedFolder(work: string): void {
+	writeFileSync(join(work, SIZED_FILE), `${OPENED_TEXT}\n`);
+	mkdirSync(join(work, '.vscode'));
+	writeFileSync(folderSettings(work), JSON.stringify({ 'editor.fontSize': FOLDER_SIZE }));
+}
+
+/** Steps the size with "A+", resets it, and then changes the user's size by hand. */
+async function changeTextSize(page: Page, work: string, settingsFile: string, seen: WindowObservations): Promise<void> {
+	const content = page.locator('iframe.webview:visible').contentFrame().frameLocator('iframe#active-frame').locator('.cm-content');
+	await content.waitFor({ timeout: STEP_LIMIT_MS });
+	const sizeIn = (file: string) => (JSON.parse(readFileSync(file, 'utf8')) as Record<string, number | undefined>)['editor.fontSize'];
+	const textSize = () => content.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+	seen.textSize = [];
+	/** Waits for the expected size, and notes what there is then. */
+	const note = async (after: string, expected: number) => {
+		const end = Date.now() + STEP_LIMIT_MS;
+		while ((await textSize()) !== expected && Date.now() < end) await page.waitForTimeout(100);
+		seen.textSize!.push({ after, text: await textSize(), user: sizeIn(settingsFile), workspace: sizeIn(folderSettings(work)) });
+	};
+	await note('the file is opened', FOLDER_SIZE);
+	await page.locator('iframe.webview:visible').contentFrame().frameLocator('iframe#active-frame').getByRole('button', { name: 'A+' }).click();
+	await note('"A+"', FOLDER_SIZE + 1);
+	await chooseCommand(page, 'Graspmark: Reset text size');
+	await note('"Reset text size"', USER_SIZE);
+	const changed = { ...(JSON.parse(readFileSync(settingsFile, 'utf8')) as Record<string, unknown>), 'editor.fontSize': USER_SIZE + 3 };
+	// eslint-disable-next-line no-restricted-syntax -- the change while VS Code runs is what is observed
+	writeFileSync(settingsFile, JSON.stringify(changed, undefined, '\t'));
+	await note('a change by hand', USER_SIZE + 3);
+}
+
 /** Changes the setting for the keyword style while two views of the file with code are open, and then opens a third one. */
 async function changeKeywordStyle(page: Page, settingsFile: string, seen: WindowObservations): Promise<void> {
 	const split = () => page.getByRole('button', { name: /^Split Editor Right/ }).last().click();
@@ -2605,6 +2640,13 @@ const WINDOWS: WindowPlan[] = [
 		stepsAfterRestart: [seeWorkPageAgain],
 		prepare: writeTasks,
 		settings: { 'files.autoSave': 'afterDelay', 'files.autoSaveDelay': WORK_SAVE_MS },
+	},
+	{
+		steps: [({ page, work, settingsFile, seen }) => changeTextSize(page, work, settingsFile, seen)],
+		project: 'sized',
+		prepare: writeSizedFolder,
+		settings: { 'editor.fontSize': USER_SIZE, 'workbench.editorAssociations': { [SIZED_FILE]: 'graspmark.formattedView' } },
+		opened: [SIZED_FILE],
 	},
 	{ steps: [sendQuestions, answerStep] },
 	{ steps: [sendWhileWritten, revertFile, closeAfterRefusal] },

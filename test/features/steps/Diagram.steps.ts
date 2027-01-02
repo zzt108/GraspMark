@@ -640,5 +640,17 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		});
 	});
 
+	defineSteps(({ When, Then, And }) => {
+		let noted: number;
+		And('the width of the drawing is noted', async () => {
+			await expect.poll(() => page.diagrams(), PATIENCE).toHaveLength(1);
+			noted = (await page.diagrams())[0]!.width;
+		});
+		When('the host tells the text size {string} to the diagram view', (_ctx, size: string) => page.receiveTextSize(Number(size)));
+		Then('the drawing is {string} times as wide as noted', async (_ctx, factor: string) => {
+			await expect.poll(async () => (await page.diagrams())[0]!.width / noted, PATIENCE).toBeCloseTo(Number(factor), 1);
+		});
+	});
+
 	registerAllScenarios(feature, Rule);
 });

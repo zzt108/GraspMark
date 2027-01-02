@@ -37,6 +37,10 @@ const SETTINGS_ICON =
 	'M8 3.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9M8 6.2a1.8 1.8 0 1 0 0 3.6a1.8 1.8 0 1 0 0-3.6' +
 	'M8 3.5v-2M8 12.5v2M3.5 8h-2M12.5 8h2M4.8 4.8L3.4 3.4M11.2 4.8l1.4-1.4M4.8 11.2l-1.4 1.4M11.2 11.2l1.4 1.4';
 
+/** A capital A, and beside it a minus or a plus. */
+const SMALLER_ICON = 'M2 13L5.5 4L9 13M3.3 10h4.4M11 8h4';
+const LARGER_ICON = `${SMALLER_ICON}M13 6v4`;
+
 /** A line, and below it an arrow that points up. */
 const HIDE_ICON = 'M3 3.5h10M4.5 11L8 7.5l3.5 3.5';
 
@@ -64,7 +68,7 @@ export function button(name, onClick) {
 	return element;
 }
 
-function toolbar(view, { openSettings, hide, jumps, sendButton }) {
+function toolbar(view, { openSettings, stepTextSize, hide, jumps, sendButton }) {
 	const dom = document.createElement('div');
 	dom.className = 'graspmark-toolbar';
 	dom.setAttribute('role', 'toolbar');
@@ -102,11 +106,16 @@ function toolbar(view, { openSettings, hide, jumps, sendButton }) {
 		element.setAttribute('aria-haspopup', 'menu');
 		dom.append(menu);
 	}
+	// Also in a page that can only be read: they change no text.
+	const smaller = button('A-', () => stepTextSize(-1));
+	smaller.append(icon(SMALLER_ICON));
+	const larger = button('A+', () => stepTextSize(1));
+	larger.append(icon(LARGER_ICON));
 	const settings = button('Settings', openSettings);
 	settings.append(icon(SETTINGS_ICON));
 	const hideButton = button('Hide toolbar', hide);
 	hideButton.append(icon(HIDE_ICON));
-	dom.append(settings, jumps, hideButton, sendButton);
+	dom.append(smaller, larger, settings, jumps, hideButton, sendButton);
 	return {
 		dom,
 		top: true,
@@ -118,7 +127,7 @@ function toolbar(view, { openSettings, hide, jumps, sendButton }) {
 }
 
 /**
- * `parts` are the actions `openSettings` for the gear and `hide` for "Hide toolbar", the `jumps` of `jumps.js`
+ * `parts` are the actions `openSettings` for the gear, `stepTextSize` for "A-" and "A+", and `hide` for "Hide toolbar", the `jumps` of `jumps.js`
  * before the latter, and behind it the `sendButton` of `sendBar.js`.
  */
 export const toolbarPanel = (parts) => showPanel.of((view) => toolbar(view, parts));

@@ -976,6 +976,7 @@ Feature: View
     # The sign of a heading goes away with "Paragraph" in the menu of the heading button, not with a second click.
     # In a table the buttons for headings, lists, quotes, code blocks, tables and lines do nothing.
     # The gear on the toolbar has a rule of its own: `View.SettingsButton`.
+    # "A-" and "A+" change the size of the text, not the Markdown: `View.TextSizeStep`.
 
     # In the texts "\n" is a line end, "·" a space and "^" the place of the cursor.
     Scenario Outline: A button writes its Markdown and takes it away again
@@ -1415,6 +1416,8 @@ Feature: View
         | Graspmark › Questions: Handoff Sound File       |
         | Graspmark › Questions: Handoff Wake Sound File  |
         | Graspmark › View: Toolbar                       |
+        | Graspmark › View: Font Size Source              |
+        | Graspmark › View: Font Size                     |
         | Graspmark › View: Keyword Style                 |
         | Graspmark › Work: Status Bar                    |
 
@@ -1829,3 +1832,171 @@ Feature: View
       Given the formatted view holds a long text
       When "x" is typed
       Then the button "Go to new text" does not show
+
+  Rule: View.TextSizeSource
+    The text of the formatted view has the size of the code editor. The user can choose that the formatted view has a size of its own.
+
+    Scenario Outline: The size comes from the chosen source
+      Given the source of the text size is "<source>", the code editor has "<editor>" and the own size is "<own>"
+      Then the formatted view of a document gets "<size>" pixels
+
+      Examples:
+        | source    | editor | own | size |
+        | editor    | 18     | 12  | 18   |
+        | graspmark | 18     | 12  | 12   |
+        | editor    | 0      | 12  | 14   |
+        | editor    | 200    | 12  | 100  |
+        | editor    | abc    | 12  | 14   |
+
+    Scenario: The page shows the size that it gets
+      Given the formatted view holds the Markdown "a"
+      When the host tells the text size 21
+      Then the text is 21 pixels high
+
+  Rule: View.TextSizeStep
+    Ctrl with the mouse wheel, and the buttons "A-" and "A+", make the text 1 pixel smaller or larger, between 8 and 40 pixels. All formatted views follow. With the size of the code editor, the code editors change too.
+
+    Scenario Outline: One step
+      Given the code editor has the text size "<before>"
+      When the size is stepped "<direction>"
+      Then the formatted view of a document gets "<after>" pixels
+
+      Examples:
+        | before | direction | after |
+        | 14     | up        | 15    |
+        | 14     | down      | 13    |
+        | 40     | up        | 40    |
+        | 8      | down      | 8     |
+        | 45     | up        | 45    |
+        | 45     | down      | 44    |
+        | 39.5   | up        | 40    |
+
+    Scenario Outline: A step writes the value that counts
+      Given the code editor has the text size 16 at "<levels>"
+      When the size is stepped "up"
+      Then the value 17 is written to "<written>"
+
+      Examples:
+        | levels                                    | written                      |
+        | defaultValue                              | globalValue                  |
+        | globalValue, workspaceValue               | workspaceValue               |
+        | workspaceFolderValue, globalLanguageValue | globalLanguageValue          |
+        | defaultLanguageValue                      | globalLanguageValue          |
+
+    @slow
+    Scenario: A step and a reset in a folder that has its own size
+      Given a folder with the text size 20, while the user has 16, opened with the installed package
+      Then the text size was as follows
+        | after             | text | user | folder |
+        | the file is opened | 20  | 16   | 20     |
+        | "A+"              | 21   | 16   | 21     |
+        | "Reset text size" | 16   | 16   |        |
+        | a change by hand  | 19   | 19   |        |
+
+    Scenario: Each open view gets the new size
+      Given the code editor has the text size "14"
+      When the size is stepped "up"
+      Then the second view got the size "15" at last
+
+    Scenario: A step in one folder leaves the size of another folder alone
+      Given each of two documents has the size 16 in a folder of its own
+      And the writing of the settings takes a while
+      When the size is stepped "up" in the first document, and the second is looked at during the write
+      Then the second document had "16" pixels
+
+    Scenario: A refused write is reported again after 10 seconds
+      Given the code editor has the text size "14"
+      And the settings cannot be written
+      When the size is stepped "up" after "0", "5" and "11" seconds
+      Then "2" messages about the text size were shown
+
+    Scenario: The buttons ask for a step in a text that can only be read
+      Given the formatted view can only be read and holds the Markdown "a"
+      When the button "A+" is clicked
+      Then the page asked for the steps "1"
+
+    Scenario Outline: A tick box has the size of the text
+      Given the formatted view holds the Markdown "- [ ] a"
+      When the size changes to "<size>"
+      Then the tick box is "<size>" pixels wide
+
+      Examples:
+        | size |
+        | 14   |
+        | 28   |
+
+    Scenario Outline: The top of a long text stays in place
+      Given the formatted view holds a long text with the size "<from>", scrolled to "<part>" percent
+      When the size changes to "<to>"
+      Then the paragraph at the top is the same, or one of the next 3
+
+      Examples:
+        | from | to | part |
+        | 14   | 13 | 95   |
+        | 30   | 14 | 50   |
+
+    Scenario: A size that the page had already adds no style rules
+      Given the formatted view holds the Markdown "a"
+      When the size changes to "21"
+      And the size changes to "14"
+      Then changing between "21" and "14" again adds no style rules
+
+    Scenario: Many fast steps never make the text jump back
+      Given the code editor has the text size "14"
+      And the writing of the settings takes a while
+      When the size is stepped "up" 3 times while the first write runs
+      Then the view got these sizes: 15, 16, 17, 17
+      And the values 15 and 17 were written
+
+    Scenario: A write that is refused
+      Given the code editor has the text size "14"
+      And the settings cannot be written
+      When the size is stepped "up" 3 times while the first write runs
+      Then one message about the text size is shown
+      And the formatted view of a document gets "14" pixels
+
+    Scenario Outline: The wheel with Ctrl asks for a step
+      Given the formatted view holds the Markdown "a"
+      When the wheel is turned by "<delta>" over the text, "<times>" times, with the key "<key>"
+      Then the page asked for the steps "<steps>"
+
+      Examples:
+        | delta | times | key     | steps |
+        | -100  | 1     | Control | 1     |
+        | 100   | 1     | Control | -1    |
+        | -120  | 2     | Control | 1 1   |
+        | -20   | 3     | Control | 1     |
+        | -20   | 2     | Control |       |
+        | -100  | 1     | Shift   |       |
+
+    Scenario: The buttons ask for a step
+      Given the formatted view holds the Markdown "a"
+      When the button "A+" is clicked
+      And the button "A-" is clicked
+      Then the page asked for the steps "1 -1"
+      And the editor holds the Markdown "a"
+
+    Scenario: A click lands on its line after a new size in a short text
+      Given the formatted view holds the Markdown "one\n\ntwo\n\nthree"
+      When the host tells the text size 30
+      When the end of the line "three" is clicked
+      And "!" is typed
+      Then the editor holds the Markdown "one\n\ntwo\n\nthree!"
+
+  Rule: View.TextSizeReset
+    "Reset text size" takes away the size that counts now. Then the next one counts: for example the user's after the one of the workspace, and the default size if there is no other.
+
+    Scenario Outline: Reset takes one value away
+      Given the code editor has the user's size "<user>" and the workspace's size "<workspace>"
+      When the text size is reset
+      Then the formatted view of a document gets "<size>" pixels
+
+      Examples:
+        | user | workspace | size |
+        | 18   |           | 14   |
+        | 18   | 20        | 18   |
+
+    Scenario: Reset of the own size
+      Given the source of the text size is "graspmark", the code editor has "18" and the own size is "20"
+      When the text size is reset
+      Then the formatted view of a document gets "14" pixels
