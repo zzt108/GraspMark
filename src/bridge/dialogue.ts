@@ -258,6 +258,12 @@ export const finished = (dialogue: Dialogue, text: string): Dialogue => ({
 	...{ state: 'finished', known: factsOf(text), next: undefined },
 });
 
+/**
+ * After the end of a work whose question file is deleted. Without the known text, so that a file that comes back counts as
+ * one that somebody can still need.
+ */
+export const endedWithoutFile = (dialogue: Dialogue): Dialogue => ({ ...dialogue, state: 'finished', known: undefined, next: undefined });
+
 /** Names of works are the same without large and small letters and without spaces at the ends. */
 export const isSameWork = (one: string, other: string) => one.trim().toLowerCase() === other.trim().toLowerCase();
 

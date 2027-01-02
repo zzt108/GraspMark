@@ -5,8 +5,8 @@ import { isAbsolute, resolve } from 'path';
 import { isNetworkPath } from '../questionPlaces';
 import { isOneLine } from '../stateLine';
 import { allRecordsOfWork, type NamedWork, recordsOfWork, type WorkRecord } from '../workRecord';
-import { dialoguesOfWork, isSameWork, standOf, TURN } from './dialogue';
-import { hashOfPath, projectMemory } from './memory';
+import { dialoguesOfWork, endedWithoutFile, isSameWork, standOf, TURN } from './dialogue';
+import { hashOfPath, type Memory, projectMemory, saveMemory } from './memory';
 import { checkedMinutes } from './minutes';
 import { calledBy, type Outside, Refusal } from './outside';
 import { nameOfAskedWork } from './place';
@@ -61,9 +61,9 @@ async function checkedTasks(tasks: string, project: Project): Promise<string> {
 
 /**
  * While a question file shows a turn of Claude, the work would stay on the page, so only `finish` can end it. `names` are
- * all names that the work has, first the one that Claude has told.
+ * all names that the work has, first the one that Claude has told. It gives the memories whose question file is deleted.
  */
-async function checkEnd(project: Project, { names, pr }: { names: string[]; pr?: number }, outside: Outside): Promise<void> {
+async function checkEnd(project: Project, { names, pr }: { names: string[]; pr?: number }, outside: Outside): Promise<Memory[]> {
 	const { last } = await projectMemory(project.main, outside).read();
 	const running = last.filter(({ dialogue }) => dialogue.state !== 'finished');
 	const hasFileOfPr = pr !== undefined && running.some(({ dialogue }) => dialogue.pr === pr);
@@ -72,11 +72,15 @@ async function checkEnd(project: Project, { names, pr }: { names: string[]; pr?:
 		hasFileOfPr && dialogue.pr !== undefined && dialogue.pr !== pr && !isSameWork(dialogue.work, names[0]!);
 	const found = dialoguesOfWork(running, { names, pr }).filter((one) => !isOther(one));
 	const files: string[] = [];
-	for (const { dialogue } of found) {
+	const deleted: Memory[] = [];
+	for (const memory of found) {
+		const { dialogue } = memory;
 		const text = (await readQuestions(dialogue.file, outside.pause))?.toString('utf8');
+		// Another pull request is another work, which can go on.
+		if (text === undefined && (pr === undefined || dialogue.pr === undefined || dialogue.pr === pr)) deleted.push(memory);
 		if (TURN[standOf(dialogue, text, outside.now())] === 'claude') files.push(dialogue.file);
 	}
-	if (files.length === 0) return;
+	if (files.length === 0) return deleted;
 	throw new Refusal(
 		`The work has a question file that is not finished: ${files[0]}. Call "finish" with this file instead: it ends the work, and the file shows the outcome. Nothing has changed.`,
 	);
@@ -95,8 +99,10 @@ export async function progress(asked: Progress, outside: Outside): Promise<Recor
 	if (asked.done) {
 		const belonging = allRecordsOfWork(stored, named);
 		const names = [work, ...belonging.map(({ record }) => record.work)];
-		await checkEnd(project, { names, pr: asked.pr ?? found?.record.pr }, outside);
+		const deleted = await checkEnd(project, { names, pr: asked.pr ?? found?.record.pr }, outside);
 		await works.remove(named);
+		// Else a later work with this name would take over the start and the last Send. A memory with a file stays as it is.
+		for (const { path, dialogue } of deleted) await saveMemory({ path, dialogue: endedWithoutFile(dialogue) }, outside);
 		return { is: 'ended', work: found?.record.work ?? work, others: othersThan(belonging) };
 	}
 

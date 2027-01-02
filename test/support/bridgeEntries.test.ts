@@ -169,6 +169,44 @@ describe('the start (Work.StartShown)', () => {
 		expect((await dialogueOf(file)).started).toBeGreaterThanOrEqual(old + 2 * HOUR_MS);
 	});
 
+	it('is a new one, without the old Send, after `progress` has ended a work whose question file was deleted', async () => {
+		const file = await askAndRead();
+		const old = (await dialogueOf(file)).started!;
+		disk.remove(1);
+		disk.pass(HOUR_MS);
+		expect(await disk.progress({ work: 'Icons', done: true })).toMatchObject({ is: 'ended' });
+		await ask();
+		const { started, sent } = await dialogueOf(file);
+		expect(started).toBeGreaterThanOrEqual(old + HOUR_MS);
+		expect(sent).toBeUndefined();
+	});
+
+	it('stays with a question file that still waits when `progress` ends the work', async () => {
+		const file = await ask();
+		const before = await dialogueOf(file);
+		await disk.progress({ work: 'Icons', done: true });
+		expect(await dialogueOf(file)).toEqual(before);
+		disk.send(file);
+		expect((await disk.read(file)).text).toContain('- [x] yes');
+	});
+
+	it('stays with the deleted question file of another pull request', async () => {
+		const file = await askAndRead({ pr: 25 });
+		disk.remove(1);
+		await disk.progress({ work: 'Icons', pr: 26, done: true });
+		expect((await dialogueOf(file)).state).toBe('read');
+	});
+
+	it('a question file that comes back after the end is not given to another work', async () => {
+		const file = await ask();
+		const text = readFileSync(file, 'utf8');
+		disk.remove(1);
+		await disk.progress({ work: 'Icons', done: true });
+		disk.write(1, text, 48 * HOUR_MS);
+		expect(await disk.place({ work: 'Sounds' })).toMatchObject({ is: 'free', file: disk.path(2) });
+		expect(readFileSync(file, 'utf8')).toBe(text);
+	});
+
 	it('is a new one for another pull request, and for another work', async () => {
 		await askAndRead({ pr: 25 });
 		const old = (await dialogueOf(disk.path(1))).started!;

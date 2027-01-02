@@ -2,21 +2,27 @@
  * The works of all projects, for the page "Work": made out of the memories and the records of the bridge, the question
  * files and the files with the tasks. It only reads. Knows no VS Code. No text of a file goes into a log or an error.
  */
+import { createHash } from 'crypto';
 import { basename, dirname, join } from 'path';
 import { type Dialogue, factsOf, roundIn, type Stand, standInText, standOf, TURN } from './bridge/dialogue';
 import { dialogueIn, MEMORY_NAME, ROUNDS_FOLDER } from './bridge/memory';
+import { pullRequestAddress, type Repository, repositoryIn } from './githubAddress';
+import type { Harness } from './harness';
 import { KnownFiles, type LookDisk, lookDisk } from './knownFiles';
 import { questionName } from './questionNumber';
 import { isNetworkPath, keyOf, liesIn, LOOK_MS } from './questionPlaces';
 import { stateLineOf } from './stateLine';
 import { type TaskCount, tasksIn } from './taskList';
 import { allRecordsOfWork, type NamedWork, projectOfRecord, readRecord, recordsOfWork, STOPPED_DAYS, type WorkRecord, WORKS_FOLDER } from './workRecord';
+import { type Estimate, estimateOf, newReports, type SeenDialogue, waitingSince } from './workTimes';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** After so many days without activity, a work is not shown any more. */
 const GONE_DAYS = 30;
 /** In bytes. A longer file with tasks is not read. */
 const LONGEST_TASKS = 1024 * 1024;
+/** In bytes. Longer settings of Git are not read. */
+const LONGEST_SETTINGS = 1024 * 1024;
 
 /** What the question file says about a work. */
 export type Questions = { file: string } & (
@@ -28,23 +34,35 @@ export type Questions = { file: string } & (
 );
 
 export interface Work {
+	/** Names the work also in the next look, and no other work: two projects can have the same name. */
+	key: string;
 	/** The name of the project. */
 	project: string;
+	/** The main folder of the project, if it is known. */
+	folder?: string;
 	name: string;
 	/** The number of the question file. Missing without a question file. */
 	number?: string;
 	pr?: number;
+	/** The address of the pull request, if the project comes from github.com. */
+	prAddress?: string;
 	/** `stopped`: it is the turn of Claude, and there was no activity for some days. */
 	section: 'you' | 'claude' | 'stopped';
 	/** Whether it belongs to an opened folder. */
 	isOpened: boolean;
 	/** The time of the last activity. */
 	activity: number;
+	/** The harness that has called last for this work. */
+	harness?: Harness;
+	/** When a harness has told of this work for the first time. Missing for a work that is older than this entry. */
+	started?: number;
+	/** Since when it waits for the user. Missing when this is not known. */
+	waitingSince?: number;
 	questions?: Questions;
 	stage?: WorkRecord['stage'];
+	/** Those since the user first answered the latest round. */
 	reports?: WorkRecord['reports'];
-	/** When Claude expects to be done. Missing also when it was told before Claude last read the user's answers. */
-	end?: number;
+	estimate?: Estimate;
 	tasks?: { file: string; count: TaskCount | 'unreadable' };
 }
 
@@ -148,11 +166,16 @@ function runningRecords({ dialogues, records }: Project) {
 	return records.filter((one) => !ends.some((end) => one.record.changed <= end.changed && recordsOfWork([one], end).length > 0));
 }
 
-/** The estimated end, if Claude has not read answers since it told it. */
-function endOf(record: WorkRecord | undefined, dialogues: Dialogue[]): number | undefined {
-	const end = record?.end;
-	return end && !dialogues.some(({ readAt }) => readAt !== undefined && end.told < readAt) ? end.at : undefined;
+/** What the entries of the harness say: the last call and the first one. `all` are the memories and the record of one work. */
+function callsOf(all: Pick<WorkRecord, 'harness' | 'started'>[]): Pick<Work, 'harness' | 'started'> {
+	const [last] = all.flatMap(({ harness }) => harness ?? []).sort((a, b) => b.told - a.told);
+	const starts = all.flatMap(({ started }) => started ?? []);
+	// One without a start comes from an older bridge, and then nobody knows when the work began.
+	return { harness: last, started: starts.length === all.length ? Math.min(...starts) : undefined };
 }
+
+/** Of the question file, or else of the project and the name. */
+const workKey = (...parts: string[]) => createHash('sha256').update(parts.join('\n')).digest('hex').slice(0, 16);
 
 /**
  * The works of the opened folder first. Those of Claude keep their order by name, because each report is a new activity
@@ -173,6 +196,8 @@ export class WorksLook {
 	private readonly records: KnownFiles<WorkRecord | 'newer'>;
 	private readonly questions: KnownFiles<string>;
 	private readonly tasks: KnownFiles<TaskCount>;
+	/** By the settings of Git. Nothing else of them is kept, because an address in them can hold a password. */
+	private readonly repositories: KnownFiles<Repository>;
 	private running: { works: Promise<Works>; isForPage: boolean } | undefined;
 
 	constructor(
@@ -183,6 +208,7 @@ export class WorksLook {
 		this.records = new KnownFiles(disk, readWorkRecord);
 		this.questions = new KnownFiles(disk, (text) => text);
 		this.tasks = new KnownFiles(disk, tasksIn, LONGEST_TASKS);
+		this.repositories = new KnownFiles(disk, repositoryIn, LONGEST_SETTINGS);
 	}
 
 	/**
@@ -213,7 +239,7 @@ export class WorksLook {
 		const isBridgeUsed = memoryNames !== undefined || recordNames !== undefined;
 		if (!isBridgeUsed && !isForPage) return { now: this.places.now(), isBridgeUsed: false, hasFolder, list: [], leftOut: 0 };
 
-		const files = [this.memories, this.records, this.questions, this.tasks];
+		const files = [this.memories, this.records, this.questions, this.tasks, this.repositories];
 		files.forEach((known) => known.begin());
 		const projects = new Map<string, Project>();
 		const projectOf = (hash: string) => {
@@ -269,7 +295,7 @@ export class WorksLook {
 			/** Dialogues whose file says nothing about the work. They still show when it had an activity. */
 			const silent: Dialogue[] = [];
 			/** The others. Without a stand, the file lies on a server and is not read. */
-			const running: { dialogue: Dialogue; stand?: Stand; text?: string; time?: number }[] = [];
+			const running: (Omit<SeenDialogue, 'stand'> & { stand?: Stand })[] = [];
 			for (const { project: ofProject, dialogue } of last) {
 				if (ofProject !== hash || dialogue.state === 'finished') continue;
 				if (isNetworkPath(dialogue.file)) {
@@ -300,10 +326,7 @@ export class WorksLook {
 					continue;
 				}
 				const times = [dialogue.changed, ...(stand === 'answered' && time !== undefined ? [time] : [])];
-				const isForUser = TURN[stand] === 'user';
-				// Sent answers that Claude has not read are newer than any estimate.
-				const end = stand === 'answered' ? undefined : endOf(record, [dialogue]);
-				list.push(...(await this.workOf({ dialogue, record, end, times, isForUser, questions: questionsOf(dialogue, stand, text) })));
+				list.push(...(await this.workOf({ seen: { dialogue, stand, text, time }, record, silent: [], times })));
 			}
 			for (const one of [...records].sort((a, b) => b.record.changed - a.record.changed)) {
 				if (taken.has(one)) continue;
@@ -311,41 +334,57 @@ export class WorksLook {
 				take(record);
 				const own = silent.filter((dialogue) => recordsOfWork([{ record }], dialogue).length > 0);
 				const times = own.map(({ changed }) => changed);
-				list.push(...(await this.workOf({ record, end: endOf(record, own), times, isForUser: false })));
+				list.push(...(await this.workOf({ record, silent: own, times })));
 			}
 		}
 		return { list, onServers };
 	}
 
 	/** One work; none when it had no activity for a long time. */
-	private async workOf({ dialogue, record, end, times, isForUser, questions }: {
-		dialogue?: Dialogue;
+	private async workOf({ seen, record, silent, times }: {
+		/** The memory whose question file shows the work. Without it there is a record. */
+		seen?: SeenDialogue;
 		record?: WorkRecord;
-		end?: number;
+		/** The other memories of the work. */
+		silent: Dialogue[];
 		/** The activities that the record does not know. */
 		times: number[];
-		isForUser: boolean;
-		questions?: Questions;
 	}): Promise<Work[]> {
+		const dialogue = seen?.dialogue;
+		const isForUser = seen !== undefined && TURN[seen.stand] === 'user';
+		const all: SeenDialogue[] = [...(seen ? [seen] : []), ...silent.map((one) => ({ dialogue: one, stand: 'none' as const }))];
 		const { tasks, changed } = await this.tasksOf(record?.tasks);
 		const activity = Math.max(...times, ...(record ? [record.changed] : []), ...(changed === undefined ? [] : [changed]));
 		const section = isForUser ? 'you' : sectionOfAge(this.places.now() - activity);
 		if (!section) return [];
 		const isLater = record !== undefined && (!dialogue || record.changed > dialogue.changed);
+		const folder = record?.project ?? dialogue?.project;
+		const pr = isLater ? (record.pr ?? dialogue?.pr) : (dialogue?.pr ?? record?.pr);
 		return [{
+			key: dialogue ? workKey(keyOf(dialogue.file)) : workKey(keyOf(record!.project), record!.work.trim().toLowerCase()),
+			folder,
 			project: record ? basename(record.project) || record.project : projectOfFile(dialogue!.file),
 			name: (dialogue ?? record!).work,
 			number: dialogue && questionName(dialogue.file)?.number,
-			pr: isLater ? (record.pr ?? dialogue?.pr) : (dialogue?.pr ?? record?.pr),
+			pr,
+			prAddress: await this.addressOf(pr, folder),
 			section,
 			isOpened: this.isOpened(dialogue?.file, record?.project),
 			activity,
-			questions,
+			...callsOf([...all.map((one) => one.dialogue), ...(record ? [record] : [])]),
+			waitingSince: seen && waitingSince(seen),
+			questions: seen && questionsOf(seen.dialogue, seen.stand, seen.text),
 			stage: record?.stage,
-			reports: record?.reports,
-			end,
+			reports: newReports(record, all),
+			estimate: estimateOf(record, all),
 			tasks,
 		}];
+	}
+
+	private async addressOf(pr: number | undefined, folder: string | undefined): Promise<string | undefined> {
+		if (pr === undefined || folder === undefined || isNetworkPath(folder)) return undefined;
+		const { value: repository } = await this.repositories.see(join(folder, '.git', 'config'));
+		return repository && pullRequestAddress(repository, pr);
 	}
 
 	private async tasksOf(file: string | undefined): Promise<{ tasks?: Work['tasks']; changed?: number }> {
@@ -369,6 +408,7 @@ export class WorksLook {
 			if (!is) continue;
 			const { heading } = factsOf(text!);
 			list.push({
+				key: workKey(key),
 				project: projectOfFile(file),
 				name: heading ? withoutSign(heading) : basename(file),
 				number: questionName(file)?.number,

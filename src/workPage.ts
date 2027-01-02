@@ -55,7 +55,8 @@ function spanText(minutes: number): string {
 }
 
 /** When Claude expects to be done, and how long there has been no news. */
-function newsOf({ end, activity }: Work, now: number): string {
+function newsOf({ estimate, activity }: Work, now: number): string {
+	const end = estimate?.is === 'end' ? estimate.at : undefined;
 	const silent = Math.floor((now - activity) / 60_000);
 	return [
 		end !== undefined && `Estimated end: ${shortTime(end, now)}.${now > end ? ' Overdue.' : ''}`,
