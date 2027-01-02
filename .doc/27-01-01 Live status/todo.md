@@ -22,5 +22,5 @@ Spec: `spec.md`. Reviews: `spec-review.md`. Fast tests: `npm test`. Skill tests:
   - **Verification:** `npm test` and `npm run test:skill` green.
 - [ ] **5. Docs:** `docs/user-guide.md` (what a record holds, what the page shows), `npm --prefix test run rules:overview`.
   - **Verification:** `npm test` green.
-- [ ] **6. Guided manual check** (`manual-check.md`): a real session reports twice; estimate and both reports show; after the silence and the estimate pass, both lines appear.
+- [x] **6. Guided manual check** (`manual-check.md`): a real session reports twice; estimate and both reports show; after the silence and the estimate pass, both lines appear.
   - **Verification:** the user has sent the result of each step.
