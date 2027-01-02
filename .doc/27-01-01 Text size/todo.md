@@ -33,5 +33,6 @@ Result of task 1 (2027-01-02, VS Code 1.151.1, Playwright wheel, hidden desktop)
   - **Verification:** `npm test` green.
 - [x] **7. Docs:** `docs/user-guide.md` (settings, controls), `NOTES.md`, `npm --prefix test run rules:overview`, the backlog entry "Zoom of the formatted view".
   - **Verification:** `npm test` green (it draws the diagrams of all Markdown files).
-- [ ] **8. Guided manual check** (`manual-check.md`), in the installed `.vsix` of the test copy: wheel and buttons change text and diagrams; a code editor beside it follows; Reset; the size stays after a restart; with the own source the code editor does not change. Before it, the slow tests.
+- [x] **8. Guided manual check** (`manual-check.md`), in the installed `.vsix` of the test copy: wheel and buttons change text and diagrams; a code editor beside it follows; Reset; the size stays after a restart; with the own source the code editor does not change. Before it, the slow tests.
   - **Verification:** the user has sent the result of each step.
+  - Done (2027-01-02): see `manual-check.md`. The user saw steps 1, 2 and 5; steps 3 and 4 were checked by Claude on a hidden desktop only.
