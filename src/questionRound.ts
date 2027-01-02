@@ -60,6 +60,8 @@ function reasonsOfStep(step: GuidedStep): string[] {
 	];
 }
 
+const plainText = (text: string) => withPlainLineEnds(text.replace(/^\uFEFF/, ''));
+
 export interface RoundToCheck {
 	/** How the heading has to begin, see `headingBeginning`. */
 	beginning: string;
@@ -68,16 +70,24 @@ export interface RoundToCheck {
 }
 
 /**
+ * The reason that comes alone: the answers are there already. Claude would repair the text for any other reason, and
+ * write over them.
+ */
+export function reasonAlone(text: string, { isRead }: RoundToCheck): string | undefined {
+	if (isRead) return 'The answers of this round were already read. Call "place" for the next round.';
+	return findDoneBox(plainText(text))?.ticked ? 'The user has already answered. Call "take" to read the answers.' : undefined;
+}
+
+/**
  * Why the file cannot be handed over to the user; empty when it can. A reason names the heading of a step, so it is
  * for Claude and not for a log.
  */
-export function reasonsAgainst(text: string, { beginning, isRead }: RoundToCheck): string[] {
-	const plain = withPlainLineEnds(text.replace(/^\uFEFF/, ''));
-	// These two come alone. Else Claude would repair the text and write over the answers.
-	if (isRead) return ['The answers of this round were already read. Call "place" for the next round.'];
-	if (findDoneBox(plain)?.ticked) return ['The user has already answered. Call "take" to read the answers.'];
+export function reasonsAgainst(text: string, round: RoundToCheck): string[] {
+	const alone = reasonAlone(text, round);
+	if (alone) return [alone];
+	const plain = plainText(text);
 	return [
-		...reasonsOfHeading(plain, beginning),
+		...reasonsOfHeading(plain, round.beginning),
 		...reasonsOfDoneBox(plain),
 		...guidedSteps(plain).flatMap(reasonsOfStep),
 	];

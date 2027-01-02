@@ -1,5 +1,5 @@
 /** The command "Set up Claude Code", and the copy of the bridge that it names. `Setup.feature` has the rule for the skill. */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, promises, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keepBridgeCopy } from '../../src/bridgeCopy.ts';
@@ -7,7 +7,7 @@ import { connectLine, hasEntry } from '../../src/setUpClaude.ts';
 import { InstalledSkill } from '../../src/skillCopy.ts';
 import { BridgeClient } from './bridgeClient.ts';
 import { BridgeOnDisk } from './bridgeOnDisk.ts';
-import { bridgeText, runIn, VERSION } from './bridgeProgram.ts';
+import { ENGINE_FILES, runIn, VERSION, writePackage } from './bridgeProgram.ts';
 import { runsOfClaude, writeFalseClaude } from './falseClaude.ts';
 import { ROOT } from './paths.ts';
 import { namedSkill, SkillOnDisk } from './skillOnDisk.ts';
@@ -18,6 +18,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	vi.useRealTimers();
+	vi.restoreAllMocks();
 	disk.close();
 });
 
@@ -25,22 +26,33 @@ afterEach(() => {
 const settingsWith = (path: string, name = 'graspmark') =>
 	JSON.stringify({ projects: {}, mcpServers: { [name]: { type: 'stdio', command: 'node', args: [path], env: {} } } });
 
-function writePackage(): string {
+function packageFolder(): string {
 	const folder = join(disk.home, 'package');
-	mkdirSync(folder);
-	writeFileSync(join(folder, 'bridge.js'), bridgeText());
-	writeFileSync(join(folder, 'bridge.LICENSE.txt'), 'the licences\n');
+	writePackage(folder);
 	return folder;
 }
 
 describe('the copy', () => {
 	it('runs also when the home folder says that all scripts in it are modules', async () => {
 		writeFileSync(join(disk.home, 'package.json'), '{ "type": "module" }');
-		const copy = await keepBridgeCopy(writePackage(), disk.bridgeFolder);
+		const copy = await keepBridgeCopy(packageFolder(), disk.bridgeFolder);
 		expect(readFileSync(join(dirname(copy), 'bridge.LICENSE.txt'), 'utf8')).toBe('the licences\n');
 		const claude = await new BridgeClient().startCopy(copy, disk);
 		expect(claude.version).toBe(VERSION);
 		await claude.close();
+	});
+
+	it('gets a damaged file again beside the bridge of this version, and no other one is written', async () => {
+		const folder = packageFolder();
+		const beside = dirname(await keepBridgeCopy(folder, disk.bridgeFolder));
+		const rename = vi.spyOn(promises, 'rename');
+		for (const damaged of ENGINE_FILES) {
+			writeFileSync(join(beside, damaged), 'half');
+			rename.mockClear();
+			await keepBridgeCopy(folder, disk.bridgeFolder);
+			expect(rename.mock.calls.map(([, path]) => path)).toEqual([join(beside, damaged)]);
+			expect(readFileSync(join(beside, damaged), 'utf8')).toBe(readFileSync(join(folder, damaged), 'utf8'));
+		}
 	});
 });
 

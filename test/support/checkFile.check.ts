@@ -1,19 +1,18 @@
 /** The check of a file in the worker of the built bridge, with the real engine. */
 import { execFile } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { checkDiagrams, type Limits } from '../../src/bridge/diagrams/checkFile.ts';
-import { bundled, VERSION, writeBridge } from './bridgeProgram.ts';
-import { ROOT } from './paths.ts';
+import { bundled, VERSION, writeBridge, writeEngine } from './bridgeProgram.ts';
+import { block as fenced, ENDLESS as ENDLESS_LINES } from './diagramTexts.ts';
 
-const block = (...lines: string[]) => ['```plantuml', '@startuml', ...lines, '@enduml', '```', ''].join('\n');
+const block = (...lines: string[]) => fenced('@startuml', ...lines, '@enduml');
 const CORRECT = block('A -> B');
 const FAULTY = block('A -> B', 'this is no plantuml');
-/** It would take longer than anybody waits. PlantUML stops a simple loop itself. */
-const ENDLESS = block('!function $f($n)', '!if $n < 1', '!return 1', '!endif', '!return $f($n - 1) + $f($n - 1)', '!endfunction', '!$x = $f(99)');
+const ENDLESS = fenced(...ENDLESS_LINES);
 const HUGE = block('!$a = "aaaaaaaaaaaaaaaa"', '!while 1 == 1', '!$a = $a + $a', '!endwhile');
 const SYNTAX_ERROR = 'Syntax Error? (Assumed diagram type: sequence)';
 const LIMITS: Limits = { diagramMs: 30_000, fileMs: 30_000, memoryMb: 1024 };
@@ -29,7 +28,7 @@ beforeAll(() => {
 	bare = join(folder, 'bare', 'bridge.js');
 	writeBridge(program);
 	writeBridge(bare);
-	for (const name of ['diagramEngine.js', 'diagramEmoji.js']) copyFileSync(join(ROOT, 'dist', name), join(dirname(program), name));
+	writeEngine(program);
 });
 afterAll(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
 

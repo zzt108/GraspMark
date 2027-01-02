@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { pathForm } from '../../src/questionPlaces.ts';
 import { type Answer, BridgeClient } from './bridgeClient.ts';
 import { BridgeOnDisk, READ, roundText, WAITING } from './bridgeOnDisk.ts';
-import { runIn, VERSION, writeBridge } from './bridgeProgram.ts';
+import { runIn, VERSION, writeBridge, writeEngine } from './bridgeProgram.ts';
+import { block } from './diagramTexts.ts';
 import { FalseWindow } from './falseWindow.ts';
 
 /** Claude Code cuts the instructions, and the description of a tool that is loaded at the start, behind so many signs. */
@@ -336,6 +337,24 @@ describe('the real program', () => {
 		expect(disk.records()).toEqual([]);
 		expect(readFileSync(file, 'utf8')).toBe('> ✅ **FINISHED.**\n\n# Icons\n\nMerged.\n');
 		expect(window.asked.map((what) => what.split(' ')[0])).toEqual(['open', 'signal', 'unsaved', 'finished']);
+		expect(claude.errors).toBe('');
+	});
+
+	it('checks the diagrams of the file', async () => {
+		await window.start();
+		await claude.start(disk);
+		await place();
+		const round = roundText(`# Icons, round 1: the colours\n\n${block('@startuml', 'no plantuml', '@enduml')}`);
+		writeFileSync(disk.path(1), round);
+		// There is no engine yet.
+		const unchecked = await claude.call('hand_over', { file: disk.path(1) });
+		expect(unchecked.is).toBe('opened');
+		expect(unchecked.says).toContain('\nThe diagram in line 4 was not checked: The diagram engine could not be loaded.\n');
+		writeEngine(disk.outside.program);
+		const refused = await claude.call('hand_over', { file: disk.path(1) });
+		expect(refused.is).toBe('refused');
+		// The first hand-over has put the state line and an empty line in front.
+		expect(refused.says).toContain('\n- Line 7: Syntax Error?');
 		expect(claude.errors).toBe('');
 	});
 

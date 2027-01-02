@@ -15,7 +15,7 @@ Batches, one subagent each, one after another: A = task 1, B = tasks 2 to 5, C =
 
 **Decision (user, 2027-01-02):** every text in the yellow warning box of PlantUML counts as an error. **Why:** a search for the word "deprecated" misses warnings, and finds the word in correct diagrams (spec-review.md F3).
 
-**Decision (Claude, 2027-01-02):** the warning box is recognised by its two colours and its border too, not only by the form of its text; if a warning quotes only a sign such as `{`, its fault gets the first line of the diagram. **Why:** a correct mind map in monospace of size 10 has texts of the same form, and a single sign can stand in any line.
+**Decision (Claude, approved by the user, 2027-01-02):** the warning box is recognised by its two colours and its border too, not only by the form of its text; if a warning quotes only a sign such as `{`, its fault gets the first line of the diagram. **Why:** a correct mind map in monospace of size 10 has texts of the same form, and a single sign can stand in any line.
 
 - [x] **2. One reader for the answers of PlantUML** (`src/diagramResult.ts`, moved from `src/editor/diagramResult.js`; new: the texts of the warning box). The editor, `scripts/editorBuild.ts` and `test/support/ownDiagrams.check.ts` use it (spec-review.md F3, F10). Fault: a second warning is lost, or a correct diagram with the word "deprecated" has a fault.
   - **Verification:** `npm test` and `npm run check:page` green; `test/support/diagramResult.test.ts` has both cases.
@@ -28,18 +28,24 @@ Batches, one subagent each, one after another: A = task 1, B = tasks 2 to 5, C =
   - **Verification:** `npm test` green; with one function of the stand-in removed, the test is red.
 - [x] **5. The worker and its limits** (`checkFile.ts`, `src/bridge/main.ts`): 10 s for a diagram, 30 s for a file, 1 GB, all as parameters; a silent console; the check of the version (spec-review.md F6, F8). Fault: a diagram without end blocks the bridge, or a text of the engine gets into the protocol.
   - **Verification:** `npm test` green, with the built `dist/bridge.js` and not only with the sources.
-- [ ] **6. The copy of the bridge has the engine** (`src/bridgeCopy.ts`): engine, emoji and licence before the bridge; a missing or different file is copied again. Rule `Bridge.OwnCopyKept` (changed) (spec-review.md F5). Fault: a current bridge without an engine stays without it.
+**Decision (Claude, 2027-01-02):** beside a current bridge, only the size of a file tells whether it is damaged. **Why:** else each start of VS Code reads 5.5 MB.
+
+- [x] **6. The copy of the bridge has the engine** (`src/bridgeCopy.ts`): engine, emoji and licence before the bridge; a missing or different file is copied again. Rule `Bridge.OwnCopyKept` (changed) (spec-review.md F5). Fault: a current bridge without an engine stays without it.
   - **Verification:** `npm test` green.
 
 **Decision (user, 2027-01-02):** `hand_over` refuses a question file with a wrong diagram; there is no separate MCP tool. **Why:** a tool of its own costs tokens in every session, and the hook and `hand_over` cover the same files.
 
-- [ ] **7. `hand_over` checks the diagrams** (`src/bridge/handOver.ts`, `answers.ts`, the description in `server.ts`). Rule `Bridge.DiagramsChecked`. Fault: a wrong diagram reaches the user, or a broken check blocks every question. This is also the check for the bug class of the backlog entry "`hand_over` lets a diagram with a warning through".
+- [x] **7. `hand_over` checks the diagrams** (`src/bridge/handOver.ts`, `answers.ts`, the description in `server.ts`). Rule `Bridge.DiagramsChecked`. Fault: a wrong diagram reaches the user, or a broken check blocks every question. This is also the check for the bug class of the backlog entry "`hand_over` lets a diagram with a warning through".
   - **Verification:** `npm test` green; the examples with a wrong diagram are red without the check.
 
 **Decision (user, 2027-01-02):** a hook of Claude Code checks each Markdown file after it was written, and "Set up Claude Code" installs it. **Why:** it works without a skill, and a correct diagram costs no tokens.
 
-- [ ] **8. The command `check-edit`** (`src/bridge/claudeCode/editHook.ts`, `main.ts`). Rule `Bridge.EditChecked`. Fault: a text for a correct file, or the wrong exit code, so that Claude does not get the message.
+- [x] **8. The command `check-edit`** (`src/bridge/claudeCode/editHook.ts`, `main.ts`). Rule `Bridge.EditChecked`. Fault: a text for a correct file, or the wrong exit code, so that Claude does not get the message.
   - **Verification:** `npm test` green; the test starts `dist/bridge.js` as Claude Code does.
+
+Seen after task 8 (2027-01-02), in four runs of `npm test` with the same product code (114, 138, 140 and 129 seconds):
+- The first step of `Bridge.DiagramsChecked` took more than 5 seconds once, because it also built the bridge. Repaired: the build runs before the steps.
+- Two older tests were over their time limit once each: the `bash` script with a profile (`CodeBlock.ScriptRuns`), and the closing of the browser in `File.steps.ts`. Nearly all files of these runs were slower, and other programs used the computer. Extra load of our own did not repeat it, so the cause is not proven.
 
 **Decision (user, 2027-01-02):** `jsonc-parser` 3.3.1 (MIT) inserts the entry into the settings. **Why:** every other character of the user's file stays (spec-review.md F1).
 

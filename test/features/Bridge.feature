@@ -48,6 +48,64 @@ Feature: Bridge
         | a step with only the sign "expect"                          | "2. The button" has no buttons                                 |
         | a step with its signs outside of tick boxes                 | "2. The button" has no buttons                                 |
 
+  Rule: Bridge.DiagramsChecked
+    Before a question file opens, the bridge checks its PlantUML diagrams. If a diagram has an error or uses old syntax, the file does not open, and Claude learns the line and the message of PlantUML. So Claude repairs the diagram before the user sees it. If the check itself does not work, the file opens, and Claude learns that nothing was checked.
+
+    # The diagram begins in line 10 of the file, so its first line of source is line 11. A message of PlantUML can be
+    # longer than in this table.
+    Scenario Outline: The file has a diagram
+      Given Claude has written a question file with "<diagram>"
+      When Claude hands the file to the bridge
+      Then the answer of the bridge is "<answer>"
+
+      Examples:
+        | diagram                                                | answer                                                               |
+        | @startuml\nA -> B: Hi\n@enduml                         | accepted                                                             |
+        | @startuml\nA -> B: Hi\nthis is no plantuml\n@enduml    | refused: Line 13: Syntax Error? (Assumed diagram type: sequence)     |
+        | @startuml\nstart\n#FFE08A:text;\nstop\n@enduml         | refused: Line 13: This syntax is deprecated and the color is ignored |
+        | @startuml\nskinparam handwritten true\nA -> B\n@enduml | refused: Line 12: 'skinparam handwritten' is deprecated              |
+        | @startuml\nA -> B: this syntax is deprecated\n@enduml  | accepted                                                             |
+        | @startuml\n!include missing.puml\nA -> B\n@enduml      | refused: Line 12: cannot include missing.puml                        |
+        | @startjson\n{ "name": \n@endjson                       | refused: Line 11: Your data does not sound like JSON data            |
+        | a wrong diagram inside a longer code block             | accepted                                                             |
+        | a wrong block with the language mermaid                | accepted                                                             |
+        | a diagram that never ends                              | refused: Line 11: PlantUML did not finish in 10 seconds              |
+
+    Scenario: Two diagrams are wrong
+      Given Claude has written a question file with "two wrong diagrams"
+      When Claude hands the file to the bridge
+      Then the bridge refuses the file with two reasons, one for each diagram
+
+    # The check stops at a diagram that never ends.
+    Scenario: One diagram is wrong, and another one cannot be checked
+      Given Claude has written a question file with "a diagram that never ends, and another one"
+      When Claude hands the file to the bridge
+      Then the bridge refuses the file, and says which diagram was not checked
+
+    Scenario: The engine is missing
+      Given Claude has written a question file with "a wrong diagram"
+      And the engine that checks the diagrams is missing
+      When Claude hands the file to the bridge
+      Then the bridge accepts the file, and says that the diagrams were not checked
+
+  Rule: Bridge.EditChecked
+    After Claude Code has written a Markdown file, it starts the check of Graspmark. Claude gets a message only if a diagram is wrong. So a correct diagram costs no tokens, and Claude needs to know nothing about the check.
+
+    # Claude Code starts the check as a program of its own. Only its exit code 2 lets Claude see the message.
+    Scenario Outline: Claude Code has written a file
+      Given the project has "<file>"
+      When Claude Code starts the check for this file
+      Then Claude gets "<message>"
+
+      Examples:
+        | file                               | message                                                           |
+        | spec.md with a correct diagram     | nothing                                                           |
+        | spec.md with a wrong diagram       | the path, the line and the message                                |
+        | spec.md with old syntax            | the path, the line and the message, with the new form of the code |
+        | spec.md without a diagram          | nothing                                                           |
+        | main.ts with a wrong diagram       | nothing                                                           |
+        | spec.md that was deleted meanwhile | nothing                                                           |
+
   Rule: Bridge.PageOpened
     The bridge is the small program through which Claude reaches Graspmark. When Claude hands a file to it, the file opens in the VS Code window that has the project of the file open, else in the window that the user used last. If no window is open, Claude learns that at once.
 
@@ -657,7 +715,7 @@ Feature: Bridge
       Then the user has heard the signal 1 time
 
   Rule: Bridge.OwnCopyKept
-    Graspmark puts a copy of the bridge into the user's home folder. An older Graspmark never replaces a newer copy, and if the copying is interrupted, the old copy still works.
+    Graspmark puts a copy of the bridge into the user's home folder, with the engine that checks the diagrams. An older Graspmark never replaces a newer copy, and if the copying is interrupted, the old copy still works.
 
     # Claude Code starts the copy, so it needs the path only once. Graspmark looks at the copy each time VS Code starts.
     # The first line of the copy names its version.
@@ -667,14 +725,16 @@ Feature: Bridge
       Then the home folder has "<then>"
 
       Examples:
-        | copy                                      | then                                      |
-        | no copy                                   | the bridge of Graspmark 0.5.10            |
-        | a copy of version 0.5.9                   | the bridge of Graspmark 0.5.10            |
-        | a copy of version 0.5.10 with other bytes | the bridge of Graspmark 0.5.10            |
-        | a copy of version 0.5.11                  | a copy of version 0.5.11                  |
-        | a copy of version 0.6.0                   | a copy of version 0.6.0                   |
-        | a copy of version 1.0.0                   | a copy of version 1.0.0                   |
-        | a copy without a readable version         | the bridge of Graspmark 0.5.10            |
+        | copy                                        | then                                            |
+        | no copy                                     | the bridge of Graspmark 0.5.10                  |
+        | a copy of version 0.5.9                     | the bridge of Graspmark 0.5.10                  |
+        | a copy of version 0.5.10 with other bytes   | the bridge of Graspmark 0.5.10                  |
+        | a copy of version 0.5.11                    | a copy of version 0.5.11                        |
+        | a copy of version 0.6.0                     | a copy of version 0.6.0                         |
+        | a copy of version 1.0.0                     | a copy of version 1.0.0                         |
+        | a copy without a readable version           | the bridge of Graspmark 0.5.10                  |
+        | a copy of version 0.5.10 without the engine | the bridge of Graspmark 0.5.10, with the engine |
+        | a copy of version 0.5.11 without the engine | a copy of version 0.5.11 without the engine     |
 
     # As when the computer is switched off while the new copy is being written.
     Scenario: The copying is interrupted

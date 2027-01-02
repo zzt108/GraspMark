@@ -4,9 +4,10 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod/v4';
 import { STEP_SIGNS } from '../guidedSteps';
 import { elsewhereAnswer, finishAnswer, handOverAnswer, placeAnswer, progressAnswer, settingsAnswer, takeAnswer } from './answers';
+import { checkDiagrams } from './diagrams/checkFile';
 import { elsewhere } from './elsewhere';
 import { finish } from './finish';
-import { handOver } from './handOver';
+import { type CheckDiagrams, handOver } from './handOver';
 import { INSTRUCTIONS } from './instructions';
 import { fullError, type Outside, Refusal } from './outside';
 import { place } from './place';
@@ -30,6 +31,7 @@ Answers:
 - waiting, answered, paused: the last round is not over. Do not write into the file.
 - unknown: other works run, and none has this name. The answer lists them.`,
 	hand_over: `Hands the round that you have written to the user. It checks the file, writes "waiting for you" into the first line, and opens the page in VS Code. Call it at once after you have written the file. It can be repeated until the answers are read.
+It refuses a file with a wrong PlantUML diagram.
 The heading has to begin as "place" said, and an empty done box has to be the last line.
 Each step of a manual check needs a heading of its own, a line that says what the user sees when it has worked, with the sign ${STEP_SIGNS.expect}, and two tasks: one with the sign ${STEP_SIGNS.ok}, and one with the sign ${STEP_SIGNS.other}. If you have already carried out the step, add a ticked task with the sign ${STEP_SIGNS.checked}.
 Answers:
@@ -87,6 +89,7 @@ export function bridgeServer(windows: Windows, outside: Outside, version: string
 	const server = new McpServer({ name: 'graspmark', version }, { instructions: INSTRUCTIONS });
 	// Else `progress` could write a record back that `finish` has just deleted.
 	const inTurn = oneByOne();
+	const check: CheckDiagrams = (path, text) => checkDiagrams(path, text, { program: outside.program, version });
 
 	// An unknown name is refused everywhere. Else a mistyped "isNew" would count as left out.
 	server.registerTool(
@@ -113,7 +116,7 @@ export function bridgeServer(windows: Windows, outside: Outside, version: string
 	server.registerTool(
 		'hand_over',
 		{ description: DESCRIPTIONS.hand_over, inputSchema: z.strictObject({ file }) },
-		(asked) => answered(async () => handOverAnswer(await handOver(asked.file, windows, outside))),
+		(asked) => answered(async () => handOverAnswer(await handOver(asked.file, windows, outside, check))),
 	);
 	server.registerTool(
 		'take',

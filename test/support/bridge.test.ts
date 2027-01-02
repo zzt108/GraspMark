@@ -347,6 +347,41 @@ describe('hand_over', () => {
 		expect(await disk.handOver(file, roundText('# Icons, round 2: the sizes'))).toEqual([expect.stringContaining('Call "place"')]);
 	});
 
+	it('names the other reasons before the diagrams, and at most 10 of these', async () => {
+		await disk.place({ work: 'Icons' });
+		disk.check = async () => ({
+			faults: Array.from({ length: 13 }, (_fault, index) => ({ line: index + 1, text: 'wrong\n code' })),
+			notChecked: [],
+		});
+		const reasons = await disk.handOver(disk.path(1), '# Something\n');
+		expect(reasons).toEqual([
+			expect.stringContaining('"# Icons, round 1: "'),
+			expect.stringContaining('no done box'),
+			...Array.from({ length: 10 }, (_line, index) => `Line ${index + 1}: wrong code`),
+			'and 3 more',
+		]);
+	});
+
+	it('does not check the diagrams when the user has answered, so this reason stays alone', async () => {
+		const file = await handOver();
+		const check = vi.fn(disk.check);
+		disk.check = check;
+		disk.send(file);
+		expect(await disk.handOverAsItIs(file)).toMatchObject({ reasons: [expect.stringContaining('"take"')] });
+		await disk.read(file);
+		expect(await disk.handOverAsItIs(file)).toMatchObject({ reasons: [expect.stringContaining('"place"')] });
+		expect(check).not.toHaveBeenCalled();
+	});
+
+	it('names the same reason for several diagrams only once', async () => {
+		const file = await handOver();
+		disk.check = async () => ({ faults: [], notChecked: [{ line: 3, reason: 'A.' }, { line: 7, reason: 'B.' }, { line: 9, reason: 'A.' }] });
+		expect(await disk.handOverAsItIs(file)).toMatchObject({
+			is: 'opened',
+			notChecked: ['The diagrams in lines 3, 9 were not checked: A.', 'The diagram in line 7 was not checked: B.'],
+		});
+	});
+
 	it('names the command, whatever the windows do', async () => {
 		const file = await handOver();
 		const { path } = await disk.memoryOf(file);
@@ -779,10 +814,10 @@ describe('wait', () => {
 		expect(code).toBe(1);
 	});
 
-	it('is the only command of the program', async () => {
+	it('is, beside "check-edit", the only command of the program', async () => {
 		writeBridge(disk.outside.program);
 		const { code, out } = await runIn('Git Bash', 'node bridge.js watch a', disk.home);
-		expect({ code, out: out.trim() }).toEqual({ code: 1, out: 'The bridge knows only the command "wait".' });
+		expect({ code, out: out.trim() }).toEqual({ code: 1, out: 'The bridge knows only the commands "wait" and "check-edit".' });
 	});
 
 	/** Also for a path that no shell sees. */
