@@ -18,8 +18,8 @@ const TARGETS: Record<WriteLevel, [vscode.ConfigurationTarget, boolean]> = {
 	workspaceFolderLanguageValue: [vscode.ConfigurationTarget.WorkspaceFolder, true],
 };
 
-export function textSizes(context: vscode.ExtensionContext): TextSizes<vscode.TextDocument> {
-	const sizes = new TextSizes<vscode.TextDocument>(
+export function textSizes(): TextSizes<vscode.TextDocument> {
+	return new TextSizes<vscode.TextDocument>(
 		{
 			source: () => vscode.workspace.getConfiguration().get(SIZE_SOURCE),
 			inspect: (setting, document) => configurationOf(document).inspect(setting) ?? {},
@@ -28,12 +28,12 @@ export function textSizes(context: vscode.ExtensionContext): TextSizes<vscode.Te
 		},
 		() => void vscode.window.showErrorMessage(NOT_WRITTEN_MESSAGE),
 	);
-	context.subscriptions.push(
-		vscode.workspace.onDidChangeConfiguration((event) => {
-			if ([EDITOR_SIZE, OWN_SIZE, SIZE_SOURCE].some((setting) => event.affectsConfiguration(setting))) {
-				sizes.settingsChanged();
-			}
-		}),
-	);
-	return sizes;
 }
+
+/** Lets the views follow a change of the settings, also one by hand. */
+export const followTextSizeSettings = (sizes: TextSizes<vscode.TextDocument>): vscode.Disposable =>
+	vscode.workspace.onDidChangeConfiguration((event) => {
+		if ([EDITOR_SIZE, OWN_SIZE, SIZE_SOURCE].some((setting) => event.affectsConfiguration(setting))) {
+			sizes.settingsChanged();
+		}
+	});

@@ -14,7 +14,7 @@ import { runPlace, runScript, thisSystem } from './runScript';
 import { FORMATTED_VIEW } from './switchView';
 import { smallestChange, withLineEndings } from './textChange';
 import type { TextSizes } from './textSize';
-import { textSizes } from './vsCodeTextSize';
+import { followTextSizeSettings, textSizes } from './vsCodeTextSize';
 import { isToolbarShown, onToolbarSettingChanged, setToolbarShown } from './toolbarSetting';
 import { diskOf, readIncludeOf, watchFile } from './vsCodeDisk';
 import { fileOf, linkFoldersOf, linkWindow } from './vsCodeLinks';
@@ -60,7 +60,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 				webviewOptions: { retainContextWhenHidden: true },
 			}
 		);
-		context.subscriptions.push(providerRegistration);
+		context.subscriptions.push(providerRegistration, followTextSizeSettings(provider.textSizes));
 		return provider;
 	}
 
@@ -82,7 +82,7 @@ export class MarkdownEditorProvider implements vscode.CustomTextEditorProvider {
 		private readonly showError = (message: string): Thenable<unknown> =>
 			vscode.window.showErrorMessage(message)
 	) {
-		this.textSizes = textSizes(context);
+		this.textSizes = textSizes();
 	}
 
 	/** For the command: takes away the text size that counts for the document of the active view. */
