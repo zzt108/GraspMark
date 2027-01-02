@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { CodeGrammar } from '../../scripts/codeGrammars.ts';
-import { collectLicences, libraryFolders } from '../../scripts/licences.ts';
+import { collectLicences, LICENCE_FILE, libraryFolders } from '../../scripts/licences.ts';
+import { ROOT } from './paths.ts';
 
 let root: string;
 
@@ -55,6 +56,12 @@ test('a licence file can have another name or line ends of Windows', () => {
 		{ parts: ['Library: b 1.2.3'], text: 'Three' },
 		{ parts: ['Library: tm-grammars 1.2.3'], text: 'Collection' },
 	]);
+});
+
+// Webpack bundles it, and not the build of the editor, which writes the file.
+test('the licence file of this build has the text of a library that only the host uses', () => {
+	const text = readFileSync(join(ROOT, LICENCE_FILE), 'utf8');
+	expect(text).toMatch(/Library: jsonc-parser 3\.3\.1\n\nThe MIT License \(MIT\)\n\nCopyright \(c\) Microsoft/);
 });
 
 test('an empty licence file counts as missing', () => {

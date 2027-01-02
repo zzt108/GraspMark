@@ -42,6 +42,8 @@ export class SkillOnDisk {
 	/** The folder of Claude Code. */
 	readonly claude: string;
 	readonly folder: string;
+	/** The settings of Claude Code. */
+	readonly settings: string;
 	readonly script: string;
 	readonly questions: Question[] = [];
 	readonly told: string[] = [];
@@ -52,6 +54,7 @@ export class SkillOnDisk {
 	constructor(private readonly disk: BridgeOnDisk) {
 		this.claude = join(disk.home, '.claude');
 		this.folder = join(this.claude, 'skills', 'graspmark');
+		this.settings = join(this.claude, 'settings.json');
 		this.script = join(this.folder, SCRIPT);
 	}
 
@@ -98,6 +101,18 @@ export class SkillOnDisk {
 				return [path.slice(this.folder.length + 1).replaceAll('\\', '/'), readFileSync(path, 'utf8')];
 			}),
 		);
+	}
+
+	/** Writes the settings of Claude Code. */
+	setSettings(text: string): void {
+		mkdirSync(this.claude, { recursive: true });
+		writeFileSync(this.settings, text);
+	}
+
+	/** Claude Code is connected to the bridge. */
+	connect(): void {
+		const servers = { graspmark: { type: 'stdio', command: 'node', args: [this.bridge], env: {} } };
+		writeFileSync(join(this.disk.home, '.claude.json'), JSON.stringify({ projects: {}, mcpServers: servers }));
 	}
 
 	start = (version: string) => updateSkill(this.window, this.graspmark(version), this.computer);

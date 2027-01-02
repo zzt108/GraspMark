@@ -1,6 +1,6 @@
 /**
- * The licence files of the editor and of the bridge: the text of each library in `dist/editor.js` and of each grammar in
- * the package, and the text of each library in `dist/bridge.js`.
+ * The licence files of Graspmark and of its bridge: the text of each library in `dist/editor.js` and `dist/extension.js`
+ * and of each grammar in the package, and the text of each library in `dist/bridge.js`.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,8 +12,8 @@ export const BRIDGE_LICENCE_FILE = 'dist/bridge.LICENSE.txt';
 
 const GRAMMAR_LIBRARY = 'node_modules/tm-grammars';
 
-const INTRODUCTION = `The formatted view of Graspmark contains the libraries and the grammars below. Each belongs to its authors, who
-allow its use under the terms that stand below its name.
+const INTRODUCTION = `Graspmark contains the libraries and the grammars below. Each belongs to its authors, who allow its use under the terms
+that stand below its name.
 `;
 
 const BRIDGE_INTRODUCTION = `The bridge between Claude and Graspmark contains the libraries below. Each belongs to its authors, who allow its use
@@ -78,7 +78,7 @@ function withoutRepeats(licences: readonly Licence[]): Licence[] {
 	return [...byText.values()].map(({ parts, text }) => ({ parts: [...new Set(parts)], text }));
 }
 
-/** `files` are those that are in `dist/editor.js`, from the main folder. Stops if a text is missing. */
+/** `files` are those that are in `dist/editor.js` and `dist/extension.js`, from the main folder. Stops if a text is missing. */
 export function collectLicences(root: string, files: readonly string[], grammars: readonly CodeGrammar[]): Licence[] {
 	// The grammars are not in `dist/editor.js`, so esbuild does not name their library.
 	const folders = [...new Set([...libraryFolders(files), GRAMMAR_LIBRARY])];

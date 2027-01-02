@@ -96,6 +96,24 @@ const languageList = (languages: CodeLanguage[]): Plugin => ({
 	},
 });
 
+/** The files that webpack puts into `dist/extension.js`, for the licence file. */
+async function hostFiles(root: string): Promise<string[]> {
+	const { metafile } = await build({
+		absWorkingDir: root,
+		entryPoints: ['src/extension.ts'],
+		outfile: 'dist/extension.js',
+		write: false,
+		metafile: true,
+		bundle: true,
+		platform: 'node',
+		// As webpack does.
+		mainFields: ['module', 'main'],
+		external: ['vscode'],
+		logLevel: 'warning',
+	});
+	return Object.keys(metafile.inputs);
+}
+
 async function bundleWithEsbuild(root: string): Promise<void> {
 	const grammars = codeGrammars(root);
 	const languages = writeCodeGrammars(root, grammars);
@@ -113,7 +131,7 @@ async function bundleWithEsbuild(root: string): Promise<void> {
 		plugins: [repairedView, languageList(languages)],
 	});
 	const files = Object.entries(metafile.outputs['dist/editor.js']!.inputs).filter(([, { bytesInOutput }]) => bytesInOutput > 0);
-	writeLicences(root, files.map(([file]) => file), grammars);
+	writeLicences(root, [...files.map(([file]) => file), ...(await hostFiles(root))], grammars);
 	await bundleDiagramEngine(root);
 }
 

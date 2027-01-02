@@ -68,7 +68,7 @@ Changed:
 - **An old fault in a file:** the hook reports it after each edit of the file, also when Claude has changed something else.
 - **Files written by a shell command** do not start the hook. A question file is still checked by `hand_over`.
 - **The hook runs for all projects,** because it is in the settings of the user. Measured start of the bridge: about 0.15 s for each edited Markdown file. Expected with a diagram: 0.5 s. For other files it ends after reading the path, which costs the same start.
-- **Two windows or an interrupted copy:** the engine, its emoji and its licence are copied before the bridge, so a new bridge always finds its engine. An old bridge can have a newer engine for a short time. If a file is missing or differs beside a current bridge, Graspmark copies it again. A newer copy stays as it is. The folder grows by about 5.5 MB.
+- **Two windows or an interrupted copy:** the engine, its emoji and its licence are copied before the bridge, so a new bridge always finds its engine. An old bridge can have a newer engine for a short time. If a file is missing or has other content beside a current bridge, Graspmark copies it again. A newer copy stays as it is. The folder grows by about 5.5 MB.
 - **Claude Code before 2.1.139** ignores `args`, and the hook would fail. The user guide names the version.
 - **Users of today** learn of the new step from the user guide and the text of the release. No message in VS Code.
 - **Removal:** the user guide says how to remove the entry from `settings.json` before the user deletes `~/.graspmark`.

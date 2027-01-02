@@ -1,12 +1,13 @@
 /**
  * The steps of the command "Set up Claude Code": copy the bridge, look what Claude Code has already, ask the user, install
- * the skill, and run the line that adds the bridge in a terminal. Also what happens with the skill when VS Code starts.
- * Knows no VS Code: an interface carries out what only VS Code can do.
+ * the skill and the check of diagrams, and run the line that adds the bridge in a terminal. Also what happens with the
+ * skill when VS Code starts. Knows no VS Code: an interface carries out what only VS Code can do.
  */
 import { promises } from 'fs';
 import { dirname, join } from 'path';
 import { pathForShells } from './bridge/command';
 import { fullError, ifThere } from './bridge/outside';
+import { installHook, isHookThere, UnusableSettings } from './claudeHook';
 import { claudeFolder, claudeListFile, keyOf } from './questionPlaces';
 import { type RunTerminal, sendLine, type UsualTerminalStart } from './runScript';
 import type { InstalledSkill, SkillLook, SkillState } from './skillCopy';
@@ -60,13 +61,13 @@ export function hasEntry(settings: string, bridge: string): boolean {
 	}
 }
 
-const pluginSettings = ({ environment, home }: Computer) => join(claudeFolder(environment, home), 'settings.json');
+const settingsFile = ({ environment, home }: Computer) => join(claudeFolder(environment, home), 'settings.json');
 
 /** Whether the user has turned on the skill as a plugin, for all projects. Nothing if the settings cannot be read. */
 async function hasPlugin(computer: Computer): Promise<boolean | undefined> {
 	try {
-		const text = await ifThere(promises.readFile(pluginSettings(computer), 'utf8'));
-		const plugins: Record<string, unknown> = (text === undefined ? {} : JSON.parse(text)).enabledPlugins ?? {};
+		const text = await ifThere(promises.readFile(settingsFile(computer), 'utf8'));
+		const plugins: Record<string, unknown> = (text === undefined ? {} : JSON.parse(text.replace(/^\uFEFF/, ''))).enabledPlugins ?? {};
 		return Object.entries(plugins).some(([id, isOn]) => id.startsWith(`${NAME}@`) && isOn === true);
 	} catch {
 		return undefined;
@@ -85,6 +86,11 @@ function skillStep({ state, isAgreed }: SkillLook, folder: string): string | und
 	};
 	return steps[state];
 }
+
+const warnOfHook = (window: SetUpWindow, file: string, error: unknown) =>
+	window.warn(
+		`Graspmark did not add the check of diagrams to the settings of Claude Code, and this file is as it was: ${file}. ${error instanceof UnusableSettings ? error.message : fullError(error)}`,
+	);
 
 /** `copyBridge` gives the path of the copy. It never fails. */
 export async function setUpClaude(
@@ -110,22 +116,31 @@ export async function setUpClaude(
 	const line = isConnected ? undefined : connectLine(bridge);
 	if (!isConnected && !line) window.warn(`Graspmark cannot connect Claude Code, because a terminal would change this path: ${bridge}`);
 
+	const claudeSettings = settingsFile(computer);
+	/** Nothing if the settings cannot be used. The other steps still run. */
+	const hasHook = await isHookThere(claudeSettings, bridge).catch((error: unknown) => warnOfHook(window, claudeSettings, error));
+
 	const isPlugin = await hasPlugin(computer);
 	const forSkill = isPlugin ? undefined : skillStep(look, skill.folder);
 	const parts = [
 		line && `It connects Claude Code to Graspmark, for all projects. This line runs in a terminal:\n\n${line}`,
 		forSkill,
+		hasHook === false &&
+			`It adds a check of diagrams to the settings of Claude Code, for all projects:\n\n${claudeSettings}\n\nWhen Claude has written a Markdown file with a wrong PlantUML diagram, Claude learns what is wrong. This needs Claude Code 2.1.139 or newer. Your other settings stay as they are.`,
 	].filter((part): part is string => !!part);
 	const notes = [
 		isPlugin && 'You have the skill as a plugin of Claude Code, so Graspmark does not install it a second time.',
 		!isPlugin && look.state === 'newer' && 'The skill comes from a newer Graspmark, so it stays as it is.',
 		forSkill &&
 			isPlugin === undefined &&
-			`Graspmark could not read ${pluginSettings(computer)}, so it does not know whether you have the skill as a plugin too. If you have, press Cancel, or Claude sees the skill twice.`,
+			`Graspmark could not read ${claudeSettings}, so it does not know whether you have the skill as a plugin too. If you have, press Cancel, or Claude sees the skill twice.`,
 	].filter((note): note is string => !!note);
 
 	if (!parts.length) {
-		if (isConnected) window.tell(['Claude Code is set up already: it is connected to Graspmark, and it has the skill.', ...notes].join(' '));
+		if (isConnected && hasHook) {
+			const isSetUp = 'Claude Code is set up already: it is connected to Graspmark, and it has the skill. The check of diagrams is there too.';
+			window.tell([isSetUp, ...notes].join(' '));
+		}
 		return;
 	}
 	const isChanged = forSkill !== undefined && look.state === 'changed';
@@ -136,15 +151,25 @@ export async function setUpClaude(
 			...notes,
 			'Then start a new Claude Code session.',
 		].join('\n\n'),
-		buttons: !isChanged ? [SET_UP] : line ? [SET_UP_REPLACE, SET_UP_KEEP] : [REPLACE],
+		buttons: !isChanged ? [SET_UP] : parts.length > 1 ? [SET_UP_REPLACE, SET_UP_KEEP] : [REPLACE],
 	});
 	if (!answer) return;
 	if (forSkill) await changeSkill(window, skill, answer === SET_UP_KEEP);
+	if (hasHook === false) await addHook(window, claudeSettings, bridge);
 	if (!line) return;
 	// Not in the project: `cmd` would first look there for a program with the name "claude".
 	const terminal = window.openTerminal({ name: 'Graspmark: Claude Code', folder: dirname(bridge), isTransient: true });
 	terminal.show(true);
 	sendLine(terminal, line);
+}
+
+async function addHook(window: SetUpWindow, file: string, bridge: string): Promise<void> {
+	try {
+		await installHook(file, bridge);
+		window.tell('The check of diagrams is in the settings of Claude Code. Start a new Claude Code session.');
+	} catch (error) {
+		warnOfHook(window, file, error);
+	}
 }
 
 async function changeSkill(window: SetUpWindow, skill: InstalledSkill, isKept: boolean): Promise<void> {

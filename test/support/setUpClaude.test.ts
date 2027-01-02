@@ -1,8 +1,9 @@
 /** The command "Set up Claude Code", and the copy of the bridge that it names. `Setup.feature` has the rule for the skill. */
-import { mkdirSync, promises, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, promises, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keepBridgeCopy } from '../../src/bridgeCopy.ts';
+import { withHook } from '../../src/claudeHook.ts';
 import { connectLine, hasEntry } from '../../src/setUpClaude.ts';
 import { InstalledSkill } from '../../src/skillCopy.ts';
 import { BridgeClient } from './bridgeClient.ts';
@@ -47,7 +48,8 @@ describe('the copy', () => {
 		const beside = dirname(await keepBridgeCopy(folder, disk.bridgeFolder));
 		const rename = vi.spyOn(promises, 'rename');
 		for (const damaged of ENGINE_FILES) {
-			writeFileSync(join(beside, damaged), 'half');
+			// Of the same size, so that only the content tells.
+			writeFileSync(join(beside, damaged), readFileSync(join(folder, damaged), 'utf8').replace(/./, '#'));
 			rename.mockClear();
 			await keepBridgeCopy(folder, disk.bridgeFolder);
 			expect(rename.mock.calls.map(([, path]) => path)).toEqual([join(beside, damaged)]);
@@ -86,10 +88,11 @@ describe('the entry in Claude Code', () => {
 describe('the command', () => {
 	let skill: SkillOnDisk;
 	const bridgeLine = () => `claude mcp add --scope user graspmark -- node "${skill.bridge.replaceAll('\\', '/')}"`;
-	const connect = () => writeFileSync(join(disk.home, '.claude.json'), settingsWith(skill.bridge));
 
 	beforeEach(() => {
 		skill = new SkillOnDisk(disk);
+		// The tests below that need settings without the hook delete it.
+		skill.setSettings(withHook('{}', skill.bridge));
 	});
 
 	/** `answer`: the button that the user presses. */
@@ -102,7 +105,7 @@ describe('the command', () => {
 		return { questions: skill.questions, told: skill.told, messages, terminals };
 	}
 
-	it('names both parts, then installs the skill and runs the line in a terminal, outside of the project', async () => {
+	it('names two parts when the hook is there, then installs the skill and runs the line in a terminal, outside of the project', async () => {
 		const { questions, told, messages, terminals } = await setUp({ answer: 'Set up' });
 		expect(questions).toEqual([{ text: 'Set up Claude Code for Graspmark?', detail: expect.any(String), buttons: ['Set up'] }]);
 		const { detail } = questions[0]!;
@@ -126,7 +129,7 @@ describe('the command', () => {
 	});
 
 	it('names only the skill when Claude Code has the bridge', async () => {
-		connect();
+		skill.connect();
 		const { questions, terminals } = await setUp({ answer: 'Set up' });
 		expect(questions[0]!.detail).toMatch(/^It installs the skill/);
 		expect(questions[0]!.detail).not.toContain('claude mcp add');
@@ -143,8 +146,8 @@ describe('the command', () => {
 		expect(told).toEqual([]);
 	});
 
-	it.each(['0.5.10', '0.5.11'])('asks and changes nothing when both parts are there, the skill from Graspmark %s', async (version) => {
-		connect();
+	it.each(['0.5.10', '0.5.11'])('asks and changes nothing when all three parts are there, the skill from Graspmark %s', async (version) => {
+		skill.connect();
 		await skill.graspmark(version).install();
 		const { questions, told, messages, terminals } = await setUp();
 		expect(told).toEqual([expect.stringMatching(/^Claude Code is set up already: it is connected to Graspmark, and it has the skill\./)]);
@@ -154,7 +157,7 @@ describe('the command', () => {
 	});
 
 	it('asks with one button when only a changed skill is left', async () => {
-		connect();
+		skill.connect();
 		skill.copy(namedSkill('the skill of 0.5.9, changed by the user'));
 		const { questions, terminals } = await setUp({ answer: 'Replace the skill' });
 		expect(questions[0]!.buttons).toEqual(['Replace the skill']);
@@ -164,7 +167,6 @@ describe('the command', () => {
 	});
 
 	it('connects also when the skill cannot be installed, and gives the full error', async () => {
-		mkdirSync(skill.claude);
 		writeFileSync(join(skill.claude, 'skills'), 'a file in the place of the folder');
 		const { told, messages, terminals } = await setUp({ answer: 'Set up' });
 		expect(messages).toEqual([expect.stringMatching(/^Graspmark could not install the skill\. \w+: .*skills/)]);
@@ -180,10 +182,62 @@ describe('the command', () => {
 	});
 
 	it('installs only the skill when a shell would change the path of the bridge', async () => {
+		skill.setSettings(withHook('{}', 'C:\\Users\\$hop\\bridge.js'));
 		const { questions, messages, terminals } = await setUp({ answer: 'Set up', copyBridge: async () => 'C:\\Users\\$hop\\bridge.js' });
 		expect(messages).toEqual([expect.stringContaining('a terminal would change this path: C:\\Users\\$hop\\bridge.js')]);
 		expect(questions[0]!.detail).toMatch(/^It installs the skill/);
 		expect(terminals).toEqual([]);
+	});
+
+	it('names all three parts with the file of the settings, and does all three', async () => {
+		rmSync(skill.settings);
+		const { questions, told, messages, terminals } = await setUp({ answer: 'Set up' });
+		const [connects, installs, checks] = questions[0]!.detail!.split(/\n\n(?=[23]\. )/);
+		expect(connects).toMatch(/^1\. It connects Claude Code/);
+		expect(installs).toMatch(/^2\. It installs the skill/);
+		expect(checks).toContain(`3. It adds a check of diagrams to the settings of Claude Code, for all projects:\n\n${skill.settings}\n\n`);
+		expect(told).toEqual([
+			'The skill of Graspmark is installed. Start a new Claude Code session.',
+			'The check of diagrams is in the settings of Claude Code. Start a new Claude Code session.',
+		]);
+		expect(readFileSync(skill.settings, 'utf8')).toBe(withHook('{}\n', skill.bridge));
+		expect(terminals[0]!.lines()).toEqual([bridgeLine()]);
+		expect(messages).toEqual([]);
+	});
+
+	it('does the other steps when the settings are no valid JSON, and quotes nothing of them', async () => {
+		skill.setSettings('{ "env": { "KEY": "secret" ');
+		const { questions, messages, terminals } = await setUp({ answer: 'Set up' });
+		expect(messages).toEqual([
+			`Graspmark did not add the check of diagrams to the settings of Claude Code, and this file is as it was: ${skill.settings}. The file is no valid JSON.`,
+		]);
+		expect(questions[0]!.detail).not.toContain('check of diagrams');
+		expect(skill.files()).toEqual(namedSkill('the skill of 0.5.10'));
+		expect(terminals[0]!.lines()).toEqual([bridgeLine()]);
+	});
+
+	it('does not say that Claude Code is set up when its settings cannot be used', async () => {
+		skill.connect();
+		await skill.graspmark('0.5.10').install();
+		skill.setSettings('{ "hooks": [] }');
+		const { questions, told, messages } = await setUp();
+		expect(messages).toEqual([expect.stringContaining('Its part "hooks" has a form that Graspmark does not know.')]);
+		expect([...questions, ...told]).toEqual([]);
+	});
+
+	it('gives the full error when the settings cannot be written, and connects all the same', async () => {
+		rmSync(skill.settings);
+		await skill.graspmark('0.5.10').install();
+		const rename = promises.rename;
+		vi.spyOn(promises, 'rename').mockImplementation(async (from, to) => {
+			if (to !== skill.settings) return rename(from, to);
+			throw Object.assign(new Error('ENOSPC: no space left on device, rename'), { code: 'ENOSPC', syscall: 'rename' });
+		});
+		const { told, messages, terminals } = await setUp({ answer: 'Set up' });
+		expect(messages).toEqual([expect.stringMatching(/^Graspmark did not add the check .* ENOSPC: no space left on device, rename$/)]);
+		expect(told).toEqual([]);
+		expect(existsSync(skill.settings)).toBe(false);
+		expect(terminals[0]!.lines()).toEqual([bridgeLine()]);
 	});
 });
 
