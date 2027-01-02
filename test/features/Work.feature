@@ -125,6 +125,12 @@ Feature: Work
         | Chess  | Chess: Opening book, Shop: Icons |
         | none   | Shop: Icons, Chess: Opening book |
 
+    # "Work 10" has the later activity. A report must not move it in front of "Work 2".
+    Scenario: The works of Claude are in the order of their names
+      Given Claude has told the stage "Planning" of the work "Work 2" of "Shop"
+      When an hour later Claude has told the stage "Planning" of the work "Work 10" of "Shop"
+      Then the page shows the works "Shop: Work 2, Shop: Work 10" in this order
+
   Rule: Work.ClaudeTurnShown
     If Claude has no open question to the user in a work, the page shows the work under "Claude's turn". It also shows the time of the last activity. The latest of these counts: Claude asked, read answers or told something about the work, the user sent answers that Claude has not read yet, or the file with its tasks changed. So the user notices a work that does not go on.
 

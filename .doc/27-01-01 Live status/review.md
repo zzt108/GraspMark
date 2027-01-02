@@ -95,7 +95,7 @@ The manual check shows that the parameters work today. Recommendation: in the te
 
 `todo.md:23` has `- [ ] **5. Docs:**`. The user guide is changed in both places, and the overview of the rules is up to date: `npm test` checks it and is green. Nothing seems to be missing. `dwf close --check` will report the open task. Recommendation: check the task against the guide and tick it.
 
-### F6 (medium, open): The repaired example for the place of the reader needs almost its whole time limit
+### F6 (medium, fixed): The repaired example for the place of the reader needs almost its whole time limit
 
 `test/features/steps/Work.steps.ts:211-218`. A step may take 5 seconds, the default of Vitest. The step "the user has scrolled to the work "Work 6" in the formatted view" took 4.8 seconds in the full run of `npm test`, and 4.4 seconds twice alone. No other step of the full run took 3 to 5 seconds. So a slower or busier computer turns `npm test` red without a fault.
 
@@ -107,7 +107,7 @@ Recommendation: scroll in larger steps or begin near the middle, or give this st
 
 Note: two other steps took 3.4 and 3.3 seconds.
 
-### F7 (low, open): No test notices when a report moves its work again
+### F7 (low, fixed): No test notices when a report moves its work again
 
 F3 is repaired in `src/works.ts:158-165`, but no example shows the new order under "Claude's turn", which the rule `Work.WaitingShown` now promises. Both faults were tried on a copy, with the tests of `Work`, `Bridge`, `workRecord`, `works`, `bridge` and `bridgeTools`:
 

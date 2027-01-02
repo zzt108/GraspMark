@@ -41,3 +41,8 @@ Spec: `spec.md`. Reviews: `spec-review.md`. Fast tests: `npm test`. Skill tests:
   - **Verification:** `npm test` green.
 - [x] **10. Tests for the tool and for the request (review.md F4).** `test/support/bridgeTools.test.ts`, and the example with a deleted question file.
   - **Verification:** `npm test` green.
+
+- [x] **11. The example for the place of the reader keeps away from its time limit (review.md F6).** It scrolls in steps of an eighth.
+  - **Verification:** `npm test` green; the step takes well under 5 seconds.
+- [x] **12. An example for the order of Claude's works (review.md F7),** and the two outdated comments.
+  - **Verification:** `npm test` green.

@@ -40,7 +40,7 @@ export interface Work {
 	questions?: Questions;
 	stage?: WorkRecord['stage'];
 	reports?: WorkRecord['reports'];
-	/** When Claude expects to be done. Missing also when it was told before the last answers of the user. */
+	/** When Claude expects to be done. Missing also when it was told before Claude last read the user's answers. */
 	end?: number;
 	tasks?: { file: string; count: TaskCount | 'unreadable' };
 }
@@ -52,7 +52,7 @@ export interface Works {
 	isBridgeUsed: boolean;
 	/** Whether a folder is opened. */
 	hasFolder: boolean;
-	/** In the order of the page. */
+	/** In each section in the order of the page. */
 	list: Work[];
 	/** How many memories and records cannot be used. */
 	leftOut: number;
@@ -145,7 +145,7 @@ function runningRecords({ dialogues, records }: Project) {
 	return records.filter((one) => !ends.some((end) => one.record.changed <= end.changed && recordsOfWork([one], end).length > 0));
 }
 
-/** The estimated end, if no answers have come since Claude told it. */
+/** The estimated end, if Claude has not read answers since it told it. */
 function endOf(record: WorkRecord | undefined, dialogues: Dialogue[]): number | undefined {
 	const end = record?.end;
 	return end && !dialogues.some(({ readAt }) => readAt !== undefined && end.told < readAt) ? end.at : undefined;

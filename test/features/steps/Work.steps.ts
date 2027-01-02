@@ -212,7 +212,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			await openOnlyRead(workPage(await scene.look()));
 			await view!.resize(800, 300);
 			// The editor draws only what is near the window, so the line has to be there first.
-			for (let part = 1; part <= 20 && !(await shownLines()).includes(`Shop: ${name}`); part++) await view!.scrollTo(part / 20);
+			for (let part = 1; part <= 8 && !(await shownLines()).includes(`Shop: ${name}`); part++) await view!.scrollTo(part / 8);
 			await view!.scrollToTop(`Shop: ${name}`);
 			topBefore = await view!.topLine();
 		});
