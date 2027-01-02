@@ -73,10 +73,15 @@ export interface DashboardPage {
 	leftOut?: string;
 }
 
-export type MessageToDashboard = { type: 'page'; page: DashboardPage };
+export type MessageToDashboard =
+	| { type: 'page'; page: DashboardPage }
+	/** The size of the text, in pixels. It comes before the first data. */
+	| { type: 'textSize'; px: number };
 
 export type MessageFromDashboard =
 	/** The page has loaded and shows nothing yet. It comes again each time that a hidden page is shown. */
 	| { type: 'ready' }
 	/** `key` is the one of a card. The page never sends an address. */
-	| { type: 'open'; key: string; what: LinkKind };
+	| { type: 'open'; key: string; what: LinkKind }
+	/** Ctrl with the wheel. The host writes the setting and sends the new size. */
+	| { type: 'stepTextSize'; step: 1 | -1 };

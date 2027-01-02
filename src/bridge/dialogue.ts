@@ -112,7 +112,7 @@ export function lookAt(dialogue: Dialogue, now: TextFacts | undefined, time: num
 	return now!.box === 'ticked' ? 'answered' : now!.box === 'empty' ? 'written' : 'due';
 }
 
-/** Who has to do something for a dialogue, as the page "Work" shows it. */
+/** Who has to do something for a dialogue, as the Work Dashboard shows it. */
 export type Stand =
 	/** The user: has emptied the done box after sending. */
 	| 'paused'

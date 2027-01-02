@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Browser, chromium, type Page } from 'playwright';
-import type { DashboardPage, MessageFromDashboard } from '../../src/dashboardMessages.ts';
+import type { DashboardPage, MessageFromDashboard, MessageToDashboard } from '../../src/dashboardMessages.ts';
 import { dashboardHtml } from '../../src/dashboardHtml.ts';
 import { ROOT } from '../support/paths.ts';
 
@@ -51,6 +51,11 @@ export interface OpenDashboard {
 	page: Page;
 	/** Sends the data as the host does. Returns when it is drawn. */
 	receive(data: DashboardPage): Promise<void>;
+	receiveTextSize(px: number): Promise<void>;
+	/** In pixels. */
+	textSize(): Promise<number>;
+	/** The text with the least contrast to what is behind it. There must be many texts. */
+	leastContrast(): Promise<{ text: string; contrast: number }>;
 	posted(): Promise<MessageFromDashboard[]>;
 	/** What the page keeps for the next time. */
 	state(): Promise<unknown>;
@@ -72,8 +77,10 @@ export async function closeDashboards(): Promise<void> {
 const drawn = (page: Page) => page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 
 const applyTheme = ({ kind, colours }: DashboardTheme) => {
-	document.documentElement.removeAttribute('style');
-	for (const [name, colour] of Object.entries(colours)) document.documentElement.style.setProperty(`--vscode-${name}`, colour);
+	const { style } = document.documentElement;
+	// As VS Code does it: what the page has set itself stays.
+	for (const name of [...style]) if (name.startsWith('--vscode-')) style.removeProperty(name);
+	for (const [name, colour] of Object.entries(colours)) style.setProperty(`--vscode-${name}`, colour);
 	if (document.body.className !== kind) document.body.className = kind;
 };
 
@@ -110,18 +117,41 @@ export async function openDashboard({ width = 1000, height = 800, theme = DARK_M
 		if (errors.length) throw new Error(`The page has failed: ${errors.join('; ')}`);
 	};
 	failOnError();
+	const send = async (message: MessageToDashboard) => {
+		await page.evaluate((sent) => {
+			const isThere = new Promise<void>((resolve) => window.addEventListener('message', () => resolve(), { once: true }));
+			window.postMessage(sent, window.origin);
+			return isThere;
+		}, message);
+		await drawn(page);
+		failOnError();
+	};
 	return {
 		page,
 		outside,
-		async receive(data) {
-			await page.evaluate((sent) => {
-				const isThere = new Promise<void>((resolve) => window.addEventListener('message', () => resolve(), { once: true }));
-				window.postMessage({ type: 'page', page: sent }, window.origin);
-				return isThere;
-			}, data);
-			await drawn(page);
-			failOnError();
-		},
+		receive: (data) => send({ type: 'page', page: data }),
+		receiveTextSize: (px) => send({ type: 'textSize', px }),
+		textSize: () => page.locator('body').evaluate((body) => parseFloat(getComputedStyle(body).fontSize)),
+		leastContrast: () =>
+				page.evaluate(() => {
+				const numbers = (colour: string) => colour.match(/[\d.]+/g)!.map(Number);
+				const light = (colour: string) => {
+					const [r, g, b] = numbers(colour).map((part) => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
+					return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+				};
+				const isSeeThrough = (colour: string) => numbers(colour)[3] === 0;
+				const found: { text: string; contrast: number }[] = [];
+				for (const place of document.querySelectorAll<HTMLElement>('main *')) {
+					const text = [...place.childNodes].filter(({ nodeType }) => nodeType === Node.TEXT_NODE).map(({ textContent }) => textContent).join('').trim();
+					if (!text || !place.checkVisibility()) continue;
+					let behind: Element = place;
+					while (isSeeThrough(getComputedStyle(behind).backgroundColor)) behind = behind.parentElement!;
+					const [one, other] = [light(getComputedStyle(place).color), light(getComputedStyle(behind).backgroundColor)].sort((a, b) => b - a);
+					found.push({ text, contrast: (one! + 0.05) / (other! + 0.05) });
+				}
+				if (found.length < 40) throw new Error(`Only ${found.length} texts`);
+				return found.sort((a, b) => a.contrast - b.contrast)[0]!;
+			}),
 		posted: () => page.evaluate(() => (window as unknown as StandIn).posted),
 		state: () => page.evaluate(() => (window as unknown as StandIn).state),
 		async setTheme(next) {

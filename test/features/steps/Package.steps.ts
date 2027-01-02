@@ -171,7 +171,7 @@ function copyPageScript(message: string): void {
 	folder = mkdtempSync(join(tmpdir(), 'graspmark-page-'));
 	mkdirSync(join(folder, 'src/editor'), { recursive: true });
 	cpSync(join(ROOT, 'src/dashboard'), join(folder, 'src/dashboard'), { recursive: true });
-	for (const file of ['tsconfig.page.json', 'src/pageGlobals.d.ts', 'src/messages.ts', 'src/script.ts', 'src/dashboardMessages.ts', 'src/editor/imageAddress.ts', 'src/editor/contrast.js']) {
+	for (const file of ['tsconfig.page.json', 'src/pageGlobals.d.ts', 'src/messages.ts', 'src/script.ts', 'src/dashboardMessages.ts', 'src/editor/imageAddress.ts', 'src/editor/contrast.js', 'src/editor/platform.js', 'src/editor/wheel.js']) {
 		copyFileSync(join(ROOT, file), join(folder, file));
 	}
 	const parts = readFileSync(join(ROOT, PAGE_SCRIPT), 'utf8').split("type: 'initialized'");

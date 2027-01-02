@@ -58,7 +58,7 @@ describe('the works on the disk', () => {
 	it('the question file without a heading still waits', async () => {
 		const file = await ask();
 		scene.write(file, WAITING + roundText('no heading'));
-		expect(await scene.page()).toContain('\n\nRound 1. [Open the questions](');
+		expect((await scene.dashboard()).waiting).toMatchObject([{ state: 'Round 1.' }]);
 	});
 
 	it('a work whose first question file was deleted is shown once, with its record', async () => {

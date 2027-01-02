@@ -507,13 +507,6 @@ body {
 	background: var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.25));
 }
 
-/* In a page that can only be read. */
-.graspmark-button:disabled {
-	background: none;
-	opacity: 0.4;
-	cursor: default;
-}
-
 /* "Go to top" and "Go to new text", see `jumps.js`. The row is at the right end of the toolbar, also while empty. */
 .graspmark-jumps {
 	display: flex;

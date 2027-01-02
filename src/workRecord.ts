@@ -1,6 +1,6 @@
 /**
  * The record of a piece of work, in the folder `works` of the bridge: what Claude has told of it with the tool
- * `progress`. The bridge writes the records, and the page "Work" reads them. Knows no disk.
+ * `progress`. The bridge writes the records, and the Work Dashboard reads them. Knows no disk.
  */
 import { createHash } from 'crypto';
 import { isSameWork } from './bridge/dialogue';

@@ -1,5 +1,5 @@
 /**
- * The works of all projects, for the page "Work": made out of the memories and the records of the bridge, the question
+ * The works of all projects, for the Work Dashboard: made out of the memories and the records of the bridge, the question
  * files and the files with the tasks. It only reads. Knows no VS Code. No text of a file goes into a log or an error.
  */
 import { createHash } from 'crypto';
@@ -46,7 +46,7 @@ export interface Work {
 	pr?: number;
 	/** The address of the pull request, if the project comes from github.com. */
 	prAddress?: string;
-	/** `stopped`: it is the turn of Claude, and there was no activity for some days. */
+	/** `stopped`: it is the turn of the harness, and there was no activity for some days. */
 	section: 'you' | 'claude' | 'stopped';
 	/** Whether it belongs to an opened folder. */
 	isOpened: boolean;
@@ -69,7 +69,7 @@ export interface Work {
 export interface Works {
 	/** The time of the look. */
 	now: number;
-	/** Whether Claude has used the bridge on this computer. */
+	/** Whether a harness has used the bridge on this computer. */
 	isBridgeUsed: boolean;
 	/** Whether a folder is opened. */
 	hasFolder: boolean;
@@ -154,7 +154,7 @@ function questionsOf(dialogue: Dialogue, stand: Stand, text: string | undefined)
 	return { file, is: stand, round: round.number, topic: heading.slice(round.beginning.length).trim() };
 }
 
-/** The sections of a work of Claude, by its age. Nothing when it is not shown any more. */
+/** The sections of a work of a harness, by its age. Nothing when it is not shown any more. */
 function sectionOfAge(age: number): Work['section'] | undefined {
 	if (age > GONE_DAYS * DAY_MS) return undefined;
 	return age > STOPPED_DAYS * DAY_MS ? 'stopped' : 'claude';
@@ -178,7 +178,7 @@ function callsOf(all: Pick<WorkRecord, 'harness' | 'started'>[]): Pick<Work, 'ha
 const workKey = (...parts: string[]) => createHash('sha256').update(parts.join('\n')).digest('hex').slice(0, 16);
 
 /**
- * The works of the opened folder first. Those of Claude keep their order by name, because each report is a new activity
+ * The works of the opened folder first. Those of a harness keep their order by name, because each report is a new activity
  * and they would change places. The order between the sections does not count.
  */
 function inOrder(a: Work, b: Work): number {
@@ -212,7 +212,7 @@ export class WorksLook {
 	}
 
 	/**
-	 * Before Claude has used the bridge, a look finds only the question files of the scripts, and only if it is for the
+	 * Before a harness has used the bridge, a look finds only the question files of the scripts, and only if it is for the
 	 * page. Who asks while a look runs gets the result of this look, unless it finds too little. It fails when a folder of
 	 * the bridge cannot be read.
 	 */

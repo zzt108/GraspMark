@@ -1910,11 +1910,6 @@ Feature: View
       When the size is stepped "up" after "0", "5" and "11" seconds
       Then "2" messages about the text size were shown
 
-    Scenario: The buttons ask for a step in a text that can only be read
-      Given the formatted view can only be read and holds the Markdown "a"
-      When the button "A+" is clicked
-      Then the page asked for the steps "1"
-
     Scenario Outline: A tick box has the size of the text
       Given the formatted view holds the Markdown "- [ ] a"
       When the size changes to "<size>"

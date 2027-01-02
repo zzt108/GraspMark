@@ -98,15 +98,12 @@ function toolbar(view, { openSettings, stepTextSize, hide, jumps, sendButton }) 
 			if (command) run(command);
 			else menu.hidden = !menu.hidden;
 		});
-		// In a page that can only be read, it would do nothing.
-		element.disabled = view.state.readOnly;
 		element.append(icon(path));
 		dom.append(element);
 		if (command) continue;
 		element.setAttribute('aria-haspopup', 'menu');
 		dom.append(menu);
 	}
-	// Also in a page that can only be read: they change no text.
 	const smaller = button('A-', () => stepTextSize(-1));
 	smaller.append(icon(SMALLER_ICON));
 	const larger = button('A+', () => stepTextSize(1));

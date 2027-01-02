@@ -10,8 +10,6 @@ import { Pause, saveDocument, sendDocument } from './sending';
 import { lineOfClaude, resuming, withChange } from './stateLine';
 
 export interface HostDocument extends SyncedDocument {
-	/** The pages show the text, and nothing that they ask for changes or saves it. */
-	readonly isOnlyRead?: boolean;
 	/** VS Code's mark for unsaved changes. */
 	isDirty(): boolean;
 	readonly disk: Disk;
@@ -24,9 +22,6 @@ export interface HostDocument extends SyncedDocument {
 	/** Returns whether the clipboard holds the text. */
 	copyText(text: string): Promise<boolean>;
 }
-
-/** What a page asks for to change or to save the text. */
-const WRITES: MessageFromPage['type'][] = ['webviewChanged', 'send', 'save', 'saveAnswer', 'merge'];
 
 export class OpenDocument {
 	private readonly sync: DocumentSync;
@@ -105,11 +100,8 @@ export class OpenDocument {
 		};
 		return {
 			receive: (message: MessageFromPage): void => {
-				// The page does not ask for it. VS Code would let it into the document, and lose it later without a word.
-				if (this.document.isOnlyRead && WRITES.includes(message.type)) return;
 				switch (message.type) {
 					case 'initialized':
-						if (this.document.isOnlyRead) send({ type: 'onlyRead' });
 						view.pageLoaded();
 						send({ type: 'saveState', ...this.saveState.current });
 						void this.saveState.check();

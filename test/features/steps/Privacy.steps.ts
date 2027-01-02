@@ -277,7 +277,7 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			works.questionFiles = [placed.file, works.path('Shop/Shop-dialogue-2.md')];
 			works.write(works.questionFiles[1]!, `> ⏳ **Your turn.**\n\n${roundText(`# ${text}`)}`);
 		});
-		When('Graspmark looks at them for the page "Work", and the system refuses to read {any}', async (_ctx, what: string) => {
+		When('Graspmark looks at them for the Work Dashboard, and the system refuses to read {any}', async (_ctx, what: string) => {
 			const refuse = async (path: unknown) => {
 				throw new Error(`Cannot read ${String(path)}: ${documentText}`);
 			};
@@ -293,9 +293,9 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			// A mistake that nobody catches is reported behind the look.
 			await new Promise((resolve) => setImmediate(resolve));
 		});
-		Then('the page "Work" says {string}', (_ctx, line: string) => {
+		Then('the Work Dashboard says {string}', (_ctx, line: string) => {
 			if (line === 'nothing') expect(works!.written).toEqual([]);
-			else expect(works!.written.at(-1)).toContain(line);
+			else expect(JSON.stringify(works!.written.at(-1))).toContain(line);
 			expect(works!.waits).toHaveLength(2);
 		});
 		Given('a document with the text {string}', (_ctx, text: string) => {

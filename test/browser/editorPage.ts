@@ -83,7 +83,6 @@ export interface EditorPage {
 	 * `evenIfDisabled` it does not wait until the button can be pressed.
 	 */
 	clickButton(name: string, evenIfDisabled?: boolean): Promise<void>;
-	isButtonDisabled(name: string): Promise<boolean>;
 	/** Types without giving the text the focus. */
 	typeWhereTheFocusIs(keys: string): Promise<void>;
 	/** Drags the selection as a person does: the browser takes a first long move for a new selection. */
@@ -125,8 +124,6 @@ export interface EditorPage {
 	cursor(): Promise<number>;
 	/** The host sends the page to a place in its document. */
 	receiveGoTo(fragment: string): Promise<void>;
-	/** The host tells the page that its text can only be read. To be called before the first text. */
-	receiveOnlyRead(): Promise<void>;
 	/** The lines that got a colour after a jump since the page was opened, in this order. */
 	colouredLines(): Promise<string[]>;
 	/** Those that have it now. */
@@ -1020,7 +1017,6 @@ export async function openEditorPage(
 				return view.state.selection.main.head;
 			}),
 		receiveGoTo: (fragment) => send({ type: 'goTo', fragment }),
-		receiveOnlyRead: () => send({ type: 'onlyRead' }),
 		colouredLines: () => page.evaluate(() => (window as unknown as PageWindow).colouredLines),
 		jumps: () => page.evaluate(() => (window as unknown as PageWindow).jumps),
 		linesWithColour: async () => (await editable.locator('.cm-arrived').allTextContents()).map((text) => text.replace(/^#+ /, '')),
@@ -1332,7 +1328,6 @@ export async function openEditorPage(
 				}) as typeof document.createElement;
 			});
 		},
-		isButtonDisabled: (name) => page.getByRole('button', { name, exact: true }).isDisabled(),
 		async clickButton(name, evenIfDisabled = false) {
 			const button = (wanted: string) => page.getByRole('button', { name: wanted, exact: true });
 			if (/^(Paragraph|Heading \d)$/.test(name)) {

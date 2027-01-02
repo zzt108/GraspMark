@@ -1,5 +1,6 @@
 /** The page of the Work Dashboard: draws what the host sends, and keeps the place of the reader. */
 import './styles.css';
+import { watchWheel } from '../editor/wheel.js';
 import { createCard } from './card.js';
 import { followTheme } from './colours.js';
 import { createOverview } from './overview.js';
@@ -121,6 +122,9 @@ window.addEventListener('message', (event) => {
 	if (event.origin !== window.origin) return;
 	/** @type {import('../dashboardMessages').MessageToDashboard} */
 	const data = event.data;
+	if (data.type === 'textSize') {
+		return changeAround(elements(), () => document.documentElement.style.setProperty('--graspmark-text-size', `${data.px}px`));
+	}
 	if (data.type !== 'page') return;
 	if (isDrawn) return changeAround(elements(), () => draw(data.page));
 	draw(data.page);
@@ -137,5 +141,6 @@ window.addEventListener('scroll', () => {
 	if (isDrawn) saving = setTimeout(saveState, SAVE_AFTER);
 });
 
+watchWheel(document.documentElement, (step) => post({ type: 'stepTextSize', step }));
 followTheme();
 post({ type: 'ready' });

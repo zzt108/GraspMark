@@ -26,8 +26,9 @@ import { doneBox, tickSteps } from './doneBox.js';
 import { readableColours } from './readableColours.js';
 import { SendBar } from './sendBar.js';
 import { drawnTables } from './tables.js';
-import { textSizeTheme, watchWheel } from './textSize.js';
+import { textSizeTheme } from './textSize.js';
 import { toolbarPanel } from './toolbar.js';
+import { watchWheel } from './wheel.js';
 import './styles.css';
 
 /** Marks a change that came from the document, not from the user. */
@@ -169,8 +170,6 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 	const corner = floatingCorner(() => setToolbar(true), jumps.element, sendButton);
 	/** As the host says. It waits here for the first text, so that a hidden toolbar is never built. */
 	let toolbarShown = true;
-	/** As the host says, before the first text. */
-	let isOnlyRead = false;
 	/** Whether the first text has arrived. */
 	let hasText = false;
 	const extensions = [
@@ -241,7 +240,7 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		/** A new state, so that undo cannot go back to the empty view. */
 		load(loaded) {
 			const place = toolbarPlace.of(toolbarShown ? toolbar : corner);
-			view.setState(EditorState.create({ doc: loaded, extensions: [extensions, place, barPlace.of([]), textSizePlace.of(textSize), EditorState.readOnly.of(isOnlyRead)] }));
+			view.setState(EditorState.create({ doc: loaded, extensions: [extensions, place, barPlace.of([]), textSizePlace.of(textSize)] }));
 			hasText = true;
 			sendBar.loaded(view.state.field(doneBox));
 			parseWholly(view);
@@ -294,8 +293,6 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 			// Without effect before the first text, which brings the compartment.
 			// The snapshot keeps the top line: a shorter text would else cut off the scroll position.
 			changeLayout(view, () => view.dispatch({ effects: [textSizePlace.reconfigure(textSize), view.scrollSnapshot()] }));
-		} else if (message.type === 'onlyRead') {
-			isOnlyRead = true;
 		} else if (message.type === 'keywordStyle') {
 			// Only the style sheet changes, so nothing is read again. CodeMirror writes the classes of its own elements.
 			parent.classList.toggle('graspmark-keyword-background', message.style === 'background');

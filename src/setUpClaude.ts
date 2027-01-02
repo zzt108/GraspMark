@@ -125,7 +125,7 @@ export async function setUpClaude(
 		line && `It connects Claude Code to Graspmark, so Claude can ask you questions there and show where its work stands. It runs this line in a terminal:\n\n${line}`,
 		forSkill,
 		// What the connection gives the user. Other assistants than Claude Code can connect too, so it names none.
-		line && 'The page "Work" then shows where each work of your AI assistant stands, in all your projects: which works wait for you, and which are the assistant\'s turn. Open it with "Graspmark: Show work". The status bar says how many wait for you.',
+		line && 'The Work Dashboard then shows where each work of your AI assistant stands, in all your projects: which works wait for you, and which are in progress. Open it with "Graspmark: Show Work Dashboard". The status bar says how many wait for you.',
 	].filter((part): part is string => !!part);
 	const check =
 		hasHook === false

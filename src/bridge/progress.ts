@@ -1,4 +1,4 @@
-/** Records where a piece of work stands, for the page "Work": its stage, its reports, its pull request and
+/** Records where a piece of work stands, for the Work Dashboard: its stage, its reports, its pull request and
  * its file with tasks. */
 import { promises } from 'fs';
 import { isAbsolute, resolve } from 'path';

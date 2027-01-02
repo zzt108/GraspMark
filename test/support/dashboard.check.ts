@@ -49,35 +49,13 @@ describe('Work.PageReadable', () => {
 		else expect(inProgress!.y).toBeGreaterThanOrEqual(waiting!.y + waiting!.height);
 	});
 
-	/** The least contrast of a text on the page, with this text. */
-	const leastContrast = () =>
-		dashboard.page.evaluate(() => {
-			const numbers = (colour: string) => colour.match(/[\d.]+/g)!.map(Number);
-			const light = (colour: string) => {
-				const [r, g, b] = numbers(colour).map((part) => (part / 255 <= 0.04045 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4));
-				return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-			};
-			const isSeeThrough = (colour: string) => numbers(colour)[3] === 0;
-			const found: { text: string; contrast: number }[] = [];
-			for (const place of document.querySelectorAll<HTMLElement>('main *')) {
-				const text = [...place.childNodes].filter(({ nodeType }) => nodeType === Node.TEXT_NODE).map(({ textContent }) => textContent).join('').trim();
-				if (!text || !place.checkVisibility()) continue;
-				let behind: Element = place;
-				while (isSeeThrough(getComputedStyle(behind).backgroundColor)) behind = behind.parentElement!;
-				const [one, other] = [light(getComputedStyle(place).color), light(getComputedStyle(behind).backgroundColor)].sort((a, b) => b - a);
-				found.push({ text, contrast: (one! + 0.05) / (other! + 0.05) });
-			}
-			if (found.length < 40) throw new Error(`Only ${found.length} texts`);
-			return found.sort((a, b) => a.contrast - b.contrast)[0]!;
-		});
-
 	it.each(Object.keys(THEMES))('every text has a contrast of at least 4.5 to 1 in the theme %s', async (name) => {
 		await show([...EXAMPLES, ...TWELVE], { theme: THEMES[name] });
 		await dashboard.receive(pageOf([...EXAMPLES, ...TWELVE], 2));
-		expect(await leastContrast()).toMatchObject({ contrast: expect.toSatisfy((contrast: number) => contrast >= 4.5) });
+		expect(await dashboard.leastContrast()).toMatchObject({ contrast: expect.toSatisfy((contrast: number) => contrast >= 4.5) });
 		// Under the mouse, a box of the overview has another background.
 		await dashboard.page.locator('.box.work').first().hover();
-		expect((await leastContrast()).contrast).toBeGreaterThanOrEqual(4.5);
+		expect((await dashboard.leastContrast()).contrast).toBeGreaterThanOrEqual(4.5);
 	});
 
 	it.each([
@@ -88,7 +66,7 @@ describe('Work.PageReadable', () => {
 		await show(EXAMPLES);
 		await dashboard.setTheme(THEMES[name]!);
 		expect(await dashboard.page.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor)).toBe(background);
-		expect((await leastContrast()).contrast).toBeGreaterThanOrEqual(4.5);
+		expect((await dashboard.leastContrast()).contrast).toBeGreaterThanOrEqual(4.5);
 	});
 
 	it.each([300, 600, 1200])('long words do not make the page wider than a tab of %d pixels', async (width) => {

@@ -1,68 +1,103 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { afterAll, expect } from 'vitest';
+import type { DashboardCard, DashboardPage, LinkKind } from '../../../src/dashboardMessages';
 import { OLD_TIME } from '../../../src/fileOnDisk';
-import { SEND_SIGN } from '../../../src/doneBox';
-import { STEP_SIGNS } from '../../../src/guidedSteps';
-import { linkTarget } from '../../../src/linkTarget';
-import type { MessageFromPage } from '../../../src/messages';
+import { callingHarness } from '../../../src/harness';
 import { PAUSED, withStateLine } from '../../../src/stateLine';
-import { workPage } from '../../../src/workPage';
-import { closeBrowser, type EditorPage, openEditorPage } from '../../browser/editorPage';
+import { EDITOR_SIZE, OWN_SIZE, type SizeSetting, type WriteLevel } from '../../../src/textSize';
+import { closeDashboards, openDashboard, type OpenDashboard, type Options } from '../../browser/dashboardPage';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { HOUR_MS, roundText } from '../../support/bridgeOnDisk';
-import { builtPageHtml } from '../../support/builtPage';
 import { readWindowObservations } from '../../support/observed';
-import { QuestionFile } from '../../support/questionFile';
-import { boxesIn, pictureIn, worksIn, WorksOnDisk } from '../../support/worksOnDisk';
+import { EXAMPLES, NOW, pageOf } from '../../support/dashboardWorks';
+import { THEMES } from '../../support/themes';
+import { WorksOnDisk } from '../../support/worksOnDisk';
 import { NEXT_TASK_LINE } from '../../window/observations';
 
 const feature = await loadFeature('features/Work.feature');
 
 const WORK = 'Export to PDF';
-/** A cell of an examples table holds `\n` as two characters, and `\uE100` as six. */
+/** A cell of an examples table holds `\n` as two characters, and `\u202E` as six. */
 const lines = (cell: string) =>
 	cell
 		.replace(/\\u([0-9A-F]{4})/g, (_all, number: string) => String.fromCharCode(parseInt(number, 16)))
-		.replaceAll('\\r', '\r').replaceAll('\\n', '\n').replaceAll('¦', '|').replaceAll('~~~', '```');
+		.replaceAll('\\r', '\r').replaceAll('\\n', '\n').replaceAll('~~~', '```');
 const taskList = (ticked: number, open: number) =>
 	Array.from({ length: ticked + open }, (_task, index) => `- [${index < ticked ? 'x' : ' '}] Task ${index + 1}\n`).join('');
 
-let scene: WorksOnDisk;
-let view: EditorPage | undefined;
-/** The page in VS Code, if it can only be read. */
-let onlyRead: QuestionFile | undefined;
-/** What the view asks for gets to Graspmark with this. */
-let askGraspmark: (message: MessageFromPage) => void;
+const UUID = '1b2c3d4e-0a1b-4c2d-8e3f-0123456789ab';
+/** What the bridge gets to know of the harness that calls it. */
+const CALLS: Record<string, { client?: string; variable?: string; meta?: Record<string, unknown> }> = {
+	'Claude Code': { client: 'claude-code', variable: `local_${UUID}` },
+	OpenCode: { client: 'opencode', meta: { 'ai.opencode/sessionID': 'ses_d2887252bffeJiAj1ahSsdBx3n' } },
+	Codex: { client: 'codex-mcp-client', meta: { threadId: UUID } },
+	'Claude Code in a terminal': { client: 'claude-code' },
+	'Claude Code with the session id x&y': { client: 'claude-code', variable: 'x&y' },
+	'OpenCode with the session id x&y': { client: 'opencode', meta: { 'ai.opencode/sessionID': 'x&y' } },
+	'OpenCode, started by Claude Code': { client: 'opencode', variable: `local_${UUID}` },
+	'an unknown harness, started by Claude Code': { client: 'my-agent', variable: `local_${UUID}` },
+	'a harness that tells no name': {},
+};
+const harnessOf = (name: string, title?: string) => {
+	const { client, variable, meta } = CALLS[name] ?? { client: name };
+	return callingHarness(client === undefined ? undefined : { name: client, title }, { environment: { CLAUDE_CODE_HOST_SESSION_ID: variable }, meta });
+};
 
-afterAll(closeBrowser);
+/** The texts of the links, without the next task. */
+const LINKS: [RegExp, LinkKind][] = [
+	[/^Open the questions$/, 'questions'],
+	[/^Switch to /, 'session'],
+	[/^Pull request \d+$/, 'pullRequest'],
+	[/^Open the folder$/, 'folder'],
+];
+
+interface Shown {
+	name: string;
+	section: string;
+	card?: DashboardCard;
+}
+
+/** All works of the dashboard, from top to bottom. */
+const worksOf = ({ waiting, inProgress, stopped }: DashboardPage): Shown[] => [
+	...waiting.map((card) => ({ name: `${card.project}: ${card.name}`, section: 'Waiting for you', card })),
+	...inProgress.map((card) => ({ name: `${card.project}: ${card.name}`, section: 'In progress', card })),
+	...stopped.lines.map(({ name }) => ({ name, section: stopped.title })),
+];
+
+let scene: WorksOnDisk;
+/** The page in Chromium. */
+let view: OpenDashboard | undefined;
+afterAll(closeDashboards);
 
 describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScenario }) => {
 	/** The question file of the last round. */
 	let file: string;
-	/** What the page shows, until something else happens. */
-	let shown: string | undefined;
-	/** What the view showed before the user tried to change it. */
-	let shownLinesBefore: string[] | undefined;
-	/** The page before Claude told a stage again. */
-	let pageBefore: string | undefined;
-	let topBefore: string;
+	/** What the dashboard shows, until something else happens. */
+	let shown: DashboardPage | undefined;
+	/** Where the card of the reader was. */
+	let topBefore: number;
 
 	BeforeEachScenario(() => {
 		scene = new WorksOnDisk();
+		scene.bridge.outside.harness = harnessOf('Claude Code');
 		shown = undefined;
-		shownLinesBefore = undefined;
 	});
 	AfterEachScenario(async () => {
 		await view?.close();
 		view = undefined;
-		onlyRead = undefined;
 		scene.close();
 	});
 
-	const page = async () => (shown ??= await scene.page());
-	const works = async () => worksIn(await page());
+	const page = async () => (shown ??= await scene.dashboard());
+	const works = async () => worksOf(await page());
+	/** The card of the only work. */
+	const card = async (): Promise<DashboardCard> => {
+		const found = await works();
+		expect(found).toHaveLength(1);
+		return found[0]!.card!;
+	};
 
 	interface Asked {
 		topic?: string;
@@ -72,20 +107,21 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		/** Other works of the project run, and this is none of them. */
 		isNew?: boolean;
 		handsOver?: boolean;
+		minutesAfter?: number;
 	}
-	async function ask({ topic = 'the size', work = WORK, project = 'Shop', pr, isNew, handsOver = true }: Asked): Promise<void> {
+	async function ask({ topic = 'the size', work = WORK, project = 'Shop', pr, isNew, handsOver = true, minutesAfter }: Asked): Promise<void> {
 		const placed = await scene.bridge.place({ folder: scene.project(project), work, pr, isNew });
 		if (placed.is !== 'free') throw new Error(`There is no place for the questions: ${placed.is}`);
 		file = placed.file;
 		const text = roundText(`${placed.heading}${topic}`);
 		if (!handsOver) scene.write(file, text);
-		else expect(await scene.bridge.handOver(file, text)).toEqual([]);
+		else expect(await scene.bridge.handOver(file, text, minutesAfter)).toEqual([]);
 	}
 	function send(answer?: string): void {
 		scene.bridge.send(file, answer);
 		scene.touch(file);
 	}
-	const tell = (told: { stage?: string; tasks?: string; pr?: number }, work = WORK, project = 'Shop') =>
+	const tell = (told: { stage?: string; tasks?: string; pr?: number; report?: string }, work = WORK, project = 'Shop') =>
 		scene.bridge.progress({ folder: scene.project(project), work, ...told });
 	const textOfFile = () => readFileSync(file, 'utf8');
 
@@ -184,9 +220,9 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			await ask({ work, isNew: true });
 			expect(basename(file)).toBe(name);
 		});
-		checks('the page and its picture show {string}', async (_ctx, name: string) => {
-			expect((await works()).map((work) => work.name)).toContain(name);
-			expect((await boxes()).map(({ text }) => text.split(' / ')[0])).toContain(name);
+		checks('the card and the picture show {string}', async (_ctx, name: string) => {
+			const found = (await works()).find((work) => work.name === name);
+			expect(found?.card?.short.name).toBe(name);
 		});
 
 		does('Claude tells the report {string} at {string}', (_ctx, report: string, time: string) => {
@@ -207,12 +243,55 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			scene.setTime(time);
 			return scene.bridge.place({ work: WORK });
 		});
-		checks('the work has the reports {string}', async (_ctx, reports: string) => {
-			const shownReports = (await works())[0]?.reports?.split('\n').map((line) => line.replace(/^\* /, '')).join(' / ');
-			expect(shownReports ?? 'none').toBe(reports);
+		const oldBridge = async (kind: 'memory' | 'record', run: () => unknown, lost: Record<string, unknown>) => {
+			await run();
+			scene.change(scene.fileOfBridge(kind, 'Shop'), lost);
+		};
+		does('an old bridge asks about {string}', async (_ctx, topic: string) => {
+			const { asked } = (await scene.bridge.memoryOf(file)).dialogue;
+			scene.bridge.pass(HOUR_MS);
+			await oldBridge('memory', () => ask({ topic }), { asked });
 		});
-		checks('the work has the news {string}', async (_ctx, news: string) => {
-			expect((await works())[0]?.news ?? 'none').toBe(news);
+		does('an old bridge has told the stage {string}', (_ctx, stage: string) => oldBridge('record', () => tell({ stage }), { started: undefined }));
+		does('an old bridge reads the answers at {string}', async (_ctx, time: string) => {
+			scene.setTime(time);
+			send();
+			await oldBridge('memory', () => scene.bridge.read(file), { sent: undefined });
+		});
+		does('Claude hands the same questions over again', () => scene.bridge.handOverAsItIs(file));
+		does('{number} minutes pass', (_ctx, minutes: number) => scene.bridge.pass(minutes * 60_000 + 20_000));
+		does('{any} minutes pass', (_ctx, minutes: unknown) => scene.bridge.pass(Number(minutes) * 60_000 + 20_000));
+		const askAt = (_ctx: unknown, time: string, minutes: unknown) => {
+			scene.setTime(time);
+			return ask({ minutesAfter: Number(minutes) });
+		};
+		does('Claude asks at {string}, and needs {any} minutes after the answers', askAt);
+		does('Claude needs the user in another place, and then {number} minutes', (_ctx, minutesAfter: number) => scene.bridge.elsewhere(file, { minutesAfter }));
+		does('Claude works in {string}', (_ctx, harness: string) => void (scene.bridge.outside.harness = harnessOf(harness)));
+		does('the harness {string} with the title {string} calls the bridge', (_ctx, client: string, title: string) =>
+			void (scene.bridge.outside.harness = harnessOf(client, lines(title))),
+		);
+		does('the record names the harness {number}', (_ctx, name: number) =>
+			scene.change(scene.fileOfBridge('record', 'Shop'), { harness: { name, client: 'claude-code', told: 1 } }),
+		);
+		does('Claude tells the reports {string} to {string}', async (_ctx, _from: string, to: string) => {
+			for (let number = 1; number <= Number(to.replace(/\D/g, '')); number++) {
+				await tell({ report: `Task ${number}` });
+				scene.bridge.pass(1000);
+			}
+		});
+		does('the settings of Git name the address {string}', (_ctx, address: string) => {
+			scene.bridge.startGit();
+			scene.bridge.git('remote', 'add', 'origin', address);
+		});
+		does('the record names the project {string}', (_ctx, project: string) => scene.change(scene.fileOfBridge('record', 'Shop'), { project }));
+		does('the setting names the program {string}', (_ctx, program: string) => void (scene.folderProgram = program));
+		does('this program does not start', () => void (scene.isFolderProgramBroken = true));
+		does('something happens to the folder of {string}: {any}', (_ctx, project: string, what: string) => {
+			const folder = scene.path(project);
+			if (what === 'it is on a server') return scene.change(scene.fileOfBridge('record', project), { project: `//server/${project}` });
+			rmSync(folder, { recursive: true });
+			if (what === 'a file is in its place') writeFileSync(folder, 'x');
 		});
 		does('the works {string} to {string} of the project have a stage', async (_ctx, from: string, to: string) => {
 			for (let number = Number(from); number <= Number(to); number++) {
@@ -220,32 +299,29 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 				scene.bridge.pass(1000);
 			}
 		});
-		does('the user has scrolled to the work {string} in the formatted view', async (_ctx, name: string) => {
-			await openOnlyRead(workPage(await scene.look()));
-			await view!.resize(800, 300);
-			// The editor draws only what is near the window, so the line has to be there first.
-			for (let part = 1; part <= 8 && !(await shownLines()).includes(`Shop: ${name}`); part++) await view!.scrollTo(part / 8);
-			await view!.scrollToTop(`Shop: ${name}`);
-			topBefore = await view!.topLine();
+		const inView = (name: string) => view!.page.locator('.card', { has: view!.page.getByRole('heading', { name, exact: true }) });
+		const topOf = (name: string) => inView(name).evaluate((found) => found.getBoundingClientRect().top);
+		does('the user has scrolled to the card of {string}', async (_ctx, name: string) => {
+			await inView(name).evaluate((found) => window.scrollBy(0, found.getBoundingClientRect().top - 40));
+			await expect.poll(() => topOf(name)).toBeCloseTo(40, 0);
+			topBefore = await topOf(name);
 		});
-		does('the work {string} gets the report {string}, and the open view shows it', async (_ctx, name: string, report: string) => {
-			await scene.bridge.progress({ folder: scene.project('Shop'), work: name, report });
-			const text = workPage(await scene.look());
-			onlyRead!.writeOnDisk(text);
-			await expect.poll(() => view!.editorText()).toBe(text);
+		does('the work {string} gets the report {string}', (_ctx, name: string, report: string) => tell({ report }, name));
+		checks('the card of {string} is where it was', async (_ctx, name: string) => {
+			expect(await view!.page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+			expect(await topOf(name)).toBeCloseTo(topBefore, 0);
 		});
-		checks('the line at the top of the view is the same', async () => {
-			// An empty line would stay the same wherever the view is.
-			expect(topBefore).toContain('Work 6');
-			expect(await view!.topLine()).toBe(topBefore);
+		checks('the card of {string} is in view', async (_ctx, name: string) => {
+			const top = await topOf(name);
+			expect(top).toBeGreaterThanOrEqual(0);
+			expect(top).toBeLessThan(view!.page.viewportSize()!.height);
 		});
 
 		for (const words of ['Claude has told the stage {string}', 'Claude tells the stage {string}']) {
 			does(words, (_ctx, stage: string) => tell({ stage }));
 			does(`${words} of the work {string} of {string}`, (_ctx, stage: string, work: string, project: string) => tell({ stage }, work, project));
 		}
-		does('an hour later Claude has told the stage {string} of the work {string} of {string}', async (_ctx, stage: string, work: string, project: string) => {
-			pageBefore = await scene.page();
+		does('an hour later Claude has told the stage {string} of the work {string} of {string}', (_ctx, stage: string, work: string, project: string) => {
 			scene.bridge.pass(HOUR_MS);
 			return tell({ stage }, work, project);
 		});
@@ -261,6 +337,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		does('Claude has told the pull request {any} of the work {string} of {string}', (_ctx, pr: unknown, work: string, project: string) =>
 			tell({ pr: Number(pr) }, work, project),
 		);
+		does('Claude has told the pull request {number}', (_ctx, pr: number) => tell({ pr }));
 		does('an hour later Claude tells the pull request {any} of this work', (_ctx, pr: unknown) => {
 			scene.bridge.pass(HOUR_MS);
 			return tell({ pr: Number(pr) }, 'Guided tests');
@@ -341,14 +418,67 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			await scene.look();
 		});
 
-		does('the page is open', () => scene.openPage());
-		does('the user opens the page', () => scene.openPage());
-		does('the user closes the page', () => scene.closePage());
+		const looksAt = async (options?: Options) => {
+			if (!scene.panel) await scene.openPage();
+			view = await openDashboard(options);
+			await view.receiveTextSize(scene.sizes.at(-1)!);
+			await view.receive(scene.written.at(-1)!);
+		};
+		does('the user looks at the dashboard', () => looksAt());
+		does('the open dashboard shows it', async () => {
+			const before = scene.written.length;
+			await scene.lookAgain();
+			expect(scene.written.length).toBe(before + 1);
+			await view!.receive(scene.written.at(-1)!);
+		});
+		/** As VS Code does it: the page is thrown away and built again, and gets back only what it has kept. */
+		does('the user goes to another tab and comes back', async () => {
+			const state = await view!.state();
+			await view!.close();
+			await scene.receive({ type: 'ready' });
+			await looksAt({ state });
+		});
+		does('the page is there, and Graspmark still looks', async () => {
+			view = await openDashboard();
+			expect(await view.posted()).toEqual([{ type: 'ready' }]);
+		});
+
+		for (const words of ['the dashboard is open', 'the user opens the dashboard']) does(words, () => scene.openPage());
+		does('the user closes the dashboard', () => scene.closePage());
+		does('the page is built again', () => scene.receive({ type: 'ready' }));
+		does('another tab is in front', () => void (scene.tabs[0]!.isInFront = false));
+		for (const [place, isInFront] of [['in front', true], ['behind another tab', false]] as const) {
+			does(`VS Code has started again, with the dashboard ${place}`, () => {
+				scene.tabs.push({ kind: 'dashboard', column: 2, isInFront });
+				return scene.openWindow();
+			});
+		}
+		does('the page "Work.md" of an earlier version is {any}', (_ctx, place: string) => void scene.tabs.push({ kind: 'old page', column: 2, isInFront: place === 'in front' }));
+		does('VS Code loads the page', () => scene.loadRestored(scene.tabs[0]!));
+		does('VS Code loads the page of another tab of the dashboard', () => {
+			const tab = { kind: 'dashboard' as const, column: 2, isInFront: true };
+			scene.tabs.push(tab);
+			return scene.loadRestored(tab);
+		});
+		checks('the window has {any}', (_ctx, tabs: string) => {
+			if (tabs === 'no tab for the dashboard') return expect(scene.tabs).toEqual([]);
+			expect(scene.tabs).toMatchObject([{ kind: 'dashboard' }]);
+			expect(tabs).toBe(`one tab for the dashboard, in group ${scene.tabs[0]!.column}`);
+			expect(scene.panel?.isOpen).toBe(true);
+		});
+		checks('the page "Work.md" has no tab any more', () => expect(scene.tabs.map(({ kind }) => kind)).not.toContain('old page'));
+		checks('the dashboard is in front', () => expect(scene.tabs[0]!.isInFront).toBe(true));
+		checks('Graspmark has not looked', async () => {
+			// A look that has begun would be over by then.
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			expect([scene.waits, scene.asked]).toEqual([[], []]);
+		});
+
 		does('the bridge was never used', () => expect(existsSync(join(scene.bridge.bridgeFolder, 'rounds'))).toBe(false));
 		does('VS Code starts', () => scene.openWindow());
-		does('VS Code starts, and the page is {any}', async (_ctx, page: string) => {
+		does('VS Code starts, and the dashboard is {any}', async (_ctx, state: string) => {
 			await scene.openWindow();
-			if (page === 'open') await scene.openPage();
+			if (state === 'open') await scene.openPage();
 			await scene.lookAgain();
 		});
 		does('the text in the status bar is turned off', () => scene.wantStatus(false));
@@ -375,254 +505,286 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			if (state === 'empty') scene.write(file, '');
 			else scene.delete(file);
 		});
-		const openPage = () => scene.written.at(-1)!;
-		checks('the open page shows {string} under {string}', (_ctx, name: string, section: string) => {
-			expect(worksIn(openPage())).toMatchObject([{ name, section }]);
+		/** What the page has got last. */
+		const open = () => worksOf(scene.written.at(-1)!);
+		checks('the open dashboard shows {string} under {string}', (_ctx, name: string, section: string) => {
+			expect(open()).toMatchObject([{ name, section }]);
 		});
-		checks('the open page shows no work', () => expect(worksIn(openPage())).toEqual([]));
-		checks('the open page has the details {string}', (_ctx, details: string) => expect(worksIn(openPage())).toMatchObject([{ details }]));
+		checks('the open dashboard shows no work', () => expect(open()).toEqual([]));
+		checks('the open dashboard shows the tasks {string}, and next {string}', (_ctx, text: string, next: string) =>
+			expect(open()).toMatchObject([{ card: { tasks: { text, next } } }]),
+		);
 		checks('Graspmark has waited 3 seconds before each new look', () => expect(scene.waits).toEqual([3000, 3000]));
 		checks('Graspmark has read {number} files', (_ctx, count: number) => expect(scene.read).toHaveLength(count));
 		checks('Graspmark has read {number} files since then', (_ctx, count: number) => expect(scene.read).toHaveLength(count));
-		checks('the page was written once', () => expect(scene.written).toHaveLength(1));
+		checks('the page has got its data once', () => expect(scene.written).toHaveLength(1));
+		checks('the page has got its data twice', () => {
+			expect(scene.written).toHaveLength(2);
+			expect(scene.written[1]).toEqual(scene.written[0]);
+		});
 
-		checks('the page shows {string} under {string}', async (_ctx, name: string, section: string) => {
+		checks('the dashboard shows {string} under {string}', async (_ctx, name: string, section: string) => {
 			expect(await works()).toMatchObject(section === 'nothing' ? [] : [{ name, section }]);
 		});
-		checks('the page shows no work', async () => expect(await works()).toEqual([]));
-		checks('the page shows the works {string} in this order', async (_ctx, names: string) => {
+		checks('the dashboard shows no work', async () => expect(await works()).toEqual([]));
+		checks('the dashboard shows the works {string} in this order', async (_ctx, names: string) => {
 			expect((await works()).map(({ name }) => name)).toEqual(names.split(', '));
 		});
 		checks('only the work {string} shows the stage {string}', async (_ctx, name: string, stage: string) => {
 			expect(await works()).toHaveLength(2);
-			expect((await works()).filter(({ details }) => details.includes(`**Stage:** ${stage} `)).map((work) => work.name)).toEqual([name]);
+			expect((await works()).filter((work) => work.card?.stage?.text === stage).map((work) => work.name)).toEqual([name]);
 		});
-		checks('the page says {string}', async (_ctx, says: string) => expect(await works()).toMatchObject([{ says }]));
-		checks('the details are {string}', async (_ctx, details: string) => {
-			expect(await works()).toMatchObject([{ details: details === 'none' ? '' : lines(details) }]);
+		const isSaid = async (text: string) => expect((await card()).state).toBe(text);
+		checks('the card says {string}', (_ctx, text: string) => isSaid(text));
+		checks('the card says how long the work waits: {string}', async (_ctx, text: string) => expect((await card()).waiting ?? 'nothing').toBe(text));
+		checks('the card says how long there was no news: {string}', async (_ctx, text: string) => {
+			expect((await works())[0]!.card?.silence ?? 'nothing').toBe(text);
 		});
-		checks('the title of the next task is {string}', async (_ctx, title: string) => {
-			expect((await scene.look()).list).toMatchObject([{ tasks: { count: { next: { title } } } }]);
+		checks('the last activity on the card is {string}', async (_ctx, time: string) => expect((await card()).activity).toBe(`Last activity: ${time}`));
+		checks('the card names the harness {string}', async (_ctx, name: string) => expect((await card()).harness).toBe(name));
+		for (const verb of ['shows', 'still shows']) checks(`the card ${verb} the start {string}`, async (_ctx, text: string) => expect((await card()).started ?? 'nothing').toBe(text));
+		checks('the card shows the stage {string}', async (_ctx, text: string) => {
+			const { stage } = await card();
+			expect(stage ? `${stage.text} (${stage.told})` : 'nothing').toBe(text);
 		});
-		checks('the page has the line {string}: {any}', async (_ctx, line: string, isThere: string) => {
-			expect((await page()).split('\n').includes(line)).toBe(isThere === 'yes');
+		for (const verb of ['shows', 'still shows']) checks(`the card ${verb} the estimate {string}`, async (_ctx, text: string) => {
+			const { estimate } = await card();
+			expect(`${estimate.text}${estimate.isOverdue ? ', Overdue' : ''}`).toBe(text);
 		});
-		checks('the page has no line about works that are left out', async () => expect(await page()).not.toContain('The data of'));
+		for (const verb of ['has', 'still has']) checks(`the card ${verb} the reports {string}`, async (_ctx, text: string) => {
+			expect((await card()).reports.map((report) => `${report.time} ${report.text}`).join(' / ') || 'none').toBe(text);
+		});
+		checks('the card has the pull request {any}', async (_ctx, pr: string) => {
+			expect((await card()).links).toContainEqual({ what: 'pullRequest', text: `Pull request ${pr}`, isLink: false });
+		});
+		checks('the card shows {string} without a link', async (_ctx, text: string) => {
+			expect((await card()).links).toContainEqual({ what: 'pullRequest', text, isLink: false });
+		});
+		checks('the card shows the tasks {string}', async (_ctx, text: string) => {
+			const { tasks } = await card();
+			if (!tasks?.next) return expect(tasks?.text ?? 'nothing').toBe(text);
+			const [target] = await follow('task');
+			expect(`${tasks.text}, next: ${tasks.next}, line ${target!.split('#L')[1]}`).toBe(text);
+		});
+		checks('the title of the next task is {string}', async (_ctx, title: string) => expect((await card()).tasks?.next).toBe(title));
+		checks('the dashboard says {string}: {any}', async (_ctx, text: string, isSaidThere: string) => {
+			const { note, leftOut } = await page();
+			expect([note, leftOut].includes(text)).toBe(isSaidThere === 'yes');
+		});
+		checks('the dashboard says nothing about works that are left out', async () => expect((await page()).leftOut).toBeUndefined());
+		checks('the dashboard has the line {string}', async (_ctx, line: string) => {
+			expect((await page()).stopped.lines.map(({ name, activity }) => `${name}. ${activity}`)).toEqual([line]);
+		});
 		checks('the server is not asked', () => {
 			expect(scene.asked.length).toBeGreaterThan(0);
 			expect([...scene.asked, ...scene.read].filter((path) => /^[\\/]{2}/.test(path))).toEqual([]);
 		});
 
+		/** What a link opens. The host gets what the page would send. */
+		const follow = async (what: LinkKind, isIt: (card: DashboardCard) => boolean = () => true) => {
+			if (!scene.panel) await scene.openPage();
+			scene.done = [];
+			await scene.receive({ type: 'open', key: open().find((work) => work.card && isIt(work.card))!.card!.key, what });
+			return scene.done.map((done) => scene.readable(done));
+		};
+		const followText = async (text: string, isIt?: (card: DashboardCard) => boolean) => {
+			if (!scene.panel) await scene.openPage();
+			// Only a link can be clicked.
+			expect(open().flatMap((work) => work.card?.links ?? [])).toContainEqual(expect.objectContaining({ text, isLink: true }));
+			await follow(LINKS.find(([pattern]) => pattern.test(text))![1], isIt);
+		};
+		const opensIt = (text: string) => expect(scene.done.map((done) => scene.readable(done))).toEqual([text]);
+		does('the user clicks at the link {string}', (_ctx, text: string) => followText(text));
+		does('the user clicks at the link {string} on the card with the stage {string}', (_ctx, text: string, stage: string) =>
+			followText(text, (one) => one.stage?.text === stage),
+		);
+		checks('this opens: {any}', (_ctx, target: string) => opensIt(target));
+		checks('nothing opens, and a message says: {any}', (_ctx, reason: string) => opensIt(`Graspmark cannot open the folder, because ${reason}.`));
+		checks('nothing opens', () => expect(scene.done).toEqual([]));
+		checks('the card says {string}, with the link {string} to {string}', async (_ctx, text: string, link: string, target: string) => {
+			await isSaid(text);
+			await followText(link);
+			opensIt(target);
+		});
+		checks('the links of the card are {string}', async (_ctx, texts: string) => {
+			expect((await card()).links.filter(({ isLink }) => isLink).map(({ text }) => text)).toEqual(texts.split(', '));
+		});
+		checks('the only link of the card is {string}, to {string}', async (_ctx, link: string, target: string) => {
+			expect((await card()).links.map(({ text }) => text)).toEqual([link]);
+			await followText(link);
+			opensIt(target);
+		});
+		does('the user clicks at {string} without Ctrl', async (_ctx, text: string) => {
+			scene.done = [];
+			await view!.page.locator('.card').getByRole('button', { name: text, exact: true }).click();
+			await scene.receive((await view!.posted()).at(-1)!);
+		});
+		does('the page sends the key {string} and the kind {string}', (_ctx, key: string, kind: string) =>
+			scene.receive({ type: 'open', key: key === 'that of the work' ? open()[0]!.card!.key : key, what: kind as LinkKind }),
+		);
+
+		const inPage = () => view!.page;
+		const visibleReports = () => inPage().locator('.reports li:visible bdi').allInnerTexts();
+		checks('the user sees the reports {string}', async (_ctx, texts: string) => expect((await visibleReports()).join(', ')).toBe(texts));
+		does('the user clicks at the button {string}', (_ctx, name: string) => inPage().getByRole('button', { name, exact: true }).click());
+		checks('there is no button {string}', async (_ctx, name: string) => expect(await inPage().getByRole('button', { name, exact: true }).count()).toBe(0));
+		checks('the user sees {string}', async (_ctx, text: string) => expect(await inPage().locator('body').innerText()).toContain(text));
+		checks('the bar of the tasks is filled to {any} percent', async (_ctx, percent: string) => {
+			const widths = await inPage().locator('.card .bar').evaluate((bar) => [bar, bar.firstElementChild!].map((part) => part.getBoundingClientRect().width));
+			// The bar has a frame of 1 pixel at most.
+			expect(Math.abs(widths[1]! - (widths[0]! * Number(percent)) / 100)).toBeLessThanOrEqual(2);
+			expect(widths[0]).toBeGreaterThan(50);
+		});
+
+		const CLASSES: Record<string, string> = { Waiting: 'waiting', In: 'in-progress' };
+		/** The boxes of the works in this list of the picture, each with its lines. */
+		const boxesOf = async (title: string) => {
+			const list = inPage().locator('.overview .list', { hasText: new RegExp(`^${title}$`) });
+			expect(await list.count(), title).toBe(1);
+			const name = CLASSES[title.split(' ')[0]!];
+			if (!name) return [];
+			return inPage()
+				.locator(`.overview .works.${name} .box`)
+				.evaluateAll((boxes) =>
+					boxes.map((box) => [...box.querySelectorAll('.box-name, .box-detail, .count')].map(({ textContent }) => textContent).join(' / ')),
+				);
+		};
+		checks('the picture shows {string} with {string}', async (_ctx, title: string, boxes: string) => {
+			expect((await boxesOf(title)).join('; ')).toBe(boxes);
+		});
+		checks('the picture shows {string} with {number} works', async (_ctx, title: string, count: number) => expect(await boxesOf(title)).toHaveLength(count));
+		checks('the picture says {string}', async (_ctx, text: string) => expect(await inPage().locator('.overview .more').allInnerTexts()).toEqual([text]));
+		checks('the picture has one work with this name and this stage: {any}', async (_ctx, text: string) => {
+			expect(await boxesOf('In progress: 1')).toEqual([`Shop: ${text} / ${text}`]);
+		});
+		checks('the dashboard has no picture', async () => expect(await inPage().locator('.overview').isVisible()).toBe(false));
+		does('the user clicks at {string} in the picture', (_ctx, name: string) =>
+			inPage().locator('.overview .box', { has: inPage().getByText(name, { exact: true }) }).click(),
+		);
+		does('Claude tells this text as the name of a work and as its stage: {any}', (_ctx, text: string) => tell({ stage: text }, text));
+		checks('the card and the picture show this name and this stage: {any}', async (_ctx, text: string) => {
+			expect(await inPage().locator('.card h3').allTextContents()).toEqual([text]);
+			expect(await inPage().locator('.card .rows').innerText()).toContain(text);
+			const short = Array.from(text).length > 40 ? `${Array.from(text).slice(0, 40).join('').trimEnd()}…` : text;
+			expect(await boxesOf('In progress: 1')).toEqual([`Shop: ${short} / ${short}`]);
+		});
+		checks('the dashboard has no link, no image and no element of this text', async () => {
+			expect(await inPage().locator('a, img, b, script:not([nonce]), [onerror]').count()).toBe(0);
+			expect([view!.outside, await view!.blocked()]).toEqual([[], []]);
+		});
+		const firstBox = () => inPage().locator('.overview .box').first();
+		does('the picture is marked', () => firstBox().evaluate((box) => void Object.assign(box, { isOld: true })));
+		checks('the picture was not drawn again', async () => {
+			expect(scene.written.at(-1)).not.toEqual(scene.written[0]);
+			expect(await firstBox().evaluate((box) => (box as unknown as { isOld?: boolean }).isOld)).toBe(true);
+		});
+
+		const options: Options = {};
+		does('the tab of the dashboard is {any} pixels wide', (_ctx, width: string) => void (options.width = Number(width)));
+		does('the theme of VS Code is {string}', (_ctx, name: string) => {
+			expect(THEMES).toHaveProperty([name]);
+			options.theme = THEMES[name];
+		});
+		does('the user looks at works that wait and works in progress', async () => {
+			const more = Array.from({ length: 12 }, (_work, index) => ({ name: `Work ${index + 1}`, stage: { text: 'Planning', told: NOW } }));
+			view = await openDashboard(options);
+			await view.receive(pageOf([...EXAMPLES, ...more], 2));
+		});
+		checks('the two lists stand {any}', async (_ctx, place: string) => {
+			const [waiting, inProgress] = await Promise.all(['waiting', 'in-progress'].map((list) => inPage().locator(`.column.${list}`).boundingBox()));
+			expect(inProgress!.x > waiting!.x ? 'side by side' : 'below each other').toBe(place);
+			if (place === 'side by side') expect(inProgress!.y).toBe(waiting!.y);
+			else expect(inProgress!.y).toBeGreaterThanOrEqual(waiting!.y + waiting!.height);
+		});
+		checks('every text has a contrast of at least 4.5 to 1', async () => expect((await view!.leastContrast()).contrast).toBeGreaterThanOrEqual(4.5));
+
+		let sizePlace: [SizeSetting, WriteLevel];
+		does('the setting {any} is {number}', (_ctx, setting: string, size: number) => {
+			const isOwn = setting === OWN_SIZE;
+			sizePlace = [isOwn ? OWN_SIZE : EDITOR_SIZE, setting.endsWith('"[markdown]"') ? 'globalLanguageValue' : 'globalValue'];
+			if (isOwn) scene.sizeSource = 'graspmark';
+			scene.sizeSettings[sizePlace[0]][sizePlace[1]] = size;
+		});
+		checks('the setting is {any} now', (_ctx, size: string) => expect(scene.sizeSettings[sizePlace[0]][sizePlace[1]]).toBe(Number(size)));
+		does('the setting editor.fontSize changes to {number}', async (_ctx, size: number) => {
+			scene.changeSize(...sizePlace, size);
+			await view!.receiveTextSize(scene.sizes.at(-1)!);
+		});
+		checks('the text of the dashboard has {any} pixels', async (_ctx, size: string) => {
+			expect(await view!.textSize()).toBe(Number(size));
+		});
+		does('the user turns the wheel one step {any} with Ctrl', async (_ctx, direction: string) => {
+			const before = (await view!.posted()).length;
+			await inPage().mouse.move(300, 300);
+			await inPage().keyboard.down('Control');
+			await inPage().mouse.wheel(0, direction === 'up' ? -100 : 100);
+			await inPage().keyboard.up('Control');
+			await expect.poll(async () => (await view!.posted()).length).toBe(before + 1);
+			await scene.receive((await view!.posted()).at(-1)!);
+			await view!.receiveTextSize(scene.sizes.at(-1)!);
+		});
+		does('the user turns the wheel one step down without Ctrl', async () => {
+			await inPage().mouse.move(300, 300);
+			await inPage().mouse.wheel(0, 100);
+		});
+		checks('the dashboard has scrolled', async () => {
+			await expect.poll(() => inPage().evaluate(() => window.scrollY)).toBeGreaterThan(0);
+			expect((await view!.posted()).map(({ type }) => type)).toEqual(['ready']);
+		});
+
 		/** What was seen in the real VS Code. */
 		const real = () => {
-			const seen = readWindowObservations().workPage;
-			expect(seen, 'the observation of the page "Work"').toBeDefined();
+			const seen = readWindowObservations().workDashboard;
+			expect(seen, 'the observation of the Work Dashboard').toBeDefined();
 			return seen!;
 		};
-		does('the real page "Work" is open', () => expect(real().opened.text).toContain(real().stages[0]));
-		does('the real page "Work" is open, and another tab is in front', () => expect(real().link.tabs).toHaveLength(2));
+		const TITLE = 'Work Dashboard';
+		does('the real dashboard is open', () => expect(real().opened.text).toContain(real().stages[0]));
+		does('the real dashboard is open, and another tab is in front', () => expect(real().link.tabs).toHaveLength(2));
 		does('the status bar had no text of Graspmark before Claude used the real bridge', () => expect(real().statusBefore).toBe(0));
 		for (const action of [
 			'Claude tells the next stage through the real bridge',
 			'VS Code is closed and started again',
 			'a script writes a question file into the real folder',
-			'the user types a letter into the real page',
-			'the user clicks with Ctrl at the next task on the real page',
+			'the user clicks at the next task on the real dashboard',
 			'the user clicks at the text in the status bar',
+			'the real window has the page "Work.md" of an earlier version in front',
+			'Graspmark starts in the real window',
+			'the user presses Ctrl+F on the real dashboard and types "Two"',
 		]) {
 			does(action, () => undefined);
 		}
-		does('the user chooses the command "Graspmark: Show work"', () => expect(real().byCommand.isOffered).toBe(true));
-		checks('the real page shows the next stage', () => {
+		does('the user chooses the command "Graspmark: Show Work Dashboard"', () => expect(real().byCommand.isOffered).toBe(true));
+		checks('the real dashboard shows the next stage', () => {
 			expect(real().later).toContain(real().stages[1]);
 			expect(real().later).not.toContain(real().stages[0]);
 		});
-		checks('the real page shows the works again', () => expect(readWindowObservations().workPageAfterRestart).toContain(real().stages[1]));
-		checks('the real page shows its question under "Waiting for you", also after VS Code was started again', () => {
-			for (const text of [real().withQuestion, readWindowObservations().workPageAfterRestart]) {
-				expect(text).toMatch(/Waiting for you[^]*Which colour\?[^]*Claude's turn[^]*Icons/);
-			}
+		const afterRestart = () => readWindowObservations().workDashboardAfterRestart!;
+		checks('the real dashboard shows the works again, in one tab', () => {
+			expect(afterRestart().text).toContain(real().stages[1]);
+			expect(afterRestart().tabs).toBe(1);
 		});
-		checks('the real page has the same text, and VS Code shows no unsaved file and no message', () => {
-			const { before, after, unsaved, messages } = real().typed;
-			expect(before).toContain(real().stages[0]);
-			expect({ after, unsaved, messages }).toEqual({ after: before, unsaved: 0, messages: [] });
+		checks('the real dashboard shows its question under "Waiting for you", also after VS Code was started again', () => {
+			for (const text of [real().withQuestion, afterRestart().text]) expect(text).toMatch(/Waiting for you[^]*Which colour\?[^]*In progress[^]*Icons/);
 		});
-		checks('VS Code shows the file with the tasks at line {number}, and the page stays open', (_ctx, line: number) => {
+		checks('the real window has the dashboard in the place of "Work.md"', () => {
+			const { tabs, text } = readWindowObservations().workPageReplaced!;
+			expect(tabs).toEqual([TITLE]);
+			expect(text).toContain('No work of the opened folder is known.');
+		});
+		checks('VS Code has found the text on the real dashboard', () => expect(real().search).toEqual({ there: true, missing: false }));
+		checks('VS Code shows the file with the tasks at line {number}, and the dashboard stays open', (_ctx, line: number) => {
 			const { tabs, topLine, messages } = real().link;
-			expect({ tabs, topLine, messages }).toEqual({ tabs: ['Work.md', 'work-tasks.md'], topLine: 'Two', messages: [] });
+			expect({ tabs, topLine, messages }).toEqual({ tabs: [TITLE, 'work-tasks.md'], topLine: 'Two', messages: [] });
 			expect(line).toBe(NEXT_TASK_LINE);
 		});
-		checks('the real page is open in the formatted view and shows the stage of the work', () => {
-			const { tab, view: shownAs, text } = real().opened;
-			expect({ tab, shownAs }).toEqual({ tab: 'Work.md', shownAs: 'formatted view' });
-			expect(text).toContain(real().stages[0]);
+		checks('the real dashboard is open and shows the stage of the work', () => {
+			expect(real().opened.tab).toBe(TITLE);
+			expect(real().opened.text).toContain(real().stages[0]);
 		});
-		checks('the real page is in front, and VS Code has only one tab for it', () => {
-			expect(real().byCommand.pages).toBe(1);
+		checks('the real dashboard is in front, and VS Code has only one tab for it', () => {
+			expect(real().byCommand.tabs).toBe(1);
 			expect(real().byCommand.text).toContain(real().stages[1]);
-		});
-
-		/** The picture changes the height of the page, so a test goes on only when it is drawn. */
-		const isDrawn = async (text: string) => {
-			if (!pictureIn(text)) return;
-			await expect
-				.poll(async () => (await view!.diagrams()).length || (await view!.diagramNotes())[0]?.message, { timeout: 12_000, interval: 20 })
-				.toBe(1);
-		};
-		const showPage = async (theme: 'light' | 'dark' = 'light') => {
-			const text = workPage(await scene.look());
-			view = await openEditorPage(builtPageHtml());
-			await view.setTheme(theme);
-			await view.receive(text);
-			await isDrawn(text);
-		};
-		does('the page is shown in the formatted view', () => showPage());
-		does('the page is shown in the formatted view, in a {any} theme', (_ctx, theme: 'light' | 'dark') => showPage(theme));
-
-		const boxes = async () => boxesIn(pictureIn(await page())!);
-		const ledTo = async (text: string) => (await boxes()).find((box) => box.text === text)?.leadsTo;
-		checks('the box {string} of the picture leads to {string}', async (_ctx, text: string, others: string) => {
-			expect((await ledTo(text))?.join('; ')).toBe(others.replaceAll(/, (?=Chess|Shop)/g, '; '));
-		});
-		checks('the box {string} of the picture leads to {number} works and {string}', async (_ctx, text: string, count: number, last: string) => {
-			const leadsTo = await ledTo(text);
-			expect(leadsTo?.filter((other) => /^Shop-\d+: Work /.test(other))).toHaveLength(count);
-			expect(leadsTo?.slice(count)).toEqual([last]);
-		});
-		checks('the picture has one work with this name and this stage: {any}', async (_ctx, text: string) => {
-			expect(await ledTo("Claude's turn: 1")).toEqual([`Shop: ${text} / ${text}`]);
-		});
-		checks('the picture has {number} boxes', async (_ctx, count: number) => expect(await boxes()).toHaveLength(count));
-		checks('the page has no picture', async () => expect(await page()).not.toContain('plantuml'));
-		checks('the page is another one, but its picture is the same', async () => {
-			expect(await page()).not.toBe(pageBefore);
-			expect(pictureIn(await page())).toBe(pictureIn(pageBefore!));
-		});
-
-		/** The texts in the drawing, from top to bottom. */
-		const drawnTexts = () =>
-			view!.inPage(() => {
-				const image = document.querySelector<HTMLImageElement>('.cm-diagram img')!;
-				const svg = decodeURIComponent(image.src.slice(image.src.indexOf(',') + 1));
-				const drawn = new DOMParser().parseFromString(svg, 'image/svg+xml');
-				return Array.from(drawn.querySelectorAll('text'))
-					.sort((one, other) => Number(one.getAttribute('y')) - Number(other.getAttribute('y')))
-					.map(({ textContent }) => textContent!.trim());
-			});
-		checks('the drawing shows {string} from top to bottom', async (_ctx, texts: string) => {
-			const wanted = texts.split(', ');
-			expect((await drawnTexts()).filter((text) => wanted.includes(text))).toEqual(wanted);
-		});
-		checks('the drawing has {number} green and {number} grey squares', async (_ctx, green: number, grey: number) => {
-			const [{ colours }] = (await view!.diagrams()) as [Awaited<ReturnType<EditorPage['diagrams']>>[number]];
-			expect(colours.filter(({ text }) => text.startsWith('■'))).toEqual([
-				{ text: '■'.repeat(green), colour: '#1b5e20' },
-				{ text: '■'.repeat(grey), colour: '#6b6b6b' },
-			]);
-		});
-		does('Claude tells this text as the name of a work and as its stage: {any}', (_ctx, text: string) => tell({ stage: text }, text));
-		checks('the drawing shows this name and this stage: {any}', async (_ctx, text: string) => {
-			const wanted = text.replace(/\\uFFFD/g, '\uFFFD');
-			// The other box stands beside it, and has its text at some height between the two.
-			expect((await drawnTexts()).filter((drawn) => drawn !== "Claude's turn: 1")).toEqual([`Shop: ${wanted}`, wanted]);
-		});
-		checks('PlantUML has asked for no file', async () => {
-			expect((await view!.postedMessages()).map(({ type }) => type)).not.toContain('readInclude');
-		});
-
-		/** With the real host code. Only the document and the file of VS Code are stand-ins. */
-		const openOnlyRead = async (text: string) => {
-			onlyRead = new QuestionFile(text, text, undefined, true);
-			view = await openEditorPage(builtPageHtml(), undefined, [], (send) => (askGraspmark = onlyRead!.connect(send)));
-			await expect.poll(() => view!.editorText()).toBe(text);
-			await isDrawn(text);
-		};
-		does('the page is open in the formatted view', async () => openOnlyRead(workPage(await scene.look())));
-		does('a page that can only be read has {any}', (_ctx, part: string) =>
-			openOnlyRead(part === 'a task' ? `- [ ] one\n\n- [ ] **Paused** / **Sent** ${SEND_SIGN}\n` : `# One\n\n- [ ] OK ${STEP_SIGNS.ok}\n- [ ] Other ${STEP_SIGNS.other}\n`),
-		);
-		does('the user has sent the answers, and the open view shows it', async () => {
-			send();
-			const text = workPage(await scene.look());
-			expect(text).not.toBe(onlyRead!.text);
-			onlyRead!.writeOnDisk(text);
-			await expect.poll(() => view!.editorText()).toBe(text);
-		});
-		const selectWork = () => view!.setCursor('# '.length, '# Work'.length);
-		does('the user selects the word "Work"', selectWork);
-		does('the user selects the word "Work" and then {any}', async (_ctx, tries: string) => {
-			const [, action, value] = /^(.*) "(.*)"/.exec(tries) as unknown as [string, string, string];
-			await selectWork();
-			shownLinesBefore = await shownLines();
-			if (action === 'types') await view!.type(value);
-			else if (action === 'pastes') await view!.paste(value);
-			else if (action === 'writes') await view!.compose(value);
-			else if (action === 'presses') await view!.press(value);
-			else await view!.clickButton(value, true);
-		});
-		checks('the button {string} is grey', async (_ctx, name: string) => expect(await view!.isButtonDisabled(name)).toBe(true));
-		does('the user clicks at it', async () => {
-			if (onlyRead!.text.startsWith('#')) await view!.clickStepButton('One', 'OK');
-			else await view!.clickFirstCheckbox();
-		});
-		does('the page asks VS Code to change, to send and to save the text', () => {
-			// First, because the page would have to wait until its refused change is there.
-			askGraspmark({ type: 'send', edit: 0, outside: 0 });
-			askGraspmark({ type: 'webviewChanged', text: '- [x] one\n', edit: 1, outside: 0 });
-			for (const type of ['saveAnswer', 'save', 'merge'] as const) askGraspmark({ type });
-		});
-		checks('the text of the page stays as it was, and nothing is saved', async () => {
-			// As long as a change would need.
-			await new Promise((resolve) => setTimeout(resolve, 200));
-			expect(onlyRead!.text).toBe(onlyRead!.onDisk);
-			expect(await view!.editorText()).toBe(onlyRead!.onDisk);
-			expect(onlyRead!.saves).toBe(0);
-			// A click on a button takes the cursor away, and with it the signs of the heading.
-			const withoutSigns = (all: string[]) => all.map((line) => line.replace(/^#+ /, ''));
-			if (shownLinesBefore) expect(withoutSigns(await shownLines())).toEqual(withoutSigns(shownLinesBefore));
-			expect((await view!.postedMessages()).map(({ type }) => type)).not.toContain('webviewChanged');
-		});
-		checks('a copy of the selection is {string}', async (_ctx, text: string) => expect(await view!.copySelection()).toBe(text));
-		does('a link leads to {string} of the page, {any} the page has got its text', async (_ctx, place: string, when: string) => {
-			const text = workPage(await scene.look());
-			if (when === 'after') await openOnlyRead(text);
-			else {
-				view = await openEditorPage(builtPageHtml());
-				await view.receiveOnlyRead();
-			}
-			await view!.receiveGoTo(place.slice(1));
-			if (when === 'before') await view!.receive(text);
-		});
-		checks('the page shows the line {string} in colour', (_ctx, line: string) => expect.poll(() => view!.colouredLines()).toEqual([line]));
-
-		const shownLines = async () => (await view!.shownText()).split('\n').map((line) => line.trim());
-		checks('the view shows the line {string}', async (_ctx, line: string) => expect(await shownLines()).toContain(lines(line)));
-		checks('the view shows a line that begins with {string}', async (_ctx, beginning: string) => {
-			expect(await shownLines()).toSatisfy((all: string[]) => all.some((one) => one.startsWith(lines(beginning))));
-		});
-		checks('the view shows a line that ends with {string}', async (_ctx, end: string) => {
-			expect(await shownLines()).toSatisfy((all: string[]) => all.some((one) => one.endsWith(lines(end))));
-		});
-		checks('the view has {number} links and no image', async (_ctx, count: number) => {
-			expect(await view!.shownLinks()).toBe(count);
-			expect(await view!.webBoxes()).toEqual([]);
-			// Apart from the picture of Graspmark.
-			expect(await view!.inPage(() => document.querySelectorAll('.cm-content img:not(.cm-widgetBuffer, .cm-diagram img)').length)).toBe(0);
-			expect(view!.outsideRequests()).toEqual([]);
-		});
-		does('the user clicks with Ctrl at {string}', async (_ctx, text: string) => {
-			await view!.mouseTo(`^${text}`);
-			await view!.holdKey('Control');
-			await view!.mouseDown();
-			await view!.mouseUp();
-			await view!.releaseKey('Control');
-		});
-		checks('VS Code is asked for this file, at line {number}', async (_ctx, line: number) => {
-			const [asked] = (await view!.postedMessages()).filter(({ type }) => type === 'openLink');
-			const target = linkTarget((asked as unknown as { address: string }).address, {}, process.platform);
-			expect(target).toMatchObject({ kind: 'file', fragment: `L${line}` });
-			expect((target as { path: string }).path).toBe((await scene.look()).list[0]!.tasks!.file);
 		});
 	});
 

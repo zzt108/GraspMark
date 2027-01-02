@@ -18,7 +18,8 @@ export function activate(context: vscode.ExtensionContext) {
 	void removeOldRuns(thisSystem());
 	const questions = watchQuestionFiles(context);
 	context.subscriptions.push(questions);
-	works = showWorks(() => questions.files());
+	const { links, textSizes } = formattedViews;
+	works = showWorks({ extension: context.extensionUri, links, textSizes, questionFiles: () => questions.files() });
 	// Nothing waits for this one either.
 	bridge = listenForBridge(formattedViews);
 	updateParts(context);

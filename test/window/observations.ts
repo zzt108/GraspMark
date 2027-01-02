@@ -428,26 +428,28 @@ export interface WindowObservations {
 	inBrackets?: ScriptRun & { folder: string };
 	/** What a `cmd` script wrote, one line for each run: before VS Code was closed, and after it had started again. */
 	afterRestart?: { before: string | undefined; after: string | undefined; terminals: string[] };
-	/** The page "Work". A real bridge has told two stages of one work, the second one while the page was open. */
-	workPage?: {
+	/** The Work Dashboard. A real bridge has told two stages of one work, the second one while the dashboard was open. */
+	workDashboard?: {
 		/** How many texts of Graspmark the status bar had before Claude used the bridge. */
 		statusBefore: number;
 		/** After a click on the text in the status bar. */
-		opened: { tab: string; view: View; text: string };
-		/** Around one typed letter. */
-		typed: { before: string; after: string; unsaved: number; messages: string[] };
+		opened: { tab: string; text: string };
 		/** The text of the page after the second stage. */
 		later: string;
-		/** After Ctrl+click on the link to the next task. */
+		/** Whether the search of VS Code has found a text that is on the page, and one that is not. */
+		search: { there: boolean; missing: boolean };
+		/** After a plain click on the next task. */
 		link: { tabs: string[]; topLine: string; messages: string[] };
-		/** The command "Graspmark: Show work" while another tab is in front. */
-		byCommand: { isOffered: boolean; text: string; pages: number };
+		/** The command "Graspmark: Show Work Dashboard" while another tab is in front. */
+		byCommand: { isOffered: boolean; text: string; tabs: number };
 		/** The text of the page after a file with a question, which no bridge knows, was written into the opened folder. */
 		withQuestion: string;
 		stages: [string, string];
 	};
-	/** The text of the page after VS Code was closed and started again. */
-	workPageAfterRestart?: string;
+	/** After VS Code was closed and started again. */
+	workDashboardAfterRestart?: { text: string; tabs: number };
+	/** The tabs of a window that was opened with the page "Work.md" of an earlier version, and the text of the dashboard. */
+	workPageReplaced?: { tabs: string[]; text: string };
 	/** Set when the harness failed; never a result of the code under test. */
 	harnessError?: string;
 }
