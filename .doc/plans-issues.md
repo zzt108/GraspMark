@@ -107,12 +107,6 @@ Parked on 2026-12-22: Windows only for now. Take it up when the project has a re
 
 From the design of Milestone 1a: editing a table in its cells, tables drawn inside lists and quotes (5 of 380 real tables; for quotes see "Draw a table inside a quote with rows and columns"), pasting formatted text from Word or a web page. Opening a link from the view has an entry of its own: "Limits of the links in the formatted view".
 
-### Zoom of the formatted view (2026-12-24)
-
-Done by the feature "Text size" (PR 28), see [its spec](<27-01-01 Text size/spec.md>).
-
-The user's wish after the manual check of Milestone 1a: change the text size of the formatted view with Ctrl+mouse wheel and/or toolbar buttons. Today the view has no size control of its own, and its text does not follow `editor.fontSize`; only the zoom of the whole VS Code window (Ctrl+= and Ctrl+-) changes it.
-
 ### Rare cases of the Send button (2026-12-26)
 
 Found in the QA review of the Send button. All low; the user put them here.

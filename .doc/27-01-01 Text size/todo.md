@@ -45,8 +45,8 @@ Result of task 1 (2027-01-02, VS Code 1.151.1, Playwright wheel, hidden desktop)
   - **Verification:** `npm test` green, an example that measures a tick box at two sizes is red without the repair.
 - [x] **11. The small findings (review.md F4, F5, F6, F8).** Tests for dead buttons in a read-only view, for a second view and for a second folder; the page keeps one theme for each size; the quiet time starts only with a shown message; the height of the note follows the size.
   - **Verification:** `npm test` green, each new example red with its fault.
-- [ ] **12. VS Code itself (review.md F3).** One slow example: a workspace value and a user value, "A+", "Reset text size", a change by hand.
+- [x] **12. VS Code itself (review.md F3).** One slow example: a workspace value and a user value, "A+", "Reset text size", a change by hand.
   - **Verification:** `npm run test:all` green.
 - [x] **13. The documents (review.md F7).** `spec.md` says how a width of a diagram follows the size and names the real files; the comment of `View.ToolbarWorks` excludes "A-" and "A+".
   - **Verification:** `npm test` green, `dwf lint` finds no problem.
-  - Done (2027-01-02). Each new fast example was red with its fault put back; the slow example was red with a folder value written to the user settings. F8 has no example of its own. A `[markdown]` value was not tried in the real VS Code. Task 12 stays open until the full slow run.
+  - Done (2027-01-02). Each new fast example was red with its fault put back; the slow example was red with a folder value written to the user settings. F8 has no example of its own. A `[markdown]` value was not tried in the real VS Code. The full slow run after the repairs was green: 10348 tests, no known failure.
