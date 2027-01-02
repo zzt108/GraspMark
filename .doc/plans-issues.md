@@ -481,6 +481,19 @@ In the slow run of the review of "Guided tests", one window got stuck in the pre
 - **Cause of the stuck window:** not proven. It came back at the same place in a slow run of "Workflow panel" (407 red). The keys that move the tab did nothing, probably because the view was still opening. Since then the test presses them again while there is no second group (`moveToNewGroup`).
 - **To change:** an error of one window turns only the tests red that need this window (`test/support/observed.ts`).
 
+### Harness adapters for Claude Code, OpenCode and Codex (2027-01-02)
+
+Wanted by the user: Graspmark must not be coupled to one harness. Target design: ports and adapters. The host and the bridge depend on an interface, and each harness implements it in one adapter. OpenCode gets its own adapter too, even if it is small.
+
+- Coupled to Claude Code today:
+  - Registration of the bridge, and the check for an existing entry: `src/setUpClaude.ts`.
+  - The folder of the skill and the update of its copy: `src/questionPlaces.ts` (`claudeFolder`), `src/skillCopy.ts`.
+  - Discovery of projects through the trusted folders in `.claude.json`: `src/questionPlaces.ts` (`claudeListFile`, `trustedProjects`).
+  - Notification of the agent: the command `wait` relies on a harness that resumes the agent when a background process exits. OpenCode 2.7.0 does this (tried). For Codex it is not known.
+  - Texts for the agent and for the user that name Claude.
+- Already independent of the harness: the protocol of the bridge. Codex 0.164.0-alpha.11.1 starts it, lists its seven tools, and `settings` and `place` answer (tried on 2027-01-02, without a model).
+- Before the design: the trial of Graspmark in Codex, in Milestone 2 of the project dev-wf-cli.
+
 ### TypeScript 7 when the lint supports it (2027-01-01)
 
 The project stays on TypeScript 6.0.3, because `typescript-eslint` does not support version 7 yet. Look again when it does.
