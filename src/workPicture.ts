@@ -77,9 +77,11 @@ function textOfTasks({ tasks }: Work): string {
 }
 
 function textOfWork(work: Work): string {
-	const { project, name, stage, pr } = work;
+	const { project, name, number, stage, pr } = work;
+	// The number comes after the cut, so that a long name of a project keeps it.
+	const numbered = number === undefined ? escaped(project) : `${escaped(project)}-${number}`;
 	const state = [stage && escaped(stage.text), pr !== undefined && `PR ${pr}`].filter(Boolean).join(', ');
-	return [`**${escaped(project)}: ${escaped(name)}**`, state, textOfTasks(work)].filter(Boolean).join('\\n');
+	return [`**${numbered}: ${escaped(name)}**`, state, textOfTasks(work)].filter(Boolean).join('\\n');
 }
 
 const box = (text: string, style: string, id: string) => `rectangle "${text}" <<${style}>> as ${id}`;

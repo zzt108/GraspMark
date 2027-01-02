@@ -2,11 +2,15 @@
 
 Spec: `spec.md`. Review: `spec-review.md`. Fast tests: `npm test`. Skill tests: `npm run test:skill`. Slow tests: `npm run test:all` (only before the PR is ready, or when the user asks).
 
+Clean baseline (2027-01-02, before the first change of code): `npm run lint` and `npm test` green, no failure. The slow tests did not run.
+
+Batches, one subagent each, one after another: A = task 1, B = tasks 2 to 5, C = tasks 6 to 8, D = tasks 9 and 10. Task 11 stays in the main session.
+
 **Decision (user, 2027-01-02):** the page "Work" shows the number of the question file, as `GraspMark-1: …`; the first file is 1, and a work without a question file has no number. It is part of this PR, with a commit of its own. **Why:** the user wants to see which file belongs to a work.
 
 **Decision (user, 2027-01-02):** the page "Work" as a dashboard is a feature of its own, directly after this one. **Why:** not recorded.
 
-- [ ] **1. The number of the question file** (`src/questionNumber.ts` in the place of the two copies in `src/bridge/project.ts` and `src/spokenSignal.ts`; `src/works.ts`, `src/workPage.ts`, `src/workPicture.ts`). Rule `Work.FileNumbered` in `Work.feature`; the expected values of the other rules get the number, as `spec.md` §5 says. Fault: two works of one project look the same, or a work with only a stage gets a number. Own commit.
+- [x] **1. The number of the question file** (`src/questionNumber.ts` in the place of the two copies in `src/bridge/project.ts` and `src/spokenSignal.ts`; `src/works.ts`, `src/workPage.ts`, `src/workPicture.ts`). Rule `Work.FileNumbered` in `Work.feature`; the expected values of the other rules get the number, as `spec.md` §5 says. Fault: two works of one project look the same, or a work with only a stage gets a number. Own commit.
   - **Verification:** `npm test` green; the new examples red without the number; the order of the works is unchanged.
 
 **Decision (user, 2027-01-02):** every text in the yellow warning box of PlantUML counts as an error. **Why:** a search for the word "deprecated" misses warnings, and finds the word in correct diagrams (spec-review.md F3).

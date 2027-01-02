@@ -6,6 +6,7 @@ import { basename, dirname, join } from 'path';
 import { type Dialogue, factsOf, roundIn, type Stand, standInText, standOf, TURN } from './bridge/dialogue';
 import { dialogueIn, MEMORY_NAME, ROUNDS_FOLDER } from './bridge/memory';
 import { KnownFiles, type LookDisk, lookDisk } from './knownFiles';
+import { questionName } from './questionNumber';
 import { isNetworkPath, keyOf, liesIn, LOOK_MS } from './questionPlaces';
 import { stateLineOf } from './stateLine';
 import { type TaskCount, tasksIn } from './taskList';
@@ -30,6 +31,8 @@ export interface Work {
 	/** The name of the project. */
 	project: string;
 	name: string;
+	/** The number of the question file. Missing without a question file. */
+	number?: string;
 	pr?: number;
 	/** `stopped`: it is the turn of Claude, and there was no activity for some days. */
 	section: 'you' | 'claude' | 'stopped';
@@ -332,6 +335,7 @@ export class WorksLook {
 		return [{
 			project: record ? basename(record.project) || record.project : projectOfFile(dialogue!.file),
 			name: (dialogue ?? record!).work,
+			number: dialogue && questionName(dialogue.file)?.number,
 			pr: isLater ? (record.pr ?? dialogue?.pr) : (dialogue?.pr ?? record?.pr),
 			section,
 			isOpened: this.isOpened(dialogue?.file, record?.project),
@@ -367,6 +371,7 @@ export class WorksLook {
 			list.push({
 				project: projectOfFile(file),
 				name: heading ? withoutSign(heading) : basename(file),
+				number: questionName(file)?.number,
 				section: 'you',
 				isOpened: this.isOpened(file),
 				activity: time ?? 0,

@@ -2,7 +2,7 @@
 
 Generated from the feature files. Do not edit by hand: run the tests with UPDATE_RULES_OVERVIEW=1 to regenerate.
 
-✅ 132 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
+✅ 133 · ◐ 1 · ❌ 0 · ⛔ 0 · 🐞 0
 
 ## Bridge
 
@@ -211,6 +211,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | Work.NoProgressShown | If the last activity of a work under "Claude's turn" is more than 7 days old, the page shows the work under "No progress for more than 7 days". If it is more than 30 days old, the page does not show the work. A work under "Waiting for you" stays there, however old it is, until the user sends the answers or the file with the questions is deleted. | ✅ | 5 | 8 |  | Work.feature |
 | Work.TasksCounted | Claude can name a Markdown file with a list of tasks for a work. The page then shows how many tasks are ticked and how many there are, for example "4 of 11", and the first task without a tick, with a link to its line. Only a tick box at the beginning of a line counts, and none in a code block. | ✅ | 6 | 14 |  | Work.feature |
 | Work.OverviewDrawn | At the top of the page, a picture shows which works wait for the user and which are Claude's turn, with the stage, the pull request and the ticked tasks of each work. Of the works without progress it shows only the number. It shows at most 12 works by name. If no work waits for the user or for Claude, there is no picture. So the user sees at a glance where everything stands. | ✅ | 8 | 11 |  | Work.feature |
+| Work.FileNumbered | The page "Work" shows the number of the question file behind the name of the project. So the user knows which file belongs to a work. The first file has no number in its name and counts as 1. | ✅ | 2 | 4 |  | Work.feature |
 | Work.PageUpToDate | While the page is open, Graspmark checks every 3 seconds whether a work has changed, and shows the change. The user does not have to open the page again. | ✅ | 9 | 10 |  | Work.feature |
 | Work.PageOnlyRead | The user can read and copy the page, but not change it. Graspmark does not save the page as a file, so it adds nothing to the project of the user. | ✅ | 10 | 20 |  | Work.feature |
 | Work.TextShownAsWritten | The page shows the names of works, the headings of questions and the titles of tasks letter by letter, also if they contain Markdown, such as a link. So a project that the user does not trust cannot put a link or an image of its own on the page. | ✅ | 10 | 33 |  | Work.feature |

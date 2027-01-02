@@ -109,7 +109,7 @@ function detailsOf({ stage, tasks, pr }: Work): string {
 	].filter(Boolean).join('\n');
 }
 
-const nameOf = ({ project, name }: Work) => `${project}: ${name}`;
+const nameOf = ({ project, number, name }: Work) => `${project}${number === undefined ? '' : `-${number}`}: ${name}`;
 
 function blocksOf(section: Work['section'], works: Work[], now: number): string[] {
 	if (section === 'stopped') return [works.map((work) => `- ${escapedAtStart(sentence(nameOf(work)))} ${lastActivity(work)}`).join('\n')];

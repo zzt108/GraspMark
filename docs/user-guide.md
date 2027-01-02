@@ -466,7 +466,7 @@ After 30 days without activity, a work under "Claude's turn" or "No progress" le
 
 For a work under "Waiting for you" or "Claude's turn", the page shows what it knows of these:
 
-- the name of the project and of the work
+- the name of the project and of the work. A number behind the project, as in "Shop-2", names the question file: `Shop-dialogue.md` is 1, `Shop-dialogue-2.md` is 2. A work without a question file has no number.
 - a link to the question file, if the work waits for you, else the time of the last activity
 - the stage, such as "Phase 3, implementation", and the time when Claude told it
 - how many tasks are ticked, if Claude has named a file with tasks, and a link to the first open one
