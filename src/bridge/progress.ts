@@ -1,4 +1,5 @@
-/** Records where a piece of work stands, for the page "Work": its stage, its pull request and its file with tasks. */
+/** Records where a piece of work stands, for the page "Work": its stage, its reports, its pull request and
+ * its file with tasks. */
 import { promises } from 'fs';
 import { isAbsolute, resolve } from 'path';
 import { isNetworkPath } from '../questionPlaces';
@@ -14,12 +15,19 @@ import { projectWorks } from './works';
 
 /** In characters. */
 export const LONGEST_STAGE = 60;
+export const LONGEST_REPORT = 100;
+/** A day. */
+export const MOST_MINUTES = 24 * 60;
 
 export interface Progress extends NamedWork {
 	/** A folder of the project, also one of a linked working tree. */
 	folder: string;
 	/** What Claude does now, in the language of the user. */
 	stage?: string;
+	/** One more thing that Claude has done or does, in the language of the user. */
+	report?: string;
+	/** How long Claude expects to work until it is done. */
+	minutesLeft?: number;
 	/** The path of a Markdown file with tasks. */
 	tasks?: string;
 	/** The work has ended. */
@@ -29,14 +37,20 @@ export interface Progress extends NamedWork {
 /** `others`: the other works that are recorded for this project. */
 export type Recorded = { others: NamedWork[] } & ({ is: 'recorded'; record: WorkRecord } | { is: 'ended'; work: string });
 
-function checkedStage(stage: string): string {
-	const text = stage.trim();
+/** `what` says what the line is for. */
+function checkedLine(name: string, value: string, longest: number, what: string): string {
+	const text = value.trim();
 	const length = [...text].length;
-	if (length === 0 || !isOneLine(text)) throw new Refusal('"stage" has to say in one line what you do now. Nothing has changed.');
-	if (length > LONGEST_STAGE) {
-		throw new Refusal(`"stage" has ${length} characters, and only ${LONGEST_STAGE} are allowed. Nothing has changed.`);
+	if (length === 0 || !isOneLine(text)) throw new Refusal(`"${name}" has to say in one line ${what}. Nothing has changed.`);
+	if (length > longest) {
+		throw new Refusal(`"${name}" has ${length} characters, and only ${longest} are allowed. Nothing has changed.`);
 	}
 	return text;
+}
+
+function checkedMinutes(minutes: number): number {
+	if (Number.isInteger(minutes) && minutes >= 1 && minutes <= MOST_MINUTES) return minutes;
+	throw new Refusal(`"minutesLeft" has to be a whole number from 1 to ${MOST_MINUTES}. Nothing has changed.`);
 }
 
 async function checkedTasks(tasks: string, project: Project): Promise<string> {
@@ -92,7 +106,11 @@ export async function progress(asked: Progress, outside: Outside): Promise<Recor
 		return { is: 'ended', work: found?.record.work ?? work, others: othersThan(belonging) };
 	}
 
-	const stage = asked.stage === undefined ? undefined : { text: checkedStage(asked.stage), told: outside.now() };
+	const told = outside.now();
+	const stage = asked.stage === undefined ? undefined : { text: checkedLine('stage', asked.stage, LONGEST_STAGE, 'what you do now'), told };
+	const report =
+		asked.report === undefined ? undefined : { text: checkedLine('report', asked.report, LONGEST_REPORT, 'what you have done or do'), told };
+	const end = asked.minutesLeft === undefined ? undefined : { at: told + checkedMinutes(asked.minutesLeft) * 60_000, told };
 	const tasks = asked.tasks === undefined ? undefined : await checkedTasks(asked.tasks, project);
 	const before = found?.record;
 	const record: WorkRecord = {
@@ -101,6 +119,8 @@ export async function progress(asked: Progress, outside: Outside): Promise<Recor
 		work: before?.work ?? work,
 		pr: asked.pr ?? before?.pr,
 		stage: stage ?? before?.stage,
+		reports: report ? [...(before?.reports ?? []), report] : before?.reports,
+		end: end ?? before?.end,
 		tasks: tasks ?? before?.tasks,
 		changed: outside.now(),
 	};

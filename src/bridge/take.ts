@@ -44,7 +44,7 @@ export async function take(asked: string, outside: Outside): Promise<Taken> {
 		// Somebody has saved the file meanwhile.
 		if (!written) continue;
 		// Only now, so that the answers count as read only when the writing has worked.
-		await saveMemory({ path, dialogue: answersRead(dialogue, written.toString('utf8')) }, outside);
+		await saveMemory({ path, dialogue: answersRead(dialogue, written.toString('utf8'), outside.now()) }, outside);
 		const round = roundIn(dialogue, facts)?.number;
 		return { is: 'taken', file, round, text, steps: stepsIn(text), ...waitStep(path, outside) };
 	}

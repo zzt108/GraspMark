@@ -27,6 +27,10 @@ export interface WorkRecord extends NamedWork {
 	project: string;
 	/** What Claude does now, in the language of the user, and the time at which Claude has told it. */
 	stage?: { text: string; told: number };
+	/** All that Claude has reported about the work, the oldest first. */
+	reports?: { text: string; told: number }[];
+	/** The time at which Claude expects to be done, and the time at which Claude has told it. */
+	end?: { at: number; told: number };
 	/** The path of the Markdown file with the tasks. */
 	tasks?: string;
 	/** The time of the last change of this record. */
@@ -39,14 +43,26 @@ export type ReadRecord = { is: 'whole'; record: WorkRecord } | { is: 'newer' } |
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isNumber = (value: unknown): value is number => typeof value === 'number';
 
+/** A text together with the time at which Claude has told it. */
+function isTold(value: unknown): boolean {
+	const { text, told } = (value ?? {}) as Record<string, unknown>;
+	return isText(text) && isNumber(told);
+}
+
+function isEnd(value: unknown): boolean {
+	const { at, told } = (value ?? {}) as Record<string, unknown>;
+	return isNumber(at) && isNumber(told);
+}
+
 function isRecord(value: object): value is WorkRecord {
-	const { project, work, pr, stage, tasks, changed } = value as Record<string, unknown>;
-	const { text, told } = (stage ?? {}) as Record<string, unknown>;
+	const { project, work, pr, stage, reports, end, tasks, changed } = value as Record<string, unknown>;
 	return (
 		[project, work].every(isText) &&
 		isNumber(changed) &&
 		(pr === undefined || isNumber(pr)) &&
-		(stage === undefined || (isText(text) && isNumber(told))) &&
+		(stage === undefined || isTold(stage)) &&
+		(reports === undefined || (Array.isArray(reports) && reports.every(isTold))) &&
+		(end === undefined || isEnd(end)) &&
 		(tasks === undefined || isText(tasks))
 	);
 }

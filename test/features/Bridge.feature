@@ -835,10 +835,10 @@ Feature: Bridge
         | off   | 0     |
 
   Rule: Bridge.ProgressKept
-    The bridge is the small program through which Claude reaches Graspmark. Through it, Claude can tell where a work stands, its pull request and its file with tasks. If Claude tells only one of these, the bridge keeps the others as they were. If Claude says that the work has ended, the bridge deletes all three, and the page does not show the work any more. If a question of this work still waits for the user, the page goes on showing the work until Claude finishes it, or until the file with the question is deleted.
+    The bridge is the small program through which Claude reaches Graspmark. Through it, Claude can tell where a work stands, its pull request, its file with tasks, a report and the minutes that are left. If Claude tells only one of these, the bridge keeps the others as they were. The bridge keeps all reports. If Claude says that the work has ended, the bridge deletes all of this, and the page does not show the work any more. If a question of this work still waits for the user, the page goes on showing the work until Claude finishes it, or until the file with the question is deleted.
 
-    # A record is what the bridge keeps of one work: its stage, its pull request and its file with tasks. The page "Work"
-    # shows the records. If an example names no work, it is about "Guided tests". The project "Shop" has a file "todo.md"
+    # A record is what the bridge keeps of one work: its stage, its reports, its expected end, its pull request and its
+    # file with tasks. The page "Work" shows the records. If an example names no work, it is about "Guided tests". The project "Shop" has a file "todo.md"
     # with tasks.
     Scenario: The pull request comes later
       Given Claude has told the stage "Planning"
@@ -855,6 +855,41 @@ Feature: Bridge
         | stage        | Building      | Building | 25 | todo.md       |
         | pull request | 26            | Planning | 26 | todo.md       |
         | tasks        | docs/tasks.md | Planning | 25 | docs/tasks.md |
+
+    Scenario: Claude reports twice
+      Given Claude has told the report "Task 1 is done" and 30 minutes left
+      When Claude tells only the report "Task 2 runs"
+      Then the record has the reports "Task 1 is done, Task 2 runs"
+      And the record expects the end in 30 minutes
+
+    Scenario: Claude tells only a stage after a report
+      Given Claude has told the report "Task 1 is done" and 30 minutes left
+      When Claude tells only the stage "Building"
+      Then the record has the reports "Task 1 is done"
+      And the record expects the end in 30 minutes
+
+    Scenario: A second estimate replaces the first
+      Given Claude has told the report "Task 1 is done" and 30 minutes left
+      When Claude tells only the minutes "45"
+      Then the record has the reports "Task 1 is done"
+      And the record expects the end in 45 minutes
+
+    # The report in the first example has 101 characters.
+    Scenario Outline: The bridge cannot record a report or an estimate
+      Given Claude has told the report "Task 1 is done" and 30 minutes left
+      When Claude tells only the <what> "<value>"
+      Then the bridge refuses it, and the reason names "<reason>"
+      And the record has the reports "Task 1 is done"
+      And the record expects the end in 30 minutes
+
+      Examples:
+        | what    | value                                                                                                 | reason       |
+        | report  | Task 2 runs: the bridge, its tests, the page, the picture, the status bar, the guide and the overview | only 100     |
+        | report  | Task 2 runs\nTask 3 waits                                                                             | in one line  |
+        | report  |                                                                                                       | in one line  |
+        | minutes | 0                                                                                                     | whole number |
+        | minutes | 1441                                                                                                  | whole number |
+        | minutes | 2.5                                                                                                   | whole number |
 
     Scenario: No window of VS Code is open
       Given no window is open
@@ -1004,6 +1039,21 @@ Feature: Bridge
       And Claude has told the stage "Planning"
       When Claude tells the stage "Merging" and finishes the work at the same moment
       Then there is no record
+
+  Rule: Bridge.ReportsRequested
+    Graspmark asks Claude to report about every 5 minutes, with the minutes that are left.
+
+    Scenario Outline: An answer after which it is the turn of Claude, or of the user
+      When Claude gets the answer "<answer>"
+      Then the answer asks for a report about every 5 minutes: <asks>
+
+      Examples:
+        | answer   | asks |
+        | free     | yes  |
+        | taken    | yes  |
+        | recorded | yes  |
+        | waiting  | no   |
+        | paused   | no   |
 
   Rule: Bridge.OnlyKeyAccepted
     Each VS Code window has a secret key, which the bridge reads from a file in the user's home folder. Graspmark opens a file only for a request from this computer with this key. So no web page and no other computer can open a file.

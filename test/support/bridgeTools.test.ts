@@ -83,7 +83,7 @@ describe('the next step in the answer', () => {
 		const { is, says } = await place({ pr: 25 });
 		expect(is).toBe('free');
 		expect(says).toContain(`file: ${disk.path(1)}\nround: 1\nThe heading begins with exactly "# PR 25, round 1: ",`);
-		expect(says).toMatch(/Next: Replace the whole text.*"hand_over"\.$/);
+		expect(says).toMatch(/Next: Replace the whole text.*"hand_over"\. While it is your turn/);
 	});
 
 	it('of `place` is to ask again when the work is unknown', async () => {
@@ -232,17 +232,17 @@ describe('the next step in the answer', () => {
 	});
 
 	it('of `place` and `take` reminds of `progress`', async () => {
-		expect((await place()).says).toMatch(/Next: .*If the stage of the work has changed, tell it with "progress"\./);
+		expect((await place()).says).toMatch(/Next: .*call "progress" about every 5 minutes.*if it has changed\./);
 		const { file } = await handOver();
 		disk.send(file);
-		expect((await claude.call('take', { file })).says).toMatch(/If a new stage of the work begins with them, tell it with "progress"\./);
+		expect((await claude.call('take', { file })).says).toMatch(/call "progress" about every 5 minutes.*if it has changed\./);
 	});
 
 	it('of `progress` is to go on, with all that is recorded and the other works', async () => {
 		const tell = (more: object) => claude.call('progress', { folder: disk.project, work: 'Icons', ...more });
 		const first = await tell({ stage: 'Planning', pr: 25 });
 		expect(first.is).toBe('recorded');
-		expect(first.says).toBe('recorded\nwork: Icons\npr: 25\nstage: Planning\n\nNext: Go on with the work, and call "progress" again when its stage changes.');
+		expect(first.says).toMatch(/^recorded\nwork: Icons\npr: 25\nstage: Planning\n\nNext: Go on with the work\. While it is your turn, call "progress" about every 5 minutes.*if it has changed\.$/);
 		const second = await tell({ work: 'Sounds' });
 		expect(second.says).toContain('Other works that are recorded for this project:\n- the work "Icons", PR 25\n');
 		expect(second.says).toMatch(/Next: .*the same piece of work under another name, call "progress" with the name "Sounds" and "done"/);

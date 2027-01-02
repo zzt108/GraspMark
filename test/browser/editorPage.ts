@@ -322,6 +322,8 @@ export interface EditorPage {
 	webBoxActions(): Promise<string[]>;
 	/** The `Referer` of every request that left the page and had one. */
 	namedPages(): string[];
+	/** The text of the first line of which something is in view. */
+	topLine(): Promise<string>;
 	/** Scrolls until the line is at the top and all pictures that are drawn there have loaded. */
 	scrollToTop(line: string): Promise<void>;
 	/** Scrolls to the end, until all pictures that are drawn there have loaded. */
@@ -1113,6 +1115,15 @@ export async function openEditorPage(
 		},
 		textHeight: () => page.locator('.cm-content').evaluate((element) => parseFloat(getComputedStyle(element).fontSize)),
 		tickBoxWidth: () => page.locator('.cm-item-sign input').evaluate((element) => element.getBoundingClientRect().width),
+		async topLine() {
+			return page.locator('.cm-scroller').evaluate(async (scroller) => {
+				// CodeMirror measures and scrolls in the next frames.
+				await new Promise((resolve) => setTimeout(resolve, 300));
+				const top = scroller.getBoundingClientRect().top;
+				const line = Array.from(scroller.querySelectorAll('.cm-line')).find((element) => element.getBoundingClientRect().bottom > top + 1);
+				return line?.textContent ?? '';
+			});
+		},
 		async topParagraph() {
 			return page.locator('.cm-scroller').evaluate(async (scroller) => {
 				// CodeMirror measures and scrolls in the next frames.

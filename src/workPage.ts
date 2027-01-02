@@ -29,6 +29,9 @@ const addressOf = (file: string) => pathToFileURL(file).href.replace(/&/g, '%26'
 
 const link = (text: string, file: string, line?: number) => `[${text}](<${addressOf(file)}${line === undefined ? '' : `#L${line}`}>)`;
 
+/** After so many minutes without activity, the page says how long Claude has been silent. */
+const SILENT_MINUTES = 7;
+
 /** In the time zone of the user. */
 function timeText(time: number): string {
 	const date = new Date(time);
@@ -36,6 +39,33 @@ function timeText(time: number): string {
 	const day = [date.getFullYear(), two(date.getMonth() + 1), two(date.getDate())].join('-');
 	return `${day} ${two(date.getHours())}:${two(date.getMinutes())}`;
 }
+
+/** Only the time of the day for a time of today. */
+function shortTime(time: number, now: number): string {
+	const [day, clock] = timeText(time).split(' ') as [string, string];
+	return timeText(now).startsWith(day) ? clock : `${day} ${clock}`;
+}
+
+const counted = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 's'}`;
+
+/** In minutes up to an hour, then in whole hours, then in whole days. */
+function spanText(minutes: number): string {
+	if (minutes < 60) return counted(minutes, 'minute');
+	return minutes < 24 * 60 ? counted(Math.floor(minutes / 60), 'hour') : counted(Math.floor(minutes / (24 * 60)), 'day');
+}
+
+/** When Claude expects to be done, and how long there has been no news. */
+function newsOf({ end, activity }: Work, now: number): string {
+	const silent = Math.floor((now - activity) / 60_000);
+	return [
+		end !== undefined && `Estimated end: ${shortTime(end, now)}.${now > end ? ' Overdue.' : ''}`,
+		silent >= SILENT_MINUTES && `No news for ${spanText(silent)}.`,
+	].filter(Boolean).join(' ');
+}
+
+/** A list with another sign than that of the details, else Markdown would join the two. */
+const reportsOf = ({ reports }: Work, now: number) =>
+	(reports ?? []).map(({ text, told }) => `* ${shortTime(told, now)} ${escaped(text)}`).join('\n');
 
 function textOfQuestions(questions: Questions): string {
 	switch (questions.is) {
@@ -81,9 +111,10 @@ function detailsOf({ stage, tasks, pr }: Work): string {
 
 const nameOf = ({ project, name }: Work) => `${project}: ${name}`;
 
-function blocksOf(section: Work['section'], works: Work[]): string[] {
+function blocksOf(section: Work['section'], works: Work[], now: number): string[] {
 	if (section === 'stopped') return [works.map((work) => `- ${escapedAtStart(sentence(nameOf(work)))} ${lastActivity(work)}`).join('\n')];
-	return works.flatMap((work) => [`### ${escaped(nameOf(work))}`, paragraphOf(work), detailsOf(work)]);
+	const ofClaude = (work: Work) => (section === 'claude' ? [newsOf(work, now), reportsOf(work, now)] : []);
+	return works.flatMap((work) => [`### ${escaped(nameOf(work))}`, paragraphOf(work), ...ofClaude(work), detailsOf(work)]);
 }
 
 function textOfLeftOut(leftOut: number): string {
@@ -99,7 +130,7 @@ function textWithoutWork({ hasFolder, list }: Works): string {
 export function workPage(works: Works): string {
 	const sections = TITLES.flatMap(([section, title]) => {
 		const own = works.list.filter((work) => work.section === section);
-		return own.length > 0 ? [`## ${title}`, ...blocksOf(section, own)] : [];
+		return own.length > 0 ? [`## ${title}`, ...blocksOf(section, own, works.now)] : [];
 	});
 	return `${['# Work', workPicture(works.list), textWithoutWork(works), ...sections, textOfLeftOut(works.leftOut)].filter(Boolean).join('\n\n')}\n`;
 }

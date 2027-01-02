@@ -10,7 +10,7 @@ import { handOver } from './handOver';
 import { INSTRUCTIONS } from './instructions';
 import { fullError, type Outside, Refusal } from './outside';
 import { place } from './place';
-import { LONGEST_STAGE, progress } from './progress';
+import { LONGEST_REPORT, LONGEST_STAGE, MOST_MINUTES, progress } from './progress';
 import { settings } from './settings';
 import { take } from './take';
 import type { Windows } from './windows';
@@ -49,6 +49,7 @@ Answers:
 - finished: the file shows the outcome.
 - answered, paused, replaced: the file stays as it is, because the user has changed something.`,
 	progress: `Records where a piece of work stands, so that the user can see it for all projects. It needs no question file. Call it when a work begins, when its stage changes, and when the work ends without "finish", which ends the record too.
+While it is your turn, call it also about every 5 minutes, and before a step that takes longer, with a "report" and "minutesLeft". The user sees all reports and the estimated end. A sign of life of a subagent goes the same way.
 What you leave out stays as it was. The tasks are counted in the file, so do not call it for each task.
 Answers:
 - recorded: this is known of the work now. The answer names the other works of the project, so that you notice a second name for the same work.
@@ -156,6 +157,8 @@ export function bridgeServer(windows: Windows, outside: Outside, version: string
 				work: z.string().describe('The name of the piece of work, the same as in "place".'),
 				pr: z.int().positive().optional().describe('The number of its pull request, as soon as there is one.'),
 				stage: z.string().optional().describe(`What you do now, as one line of up to ${LONGEST_STAGE} characters in the user's language, for example "Implementation".`),
+				report: z.string().optional().describe(`One more report, as one line of up to ${LONGEST_REPORT} characters in the user's language: what is finished or what runs now.`),
+				minutesLeft: z.number().optional().describe(`Your estimate of the time until you are done, in whole minutes from 1 to ${MOST_MINUTES}.`),
 				tasks: z.string().optional().describe('The absolute path of a Markdown file of the project with the tasks as tick boxes.'),
 				done: z.boolean().optional().describe('true when the work has ended. If it has a question file, call "finish" instead.'),
 			}),

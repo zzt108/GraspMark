@@ -795,7 +795,7 @@ describe('the number of the next round', () => {
 	const after = (dialogue: Dialogue, number: number, pr?: number) => {
 		const next = { number, pr, beginning: `# ${number}: `, given: 0 };
 		const text = roundText(`# ${number}: a`);
-		return answersRead(handedOver({ ...dialogue, pr, next }, WAITING + text), READ + text);
+		return answersRead(handedOver({ ...dialogue, pr, next }, WAITING + text), READ + text, Date.now());
 	};
 
 	it('goes on for a pull request that the work had before', () => {

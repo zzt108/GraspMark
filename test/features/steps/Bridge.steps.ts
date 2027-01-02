@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, promises, readdirSync, readFileSync, rmSync, sta
 import { basename, dirname, join } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect, vi } from 'vitest';
-import { finishAnswer } from '../../../src/bridge/answers';
+import { finishAnswer, placeAnswer, progressAnswer, takeAnswer } from '../../../src/bridge/answers';
 import type { Told } from '../../../src/bridge/elsewhere';
 import type { Finished } from '../../../src/bridge/finish';
 import type { HandedOver } from '../../../src/bridge/handOver';
@@ -207,6 +207,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	let answered: Finished | Told | Error | undefined;
 	/** What the bridge says when Claude tells where a work stands. */
 	let recorded: Recorded | undefined;
+	let answerText = '';
 	/** What file 1 held before that, or what the user has saved meanwhile. */
 	let kept: string;
 	let bell: QuestionBell | undefined;
@@ -1066,9 +1067,55 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		);
 		When('Claude tells the stage {string}', (_ctx, stage: string) => tell({ stage }));
 		When('Claude tells the pull request {number}', (_ctx, pr: number) => tell({ pr }));
-		When('Claude tells only the {any} {string}', (_ctx, what: string, value: string) =>
-			tell(what === 'stage' ? { stage: value.replace('\\n', '\n') } : what === 'tasks' ? { tasks: taskFile(value) } : { pr: Number(value) }),
+		When('Claude tells only the {any} {string}', (_ctx, what: string, value: string) => {
+			const line = value.replace('\\n', '\n');
+			const told: Record<string, () => Omit<Partial<Progress>, 'folder'>> = {
+				stage: () => ({ stage: line }),
+				report: () => ({ report: line }),
+				minutes: () => ({ minutesLeft: Number(value) }),
+				tasks: () => ({ tasks: taskFile(value) }),
+				'pull request': () => ({ pr: Number(value) }),
+			};
+			return tell(told[what]!());
+		});
+		When('Claude gets the answer {string}', async (_ctx, is: string) => {
+			const next = async () => {
+				const placed = await disk.place({ work: 'Guided tests' });
+				if (placed.is === 'unknown') throw new Error(placed.is);
+				return placed;
+			};
+			let said: string;
+			if (is === 'recorded') said = progressAnswer(await disk.progress({ work: 'Guided tests' }));
+			else {
+				const placed = await next();
+				if (is === 'free') said = placeAnswer(placed);
+				else {
+					await disk.handOver(placed.file, roundText(`${'heading' in placed ? placed.heading : ''}the questions`));
+					if (is === 'waiting') said = placeAnswer(await next());
+					else {
+						if (is === 'taken') disk.send(placed.file);
+						said = takeAnswer(await disk.take(placed.file))[0]!;
+					}
+				}
+			}
+			expect(said.split('\n')[0]).toBe(is);
+			answerText = said;
+		});
+		Then('the answer asks for a report about every 5 minutes: {any}', (_ctx, asks: string) => {
+			expect(/call "progress" about every 5 minutes/.test(answerText)).toBe(asks === 'yes');
+		});
+		step('Claude has told the report {string} and {number} minutes left', (_ctx, report: string, minutesLeft: number) =>
+			tell({ report, minutesLeft }),
 		);
+		for (const keyword of [Then, And]) {
+			keyword('the record has the reports {string}', (_ctx, texts: string) => {
+				expect(theRecord().reports?.map(({ text }) => text).join(', ')).toBe(texts);
+			});
+			keyword('the record expects the end in {number} minutes', (_ctx, minutes: number) => {
+				const { at, told } = theRecord().end!;
+				expect(at - told).toBe(minutes * 60_000);
+			});
+		}
 		When('Claude tells the tasks {string} of this working tree', (_ctx, tasks: string) => {
 			writeFileSync(disk.sessionPath(tasks), '- [ ] **1. The first task.**\n');
 			return tell({ tasks: disk.sessionPath(tasks) });

@@ -29,6 +29,9 @@ describe('the text of a record', () => {
 		['a form of 0', withForm(0)],
 		['no work', textOfRecord({ ...RECORD, work: undefined! })],
 		['a stage without its time', textOfRecord({ ...RECORD, stage: { text: 'Planning' } as never })],
+		['reports that are no list', textOfRecord({ ...RECORD, reports: {} as never })],
+		['a report without its time', textOfRecord({ ...RECORD, reports: [{ text: 'Task 1 is done' } as never] })],
+		['an estimated end that is no time', textOfRecord({ ...RECORD, end: { at: '14:30', told: 1 } as never })],
 		['a path that is no text', textOfRecord({ ...RECORD, tasks: 5 as never })],
 	])('is broken with %s', (_what, text) => {
 		expect(readRecord(text)).toEqual({ is: 'broken' });
@@ -141,6 +144,29 @@ describe('on the disk', () => {
 	it('a stage has up to 60 characters, and one that looks like two counts once', async () => {
 		await disk.progress({ work: 'Icons', stage: ` ${'🎨'.repeat(60)} ` });
 		expect(recordOf(disk.records()[0]!.text).record.stage!.text).toBe('🎨'.repeat(60));
+	});
+
+	it('the end of a work does not look at a report or an estimate', async () => {
+		await disk.progress({ work: 'Icons', report: 'Task 1 is done' });
+		expect(await disk.progress({ work: 'Icons', done: true, report: '', minutesLeft: 0 })).toMatchObject({ is: 'ended' });
+		expect(disk.records()).toEqual([]);
+	});
+
+	it('the time of the answers changes only with new answers', async () => {
+		const placed = await disk.place({ work: 'Icons' });
+		if (placed.is !== 'free') throw new Error(placed.is);
+		await disk.handOver(placed.file, roundText(`${placed.heading}the colours`));
+		disk.send(placed.file);
+		const readAt = async () => {
+			await disk.read(placed.file);
+			return (await disk.memoryOf(placed.file)).dialogue.readAt!;
+		};
+		const first = await readAt();
+		disk.pass(60_000);
+		expect(await readAt()).toBe(first);
+		disk.pauseAnswer(placed.file);
+		disk.send(placed.file, 'no');
+		expect(await readAt()).toBeGreaterThanOrEqual(first + 60_000);
 	});
 
 	it('a path to a server is refused before anybody asks the server', async () => {
