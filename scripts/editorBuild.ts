@@ -1,4 +1,4 @@
-/** Builds the editor of the formatted view, the files for diagrams, the grammars and the licence file, and tells whether that build is up to date. */
+/** Builds the editor of the formatted view, the page of the Work Dashboard, the files for diagrams, the grammars and the licence file, and tells whether that build is up to date. */
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -16,6 +16,8 @@ export interface EditorBuildOptions {
 const OUTPUTS = [
 	'dist/editor.js',
 	'dist/editor.css',
+	'dist/dashboard.js',
+	'dist/dashboard.css',
 	LICENCE_FILE,
 	'dist/diagramEngine.js',
 	'dist/diagramEmoji.js',
@@ -114,6 +116,18 @@ async function hostFiles(root: string): Promise<string[]> {
 	return Object.keys(metafile.inputs);
 }
 
+/** It uses no library, so the licence file has nothing about it. */
+async function bundleDashboard(root: string): Promise<void> {
+	await build({
+		absWorkingDir: root,
+		entryPoints: ['src/dashboard/page.js'],
+		outfile: 'dist/dashboard.js',
+		bundle: true,
+		minify: true,
+		logLevel: 'warning',
+	});
+}
+
 async function bundleWithEsbuild(root: string): Promise<void> {
 	const grammars = codeGrammars(root);
 	const languages = writeCodeGrammars(root, grammars);
@@ -132,6 +146,7 @@ async function bundleWithEsbuild(root: string): Promise<void> {
 	});
 	const files = Object.entries(metafile.outputs['dist/editor.js']!.inputs).filter(([, { bytesInOutput }]) => bytesInOutput > 0);
 	writeLicences(root, [...files.map(([file]) => file), ...(await hostFiles(root))], grammars);
+	await bundleDashboard(root);
 	await bundleDiagramEngine(root);
 }
 
@@ -141,7 +156,7 @@ function readInput(file: string): string {
 }
 
 function hashInputs(root: string): string {
-	const sources = ['src/editor', 'scripts/licences']
+	const sources = ['src/editor', 'src/dashboard', 'scripts/licences']
 		.flatMap((folder) => readdirSync(join(root, folder), { recursive: true, withFileTypes: true }))
 		.filter((entry) => entry.isFile())
 		.map((entry) => relative(root, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))

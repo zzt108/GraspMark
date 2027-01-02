@@ -4,7 +4,8 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { hashOfPath } from '../../src/bridge/memory';
 import { type LookDisk, lookDisk } from '../../src/knownFiles';
-import { workPage } from '../../src/workPage';
+import type { DashboardPage } from '../../src/dashboardMessages';
+import { dashboardPage, workPage } from '../../src/workPage';
 import { type Works, WorksLook } from '../../src/works';
 import { WorkWatch } from '../../src/workWatch';
 import { BridgeOnDisk } from './bridgeOnDisk';
@@ -204,6 +205,11 @@ export class WorksOnDisk {
 	/** The text of the page now, as `readable`. */
 	async page(): Promise<string> {
 		return this.readable(workPage(await this.look()));
+	}
+
+	/** What the Work Dashboard shows now. */
+	async dashboard(): Promise<DashboardPage> {
+		return dashboardPage(await this.look());
 	}
 
 	/** With short links: without the folder of the tests, and with the codes of the address resolved. */

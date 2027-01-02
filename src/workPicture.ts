@@ -46,7 +46,7 @@ export const onOneLine = (text: string) => text.replace(/[\p{Cc}\u2028\u2029]+/g
 export const fullSquares = ({ ticked, all }: { ticked: number; all: number }) => Math.floor((ticked * SQUARES) / all);
 export const bar = (full: number, fullSquare: string, emptySquare: string) => fullSquare.repeat(full) + emptySquare.repeat(SQUARES - full);
 
-const cut = (text: string) => {
+export const cut = (text: string) => {
 	const signs = Array.from(text);
 	return signs.length > LONGEST_NAME ? `${signs.slice(0, LONGEST_NAME).join('').trimEnd()}…` : text;
 };

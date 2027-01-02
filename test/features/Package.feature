@@ -3,6 +3,7 @@ Feature: Package
   # - Pull request: a change of Graspmark on GitHub, with a number. For each one the folder `.version/` holds an
   #   empty file with this number in its name, for example `pr-9`.
   # - Editor file: the part of Graspmark in which the user types, built from many source files.
+  # - Work Dashboard: the page that shows the works of all projects, built together with the editor file.
   # - Diagram files: the program that draws PlantUML diagrams and its emoji pictures. Both come from the library
   #   `@plantuml/core`, and are built together with the editor file.
   # - Grammar: a file with the patterns by which Graspmark reads the code of one language. The package has one script
@@ -37,6 +38,8 @@ Feature: Package
         | extension/dist/bridge.LICENSE.txt                      |
         | extension/dist/bridge.js                               |
         | extension/dist/code/                                   |
+        | extension/dist/dashboard.css                           |
+        | extension/dist/dashboard.js                            |
         | extension/dist/diagramEmoji.js                         |
         | extension/dist/diagramEngine.LICENSE.txt               |
         | extension/dist/diagramEngine.js                        |
@@ -137,7 +140,7 @@ Feature: Package
       And building it did not change "package.json"
 
   Rule: Package.EditorUpToDate
-    The build for trying out Graspmark (`npm run webpack`) makes the editor file, the diagram files, the grammars and the licence file only if one of them is missing, if their last build was interrupted, or if anything that they are made from has changed. So the developer does not try out an old editor, and does not wait for a build that is not needed. If the files have to be made and an installed library of the editor or of the diagrams is not the version that `package.json` names, the build stops, and the error names the command `npm ci`, which installs the right one.
+    The build for trying out Graspmark (`npm run webpack`) makes the editor file, the files of the Work Dashboard, the diagram files, the grammars and the licence file only if one of them is missing, if their last build was interrupted, or if anything that they are made from has changed. So the developer does not try out an old editor, and does not wait for a build that is not needed. If the files have to be made and an installed library of the editor or of the diagrams is not the version that `package.json` names, the build stops, and the error names the command `npm ci`, which installs the right one.
 
     # `npm run package` makes these files every time.
 
@@ -150,11 +153,14 @@ Feature: Package
       Examples:
         | change                                  | built |
         | no editor file                          | yes   |
+        | no script of the Work Dashboard         | yes   |
+        | no style file of the Work Dashboard     | yes   |
         | no diagram engine file                  | yes   |
         | no diagram emoji file                   | yes   |
         | no grammar                              | yes   |
         | no licence file                         | yes   |
         | a source file changed                   | yes   |
+        | src/dashboard/page.js changed           | yes   |
         | src/outsideChange.ts changed            | yes   |
         | src/textChange.ts changed               | yes   |
         | src/headings.ts changed                 | yes   |
