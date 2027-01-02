@@ -15,16 +15,18 @@ Batches, one subagent each, one after another: A = task 1, B = tasks 2 to 5, C =
 
 **Decision (user, 2027-01-02):** every text in the yellow warning box of PlantUML counts as an error. **Why:** a search for the word "deprecated" misses warnings, and finds the word in correct diagrams (spec-review.md F3).
 
-- [ ] **2. One reader for the answers of PlantUML** (`src/diagramResult.ts`, moved from `src/editor/diagramResult.js`; new: the texts of the warning box). The editor, `scripts/editorBuild.ts` and `test/support/ownDiagrams.check.ts` use it (spec-review.md F3, F10). Fault: a second warning is lost, or a correct diagram with the word "deprecated" has a fault.
+**Decision (Claude, 2027-01-02):** the warning box is recognised by its two colours and its border too, not only by the form of its text; if a warning quotes only a sign such as `{`, its fault gets the first line of the diagram. **Why:** a correct mind map in monospace of size 10 has texts of the same form, and a single sign can stand in any line.
+
+- [x] **2. One reader for the answers of PlantUML** (`src/diagramResult.ts`, moved from `src/editor/diagramResult.js`; new: the texts of the warning box). The editor, `scripts/editorBuild.ts` and `test/support/ownDiagrams.check.ts` use it (spec-review.md F3, F10). Fault: a second warning is lost, or a correct diagram with the word "deprecated" has a fault.
   - **Verification:** `npm test` and `npm run check:page` green; `test/support/diagramResult.test.ts` has both cases.
-- [ ] **3. Find the diagrams** (`src/bridge/diagrams/findDiagrams.ts`): top-level closed fences through `@lezer/markdown`, with the line in the file (spec-review.md F11). Unit tests. Fault: a wrong line with Windows line ends, or a block inside a longer fence is checked.
+- [x] **3. Find the diagrams** (`src/bridge/diagrams/findDiagrams.ts`): top-level closed fences through `@lezer/markdown`, with the line in the file (spec-review.md F11). Unit tests. Fault: a wrong line with Windows line ends, or a block inside a longer fence is checked.
   - **Verification:** `npm test` green.
 
 **Decision (user, 2027-01-02):** strategy, registry and adapter as patterns. **Why:** Mermaid follows later and needs a checker of its own.
 
-- [ ] **4. The checker for PlantUML** (`checkers.ts`, `plantUml.ts`, `browserStandIn.ts` in `src/bridge/diagrams/`): fault, line and reason as in `spec.md` §3; included files through `readInclude`, limited by the nearest folder with `.git`; a failure of the stand-in is no fault of the diagram (spec-review.md F2, F7, F12). One test checks all diagrams of the repository and the further kinds of `spec.md` §4. Fault: a new engine needs more than the stand-in offers.
+- [x] **4. The checker for PlantUML** (`checkers.ts`, `plantUml.ts`, `browserStandIn.ts` in `src/bridge/diagrams/`): fault, line and reason as in `spec.md` §3; included files through `readInclude`, limited by the nearest folder with `.git`; a failure of the stand-in is no fault of the diagram (spec-review.md F2, F7, F12). One test checks all diagrams of the repository and the further kinds of `spec.md` §4. Fault: a new engine needs more than the stand-in offers.
   - **Verification:** `npm test` green; with one function of the stand-in removed, the test is red.
-- [ ] **5. The worker and its limits** (`checkFile.ts`, `src/bridge/main.ts`): 10 s for a diagram, 30 s for a file, 1 GB, all as parameters; a silent console; the check of the version (spec-review.md F6, F8). Fault: a diagram without end blocks the bridge, or a text of the engine gets into the protocol.
+- [x] **5. The worker and its limits** (`checkFile.ts`, `src/bridge/main.ts`): 10 s for a diagram, 30 s for a file, 1 GB, all as parameters; a silent console; the check of the version (spec-review.md F6, F8). Fault: a diagram without end blocks the bridge, or a text of the engine gets into the protocol.
   - **Verification:** `npm test` green, with the built `dist/bridge.js` and not only with the sources.
 - [ ] **6. The copy of the bridge has the engine** (`src/bridgeCopy.ts`): engine, emoji and licence before the bridge; a missing or different file is copied again. Rule `Bridge.OwnCopyKept` (changed) (spec-review.md F5). Fault: a current bridge without an engine stays without it.
   - **Verification:** `npm test` green.

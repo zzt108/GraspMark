@@ -2,7 +2,7 @@
  * The closed frame that draws diagrams. Somebody else may have written the source, so PlantUML runs where it
  * reaches neither the page nor VS Code nor the network. The page trusts nothing that comes from there.
  */
-import { failed, NO_ENGINE, NOT_SHOWN, readAnswer, TOO_LONG } from './diagramResult.js';
+import { failed, NO_ENGINE, NOT_SHOWN, readAnswer, TOO_LONG } from '../diagramResult.ts';
 import { worker } from './diagramWorker.js';
 import { readableDrawing } from './readableDrawing.js';
 
@@ -81,7 +81,7 @@ export class DiagramFrame {
 		this.askedIncludes = 0;
 	}
 	/**
-	 * Resolves to a drawing with `address`, `width` and `height`, or to an `error` as in `diagramResult.js`. With
+	 * Resolves to a drawing with `address`, `width` and `height`, or to an `error` as in `diagramResult.ts`. With
 	 * `canChange` another try can give another result: it depends on other files, or says nothing about the source.
 	 * `isChecked`: the user asks for another try, so a missing engine is loaded again. To be called again only
 	 * after the answer.

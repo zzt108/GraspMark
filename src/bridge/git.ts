@@ -36,10 +36,11 @@ function gitIn(folder: string, { environment }: Outside): Git {
 
 const linesOf = (out: string) => out.split(/\r?\n/).filter((line) => line);
 
-async function hasGitFolder(folder: string): Promise<boolean> {
-	if (await ifThere(promises.stat(join(folder, '.git')))) return true;
+/** The nearest folder from this one upwards that has `.git`, which is a file in a linked working tree. Does not start Git. */
+export async function folderWithGit(folder: string): Promise<string | undefined> {
+	if (await ifThere(promises.stat(join(folder, '.git')))) return folder;
 	const parent = dirname(folder);
-	return parent !== folder && hasGitFolder(parent);
+	return parent === folder ? undefined : folderWithGit(parent);
 }
 
 /** The working trees in the list of Git. The main one is the first. A bare repository has none, so there the first linked one counts. */
@@ -57,7 +58,7 @@ export async function repositoryOf(folder: string, outside: Outside): Promise<Re
 	const [top, own, common, excludeFile] = linesOf(out);
 	const main = code === 0 ? (own === common ? top : (await treesOf(gitHere))[0]) : undefined;
 	if (!main || !excludeFile) {
-		if (!(await hasGitFolder(folder))) return undefined;
+		if (!(await folderWithGit(folder))) return undefined;
 		throw new Refusal('Git does not answer for this project, so the bridge cannot keep the question file out of Git.');
 	}
 	const git = gitIn(main, outside);

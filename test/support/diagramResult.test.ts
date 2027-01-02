@@ -1,7 +1,6 @@
 /** The answers are those of the real engine, `@plantuml/core` 1.2026.10. */
 import { describe, expect, test } from 'vitest';
-// @ts-expect-error The scripts of the page have no types.
-import { copiedText, failed, readAnswer, shownMessage } from '../../src/editor/diagramResult.js';
+import { copiedText, failed, readAnswer, shownMessage, warningsIn } from '../../src/diagramResult.ts';
 import answers from './diagramAnswers.json';
 
 const SYNTAX_ERROR = 'Syntax Error? (Assumed diagram type: sequence)';
@@ -22,7 +21,7 @@ test.each([
 ] as const)('the message of an error picture: %s', (name, message) => {
 	const { svg, error } = readAnswer(answers[name].answer);
 	expect(svg).toBeUndefined();
-	expect(shownMessage(error)).toBe(message);
+	expect(shownMessage(error!)).toBe(message);
 });
 
 test('the message of the callback for errors', () => {
@@ -31,18 +30,32 @@ test('the message of the callback for errors', () => {
 	);
 });
 
+test('every warning in the box above a drawing', () => {
+	expect(warningsIn(answers.oldSyntax.answer)).toEqual([
+		"This diagram is using the variable 'foo' declared without '$', which is deprecated and will be removed in the future. You should use '$foo' instead in your diagram.",
+		"This syntax is deprecated and the color is ignored: write ':text; <<#FFE08A>>' instead of '#FFE08A:text;'",
+		"This syntax is deprecated and the color is ignored: write ':more; <<#FFCCCC>>' instead of '#FFCCCC:more;'",
+	]);
+	// The view shows such a drawing.
+	expect(readAnswer(answers.oldSyntax.answer).error).toBeUndefined();
+});
+
+test.each(['drawing', 'deprecatedWord', 'smallMonospace', 'faulty'] as const)('no warning: %s', (name) => {
+	expect(warningsIn(answers[name].answer)).toEqual([]);
+});
+
 describe('the text for the clipboard', () => {
 	const SOURCE = '@startuml\nAlice -> Bob: ok\nthis is no plantuml\n@enduml';
 
 	test('has the line, the message and the source', () => {
-		expect(copiedText(readAnswer(answers.faulty.answer).error, SOURCE)).toBe(
+		expect(copiedText(readAnswer(answers.faulty.answer).error!, SOURCE)).toBe(
 			`PlantUML error in line 3: ${SYNTAX_ERROR}\n\n\`\`\`plantuml\n${SOURCE}\n\`\`\`\n`,
 		);
 	});
 
 	test('names no line that is not known', () => {
 		const { error } = readAnswer(answers.includedWhole.answer);
-		expect(copiedText(error, SOURCE)).toMatch(/^PlantUML error: An included file, line 3: Syntax Error\?/);
+		expect(copiedText(error!, SOURCE)).toMatch(/^PlantUML error: An included file, line 3: Syntax Error\?/);
 	});
 
 	test('has a fence longer than any in the source', () => {

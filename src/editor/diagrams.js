@@ -6,7 +6,7 @@ import { textScale, widthInText } from './textSize.js';
 import { syntaxTree } from '@codemirror/language';
 import { Facet, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
-import { copiedText, NOT_SHOWN, shownMessage } from './diagramResult.js';
+import { copiedText, NOT_SHOWN, shownMessage } from '../diagramResult.ts';
 import { drawings, drawsAgain, sourceShowsAtEnds } from './drawnBlocks.js';
 import { mouseHeld } from './mouse.js';
 
@@ -40,7 +40,7 @@ const keyOf = (source, dark) => `${dark} ${source}`;
 export class Diagrams {
 	/**
 	 * `draw` gets a source and whether the theme is dark, and resolves to a result: a drawing has an `address`,
-	 * a `width` and a `height`, anything else an `error` as in `diagramResult.js`. With `canChange` another try can
+	 * a `width` and a `height`, anything else an `error` as in `diagramResult.ts`. With `canChange` another try can
 	 * give another result for the same source. `isChecked` tells `draw` that the user has pressed "Check".
 	 * `copy` puts a text on the clipboard, and resolves to whether it is there.
 	 */
