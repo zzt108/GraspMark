@@ -36,3 +36,17 @@ Result of task 1 (2027-01-02, VS Code 1.151.1, Playwright wheel, hidden desktop)
 - [x] **8. Guided manual check** (`manual-check.md`), in the installed `.vsix` of the test copy: wheel and buttons change text and diagrams; a code editor beside it follows; Reset; the size stays after a restart; with the own source the code editor does not change. Before it, the slow tests.
   - **Verification:** the user has sent the result of each step.
   - Done (2027-01-02): see `manual-check.md`. The user saw steps 1, 2 and 5; steps 3 and 4 were checked by Claude on a hidden desktop only.
+
+**Decision (user, 2027-01-02):** all findings of the QA review are repaired before the merge; no test review and no DRY and SOLID analysis. **Why:** the review has already named the gaps of the tests.
+
+- [x] **9. The place in a long text (review.md F1).** The change of the size keeps the top line. Rule `View.TextSizeStep` or a new example near the end of a long text.
+  - **Verification:** `npm test` green, the new example red without the repair.
+- [x] **10. The tick boxes (review.md F2).** The tick boxes of task lists grow with the text.
+  - **Verification:** `npm test` green, an example that measures a tick box at two sizes is red without the repair.
+- [x] **11. The small findings (review.md F4, F5, F6, F8).** Tests for dead buttons in a read-only view, for a second view and for a second folder; the page keeps one theme for each size; the quiet time starts only with a shown message; the height of the note follows the size.
+  - **Verification:** `npm test` green, each new example red with its fault.
+- [ ] **12. VS Code itself (review.md F3).** One slow example: a workspace value and a user value, "A+", "Reset text size", a change by hand.
+  - **Verification:** `npm run test:all` green.
+- [x] **13. The documents (review.md F7).** `spec.md` says how a width of a diagram follows the size and names the real files; the comment of `View.ToolbarWorks` excludes "A-" and "A+".
+  - **Verification:** `npm test` green, `dwf lint` finds no problem.
+  - Done (2027-01-02). Each new fast example was red with its fault put back; the slow example was red with a folder value written to the user settings. F8 has no example of its own. A `[markdown]` value was not tried in the real VS Code. Task 12 stays open until the full slow run.

@@ -21,7 +21,7 @@ Out of scope: pinch gestures as a feature of their own, a size per view or per f
 - Create `src/editor/textSize.js` (page: wheel, CSS size).
 - Change `src/markdownEditor.ts`, `src/messages.ts`, `src/extension.ts`, `src/activeView.ts`, `package.json` (two settings with the scope `application`, one command that is offered while a formatted view is active).
 - Change `src/editor/editor.js`, `src/editor/toolbar.js`, `src/editor/diagrams.js`, `src/editor/styles.css`.
-- Tests: `test/features/View.feature`, `test/features/Diagram.feature`, their steps, `test/browser/editorPage.ts`, `test/window/realVsCode.ts`, `test/window/observations.ts`, `.doc/rules-overview.md` (generated).
+- Tests: `test/features/View.feature`, `test/features/Diagram.feature`, their steps, `test/browser/editorPage.ts`, `test/window/realVsCode.ts`, `test/window/observations.ts`, `test/support/fakeSizes.ts`, `src/vsCodeTextSize.ts` (the adapter for VS Code), `.doc/rules-overview.md` (generated).
 - Docs: `docs/user-guide.md` (settings), `NOTES.md` (files of `src/`).
 
 ## 3. Architecture & Data Flow
@@ -31,7 +31,7 @@ Out of scope: pinch gestures as a feature of their own, a size per view or per f
 - Page to host: `{ type: 'stepTextSize'; step: 1 | -1 }`, from the wheel and from the buttons.
 - The page sets the size on the scrolled text only, so the toolbar and the bars keep theirs. Headings and code are sized relative to it already. It sets it as a CodeMirror theme in a compartment: a changed theme makes CodeMirror measure all lines again, also in a short document, and keep the top line in place.
 - The page takes Ctrl+wheel with a non-passive listener and stops the default. It adds up small wheel movements (touchpad) until they make one step; the sum starts again when the direction changes, when the key is released and after a short pause. The wheel counts over the text. The key is Ctrl, on macOS Ctrl or Cmd. The first task measures the amount of one step.
-- A diagram has the width `natural width / 14` in `em`, never wider than the window. Its estimated height follows the size too. A page without a size counts as 14 px.
+- A diagram has its natural width times `size / 14`, through the CSS variable `--graspmark-scale` of the text, never wider than the window. Its estimated height follows the size too. A page without a size counts as 14 px.
 - Writing goes to the level whose value counts now, the first of: folder `[markdown]`, workspace `[markdown]`, user `[markdown]`, folder, workspace, user. With none of them, it goes to the user settings. If only an extension brings a `[markdown]` value, it goes to user `[markdown]`, because a plain value would not count.
 - Fast steps: a step starts from the wanted size. The pages get it at once. One write runs at a time; after it, only the newest wanted size is written. While a write runs or waits, changes of the settings send nothing. After the last write the host sends the stored size. "Reset" uses the same queue.
 

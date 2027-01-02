@@ -52,7 +52,7 @@ It ran on 2027-01-02 with `graspmark-0.3.28.vsix` from commit `0a154f6`. The onl
 
 ## Findings
 
-### F1 (medium, open): In a long text, a smaller size can move the text away
+### F1 (medium, fixed): In a long text, a smaller size can move the text away
 
 - **Spec:** §3, the changed theme makes CodeMirror "keep the top line in place".
 - **Code:** `src/editor/editor.js:295` changes the theme without telling CodeMirror where to stay. `keepInView` (`editor.js:104`) does not help: it acts only if the window of the text gets lower.
@@ -70,21 +70,21 @@ It ran on 2027-01-02 with `graspmark-0.3.28.vsix` from commit `0a154f6`. The onl
 - **Probable cause, not proven:** the text gets shorter than the old scroll position, the browser cuts the position off, and CodeMirror then goes on from the wrong place.
 - **Proposal, tried and taken back:** give the position along, `effects: [textSizePlace.reconfigure(textSize), view.scrollSnapshot()]`. With it the top line stayed within 2 lines in the cases looked at again: 14 to 13 and 15 to 14 at 90%, 95% and 98%, and the resets from 30, 35 and 40. Only at the very end (100%) it can change more, because the last page then shows more lines. Add an example with a long text near its end.
 
-### F2 (medium, open): The tick boxes of task lists do not grow
+### F2 (medium, fixed): The tick boxes of task lists do not grow
 
 - **Spec:** §1, and the decision of 2027-01-02 in `todo.md`: the tick boxes grow with the text. Task 6 is ticked.
 - **Code:** `src/editor/styles.css:132-137` sets `width: 1em; height: 1em` on the `input`. An `input` does not inherit the text size; the browser gives it 13.333 px, and `1em` refers to that.
 - **Measured:** 13.3 x 13.3 px at 8, 14, 28 and 40 px.
 - **Proposal:** add `font-size: inherit` to this rule, and an example that measures a tick box at two sizes.
 
-### F3 (medium, open): No automatic test covers the connection to VS Code
+### F3 (medium, fixed): No automatic test covers the connection to VS Code
 
 - **Code:** `src/vsCodeTextSize.ts`, and in `src/markdownEditor.ts` the message `stepTextSize`, the first `textSize`, the listener for changed settings and `resetTextSize`. All tests use `test/support/fakeSizes.ts` or send `textSize` to the page themselves.
 - **Spec:** §2 names `test/window/realVsCode.ts` and `test/window/observations.ts`. Neither changed. The only slow example lists the two settings.
 - **Input that could go wrong unnoticed:** two swapped entries in `TARGETS` (`vsCodeTextSize.ts:12-19`), or a listener that is not registered. The manual check wrote only the user settings, so writing to a workspace, a folder or `[markdown]` was never seen in the real VS Code.
 - **Proposal:** one slow example: a workspace value and a user value of `editor.fontSize`; a click on "A+" changes the workspace value and the text; "Reset text size" removes it, and the user's value counts; a change by hand arrives in the view. Add a `[markdown]` value if it is cheap.
 
-### F4 (low, open): Seven faults that no fast test notices
+### F4 (low, fixed): Seven faults that no fast test notices
 
 Each was put into the source, the tests stayed green, and the file was restored:
 
@@ -101,26 +101,26 @@ Each was put into the source, the tests stayed green, and the file was restored:
 - `FakeSizes` has one view, one document and one folder, so the second and the third fault cannot show there.
 - **Proposal:** test the first three. The others are worth a test only if they are cheap.
 
-### F5 (low, open): Each message with a size leaves a style rule in the page
+### F5 (low, fixed): Each message with a size leaves a style rule in the page
 
 - **Code:** `textSizeTheme` (`src/editor/textSize.js`) makes a new `EditorView.theme` each time, and CodeMirror never removes the rules of an old one.
 - **Measured:** 184 rules before, 284 after 100 messages that used only two sizes.
 - The host sends the size again after each write and at every change of one of the settings, also if it is the same (`sendAll`). So a single step costs each open page two rules and two full measurements. The page keeps them until it is closed. It is small, but it has no limit.
 - **Proposal:** the page ignores a size that it already has, and keeps the theme of each size in a `Map`.
 
-### F6 (low, open): After a refused write, later tries can stay silent without an end
+### F6 (low, fixed): After a refused write, later tries can stay silent without an end
 
 - **Code:** `writeAll` in `src/textSize.ts` sets `failedAt` at every failure, also at a silent one. So the 10 seconds begin again each time.
 - **Input that goes wrong:** `settings.json` has unsaved changes. The user gets the message and then clicks "A+" every 5 seconds: the text gets larger and goes back each time, and no message comes again. "Reset text size" is silent in this time too.
 - **Proposal:** set `failedAt` only when the message is shown.
 
-### F7 (low, open): `spec.md` and a rule comment do not match what was built
+### F7 (low, fixed): `spec.md` and a rule comment do not match what was built
 
 - **Width of a diagram:** §3 and task 6 say `natural width / 14` in `em`. The code uses a CSS variable, `calc(var(--graspmark-scale, 1) * <width>px)` (`widthInText`). The result is the same, and a page without a size is right too. No Decision line records it.
 - **Files:** §2 names `test/window/realVsCode.ts` and `observations.ts`, which did not change (F3), and not the new `src/vsCodeTextSize.ts` and `test/support/fakeSizes.ts`.
 - **Rule `View.ToolbarWorks`** still says "Each button of the toolbar changes the Markdown". Its comment excludes only the gear, not `A-` and `A+` (`test/features/View.feature:973-978`). The spec review asked for this in its F11.
 
-### F8 (low, open): The estimated height of the note below a diagram is wrong for a small text
+### F8 (low, fixed): The estimated height of the note below a diagram is wrong for a small text
 
 - **Code:** `src/editor/diagrams.js:173` estimates 32 px times the scale, but `styles.css` keeps `min-height: 32px`.
 - **Input that goes wrong:** at 8 px the estimate is 18 px and the note is at least 32 px high. CodeMirror corrects it when the note comes into view, so the scroll bar moves a little. Found by reading, not measured.

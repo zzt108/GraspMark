@@ -292,7 +292,8 @@ function createMarkdownEditor(parent, post, folders, drawDiagram) {
 		} else if (message.type === 'textSize') {
 			textSize = textSizeTheme(message.px);
 			// Without effect before the first text, which brings the compartment.
-			changeLayout(view, () => view.dispatch({ effects: textSizePlace.reconfigure(textSize) }));
+			// The snapshot keeps the top line: a shorter text would else cut off the scroll position.
+			changeLayout(view, () => view.dispatch({ effects: [textSizePlace.reconfigure(textSize), view.scrollSnapshot()] }));
 		} else if (message.type === 'onlyRead') {
 			isOnlyRead = true;
 		} else if (message.type === 'keywordStyle') {

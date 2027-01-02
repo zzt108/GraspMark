@@ -173,8 +173,10 @@ export class TextSizes<Doc> {
 				await this.settings.write(write.setting, write.level, write.document, write.value);
 			} catch {
 				this.waiting.clear();
-				if (this.now() - this.failedAt >= QUIET_AFTER_FAILURE) this.reportFailure();
-				this.failedAt = this.now();
+				if (this.now() - this.failedAt >= QUIET_AFTER_FAILURE) {
+					this.failedAt = this.now();
+					this.reportFailure();
+				}
 				break;
 			}
 			// A later step of the same place has put another object there.

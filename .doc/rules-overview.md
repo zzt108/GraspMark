@@ -193,7 +193,7 @@ Generated from the feature files. Do not edit by hand: run the tests with UPDATE
 | View.TopChangeFlashes | If another program changes the first line or the first `# ` heading while the first line is out of view, "Go to top" flashes three times and stays marked until the user sees the first line. | ✅ | 3 | 5 |  | View.feature |
 | View.NewTextReached | After the text was changed outside this view, the button "Go to new text" shows. Each click goes to the next changed place and marks it for 2 seconds. After the last place it starts again. A new round removes the button. The tick of "Send" is no new text. | ✅ | 6 | 11 |  | View.feature |
 | View.TextSizeSource | The text of the formatted view has the size of the code editor. The user can choose that the formatted view has a size of its own. | ✅ | 2 | 6 |  | View.feature |
-| View.TextSizeStep | Ctrl with the mouse wheel, and the buttons "A-" and "A+", make the text 1 pixel smaller or larger, between 8 and 40 pixels. All formatted views follow. With the size of the code editor, the code editors change too. | ✅ | 7 | 21 |  | View.feature |
+| View.TextSizeStep | Ctrl with the mouse wheel, and the buttons "A-" and "A+", make the text 1 pixel smaller or larger, between 8 and 40 pixels. All formatted views follow. With the size of the code editor, the code editors change too. | ✅ | 15 | 31 |  | View.feature |
 | View.TextSizeReset | "Reset text size" takes away the size that counts now. Then the next one counts: for example the user's after the one of the workspace, and the default size if there is no other. | ✅ | 2 | 3 |  | View.feature |
 
 ## Work

@@ -976,6 +976,7 @@ Feature: View
     # The sign of a heading goes away with "Paragraph" in the menu of the heading button, not with a second click.
     # In a table the buttons for headings, lists, quotes, code blocks, tables and lines do nothing.
     # The gear on the toolbar has a rule of its own: `View.SettingsButton`.
+    # "A-" and "A+" change the size of the text, not the Markdown: `View.TextSizeStep`.
 
     # In the texts "\n" is a line end, "·" a space and "^" the place of the cursor.
     Scenario Outline: A button writes its Markdown and takes it away again
@@ -1881,6 +1882,64 @@ Feature: View
         | globalValue, workspaceValue               | workspaceValue               |
         | workspaceFolderValue, globalLanguageValue | globalLanguageValue          |
         | defaultLanguageValue                      | globalLanguageValue          |
+
+    @slow
+    Scenario: A step and a reset in a folder that has its own size
+      Given a folder with the text size 20, while the user has 16, opened with the installed package
+      Then the text size was as follows
+        | after             | text | user | folder |
+        | the file is opened | 20  | 16   | 20     |
+        | "A+"              | 21   | 16   | 21     |
+        | "Reset text size" | 16   | 16   |        |
+        | a change by hand  | 19   | 19   |        |
+
+    Scenario: Each open view gets the new size
+      Given the code editor has the text size "14"
+      When the size is stepped "up"
+      Then the second view got the size "15" at last
+
+    Scenario: A step in one folder leaves the size of another folder alone
+      Given each of two documents has the size 16 in a folder of its own
+      And the writing of the settings takes a while
+      When the size is stepped "up" in the first document, and the second is looked at during the write
+      Then the second document had "16" pixels
+
+    Scenario: A refused write is reported again after 10 seconds
+      Given the code editor has the text size "14"
+      And the settings cannot be written
+      When the size is stepped "up" after "0", "5" and "11" seconds
+      Then "2" messages about the text size were shown
+
+    Scenario: The buttons ask for a step in a text that can only be read
+      Given the formatted view can only be read and holds the Markdown "a"
+      When the button "A+" is clicked
+      Then the page asked for the steps "1"
+
+    Scenario Outline: A tick box has the size of the text
+      Given the formatted view holds the Markdown "- [ ] a"
+      When the size changes to "<size>"
+      Then the tick box is "<size>" pixels wide
+
+      Examples:
+        | size |
+        | 14   |
+        | 28   |
+
+    Scenario Outline: The top of a long text stays in place
+      Given the formatted view holds a long text with the size "<from>", scrolled to "<part>" percent
+      When the size changes to "<to>"
+      Then the paragraph at the top is the same, or one of the next 3
+
+      Examples:
+        | from | to | part |
+        | 14   | 13 | 95   |
+        | 30   | 14 | 50   |
+
+    Scenario: A size that the page had already adds no style rules
+      Given the formatted view holds the Markdown "a"
+      When the size changes to "21"
+      And the size changes to "14"
+      Then changing between "21" and "14" again adds no style rules
 
     Scenario: Many fast steps never make the text jump back
       Given the code editor has the text size "14"
