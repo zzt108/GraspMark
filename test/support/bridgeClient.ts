@@ -19,9 +19,14 @@ export interface Answer {
 }
 
 export class BridgeClient {
-	private readonly client = new Client({ name: 'test', version: '1.0.0' });
+	private readonly client: Client;
 	/** What the real program has printed as an error. */
 	errors = '';
+
+	/** What the harness says of itself in the handshake. */
+	constructor(harness: { name: string; title?: string } = { name: 'test' }) {
+		this.client = new Client({ version: '1.0.0', ...harness });
+	}
 
 	/** The server in this process, with the false windows and the clock of `disk`. */
 	async connect(disk: BridgeOnDisk): Promise<this> {
@@ -64,8 +69,8 @@ export class BridgeClient {
 		return (await this.client.listTools()).tools;
 	}
 
-	async call(name: string, asked: Record<string, unknown>): Promise<Answer> {
-		const { content, isError = false } = (await this.client.callTool({ name, arguments: asked })) as CallToolResult;
+	async call(name: string, asked: Record<string, unknown>, meta?: Record<string, unknown>): Promise<Answer> {
+		const { content, isError = false } = (await this.client.callTool({ name, arguments: asked, _meta: meta })) as CallToolResult;
 		const [says = '', ...texts] = content.map((part) => (part.type === 'text' ? part.text : part.type));
 		return { is: /^\w[^\n]*/.exec(says)?.[0] ?? '', says, texts, isError };
 	}

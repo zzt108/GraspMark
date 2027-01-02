@@ -11,10 +11,11 @@ import {
 	lookAt,
 	nextNumber,
 	roundIn,
+	takenOver,
 	type TextFacts,
 } from './dialogue';
 import { type Memory, projectMemory, type Snapshot } from './memory';
-import { ifThere, type Outside, Refusal } from './outside';
+import { calledBy, ifThere, type Outside, Refusal } from './outside';
 import { Project } from './project';
 import { readQuestions } from './questionFile';
 
@@ -112,11 +113,13 @@ async function lookAtFile(
 }
 
 /** A dialogue with the free file that has the lowest number. It is not in the memory yet. */
-async function newDialogue({ work, pr }: Asked, project: Project, seen: Seen[], outside: Outside): Promise<Dialogue> {
+async function newDialogue({ work, pr }: Asked, project: Project, seen: Seen[], all: Dialogue[], outside: Outside): Promise<Dialogue> {
+	const time = outside.now();
+	const before = takenOver(all, { work, pr }) ?? { started: time };
 	for (let number = 1; ; number++) {
 		const file = project.fileOf(number);
 		const { taken, now } = await lookAtFile(file, project, seen, outside);
-		if (!taken) return { file, work, pr, state: 'new', known: now?.facts, earlier: [], changed: outside.now() };
+		if (!taken) return { file, work, pr, state: 'new', known: now?.facts, earlier: [], ...before, changed: time };
 	}
 }
 
@@ -181,12 +184,13 @@ async function tryPlace(
 		return notOver(found, outside);
 	}
 
-	const dialogue = found?.dialogue ?? (await newDialogue(asked, project, seen, outside));
+	const dialogue = found?.dialogue ?? (await newDialogue(asked, project, seen, all, outside));
 	const { file } = dialogue;
 	const named = { work: dialogue.work, pr: pr ?? dialogue.pr };
 	const number = nextNumber(all, named);
 	const heading = headingBeginning(headingPattern, named, number);
-	const given: Dialogue = { ...dialogue, ...named, next: { number, pr: named.pr, beginning: heading, given: time } };
+	const next = { number, pr: named.pr, beginning: heading, given: time };
+	const given: Dialogue = { ...dialogue, ...named, ...calledBy(outside), project: project.main, next };
 	await project.keepOutOfGit(file);
 	if (found) await memory.save({ path: found.path, dialogue: given });
 	else if (!(await begin(given))) return undefined;

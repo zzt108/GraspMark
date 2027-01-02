@@ -6,6 +6,7 @@
 import { createHash, randomUUID } from 'crypto';
 import { promises } from 'fs';
 import { dirname, join } from 'path';
+import { withoutWrongEntries } from '../harness';
 import { keyOf } from '../questionPlaces';
 import { type Dialogue, FORM } from './dialogue';
 import { bridgeFolder, ifThere, type Outside, pause, Refusal, withPatience } from './outside';
@@ -41,7 +42,7 @@ function parsed(text: string): { form?: unknown } | undefined {
 /** The dialogue in the text of a memory; nothing when the text is not whole. It throws a `Refusal` for a newer form. */
 export function dialogueIn(text: string): Dialogue | undefined {
 	const { form, ...dialogue } = parsed(text) ?? {};
-	if (form === FORM) return dialogue as Dialogue;
+	if (form === FORM) return withoutWrongEntries(dialogue as Dialogue);
 	if (form === undefined) return undefined;
 	throw new Refusal('A newer bridge has written the memory of this project. Start a new Claude session.');
 }

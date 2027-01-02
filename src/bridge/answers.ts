@@ -82,12 +82,12 @@ export function placeAnswer(placed: Placed): string {
 		return answer(
 			'free',
 			[...facts, `The heading begins with exactly "${heading}", and your topic follows it.`, ...others],
-			`Replace the whole text of the file with this round, from the heading on. Then call "hand_over". ${REPORT}${tell}`,
+			`Replace the whole text of the file with this round, from the heading on. Then call "hand_over", with "minutesAfter": how long you need after the answers. ${REPORT}${tell}`,
 		);
 	}
 	if (placed.is === 'answered') return answer('answered', facts, 'The user has sent answers that nobody has read. Call "take" now.');
 	if (placed.next === 'hand_over') {
-		return answer('waiting', facts, 'This round is in the file, but it was not handed over. Read the file, and call "hand_over".');
+		return answer('waiting', facts, 'This round is in the file, but it was not handed over. Read the file, and call "hand_over", with "minutesAfter": how long you need after the answers.');
 	}
 	// The other two tools are only the next step of the two states above.
 	const step = placed as WaitStep;
@@ -164,7 +164,7 @@ export function elsewhereAnswer(told: Told): string {
 	return answer(
 		'written',
 		[...facts, 'The first line of the file names the place and the task.', signal],
-		'Write the task into the chat too: what to do, and what the user sees when it has worked. The command that waits for a correction goes on, so do not start it again. When you do not need the user there any more, call "take" again: it changes the first line.',
+		'Write the task into the chat too: what to do, and what the user sees when it has worked. The command that waits for a correction goes on, so do not start it again. For another task, call "elsewhere" again, with "minutesAfter": how long you need after it. When you do not need the user there any more, call "take" again: it changes the first line.',
 	);
 }
 

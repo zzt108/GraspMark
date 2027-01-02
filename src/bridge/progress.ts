@@ -7,7 +7,8 @@ import { isOneLine } from '../stateLine';
 import { allRecordsOfWork, type NamedWork, recordsOfWork, type WorkRecord } from '../workRecord';
 import { dialoguesOfWork, isSameWork, standOf, TURN } from './dialogue';
 import { hashOfPath, projectMemory } from './memory';
-import { type Outside, Refusal } from './outside';
+import { checkedMinutes } from './minutes';
+import { calledBy, type Outside, Refusal } from './outside';
 import { nameOfAskedWork } from './place';
 import { Project } from './project';
 import { readQuestions } from './questionFile';
@@ -16,8 +17,6 @@ import { projectWorks } from './works';
 /** In characters. */
 export const LONGEST_STAGE = 60;
 export const LONGEST_REPORT = 100;
-/** A day. */
-export const MOST_MINUTES = 24 * 60;
 
 export interface Progress extends NamedWork {
 	/** A folder of the project, also one of a linked working tree. */
@@ -46,11 +45,6 @@ function checkedLine(name: string, value: string, longest: number, what: string)
 		throw new Refusal(`"${name}" has ${length} characters, and only ${longest} are allowed. Nothing has changed.`);
 	}
 	return text;
-}
-
-function checkedMinutes(minutes: number): number {
-	if (Number.isInteger(minutes) && minutes >= 1 && minutes <= MOST_MINUTES) return minutes;
-	throw new Refusal(`"minutesLeft" has to be a whole number from 1 to ${MOST_MINUTES}. Nothing has changed.`);
 }
 
 async function checkedTasks(tasks: string, project: Project): Promise<string> {
@@ -110,7 +104,7 @@ export async function progress(asked: Progress, outside: Outside): Promise<Recor
 	const stage = asked.stage === undefined ? undefined : { text: checkedLine('stage', asked.stage, LONGEST_STAGE, 'what you do now'), told };
 	const report =
 		asked.report === undefined ? undefined : { text: checkedLine('report', asked.report, LONGEST_REPORT, 'what you have done or do'), told };
-	const end = asked.minutesLeft === undefined ? undefined : { at: told + checkedMinutes(asked.minutesLeft) * 60_000, told };
+	const end = asked.minutesLeft === undefined ? undefined : { at: told + checkedMinutes('minutesLeft', asked.minutesLeft) * 60_000, told };
 	const tasks = asked.tasks === undefined ? undefined : await checkedTasks(asked.tasks, project);
 	const before = found?.record;
 	const record: WorkRecord = {
@@ -122,6 +116,10 @@ export async function progress(asked: Progress, outside: Outside): Promise<Recor
 		reports: report ? [...(before?.reports ?? []), report] : before?.reports,
 		end: end ?? before?.end,
 		tasks: tasks ?? before?.tasks,
+		harness: before?.harness,
+		...calledBy(outside),
+		// A record of an older bridge has no start, and then nobody knows it.
+		started: before ? before.started : told,
 		changed: outside.now(),
 	};
 	await works.save(record, found?.name);

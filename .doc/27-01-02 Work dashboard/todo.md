@@ -12,19 +12,23 @@ The old page "Work" stays and works until task 11 replaces it. Each task ends wi
 
 ## Part 1: what has to hold first
 
-- [ ] **1. Trial: a restored webview panel.** Throwaway code, in the test copy of VS Code on the hidden desktop only. Questions: can the extension see and close the tab of a panel that is restored and not shown; how does the tab name the panel's type; does `onWebviewPanel` activate the extension; does the old tab `graspmark-work:/Work.md` close without its file system. No test: the outcome is a fact about VS Code.
+- [x] **1. Trial: a restored webview panel.** Throwaway code, in the test copy of VS Code on the hidden desktop only. Questions: can the extension see and close the tab of a panel that is restored and not shown; how does the tab name the panel's type; does `onWebviewPanel` activate the extension; does the old tab `graspmark-work:/Work.md` close without its file system. No test: the outcome is a fact about VS Code.
   **Verification:** each question has an answer in `facts.md`, and `git status` shows no other change. If a restored tab cannot be found or closed, stop and ask the user.
 
 ## Part 2: the bridge stores more
 
-- [ ] **2. The harnesses** (`src/harnesses/claudeCode.ts`, `openCode.ts`, `codex.ts`, `index.ts`, `src/harness.ts`): the adapters, their patterns and links, the shape of the stored harness, and the reading of the new entries, where a wrong form counts as missing. Rules `Work.HarnessShown`, `Work.SessionOpened` (unit tests). Fault: an id such as `x&y` gives a link; OpenCode with the variable of Claude Code gets a link to Claude; a name with a line break is kept.
+- [x] **2. The harnesses** (`src/harnesses/claudeCode.ts`, `openCode.ts`, `codex.ts`, `index.ts`, `src/harness.ts`): the adapters, their patterns and links, the shape of the stored harness, and the reading of the new entries, where a wrong form counts as missing. Rules `Work.HarnessShown`, `Work.SessionOpened` (unit tests). Fault: an id such as `x&y` gives a link; OpenCode with the variable of Claude Code gets a link to Claude; a name with a line break is kept.
   **Verification:** the new tests are red with each fault put in.
-- [ ] **3. Harness, start and "since when"** (`src/bridge/`: `server.ts`, `memory.ts`, `place.ts`, `handOver.ts`, `take.ts`, `elsewhere.ts`, `progress.ts`, `dialogue.ts`; `src/workRecord.ts`; `test/support/`): `harness`, `started`, `project`, `asked`; all writing tools run one after the other; `elsewhere` reads again before it saves. Rules `Work.HarnessShown`, `Work.StartShown`, `Work.WaitingTime`. Fault: a repeated `hand_over` starts the waiting time again; an old work gets a start; a deleted question file loses the first start; `elsewhere` brings a finished work back.
+**Decision (agent Claude, approved by the user, 2027-01-02):** a new memory takes over the start and the last Send only if the old one has no other pull request. A call that names no harness keeps the entry from before. **Why:** another pull request is another work, and an unknown caller says nothing about the harness.
+
+- [x] **3. Harness, start and "since when"** (`src/bridge/`: `server.ts`, `memory.ts`, `place.ts`, `handOver.ts`, `take.ts`, `elsewhere.ts`, `progress.ts`, `dialogue.ts`; `src/workRecord.ts`; `test/support/`): `harness`, `started`, `project`, `asked`; all writing tools run one after the other; `elsewhere` reads again before it saves. Rules `Work.HarnessShown`, `Work.StartShown`, `Work.WaitingTime`. Fault: a repeated `hand_over` starts the waiting time again; an old work gets a start; a deleted question file loses the first start; `elsewhere` brings a finished work back.
   **Verification:** the new tests are red with each fault put in.
-- [ ] **4. Last Send and time needed** (`src/bridge/`: `take.ts`, `handOver.ts`, `elsewhere.ts`, `server.ts`, `answers.ts`, `instructions.ts`; `claude-plugin/`): `sent`, `needs`, the parameter `minutesAfter`, named in the "Next" lines of `place` and `elsewhere`. Rules `Work.Reports`, `Work.EstimatedEnd`, `Bridge.ReportsRequested` (unchanged). Fault: a correction moves `sent.at`; `needs` of the round before counts; the instructions pass 4,096 characters.
+- [x] **4. Last Send and time needed** (`src/bridge/`: `take.ts`, `handOver.ts`, `elsewhere.ts`, `server.ts`, `answers.ts`, `instructions.ts`; `claude-plugin/`): `sent`, `needs`, the parameter `minutesAfter`, named in the "Next" lines of `place` and `elsewhere`. Rules `Work.Reports`, `Work.EstimatedEnd`, `Bridge.ReportsRequested` (unchanged). Fault: a correction moves `sent.at`; `needs` of the round before counts; the instructions pass 4,096 characters.
   **Verification:** as above, and `npm run test:skill` green.
 
 ## Part 3: what the dashboard shows
+
+**Decision (user, 2027-01-02):** `progress` with `done` also ends the memory of the work, if its question file is deleted. **Why:** a later work with the same name would else take over the old start and the last Send. Done with task 5.
 
 - [ ] **5. The works** (`src/works.ts`): harness, session, start, since when it waits, the reports since the last Send, the five cases of the estimate, project folder and key. Rules `Work.Reports`, `Work.EstimatedEnd`, `Work.WaitingTime`, `Work.LinksOpened` (unit tests in `test/support/works.test.ts`). Fault: a report between Send and reading is lost; `elsewhere` or a correction gives an estimate from the old time; two projects named "Shop" get one key.
   **Verification:** the new tests are red with each fault put in.

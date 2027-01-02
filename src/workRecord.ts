@@ -4,6 +4,7 @@
  */
 import { createHash } from 'crypto';
 import { isSameWork } from './bridge/dialogue';
+import { type NewEntries, withoutWrongEntries } from './harness';
 
 /** The number for the form of `WorkRecord` on the disk. A change that an older program cannot read needs a new one. */
 export const RECORD_FORM = 1;
@@ -22,7 +23,7 @@ export interface NamedWork {
 }
 
 /** It holds no text of a document. */
-export interface WorkRecord extends NamedWork {
+export interface WorkRecord extends NamedWork, Pick<NewEntries, 'harness' | 'started'> {
 	/** The main folder of the project. */
 	project: string;
 	/** What Claude does now, in the language of the user, and the time at which Claude has told it. */
@@ -77,7 +78,8 @@ export function readRecord(text: string): ReadRecord {
 	if (typeof value !== 'object' || value === null) return { is: 'broken' };
 	const { form, ...record } = value as { form?: unknown };
 	if (isNumber(form) && form > RECORD_FORM) return { is: 'newer' };
-	return form === RECORD_FORM && isRecord(record) ? { is: 'whole', record } : { is: 'broken' };
+	const right = withoutWrongEntries(record);
+	return form === RECORD_FORM && isRecord(right) ? { is: 'whole', record: right } : { is: 'broken' };
 }
 
 export const textOfRecord = (record: WorkRecord) => JSON.stringify({ form: RECORD_FORM, ...record }, null, '\t');

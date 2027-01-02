@@ -46,7 +46,7 @@ async function memoryNow() {
 const COMMANDS: Record<string, () => Promise<number>> = {
 	async written() {
 		const { path, dialogue } = await memoryNow();
-		await saveMemory({ path, dialogue: handedOver(dialogue, await readFile(file!, 'utf8')) }, outside);
+		await saveMemory({ path, dialogue: handedOver(dialogue, await readFile(file!, 'utf8'), outside.now()) }, outside);
 		return 0;
 	},
 	async watch() {

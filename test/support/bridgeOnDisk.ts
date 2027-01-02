@@ -75,13 +75,15 @@ export class BridgeOnDisk {
 	check: CheckDiagrams = (file, text) => checkDiagrams(file, text, { program: this.outside.program, version: VERSION });
 
 	constructor({ project = 'Shop', home = 'home' } = {}) {
+		// The tests can run in a session of Claude Code. A test that needs its variable sets it itself.
+		const { CLAUDE_CODE_HOST_SESSION_ID: _session, ...environment } = process.env;
 		this.project = join(this.base, project);
 		this.session = this.project;
 		this.home = join(this.base, home);
 		this.windows = this.falseWindows;
 		this.outside = {
 			environment: {
-				...process.env,
+				...environment,
 				GRASPMARK_HOME: join(this.home, 'graspmark'),
 				APPDATA: join(this.home, 'appdata'),
 				// The user's own settings of Git could ignore question files already.
@@ -200,15 +202,15 @@ export class BridgeOnDisk {
 	}
 
 	/** Claude hands over what is in the file. */
-	handOverAsItIs(file: string): Promise<HandedOver> {
-		return handOver(file, this.windows, this.outside, this.check);
+	handOverAsItIs(file: string, minutesAfter?: number): Promise<HandedOver> {
+		return handOver({ file, minutesAfter }, this.windows, this.outside, this.check);
 	}
 
 	/** Claude writes a round into its file and hands it over. It gives the reasons against it. */
-	async handOver(file: string, text: string): Promise<string[]> {
+	async handOver(file: string, text: string, minutesAfter?: number): Promise<string[]> {
 		mkdirSync(dirname(file), { recursive: true });
 		writeFileSync(file, text);
-		const answer = await this.handOverAsItIs(file);
+		const answer = await this.handOverAsItIs(file, minutesAfter);
 		return answer.is === 'refused' ? answer.reasons : [];
 	}
 
@@ -235,8 +237,8 @@ export class BridgeOnDisk {
 	}
 
 	/** Claude needs the user in another place. */
-	elsewhere(file: string, { where = 'the terminal', task = 'start the trial' }: Partial<OtherPlace> = {}): Promise<Told> {
-		return elsewhere({ file, where, task }, this.windows, this.outside);
+	elsewhere(file: string, { where = 'the terminal', task = 'start the trial', minutesAfter }: Partial<OtherPlace> = {}): Promise<Told> {
+		return elsewhere({ file, where, task, minutesAfter }, this.windows, this.outside);
 	}
 
 	finish(file: string, { outcome = 'Merged.', stillOpen = [] }: Partial<Ending> = {}): Promise<Finished> {

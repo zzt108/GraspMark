@@ -79,3 +79,13 @@ User, round 3: links for all three in this feature.
 ## Answer of round 5 (user, 2027-01-02)
 
 The specification is approved, with the two columns from 800 pixels on and no network paths. Phase 1b follows.
+
+## Trial of 2027-01-02: a restored webview panel (task 1)
+
+A throwaway extension in the test copy of VS Code 1.151.1, in portable mode on the hidden desktop, closed with "Quit" and started again with the same folder.
+
+- **The tab of a restored panel that is not shown:** the extension sees it in `tabGroups` from its activation on, with its title and its group, and `tabGroups.close` closes it (answer `true`). VS Code has not called the serializer for it. After the next restart the tab is still gone. A new panel then opens in the same group, and there is only one.
+- **The type of the panel in its tab:** `input.viewType` is `mainThreadWebview-` and the type of the panel, such as `mainThreadWebview-trial.dashboard`. It is the same for a new and for a restored panel. So compare the end, or take the prefix away.
+- **`onWebviewPanel:<type>`** (without the prefix) activates the extension if the restored panel is shown, and the serializer gets the state of `setState`. Without this event and without another one, the extension did not start in 20 seconds. If the restored panel is behind another tab, the event does not activate the extension: also not in 20 seconds. Then only `onStartupFinished` does, which Graspmark has already.
+- While the serializer runs, `viewColumn` of the restored panel is 0. The tab names the right group.
+- **The old tab `graspmark-work:/Work.md`** closes without its file system (answer `true`, no question to the user), as plain text and in a custom editor, in front and behind another tab. After the next restart it is still gone. The custom editor was the one of the throwaway extension, not the formatted view of Graspmark.
