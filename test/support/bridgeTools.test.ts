@@ -107,7 +107,7 @@ describe('the next step in the answer', () => {
 		const { is, says } = await place({ pr: 25 });
 		expect(is).toBe('free');
 		expect(says).toContain(`file: ${disk.path(1)}\nround: 1\nThe heading begins with exactly "# PR 25, round 1: ",`);
-		expect(says).toMatch(/Next: Replace the whole text.*"hand_over"\. While it is your turn/);
+		expect(says).toMatch(/Next: Replace the whole text.*"hand_over", with "minutesAfter".*\. While it is your turn/);
 	});
 
 	it('of `place` is to ask again when the work is unknown', async () => {
@@ -130,7 +130,7 @@ describe('the next step in the answer', () => {
 		const { says } = await place();
 		const file = /^file: (.*)$/m.exec(says)![1]!;
 		writeFileSync(file, roundText('# Icons, round 1: the colours'));
-		expect(await place()).toMatchObject({ is: 'waiting', says: expect.stringMatching(/Next: .*call "hand_over"\.$/) });
+		expect(await place()).toMatchObject({ is: 'waiting', says: expect.stringMatching(/Next: .*call "hand_over", with "minutesAfter": .*\.$/) });
 		const command = commandIn(await claude.call('hand_over', { file }));
 		const again = await place();
 		expect([again.is, commandIn(again)]).toEqual(['waiting', command]);

@@ -1,81 +1,59 @@
-/** Projects in a temporary folder, the real tools of the bridge beside them, and the page "Work" that is made of both. */
-import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+/** Projects in a temporary folder, the real tools of the bridge beside them, and the Work Dashboard that is made of both. */
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { hashOfPath } from '../../src/bridge/memory';
 import { type LookDisk, lookDisk } from '../../src/knownFiles';
-import { workPage } from '../../src/workPage';
+import type { LinkDoors } from '../../src/dashboardLinks';
+import type { DashboardPage, MessageFromDashboard, MessageToDashboard } from '../../src/dashboardMessages';
+import { linkTarget } from '../../src/linkTarget';
+import { type FolderWindow, openFolder } from '../../src/openFolder';
+import { EDITOR_SIZE, type Levels, OWN_SIZE, type SizeSetting, TextSizes, type WriteLevel } from '../../src/textSize';
+import { dashboardPage } from '../../src/workPage';
+import { type DashboardPanel, WorkDashboard } from '../../src/workDashboard';
 import { type Works, WorksLook } from '../../src/works';
-import { WorkWatch } from '../../src/workWatch';
 import { BridgeOnDisk } from './bridgeOnDisk';
 
-/** One work as the page shows it. */
-export interface ShownWork {
-	name: string;
-	section: string;
-	/** The text below the name. */
-	says: string;
-	details: string;
-	/** The estimated end and the silence. */
-	news?: string;
-	reports?: string;
+/** In VS Code, this is a panel with the page. Here it notes what it gets. */
+class FalsePanel implements DashboardPanel {
+	private readonly onClose: (() => void)[] = [];
+	isOpen = true;
+
+	constructor(
+		readonly tab: FalseTab,
+		private readonly note: (message: MessageToDashboard) => void,
+	) {}
+
+	reveal(): void {
+		this.tab.isInFront = true;
+	}
+
+	dispose(): void {
+		if (!this.isOpen) return;
+		this.isOpen = false;
+		for (const run of this.onClose) run();
+	}
+
+	onDidDispose(run: () => void): void {
+		this.onClose.push(run);
+	}
+
+	send(message: MessageToDashboard): void {
+		this.note(message);
+	}
 }
 
-/** The headings of the sections, and how the examples call them. */
-const SECTIONS: Record<string, string> = {
-	'## ⏳ Waiting for you': 'Waiting for you',
-	"## 🛠️ Claude's turn": "Claude's turn",
-	'## 💤 No progress for more than 7 days': 'No progress for more than 7 days',
+/** A tab that VS Code has restored has no panel, until it is loaded. */
+export interface FalseTab {
+	kind: 'dashboard' | 'old page';
+	column: number;
+	isInFront: boolean;
+	panel?: FalsePanel;
+}
+
+const kindOnDisk = (path: string) => {
+	const found = statSync(path, { throwIfNoEntry: false });
+	return found?.isDirectory() ? 'folder' : found && 'file';
 };
-
-/** The works in the text of a page. */
-export function worksIn(page: string): ShownWork[] {
-	const works: ShownWork[] = [];
-	let section = '';
-	for (const block of page.trim().split('\n\n')) {
-		const last = works.at(-1);
-		if (block.startsWith('## ')) {
-			if (!SECTIONS[block]) throw new Error(`Unknown heading: ${block}`);
-			section = SECTIONS[block];
-		}
-		else if (block.startsWith('### ')) works.push({ name: block.slice(4), section, says: '', details: '' });
-		else if (section.startsWith('No progress') && block.startsWith('- ')) {
-			for (const line of block.split('\n')) {
-				const [, name, says] = /^- (.*?)\. (Last activity: .*)$/.exec(line)!;
-				works.push({ name: name!, section, says: says!, details: '' });
-			}
-		} else if (last && block.startsWith('- ')) last.details = block;
-		else if (last && block.startsWith('* ')) last.reports = block;
-		else if (last && /^(Estimated end:|No news for) /.test(block)) last.news = block;
-		else if (last && !block.startsWith('The data of ')) last.says = block;
-	}
-	return works;
-}
-
-/** The PlantUML block of a page, if it has one. */
-export const pictureIn = (page: string) => /^```plantuml\n.*?\n```$/ms.exec(page)?.[0];
-
-/** One box of the picture with the boxes to which its arrows lead. A grey square is "□" here, a new line is " / ". */
-export interface PictureBox {
-	text: string;
-	leadsTo: string[];
-}
-
-/** The boxes of the picture, from its source. */
-export function boxesIn(picture: string): PictureBox[] {
-	const texts = new Map<string, string>();
-	for (const [, text, id] of picture.matchAll(/^rectangle "(.*)" <<\w+>> as (\w+)$/gm)) {
-		const plain = text!
-			.replace(/<color:#6b6b6b>(■+)<\/color>/g, (_all, squares: string) => '□'.repeat(squares.length))
-			.replace(/<color:#1b5e20>(■+)<\/color>/g, '$1')
-			.replaceAll('**', '')
-			.replaceAll('\\n', ' / ')
-			.replace(/<U\+(\w{4})>/g, (_all, number: string) => String.fromCharCode(parseInt(number, 16)));
-		texts.set(id!, plain);
-	}
-	const arrows = [...picture.matchAll(/^(\w+) --> (\w+)$/gm)];
-	return [...texts].map(([id, text]) => ({ text, leadsTo: arrows.filter(([, from]) => from === id).map(([, , to]) => texts.get(to!)!) }));
-}
 
 export class WorksOnDisk {
 	readonly bridge = new BridgeOnDisk();
@@ -110,8 +88,12 @@ export class WorksOnDisk {
 		},
 		this.disk,
 	);
-	/** The texts of the page that is open, one for each time that it was written. */
-	written: string[] = [];
+	/** What the page that is open has got. */
+	written: DashboardPage[] = [];
+	/** What the links of the dashboard have opened: "file", "outside" or "folder", and the target. */
+	done: string[] = [];
+	/** The tabs of the window that belong to the dashboard, or to the page of earlier versions. */
+	tabs: FalseTab[] = [];
 	/** How long Graspmark has waited before each new look. */
 	waits: number[] = [];
 	private next: (() => void) | undefined;
@@ -119,15 +101,71 @@ export class WorksOnDisk {
 	status: string | undefined;
 	private isStatusWanted = true;
 	private hasWindow = false;
-	private isPageOpen = false;
 	private isLooking = false;
-	readonly watch = new WorkWatch({
+	private readonly listed = (kind: FalseTab['kind']) =>
+		this.tabs.filter((tab) => tab.kind === kind).map((tab) => ({ column: tab.column, isInFront: tab.isInFront, close: async () => this.remove(tab) }));
+	readonly folders: FolderWindow = {
+		program: () => this.folderProgram,
+		// No such program lies on the computer of the test.
+		kindOf: async (path) => (path.startsWith('C:\\Tools\\') ? 'file' : kindOnDisk(path)),
+		start: async (program, args) => {
+			if (this.isFolderProgramBroken) throw new Error('spawn UNKNOWN');
+			this.done.push([program, ...args].join(' '));
+		},
+		openOutside: async (folder) => this.done.push(`file manager ${folder}`) > 0,
+		warn: (message) => void this.done.push(message),
+	};
+	/** The setting `graspmark.work.folderProgram`. */
+	folderProgram = '';
+	isFolderProgramBroken = false;
+	/** The settings for the text size, each with its levels. */
+	readonly sizeSettings: Record<SizeSetting, Levels> = { [EDITOR_SIZE]: { defaultValue: 14 }, [OWN_SIZE]: { defaultValue: 14 } };
+	sizeSource = 'editor';
+	/** What the page that is open has got. */
+	readonly sizes: number[] = [];
+	private readonly textSizes = new TextSizes<{ languageId: string }>(
+		{
+			source: () => this.sizeSource,
+			// As VS Code does it: it tells the values for a language only to who asks for this language.
+			inspect: (setting, { languageId }) =>
+				Object.fromEntries(Object.entries(this.sizeSettings[setting]).filter(([level]) => languageId === 'markdown' || !level.endsWith('LanguageValue'))),
+			write: async (setting, level, _scope, value) => void (this.sizeSettings[setting][level] = value),
+			folder: () => '',
+		},
+		() => {
+			throw new Error('The text size was not written.');
+		},
+	);
+	/** The user changes the settings by hand. */
+	changeSize(setting: SizeSetting, level: WriteLevel, value: number): void {
+		this.sizeSettings[setting][level] = value;
+		this.textSizes.settingsChanged();
+	}
+
+	private readonly doors: LinkDoors = {
+		openFile: async (address) => {
+			const target = linkTarget(address, {}, process.platform);
+			if (target.kind !== 'file') throw new Error(`No address of a file: ${address}`);
+			this.done.push(`${target.path}${target.fragment ? `#${target.fragment}` : ''}`);
+		},
+		openOutside: async (address) => void this.done.push(address),
+		openFolder: (folder) => openFolder(this.folders, folder, 'win32'),
+	};
+	readonly window = new WorkDashboard<FalsePanel>({
+		dashboards: () => this.listed('dashboard'),
+		oldPages: () => this.listed('old page'),
+		create: (column = 1) => {
+			const tab: FalseTab = { kind: 'dashboard', column, isInFront: true };
+			this.tabs.push(tab);
+			return this.load(tab);
+		},
+		fill: () => undefined,
+		doors: () => this.doors,
+		textSizes: this.textSizes,
 		look: (isForPage) => this.look(isForPage),
 		// Without a window only the page is there.
 		isStatusWanted: () => this.hasWindow && this.isStatusWanted,
-		isPageOpen: () => this.isPageOpen,
 		showStatus: (text) => (this.status = text),
-		writePage: (page) => void this.written.push(this.readable(page)),
 		pause: (milliseconds) => {
 			this.waits.push(milliseconds);
 			this.onPause?.();
@@ -141,7 +179,7 @@ export class WorksOnDisk {
 	}
 
 	close(): void {
-		this.watch.stop();
+		this.window.stop();
 		this.next?.();
 		this.bridge.close();
 	}
@@ -201,28 +239,60 @@ export class WorksOnDisk {
 		return this.works.look(isForPage);
 	}
 
-	/** The text of the page now, as `readable`. */
-	async page(): Promise<string> {
-		return this.readable(workPage(await this.look()));
+	/** What the Work Dashboard shows now. */
+	async dashboard(): Promise<DashboardPage> {
+		return dashboardPage(await this.look());
 	}
 
-	/** With short links: without the folder of the tests, and with the codes of the address resolved. */
-	readable(page: string): string {
-		const beginning = `](<${pathToFileURL(this.base).href}/`;
-		return page.split(beginning).map((part, index) => (index === 0 ? part : part.replace(/^([^>]*)>/, (_all, path: string) => decodeURIComponent(path)))).join('](');
+	/** A text with paths, without the folder of the tests and with "/". */
+	readable(text: string): string {
+		return text.replaceAll(`${this.base}\\`, '').replaceAll('\\', '/');
 	}
 
-	/** Opens the page, which goes on looking until the end of the test. */
+	/** The panel with the page, if there is one. */
+	get panel(): FalsePanel | undefined {
+		return this.tabs.find(({ panel }) => panel)?.panel;
+	}
+
+	private load(tab: FalseTab): FalsePanel {
+		tab.panel = new FalsePanel(tab, (message) => {
+			if (message.type === 'page') this.written.push(message.page);
+			else this.sizes.push(message.px);
+		});
+		tab.panel.onDidDispose(() => this.remove(tab));
+		return tab.panel;
+	}
+
+	private remove(tab: FalseTab): void {
+		this.tabs = this.tabs.filter((one) => one !== tab);
+		tab.panel?.dispose();
+	}
+
+	/** What the page says to Graspmark. */
+	receive(message: MessageFromDashboard): Promise<void> {
+		return this.window.receive(this.panel!, message);
+	}
+
+	/** Opens the dashboard, which goes on looking until the end of the test. */
 	async openPage(): Promise<void> {
-		this.isPageOpen = true;
-		await this.watch.fillPage();
-		await this.check();
+		await this.whileChecking(async () => {
+			await this.window.show();
+			await this.receive({ type: 'ready' });
+		});
+	}
+
+	/** VS Code loads the page of a tab that it has restored. */
+	async loadRestored(tab: FalseTab): Promise<void> {
+		await this.whileChecking(async () => {
+			this.window.restored(this.load(tab));
+			if (tab.panel?.isOpen) await this.receive({ type: 'ready' });
+		});
 	}
 
 	/** The start of VS Code. The text in the status bar is turned on, as long as nobody turns it off. */
 	async openWindow(): Promise<void> {
 		this.hasWindow = true;
-		await this.check();
+		await this.whileChecking(() => this.window.start());
 	}
 
 	/** The pause of the last look ends, and no new look begins. */
@@ -233,24 +303,23 @@ export class WorksOnDisk {
 		if (this.waits.length > length) throw new Error('Graspmark still looks.');
 	}
 
-	/** What VS Code calls after a change; waits for the look that this starts. */
-	private async check(): Promise<void> {
-		const isNeeded = () => this.isPageOpen || (this.hasWindow && this.isStatusWanted);
+	/** Waits for the look that a change in VS Code starts. */
+	private async whileChecking(change: () => unknown): Promise<void> {
 		const isWaiting = this.nextPause();
-		this.watch.check();
-		if (isNeeded() && !this.isLooking) await isWaiting;
-		this.isLooking = isNeeded();
+		await change();
+		const isNeeded = this.panel !== undefined || (this.hasWindow && this.isStatusWanted);
+		if (isNeeded && !this.isLooking) await isWaiting;
+		this.isLooking = isNeeded;
 	}
 
 	async closePage(): Promise<void> {
-		this.isPageOpen = false;
-		await this.check();
+		await this.whileChecking(() => this.panel!.dispose());
 	}
 
 	/** The user changes the setting for the text in the status bar. */
 	async wantStatus(isWanted: boolean): Promise<void> {
 		this.isStatusWanted = isWanted;
-		await this.check();
+		await this.whileChecking(() => this.window.settingsChanged());
 	}
 
 	private onPause: (() => void) | undefined;

@@ -615,12 +615,12 @@ describe('elsewhere', () => {
 		expect(disk.falseWindows.signals).toEqual([]);
 	});
 
-	it('does not write the memory', async () => {
+	it('keeps what the memory knows of the text', async () => {
 		const file = await answersRead();
-		const { path } = await disk.memoryOf(file);
-		const before = readFileSync(path, 'utf8');
+		const before = (await disk.memoryOf(file)).dialogue;
 		await disk.elsewhere(file);
-		expect(readFileSync(path, 'utf8')).toBe(before);
+		const { dialogue } = await disk.memoryOf(file);
+		expect(dialogue).toEqual({ ...before, asked: dialogue.asked, changed: dialogue.changed });
 	});
 });
 
@@ -830,7 +830,7 @@ describe('the number of the next round', () => {
 	const after = (dialogue: Dialogue, number: number, pr?: number) => {
 		const next = { number, pr, beginning: `# ${number}: `, given: 0 };
 		const text = roundText(`# ${number}: a`);
-		return answersRead(handedOver({ ...dialogue, pr, next }, WAITING + text), READ + text, Date.now());
+		return answersRead(handedOver({ ...dialogue, pr, next }, WAITING + text, Date.now()), READ + text, Date.now());
 	};
 
 	it('goes on for a pull request that the work had before', () => {

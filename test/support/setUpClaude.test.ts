@@ -142,7 +142,7 @@ describe('the command', () => {
 		const { questions, told, terminals } = await setUp({ answer: 'Set up' });
 		expect(questions[0]!.detail).toMatch(/^"Set up" does this for you, for all your projects:\n\n1\. It connects Claude Code/);
 		expect(questions[0]!.detail).not.toContain('skill');
-		expect(questions[0]!.detail).toContain('\n\n2. The page "Work"');
+		expect(questions[0]!.detail).toContain('\n\n2. The Work Dashboard');
 		expect(terminals[0]!.lines()).toEqual([bridgeLine()]);
 		expect(told).toEqual([]);
 	});
@@ -196,7 +196,7 @@ describe('the command', () => {
 		const [connects, installs, work, checks] = questions[0]!.detail!.split(/\n\n(?=[23]\. |Also: )/);
 		expect(connects).toMatch(/\n\n1\. It connects Claude Code/);
 		expect(installs).toMatch(/^2\. It installs a skill/);
-		expect(work).toMatch(/^3\. The page "Work"/);
+		expect(work).toMatch(/^3\. The Work Dashboard/);
 		expect(checks).toContain(`Also: it adds a check of diagrams to ${skill.settings} (Claude Code 2.1.139 or newer).`);
 		expect(told).toEqual([
 			'The skill of Graspmark is installed. Start a new Claude Code session.',

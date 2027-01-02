@@ -13,7 +13,7 @@ A round is a set of questions that you ask at once:
 2. Write the round into the file, from the heading on, in the user's language. The last line is the done box:
 - [ ] **Paused, Claude waits** / **Done, sent** ${SEND_SIGN}
 Translate its two labels. Leave the box empty.
-3. "hand_over" checks the file and opens it in VS Code. If it refuses the file, correct it and call "hand_over" again.
+3. "hand_over" checks the file and opens it in VS Code. Tell it in "minutesAfter" how long you need after the answers. If it refuses the file, correct it and call "hand_over" again.
 4. Start the command that the answer names, in the background. It waits for the user, while you can go on with other work. Never start it in the foreground, and do not read the file again and again yourself.
 5. When the command ends, its last line begins with "answered", "paused", "replaced" or "finished" and says what to do. Any other end is no answer of the user: start the same command once more. If that fails too, say so in the chat.
 6. "take" gives the answers. Start the command of its answer in the background too: it tells you when the user corrects something while you work.
@@ -25,7 +25,7 @@ Rules:
 - After "hand_over", do not write into the file until "place" gives you the next round. The user can be typing in it.
 - The first line of the file says whose turn it is. Only the tools write it. Never tick the done box, and never empty it.
 - "paused" means that the user is changing the answers. Finish the step that runs, begin nothing new, tell the user in the chat that you wait for the next "Send", and start the command that the answer names.
-- When you need the user in another place, such as the chat, a terminal or an app, call "elsewhere", and write the task into the chat too. Else the file says that you are working while you wait for the user. The command that waits goes on. When you do not need the user there any more, call "take" again.
+- When you need the user in another place, such as the chat, a terminal or an app, call "elsewhere", also with "minutesAfter", and write the task into the chat too. Else the file says that you are working while you wait for the user. The command that waits goes on. When you do not need the user there any more, call "take" again.
 - Give a piece of work the same name in "work" in every round and every session, and add "pr" when its pull request exists.
 - "finish" ends the work. In "stillOpen" you list everything that the user still has to decide, such as a commit, a push or a merge. As long as something is on this list, ask about it in a new round instead.
 - "progress" tells the user where a piece of work stands, also when you have no questions. Call it when a work begins, when its stage changes, and when it ends without "finish". While it is your turn, call it also about every 5 minutes and before a longer step, with a "report" and "minutesLeft". A sign of life of a subagent goes the same way. Name the file with its tasks too, if there is one.

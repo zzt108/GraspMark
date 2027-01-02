@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
@@ -59,6 +59,8 @@ async function bundle(): Promise<void> {
 	builds++;
 	write('dist/editor.js', '');
 	write('dist/editor.css', '');
+	write('dist/dashboard.js', '');
+	write('dist/dashboard.css', '');
 	write('dist/diagramEngine.js', '');
 	write('dist/diagramEmoji.js', '');
 	write('dist/diagramEngine.LICENSE.txt', '');
@@ -77,6 +79,7 @@ async function createBuiltEditor(): Promise<void> {
 		'package-lock.json',
 		'node_modules/.package-lock.json',
 		'src/editor/editor.js',
+		'src/dashboard/page.js',
 		'src/outsideChange.ts',
 		'src/textChange.ts',
 		'src/headings.ts',
@@ -97,6 +100,12 @@ async function change(what: string): Promise<void> {
 			rmSync(join(folder!, 'dist/editor.js'));
 			rmSync(join(folder!, 'dist/editor.css'));
 			break;
+		case 'no script of the Work Dashboard':
+			rmSync(join(folder!, 'dist/dashboard.js'));
+			break;
+		case 'no style file of the Work Dashboard':
+			rmSync(join(folder!, 'dist/dashboard.css'));
+			break;
 		case 'no diagram engine file':
 			rmSync(join(folder!, 'dist/diagramEngine.js'));
 			break;
@@ -115,6 +124,7 @@ async function change(what: string): Promise<void> {
 		case 'a source file changed':
 			add('src/editor/editor.js');
 			break;
+		case 'src/dashboard/page.js changed':
 		case 'src/outsideChange.ts changed':
 		case 'src/textChange.ts changed':
 		case 'src/headings.ts changed':
@@ -160,7 +170,8 @@ const PAGE_SCRIPT = 'src/markdownEditorInitScript.js';
 function copyPageScript(message: string): void {
 	folder = mkdtempSync(join(tmpdir(), 'graspmark-page-'));
 	mkdirSync(join(folder, 'src/editor'), { recursive: true });
-	for (const file of ['tsconfig.page.json', 'src/pageGlobals.d.ts', 'src/messages.ts', 'src/script.ts', 'src/editor/imageAddress.ts']) {
+	cpSync(join(ROOT, 'src/dashboard'), join(folder, 'src/dashboard'), { recursive: true });
+	for (const file of ['tsconfig.page.json', 'src/pageGlobals.d.ts', 'src/messages.ts', 'src/script.ts', 'src/dashboardMessages.ts', 'src/editor/imageAddress.ts', 'src/editor/contrast.js', 'src/editor/platform.js', 'src/editor/wheel.js']) {
 		copyFileSync(join(ROOT, file), join(folder, file));
 	}
 	const parts = readFileSync(join(ROOT, PAGE_SCRIPT), 'utf8').split("type: 'initialized'");

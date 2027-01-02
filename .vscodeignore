@@ -11,6 +11,8 @@
 !src/markdownEditorInitScript.js
 !dist/editor.js
 !dist/editor.css
+!dist/dashboard.js
+!dist/dashboard.css
 !dist/diagramEngine.js
 !dist/diagramEmoji.js
 !dist/diagramEngine.LICENSE.txt

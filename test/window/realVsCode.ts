@@ -2239,19 +2239,35 @@ function writeTasks(work: string): void {
 	writeFileSync(join(work, TASKS_FILE), `${lines.join('\n')}\n`);
 }
 
-const workStatus = (page: Page) => page.locator('.statusbar-item', { hasText: /^Work$/ });
+const DASHBOARD = 'Work Dashboard';
+const workStatus = (page: Page) => page.locator('.statusbar-item', { hasText: new RegExp(`^${DASHBOARD}$`) });
+const dashboardTabs = (page: Page) => page.locator('.tabs-container .tab', { hasText: DASHBOARD }).count();
 
-/** The text of the page "Work" in front when it holds this. If it never does, the text that is there. */
-async function workPageWith(page: Page, text: string): Promise<string> {
-	const content = formatted(page).locator('.cm-content');
-	// The source of the picture holds it too, and is there until the picture is drawn.
-	await maybe(content.getByText(text).last().waitFor());
-	await maybe(content.locator('.cm-diagram img').waitFor());
-	return (await textIfThere(page, viewText(content))) ?? '';
+/** The text of the Work Dashboard in front when it holds this. If it never does, the text that is there. */
+async function dashboardWith(page: Page, text: string): Promise<string> {
+	const body = formatted(page).locator('body');
+	await maybe(body.locator('main').getByText(text).first().waitFor());
+	return (await textIfThere(page, body.innerText())) ?? '';
 }
 
-/** Claude tells how far it is, and the user looks at it on the page "Work". VS Code saves changed files by itself here. */
-async function useWorkPage({ page, work, folder, seen }: Window): Promise<void> {
+/** Whether the search of VS Code finds the text on the page in front. Its button for the next place is grey if not. */
+async function isFound(page: Page, text: string, expected: boolean): Promise<boolean> {
+	const search = page.locator('.webview-find-widget, .simple-find-part').last();
+	await pressKeys(page, ['Control', 'f']);
+	await search.locator('input, textarea').first().fill(text);
+	const next = search.locator('.codicon-find-next-match');
+	const isGrey = () => next.evaluate((button) => button.classList.contains('disabled'));
+	// The answer comes a moment after the typing.
+	const end = Date.now() + STEP_LIMIT_MS;
+	await page.waitForTimeout(1000);
+	while ((await isGrey()) === expected && Date.now() < end) await page.waitForTimeout(100);
+	const found = !(await isGrey());
+	await page.keyboard.press('Escape');
+	return found;
+}
+
+/** Claude tells how far it is, and the user looks at it on the Work Dashboard. */
+async function useWorkDashboard({ page, work, folder, seen }: Window): Promise<void> {
 	const program = join(copyFolder(folder), 'bridge.js');
 	const end = Date.now() + STEP_LIMIT_MS;
 	while (!existsSync(program) && Date.now() < end) await page.waitForTimeout(100);
@@ -2261,49 +2277,44 @@ async function useWorkPage({ page, work, folder, seen }: Window): Promise<void> 
 		const tell = (stage: string) => claude.call('progress', { folder: work, work: 'Icons', stage, tasks: join(work, TASKS_FILE) });
 		await tell(FIRST_STAGE);
 		await workStatus(page).click();
-		const text = await workPageWith(page, FIRST_STAGE);
-		const opened = { tab: await frontTab(page.locator('.editor-group-container')), view: await viewAfterWaiting(page, 'formatted view'), text };
-
-		const content = formatted(page).locator('.cm-content');
-		await content.getByText(FIRST_STAGE).click();
-		const shown = await viewText(content);
-		await page.keyboard.type('x');
-		// Longer than VS Code waits before it saves by itself.
-		await page.waitForTimeout(WORK_SAVE_MS + 1000);
-		const typed = {
-			before: shown,
-			after: await viewText(content),
-			unsaved: await page.locator('.tab.dirty').count(),
-			messages: await shownMessages(page),
-		};
+		const text = await dashboardWith(page, FIRST_STAGE);
+		const opened = { tab: await frontTab(page.locator('.editor-group-container')), text };
 
 		await tell(LATER_STAGE);
-		const later = await workPageWith(page, LATER_STAGE);
+		const later = await dashboardWith(page, LATER_STAGE);
 
-		await content.getByText('Two', { exact: true }).click({ modifiers: ['Control'] });
+		// The search begins in the page that has the focus.
+		await formatted(page).locator('main h2').first().click();
+		const search = { there: await isFound(page, 'Two', true), missing: await isFound(page, 'not on this page', false) };
+
+		await formatted(page).getByRole('button', { name: 'Two', exact: true }).click();
 		await maybe(page.locator('.tab.active', { hasText: TASKS_FILE }).waitFor());
 		const { groups, messages } = await settledLinkState(page, work);
 		const link = { tabs: groups.flatMap(({ tabs }) => tabs.map(({ name }) => name)), topLine: groups[0]?.topLine ?? '', messages: messages.map(({ text: message }) => message) };
 
-		const isOffered = await chooseCommand(page, 'Graspmark: Show work');
-		const byCommand = {
-			isOffered,
-			text: await workPageWith(page, LATER_STAGE),
-			pages: await page.locator('.tabs-container .tab', { hasText: 'Work.md' }).count(),
-		};
+		const isOffered = await chooseCommand(page, `Graspmark: Show ${DASHBOARD}`);
+		const byCommand = { isOffered, text: await dashboardWith(page, LATER_STAGE), tabs: await dashboardTabs(page) };
 		// As the scripts do: the bridge knows nothing of it.
 		writeFileSync(join(work, 'Colours-dialogue.md'), `> ⏳ **Your turn.**\n\n# Which colour?\n\n- [ ] red\n\n- [ ] done ${SEND_SIGN}\n`);
-		const withQuestion = await workPageWith(page, 'Which colour?');
-		seen.workPage = { statusBefore: before, opened, typed, later, link, byCommand, withQuestion, stages: [FIRST_STAGE, LATER_STAGE] };
+		const withQuestion = await dashboardWith(page, 'Which colour?');
+		seen.workDashboard = { statusBefore: before, opened, later, search, link, byCommand, withQuestion, stages: [FIRST_STAGE, LATER_STAGE] };
 	} finally {
 		await claude.close();
 	}
 }
 
-/** The page was in front when VS Code was closed. */
-async function seeWorkPageAgain({ page, seen }: Window): Promise<void> {
+/** The dashboard was in front when VS Code was closed. */
+async function seeDashboardAgain({ page, seen }: Window): Promise<void> {
 	// The page comes back at once, and the files of the folder are found a little later.
-	seen.workPageAfterRestart = await workPageWith(page, 'Which colour?');
+	seen.workDashboardAfterRestart = { text: await dashboardWith(page, 'Which colour?'), tabs: await dashboardTabs(page) };
+}
+
+/** The page "Work" of earlier versions was a file in memory with this address. */
+const OLD_WORK_PAGE = 'graspmark-work:/Work.md';
+
+async function seeOldPageReplaced({ page, seen }: Window): Promise<void> {
+	const text = await dashboardWith(page, 'No work of the opened folder is known.');
+	seen.workPageReplaced = { tabs: await tabNames(page), text };
 }
 
 const SET_UP_COMMAND = 'Graspmark: Set up Claude Code';
@@ -2569,6 +2580,8 @@ interface WindowPlan {
 	stepsAfterRestart?: Step[];
 	/** Files that the first start opens, each on a tab of its own. */
 	opened?: string[];
+	/** An address that is no file, opened on a tab of its own by the first start. */
+	openedAddress?: string;
 	betweenStarts?: (work: string) => void;
 }
 /** Shows the buttons of a tab also in a group that is not active. */
@@ -2578,8 +2591,6 @@ const BUTTONS_EVERYWHERE = { 'workbench.editor.alwaysShowEditorActions': true };
  * `joinUnsaved` reads the file at most 5.5 seconds after the other program wrote it.
  */
 const SAVES_BY_ITSELF = { 'files.autoSave': 'afterDelay', 'files.autoSaveDelay': 3000 };
-/** How long VS Code waits before it saves by itself in the window with the page "Work". */
-const WORK_SAVE_MS = 500;
 const inHalves = <T>(cases: T[]): T[][] => {
 	const half = Math.ceil(cases.length / 2);
 	return [cases.slice(0, half), cases.slice(half)];
@@ -2636,11 +2647,11 @@ const WINDOWS: WindowPlan[] = [
 		changeEnvironment: withFalseClaude,
 	},
 	{
-		steps: [useWorkPage],
-		stepsAfterRestart: [seeWorkPageAgain],
+		steps: [useWorkDashboard],
+		stepsAfterRestart: [seeDashboardAgain],
 		prepare: writeTasks,
-		settings: { 'files.autoSave': 'afterDelay', 'files.autoSaveDelay': WORK_SAVE_MS },
 	},
+	{ steps: [seeOldPageReplaced], openedAddress: OLD_WORK_PAGE },
 	{
 		steps: [({ page, work, settingsFile, seen }) => changeTextSize(page, work, settingsFile, seen)],
 		project: 'sized',
@@ -2750,7 +2761,7 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 				RUN_LIMIT_MS,
 			);
 		});
-		const run = async (steps: Step[], opened: string[] = []) => {
+		const run = async (steps: Step[], opened: string[] = [], address?: string) => {
 			const app = await _electron.launch({
 				executablePath: executable,
 				env: portable.env,
@@ -2758,6 +2769,7 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 					work,
 					...(plan === WINDOWS[0] ? [join(outside, OTHER_LANGUAGE_FILE)] : []),
 					...opened.map((file) => join(work, file)),
+					...(address ? ['--file-uri', address] : []),
 					...portable.args,
 					'--no-sandbox',
 					'--disable-gpu-sandbox',
@@ -2781,7 +2793,7 @@ async function useWindow(executable: string, temporary: string, plan: WindowPlan
 			return app;
 		};
 		const runAll = async () => {
-			const app = await run(plan.steps, plan.opened);
+			const app = await run(plan.steps, plan.opened, plan.openedAddress);
 			if (!plan.stepsAfterRestart) return;
 			await app.close();
 			plan.betweenStarts?.(work);

@@ -22,7 +22,7 @@
 	"activationEvents": [
 		"onCustomEditor:graspmark.formattedView",
 		"onCommand:graspmark.openFormattedView",
-		"onFileSystem:graspmark-work",
+		"onWebviewPanel:graspmark.workDashboard",
 		"onStartupFinished"
 	],
 	"main": "./dist/extension",
@@ -68,7 +68,7 @@
 			},
 			{
 				"command": "graspmark.showWork",
-				"title": "Graspmark: Show work"
+				"title": "Graspmark: Show Work Dashboard"
 			}
 		],
 		"configuration": {
@@ -232,7 +232,14 @@
 					"default": true,
 					"scope": "application",
 					"order": 15,
-					"description": "Show in the status bar how many works wait for you. A click on the text opens the page \"Work\" with the works of all projects on this computer. The text appears only after Claude has used the bridge for the first time. The command \"Graspmark: Show work\" opens the page too."
+					"description": "Show in the status bar how many works wait for you. A click on the text opens the Work Dashboard with the works of all projects on this computer. The text appears only after an AI program, such as Claude Code, has used the bridge of Graspmark for the first time. The command \"Graspmark: Show Work Dashboard\" opens the dashboard too."
+				},
+				"graspmark.work.folderProgram": {
+					"type": "string",
+					"default": "",
+					"scope": "machine",
+					"order": 16,
+					"markdownDescription": "The program that opens the folder of a project from the Work Dashboard: the full path of an `.exe` file on this computer, for example `C:\\totalcmd\\TOTALCMD64.EXE`. Total Commander opens the folder in a new tab. If this is empty, the file manager of the system opens the folder."
 				}
 			}
 		},

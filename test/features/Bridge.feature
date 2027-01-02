@@ -905,10 +905,10 @@ Feature: Bridge
         | off   | 0     |
 
   Rule: Bridge.ProgressKept
-    The bridge is the small program through which Claude reaches Graspmark. Through it, Claude can tell where a work stands, its pull request, its file with tasks, a report and the minutes that are left. If Claude tells only one of these, the bridge keeps the others as they were. The bridge keeps all reports. If Claude says that the work has ended, the bridge deletes all of this, and the page does not show the work any more. If a question of this work still waits for the user, the page goes on showing the work until Claude finishes it, or until the file with the question is deleted.
+    The bridge is the small program through which Claude reaches Graspmark. Through it, Claude can tell where a work stands, its pull request, its file with tasks, a report and the minutes that are left. If Claude tells only one of these, the bridge keeps the others as they were. The bridge keeps all reports. If Claude says that the work has ended, the bridge deletes all of this, and the Work Dashboard does not show the work any more. If a question of this work still waits for the user, the dashboard goes on showing the work until Claude finishes it, or until the file with the question is deleted.
 
     # A record is what the bridge keeps of one work: its stage, its reports, its expected end, its pull request and its
-    # file with tasks. The page "Work" shows the records. If an example names no work, it is about "Guided tests". The project "Shop" has a file "todo.md"
+    # file with tasks. The Work Dashboard shows the records. If an example names no work, it is about "Guided tests". The project "Shop" has a file "todo.md"
     # with tasks.
     Scenario: The pull request comes later
       Given Claude has told the stage "Planning"

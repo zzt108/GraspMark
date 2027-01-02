@@ -1,5 +1,6 @@
 /** What the bridge needs from the computer, so that a test can give it folders and a clock of its own. */
 import { join } from 'path';
+import type { Harness, NewEntries } from '../harness';
 
 export interface Outside {
 	environment: NodeJS.ProcessEnv;
@@ -10,7 +11,12 @@ export interface Outside {
 	/** The time in milliseconds. */
 	now(): number;
 	pause(milliseconds: number): Promise<void>;
+	/** Who calls the tool. Missing if it is not known. */
+	harness?: Harness;
 }
+
+/** What a memory or a record gets when a tool has written it. Without a known harness, the entry from before stays. */
+export const calledBy = ({ harness, now }: Outside): Pick<NewEntries, 'harness'> => (harness ? { harness: { ...harness, told: now() } } : {});
 
 /** Why the bridge does nothing. The text is for Claude, and says what to do instead. It never goes into a log. */
 export class Refusal extends Error {}

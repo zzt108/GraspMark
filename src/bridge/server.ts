@@ -3,6 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import * as z from 'zod/v4';
 import { STEP_SIGNS } from '../guidedSteps';
+import { callingHarness, MOST_MINUTES } from '../harness';
 import { elsewhereAnswer, finishAnswer, handOverAnswer, placeAnswer, progressAnswer, settingsAnswer, takeAnswer } from './answers';
 import { checkDiagrams } from './diagrams/checkFile';
 import { elsewhere } from './elsewhere';
@@ -11,7 +12,7 @@ import { type CheckDiagrams, handOver } from './handOver';
 import { INSTRUCTIONS } from './instructions';
 import { fullError, type Outside, Refusal } from './outside';
 import { place } from './place';
-import { LONGEST_REPORT, LONGEST_STAGE, MOST_MINUTES, progress } from './progress';
+import { LONGEST_REPORT, LONGEST_STAGE, progress } from './progress';
 import { settings } from './settings';
 import { take } from './take';
 import type { Windows } from './windows';
@@ -21,6 +22,10 @@ const LONGEST_ANSWER = 500_000;
 
 const folder = z.string().describe('The absolute path of a folder of the project. A linked working tree of Git counts for its main folder.');
 const file = z.string().describe('The absolute path of the question file, as "place" has named it.');
+const minutesAfter = z
+	.number()
+	.optional()
+	.describe(`How long you need after the user has done this, in whole minutes from 1 to ${MOST_MINUTES}. The user sees it while you wait. Each call replaces it: without a number, there is no estimate.`);
 
 const DESCRIPTIONS = {
 	settings:
@@ -87,8 +92,13 @@ async function answered(work: () => Promise<string | string[]>): Promise<CallToo
 
 export function bridgeServer(windows: Windows, outside: Outside, version: string): McpServer {
 	const server = new McpServer({ name: 'graspmark', version }, { instructions: INSTRUCTIONS });
-	// Else `progress` could write a record back that `finish` has just deleted.
+	// For all tools that write. Else one could write back what another one has just changed or deleted.
 	const inTurn = oneByOne();
+	/** The same computer, and which harness has called. */
+	const calledWith = ({ _meta }: { _meta?: Record<string, unknown> }): Outside => ({
+		...outside,
+		harness: callingHarness(server.server.getClientVersion(), { environment: outside.environment, meta: _meta }),
+	});
 	const check: CheckDiagrams = (path, text) => checkDiagrams(path, text, { program: outside.program, version });
 
 	// An unknown name is refused everywhere. Else a mistyped "isNew" would count as left out.
@@ -111,17 +121,17 @@ export function bridgeServer(windows: Windows, outside: Outside, version: string
 					.describe('How a heading names the work and the round in the user\'s language, with {work} and {n}, for example "{work}, round {n}" or "{work}, {n}. kör".'),
 			}),
 		},
-		(asked) => answered(async () => placeAnswer(await place(asked, outside))),
+		(asked, call) => answered(async () => placeAnswer(await inTurn(() => place(asked, calledWith(call))))),
 	);
 	server.registerTool(
 		'hand_over',
-		{ description: DESCRIPTIONS.hand_over, inputSchema: z.strictObject({ file }) },
-		(asked) => answered(async () => handOverAnswer(await handOver(asked.file, windows, outside, check))),
+		{ description: DESCRIPTIONS.hand_over, inputSchema: z.strictObject({ file, minutesAfter }) },
+		(asked, call) => answered(async () => handOverAnswer(await inTurn(() => handOver(asked, windows, calledWith(call), check)))),
 	);
 	server.registerTool(
 		'take',
 		{ description: DESCRIPTIONS.take, inputSchema: z.strictObject({ file }), _meta: { 'anthropic/maxResultSizeChars': LONGEST_ANSWER } },
-		(asked) => answered(async () => takeAnswer(await take(asked.file, outside))),
+		(asked, call) => answered(async () => takeAnswer(await inTurn(() => take(asked.file, calledWith(call))))),
 	);
 	server.registerTool(
 		'elsewhere',
@@ -131,9 +141,10 @@ export function bridgeServer(windows: Windows, outside: Outside, version: string
 				file,
 				where: z.string().describe('The place in simple English, for example "the terminal".'),
 				task: z.string().describe('What the user has to do there, as one sentence in simple English, for example "start the trial".'),
+				minutesAfter,
 			}),
 		},
-		(asked) => answered(async () => elsewhereAnswer(await elsewhere(asked, windows, outside))),
+		(asked, call) => answered(async () => elsewhereAnswer(await inTurn(() => elsewhere(asked, windows, calledWith(call))))),
 	);
 	server.registerTool(
 		'finish',
@@ -166,7 +177,7 @@ export function bridgeServer(windows: Windows, outside: Outside, version: string
 				done: z.boolean().optional().describe('true when the work has ended. If it has a question file, call "finish" instead.'),
 			}),
 		},
-		(asked) => answered(async () => progressAnswer(await inTurn(() => progress(asked, outside)))),
+		(asked, call) => answered(async () => progressAnswer(await inTurn(() => progress(asked, calledWith(call))))),
 	);
 	return server;
 }

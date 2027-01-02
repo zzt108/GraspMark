@@ -3,6 +3,7 @@
  * colour of the text. `styles.css` finds them in the variables `--code-<name>` of the editor.
  */
 import { ViewPlugin } from '@codemirror/view';
+import { contrast, css, layered, READABLE } from './contrast.js';
 import { isDark } from './diagrams.js';
 
 /** By the name in `styles.css`, the variable of VS Code. */
@@ -24,8 +25,6 @@ const OWN_COLOURS = {
 /** If the theme has none: the same as in `styles.css`. */
 const CODE_BACKGROUND = 'rgba(127, 127, 127, 0.15)';
 
-/** The contrast that is easy to read. */
-const READABLE = 4.5;
 /** With a text that has less itself, this part of its contrast. */
 const SHARE_OF_TEXT = 0.8;
 /** The steps in which two colours are mixed. */
@@ -37,34 +36,7 @@ const LETTERS = { dark: [0, 0, 0], light: [255, 255, 255] };
 /** Without the error object, as for every part of the view. */
 const reportFailure = () => console.error('Graspmark: the colours of the theme could not be read');
 
-const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-
 const isColour = (colour) => CSS.supports('color', colour);
-
-/** Red, green and blue of what the eye sees when these colours lie on each other, the lowest one first. All but it can be half transparent. */
-function layered(...colours) {
-	for (const colour of colours) {
-		canvas.fillStyle = colour;
-		canvas.fillRect(0, 0, 1, 1);
-	}
-	return [...canvas.getImageData(0, 0, 1, 1).data.slice(0, 3)];
-}
-
-const css = (parts) => `rgb(${parts.join(', ')})`;
-
-function brightness(colour) {
-	const [red, green, blue] = colour.map((part) => {
-		const share = part / 255;
-		return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
-	});
-	return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-}
-
-/** The definition of the Web Content Accessibility Guidelines, from 1 to 21. */
-function contrast(one, other) {
-	const [dark, light] = [brightness(one), brightness(other)].sort((a, b) => a - b);
-	return (light + 0.05) / (dark + 0.05);
-}
 
 /** The least contrast that a colour of the code may have. */
 function leastContrast(text, background) {

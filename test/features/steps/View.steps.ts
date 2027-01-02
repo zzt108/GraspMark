@@ -1124,11 +1124,6 @@ describeFeature(feature, ({ Rule, defineSteps, AfterEachScenario }) => {
 			expect(sizes.messages).toBe(Number(count));
 		});
 
-		Given('the formatted view can only be read and holds the Markdown {string}', async (_ctx, text: string) => {
-			page = await openEditorPage(builtPageHtml());
-			await page.receiveOnlyRead();
-			await page.receive(`${lines(text)}\n`);
-		});
 		When('the size changes to {string}', (_ctx, size: string) => page!.receiveTextSize(Number(size)));
 		And('the size changes to {string}', (_ctx, size: string) => page!.receiveTextSize(Number(size)));
 		Then('the tick box is {string} pixels wide', async (_ctx, size: string) => {

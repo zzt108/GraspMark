@@ -4,6 +4,7 @@
  */
 import { createHash } from 'crypto';
 import { findDoneBox } from '../doneBox';
+import type { NewEntries } from '../harness';
 import { plainText } from '../headings';
 import { headingOf, type RoundToCheck } from '../questionRound';
 import { hasStateLine, PAUSED, stateLineOf } from '../stateLine';
@@ -32,7 +33,7 @@ export interface Round {
 	beginning: string;
 }
 
-export interface Dialogue {
+export interface Dialogue extends NewEntries {
 	/** The path of the question file. */
 	file: string;
 	work: string;
@@ -111,7 +112,7 @@ export function lookAt(dialogue: Dialogue, now: TextFacts | undefined, time: num
 	return now!.box === 'ticked' ? 'answered' : now!.box === 'empty' ? 'written' : 'due';
 }
 
-/** Who has to do something for a dialogue, as the page "Work" shows it. */
+/** Who has to do something for a dialogue, as the Work Dashboard shows it. */
 export type Stand =
 	/** The user: has emptied the done box after sending. */
 	| 'paused'
@@ -225,10 +226,11 @@ function withText(dialogue: Dialogue, state: Dialogue['state'], text: string): D
 /**
  * After `hand_over`. `text` is what the file holds then. If this round waits already, the text from before stays the
  * known one: the user can have changed the file since, and `finish` must not take that for a text of Claude.
+ * The time since when the user has the turn stays then too.
  */
-export function handedOver(dialogue: Dialogue, text: string): Dialogue {
+export function handedOver(dialogue: Dialogue, text: string, time: number): Dialogue {
 	const isAgain = dialogue.state === 'waiting' && !isOf(dialogue.next, factsOf(text));
-	return isAgain ? dialogue : withText(dialogue, 'waiting', text);
+	return isAgain ? dialogue : { ...withText(dialogue, 'waiting', text), asked: time };
 }
 
 /** After `take`, also for a round that was never handed over. */
@@ -237,11 +239,30 @@ export const answersRead = (dialogue: Dialogue, text: string, time: number): Dia
 	readAt: time,
 });
 
+/** With the time at which the user has sent the last round for the first time. A correction does not change it. */
+export function withSent(dialogue: Dialogue, at: number): Dialogue {
+	const { round, sent } = dialogue;
+	if (!round || (sent && sent.round === round.number && sent.pr === round.pr)) return dialogue;
+	return { ...dialogue, sent: { round: round.number, pr: round.pr, at } };
+}
+
+/** With the minutes that Claude needs after the answers of the last round. Without `minutes`, an older number goes too. */
+export function withNeeds(dialogue: Dialogue, minutes: number | undefined): Dialogue {
+	const { round } = dialogue;
+	return { ...dialogue, needs: round && minutes !== undefined ? { round: round.number, pr: round.pr, minutes } : undefined };
+}
+
 /** After `finish`. `text` is the closing page. */
 export const finished = (dialogue: Dialogue, text: string): Dialogue => ({
 	...dialogue,
 	...{ state: 'finished', known: factsOf(text), next: undefined },
 });
+
+/**
+ * After the end of a work whose question file is deleted. Without the known text, so that a file that comes back counts as
+ * one that somebody can still need.
+ */
+export const endedWithoutFile = (dialogue: Dialogue): Dialogue => ({ ...dialogue, state: 'finished', known: undefined, next: undefined });
 
 /** Names of works are the same without large and small letters and without spaces at the ends. */
 export const isSameWork = (one: string, other: string) => one.trim().toLowerCase() === other.trim().toLowerCase();
@@ -255,6 +276,19 @@ export function dialoguesOfWork<T extends { dialogue: Dialogue }>(ofProject: T[]
 	return ofProject
 		.filter((one) => isOfPr(one) || names.some((name) => isSameWork(name, one.dialogue.work)))
 		.sort((a, b) => Number(isOfPr(b)) - Number(isOfPr(a)));
+}
+
+/**
+ * What a new dialogue takes over from the last one of the same work, because deleting a question file ends no work.
+ * Nothing if there is none, or if it was finished. An old dialogue has no start, and the new one then gets none either.
+ */
+export function takenOver(dialogues: Dialogue[], { work, pr }: { work: string; pr?: number }): Pick<Dialogue, 'started' | 'sent'> | undefined {
+	const isOtherPr = (one: Dialogue) => pr !== undefined && one.pr !== undefined && one.pr !== pr;
+	const ofWork = dialoguesOfWork(dialogues.map((dialogue) => ({ dialogue })), { names: [work], pr });
+	const [last] = ofWork.filter(({ dialogue }) => !isOtherPr(dialogue)).sort((a, b) => b.dialogue.changed - a.dialogue.changed);
+	if (!last || last.dialogue.state === 'finished') return undefined;
+	const { started, sent } = last.dialogue;
+	return { started, sent };
 }
 
 /** The rounds of a dialogue that count, the newest last. A round whose answers were not read can come again. */

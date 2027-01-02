@@ -1,9 +1,10 @@
 /** Says in the first line of the question file that Claude needs the user in another place, and asks for the signal. */
 import { isOneLine, stateLine } from '../stateLine';
 import { waitStep, type WaitStep } from './command';
-import { factsOf, lookAtEnd } from './dialogue';
-import { runningMemory } from './memory';
-import { type Outside, Refusal } from './outside';
+import { factsOf, lookAtEnd, type Round, withNeeds } from './dialogue';
+import { readMemory, runningMemory, saveMemory } from './memory';
+import { checkedMinutes } from './minutes';
+import { calledBy, type Outside, Refusal } from './outside';
 import { readQuestions, writeStateLine } from './questionFile';
 import type { Windows } from './windows';
 
@@ -14,6 +15,8 @@ export interface OtherPlace {
 	where: string;
 	/** What the user has to do there, in simple English, for example "start the trial". */
 	task: string;
+	/** How long Claude needs after that. */
+	minutesAfter?: number;
 }
 
 export type Told =
@@ -43,8 +46,20 @@ function lineFor({ where, task }: OtherPlace): string {
 	return stateLine('⏳', `WAITING FOR YOU ELSEWHERE: ${place}.`, `One task: ${wordsOf('task', task)}.`)!;
 }
 
+/**
+ * Notes that the user has the turn from now on. Another bridge can have finished the work, or handed over a new round, since
+ * the first look. So this reads the memory again, and changes only its own entries.
+ */
+async function noteTurn(path: string, round: Round | undefined, minutes: number | undefined, outside: Outside): Promise<void> {
+	const dialogue = await readMemory(path);
+	const isSameRound = dialogue?.round?.number === round?.number && dialogue?.round?.pr === round?.pr;
+	if (!dialogue || dialogue.state !== 'read' || !isSameRound) return;
+	await saveMemory({ path, dialogue: { ...withNeeds(dialogue, minutes), ...calledBy(outside), asked: outside.now() } }, outside);
+}
+
 export async function elsewhere(asked: OtherPlace, windows: Windows, outside: Outside): Promise<Told> {
 	const line = lineFor(asked);
+	const minutes = asked.minutesAfter === undefined ? undefined : checkedMinutes('minutesAfter', asked.minutesAfter);
 	for (;;) {
 		const { path, dialogue } = await runningMemory(asked.file, outside);
 		const { file } = dialogue;
@@ -60,7 +75,8 @@ export async function elsewhere(asked: OtherPlace, windows: Windows, outside: Ou
 		if (look === 'paused') return { is: look, file, ...waitStep(path, outside, true) };
 		// Somebody has saved the file meanwhile, and this can be an answer of the user.
 		if (!writeStateLine(file, found, line)) continue;
-		// The memory stays as it is: it knows the text without its first line.
+		// The known text in the memory stays as it is: it is the one without its first line.
+		await noteTurn(path, dialogue.round, minutes, outside);
 		return { is: 'written', file, signal: (await windows.playSignal(file)) ? 'asked' : 'no window' };
 	}
 }
