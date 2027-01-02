@@ -5,6 +5,7 @@ import { liesIn } from '../questionPlaces';
 import { type Repository, repositoryOf } from './git';
 import { type Outside, Refusal } from './outside';
 import { checkFolder, folderSetting, isFolder } from './settings';
+import { questionName } from '../questionNumber';
 
 export class Project {
 	private constructor(
@@ -34,7 +35,7 @@ export class Project {
 
 	/** The question files with a lower number than this one, the lowest first. */
 	filesBelow(file: string): string[] {
-		const number = Number(/-dialogue-(\d+)\.md$/i.exec(file)?.[1] ?? 1);
+		const number = Number(questionName(file)?.number ?? 1);
 		return Array.from({ length: number - 1 }, (_file, index) => this.fileOf(index + 1, dirname(file)));
 	}
 

@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, promises, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
-import { expect, vi } from 'vitest';
-import { finishAnswer, placeAnswer, progressAnswer, takeAnswer } from '../../../src/bridge/answers';
+import { beforeAll, expect, vi } from 'vitest';
+import { finishAnswer, handOverAnswer, placeAnswer, progressAnswer, takeAnswer } from '../../../src/bridge/answers';
+import { checkDiagrams } from '../../../src/bridge/diagrams/checkFile';
 import type { Told } from '../../../src/bridge/elsewhere';
 import type { Finished } from '../../../src/bridge/finish';
 import type { HandedOver } from '../../../src/bridge/handOver';
@@ -23,7 +24,8 @@ import { readRecord, type WorkRecord } from '../../../src/workRecord';
 import { registerAllScenarios } from '../../support/allScenarios';
 import { BridgeClient } from '../../support/bridgeClient';
 import { BridgeOnDisk, HOUR_MS, READ, roundText, WAITING } from '../../support/bridgeOnDisk';
-import { bridgeText, runIn, writeBridge } from '../../support/bridgeProgram';
+import { bridgeText, checkEdit, editInput, ENGINE_FILES, runIn, VERSION, writeBridge, writeEngine, writePackage } from '../../support/bridgeProgram';
+import { block, ENDLESS } from '../../support/diagramTexts';
 import { ask, endedProcess, FalseWindow, type Got, rightHeaders, StrangeWindow, SYSTEM_PROCESS } from '../../support/falseWindow';
 import { readWindowObservations } from '../../support/observed';
 import { placeAtOnce } from '../../support/twoBridges';
@@ -106,6 +108,31 @@ const FILES: Record<string, () => string> = {
 		changedStep(' <!-- graspmark:expect -->', '', CHECKED_STEP),
 };
 
+const WRONG_DIAGRAM = block('@startuml', 'A -> B: Hi', 'this is no plantuml', '@enduml');
+const DIAGRAMS: Record<string, string> = {
+	'a wrong diagram': WRONG_DIAGRAM,
+	'two wrong diagrams': `${WRONG_DIAGRAM}\n${WRONG_DIAGRAM}`,
+	'a wrong diagram inside a longer code block': `\`\`\`\`text\n${WRONG_DIAGRAM}\`\`\`\`\n`,
+	'a wrong block with the language mermaid': WRONG_DIAGRAM.replace('plantuml', 'mermaid'),
+	'a diagram that never ends': block(...ENDLESS),
+	'a diagram that never ends, and another one': `${block(...ENDLESS)}\n${WRONG_DIAGRAM}`,
+};
+/** What Claude Code has written into `spec.md` or `main.ts`. A file that was deleted has no text. */
+const WITH_C4 = block('@startuml', '!include <C4/C4_Container>', 'A -> B', '@enduml');
+const EDITED: Record<string, string | undefined> = {
+	'with a correct diagram': block('@startuml', 'A -> B: Hi', '@enduml'),
+	'with a wrong diagram': WRONG_DIAGRAM,
+	'with old syntax': block('@startuml', 'start', '#FFE08A:text;', 'stop', '@enduml'),
+	'with the library C4': WITH_C4,
+	'with C4, then a wrong one': WITH_C4 + WRONG_DIAGRAM,
+	'with a web address': block('@startuml', '!include https://example.com/a.puml', 'A -> B', '@enduml'),
+	'with a missing file': block('@startuml', '!include missing.puml', 'A -> B', '@enduml'),
+	'without a diagram': '# The specification\n',
+	'that was deleted meanwhile': undefined,
+};
+/** A name from the list, or the source as the table has it. */
+const diagramOf = (name: string) => DIAGRAMS[name] ?? block(...name.split('\\n'));
+
 const PLACES: Record<string, (text: string) => string> = {
 	'in the place of the old one': (text) => changed(OLD_STATE, WAITING, text),
 	'in front of its text': (text) => WAITING + text,
@@ -149,16 +176,21 @@ const DEEDS: Record<string, (disk: BridgeOnDisk, file: string) => void | Promise
 };
 
 const COPY_VERSION = '0.5.10';
+const COPIED_FILES = ['bridge.LICENSE.txt', 'bridge.js', ...ENGINE_FILES, 'package.json'].sort();
 /** What the home folder has as its copy of the bridge. */
 const COPIES: Record<string, () => string> = {
 	'the bridge of Graspmark 0.5.10': () => bridgeText(COPY_VERSION),
 	'a copy of version 0.5.9': () => bridgeText('0.5.9'),
 	'a copy of version 0.5.10 with other bytes': () => `${bridgeText(COPY_VERSION)}// other\n`,
+	'a copy of version 0.5.10': () => bridgeText(COPY_VERSION),
 	'a copy of version 0.5.11': () => bridgeText('0.5.11'),
 	'a copy of version 0.6.0': () => bridgeText('0.6.0'),
 	'a copy of version 1.0.0': () => bridgeText('1.0.0'),
 	'a copy without a readable version': () => '// a bridge\n',
 };
+
+/** What beside a copy stands for the engine of another version. */
+const OTHER_ENGINE = 'another engine\n';
 
 /** The number of a process that is in this state. */
 const PROCESSES: Record<string, () => number> = {
@@ -180,6 +212,9 @@ const SENDERS: Record<string, (token: string) => Record<string, string>> = {
 };
 
 // `{any}` stands for a number that comes from a table without quotation marks.
+// Else the first step that needs the program also has to build it, and a busy computer takes too long for that.
+beforeAll(() => void bridgeText());
+
 describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScenario }) => {
 	let text: string;
 	let reasons: string[];
@@ -216,6 +251,9 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	/** The setting "signal", and what a false player has played. */
 	let spoken: string;
 	let played: string[];
+	/** The file that Claude Code has written, and what the check after that has given. */
+	let edited: string;
+	let hook: ReturnType<typeof checkEdit>;
 	let window: FalseWindow | undefined;
 	/** What the file of the window holds, or held before it closed. */
 	let held: WindowFile;
@@ -408,6 +446,72 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			expect((handed as HandedOver & { is: 'refused' }).reasons[0]!.replace(/<!-- (.*?) -->/g, '$1')).toContain(reason);
 			expect(disk.text(1)).toBe(text);
 			expect(disk.falseWindows.pages).toEqual([]);
+		});
+
+		Given('Claude has written a question file with {string}', async (_ctx, diagram: string) => {
+			await place('Guided tests', { isNew: true });
+			if (placed.is !== 'free') throw new Error(`The bridge gives no file: ${placed.is}`);
+			text = `${placed.heading}the diagram\n${'\n'.repeat(8)}${diagramOf(diagram)}\n${DONE_BOX}`;
+			disk.write(1, text);
+			const { program } = disk.outside;
+			writeBridge(program);
+			writeEngine(program);
+			// A computer under load needs its time for the start of the engine. Only the diagram that never ends uses it up.
+			const limits = { diagramMs: diagram.includes('never ends') ? 1000 : 30_000, fileMs: 30_000, memoryMb: 1024 };
+			disk.check = (file, content) => checkDiagrams(file, content, { program, version: VERSION }, limits);
+		});
+		And('the engine that checks the diagrams is missing', () => rmSync(join(disk.home, 'diagramEngine.js')));
+		const isAccepted = () => {
+			expect(handed).toMatchObject({ is: 'opened', file: disk.path(1), round: 1 });
+			expect(disk.falseWindows.pages).toEqual([disk.path(1)]);
+		};
+		/** Each reason begins with one of these texts. */
+		const isRefused = (...beginnings: string[]) => {
+			if (handed.is !== 'refused') throw new Error(`The bridge has not refused the file: ${handed.is}`);
+			expect(handed.reasons.map((reason, index) => reason.slice(0, beginnings[index]?.length))).toEqual(beginnings);
+			expect(disk.text(1)).toBe(text);
+			expect(disk.falseWindows.pages).toEqual([]);
+		};
+		Then('the answer of the bridge is {string}', (_ctx, answer: string) => {
+			if (answer === 'accepted') isAccepted();
+			else isRefused(answer.replace('refused: ', ''));
+			expect(handed).not.toHaveProperty('notChecked');
+		});
+		Given('the project has {string}', (_ctx, file: string) => {
+			const [name, what] = [file.slice(0, 7), file.slice(8)];
+			expect(Object.keys(EDITED)).toContain(what);
+			edited = disk.path(name);
+			if (EDITED[what] !== undefined) disk.write(name, EDITED[what]);
+			writeBridge(disk.outside.program);
+			writeEngine(disk.outside.program);
+		});
+		When('Claude Code starts the check for this file', () => {
+			hook = checkEdit(disk.outside.program, editInput(edited));
+		});
+		Then('Claude gets {string}', (_ctx, message: string) => {
+			if (message === 'nothing') return expect(hook).toEqual({ code: 0, stdout: '', stderr: '' });
+			const isOld = message.endsWith('with the new form of the code');
+			const text = disk.text(basename(edited));
+			const wrongLine = text.split('\n').indexOf('this is no plantuml') + 1;
+			const ofWrong = text.includes('missing.puml') ? 'Line 3: cannot include missing.puml' : `Line ${wrongLine}: ${SYNTAX_ERROR}`;
+			const fault = isOld ? 'Line 4: This syntax is deprecated and the color is ignored' : ofWrong;
+			const [first, second, ...rest] = hook.stderr.split('\n');
+			expect({ code: hook.code, stdout: hook.stdout, rest }).toEqual({ code: 2, stdout: '', rest: [''] });
+			expect(first).toContain(edited);
+			expect(second!.startsWith(fault), second).toBe(true);
+			if (isOld) expect(second).toContain("write ':text; <<#FFE08A>>' instead of '#FFE08A:text;'");
+		});
+		const SYNTAX_ERROR = 'Syntax Error? (Assumed diagram type: sequence)';
+		Then('the bridge refuses the file with two reasons, one for each diagram', () => {
+			isRefused(`Line 13: ${SYNTAX_ERROR}`, `Line 20: ${SYNTAX_ERROR}`);
+		});
+		Then('the bridge refuses the file, and says which diagram was not checked', () => {
+			isRefused('Line 11: PlantUML did not finish in 10 seconds');
+			expect(handOverAnswer(handed)).toContain('\nThe diagram in line 23 was not checked: The check stopped at a diagram before this one.\n');
+		});
+		Then('the bridge accepts the file, and says that the diagrams were not checked', () => {
+			isAccepted();
+			expect(handOverAnswer(handed)).toContain('\nThe diagram in line 11 was not checked: The diagram engine could not be loaded.\n');
 		});
 
 		Given('Claude has written a round for the project {string}', async (_ctx, project: string) => {
@@ -909,20 +1013,25 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		const copyPath = () => join(disk.bridgeFolder, 'bridge', 'bridge.js');
 		const startGraspmark = () => {
 			const folder = join(disk.home, 'package');
-			mkdirSync(folder, { recursive: true });
-			writeFileSync(join(folder, 'bridge.js'), bridgeText(COPY_VERSION));
-			writeFileSync(join(folder, 'bridge.LICENSE.txt'), 'the licences\n');
+			writePackage(folder, COPY_VERSION);
 			return keepBridgeCopy(folder, disk.bridgeFolder);
 		};
+		/** The name of the bridge in `COPIES`, and whether it has no engine beside it. */
+		const partsOfCopy = (copy: string): [bridge: string, isWithout: boolean] => [
+			copy.replace(/(?: without|, with) the engine$/, ''),
+			copy.endsWith(' without the engine'),
+		];
 		Given('the home folder has {string}', (_ctx, copy: string) => {
 			if (copy === 'no copy') return expect(existsSync(copyPath())).toBe(false);
 			mkdirSync(dirname(copyPath()), { recursive: true });
-			writeFileSync(copyPath(), COPIES[copy]!());
+			const [bridge, isWithout] = partsOfCopy(copy);
+			writeFileSync(copyPath(), COPIES[bridge]!());
+			if (!isWithout) for (const name of ENGINE_FILES) writeFileSync(join(dirname(copyPath()), name), OTHER_ENGINE);
 		});
 		When('VS Code starts with Graspmark 0.5.10', async () => {
 			expect(await startGraspmark()).toBe(copyPath());
 		});
-		When('VS Code starts with Graspmark 0.5.10, and the copying stops in the middle', async () => {
+		When('VS Code starts with Graspmark 0.5.10, and the copying stops in the middle of the bridge', async () => {
 			const writeFile = promises.writeFile;
 			const stopped = new Promise<void>((resolve) => {
 				vi.spyOn(promises, 'writeFile').mockImplementation(async (path, text, options) => {
@@ -945,6 +1054,10 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 			expect(claude.version).toBe('0.5.9');
 			await claude.close();
 		});
+		And('the engine of Graspmark 0.5.10 is beside it already', () => {
+			const textsIn = (folder: string) => ENGINE_FILES.map((name) => readFileSync(join(folder, name), 'utf8'));
+			expect(textsIn(dirname(copyPath()))).toEqual(textsIn(join(disk.home, 'package')));
+		});
 		When('two windows of VS Code start at once with Graspmark 0.5.10', async () => {
 			looks = [];
 			let isOver = false;
@@ -962,16 +1075,21 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		});
 		for (const keyword of [Then, And]) {
 			keyword('the home folder has {string}', (_ctx, copy: string) => {
-				expect(readFileSync(copyPath(), 'utf8') === COPIES[copy]!(), copy).toBe(true);
+				const [bridge, isWithout] = partsOfCopy(copy);
+				expect(readFileSync(copyPath(), 'utf8') === COPIES[bridge]!(), copy).toBe(true);
+				const engine = ENGINE_FILES.map((name) => join(dirname(copyPath()), name)).filter((path) => existsSync(path));
+				const isOfPackage = bridge === 'the bridge of Graspmark 0.5.10';
+				const wanted = ENGINE_FILES.map((name) => (isOfPackage ? readFileSync(join(disk.home, 'package', name), 'utf8') : OTHER_ENGINE));
+				expect(engine.map((path) => readFileSync(path, 'utf8'))).toEqual(isWithout ? [] : wanted);
 			});
 		}
 		And('no other files are left beside the copy', () => {
-			expect(readdirSync(dirname(copyPath())).sort()).toEqual(['bridge.LICENSE.txt', 'bridge.js', 'package.json']);
+			expect(readdirSync(dirname(copyPath())).sort()).toEqual(COPIED_FILES);
 		});
 		When('a test copy of VS Code starts', () => undefined);
 		Then('its own folder has the bridge of the installed Graspmark, with the licences', () => {
 			expect(readWindowObservations().bridgeCopy).toEqual({
-				files: ['bridge.LICENSE.txt', 'bridge.js', 'package.json'],
+				files: COPIED_FILES,
 				isInstalledBridge: true,
 				areInstalledLicences: true,
 			});

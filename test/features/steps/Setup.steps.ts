@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
-import { mkdirSync, promises, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, promises, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { expect, vi } from 'vitest';
@@ -19,6 +19,21 @@ const PLUGINS: Record<string, string> = {
 	'not readable': '{ "enabledPlugins": {',
 };
 
+/** The hook as `spec.md` of the feature describes it, apart from its indentation. */
+const hookOf = (bridge: string) => ({
+	matcher: 'Write|Edit',
+	hooks: [{ type: 'command', command: 'node', args: [bridge, 'check-edit'], timeout: 60 }],
+});
+const OTHER_HOOK = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo ran' }] };
+const SETTINGS: Record<string, (bridge: string) => string> = {
+	'other settings, no hooks': () => '{\n    "env": {"KEY": "1"},\n    "permissions": { "allow": ["Read",  "Edit"] }\n}\n',
+	'another hook for the same event': () => `{\n  "hooks": { "PostToolUse": [ ${JSON.stringify(OTHER_HOOK)} ] },\n  "env": {"KEY": "1"}\n}\n`,
+	'the hook is there': (bridge) => JSON.stringify({ hooks: { PostToolUse: [hookOf(bridge)] } }),
+	'an empty file': () => '',
+	'no valid JSON': () => '{ "env": {"KEY": "1"}',
+	'a link to a file in another folder': () => '{\n\t"env": {"KEY": "1"}\n}\n',
+};
+
 const BASH = join(process.env.ProgramFiles ?? '', 'Git', 'bin', 'bash.exe');
 
 // One step stops the copying at each of its 16 changes and starts again: 1.2 seconds alone, 8 beside the copies of VS Code.
@@ -34,13 +49,15 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	let looks: string[];
 	/** What Claude Code had after the start that followed each interrupted one. */
 	let later: Record<string, string>[];
+	/** The settings of Claude Code before the command; nothing if there was no file. */
+	let settings: string | undefined;
 	let script: { child: ChildProcess; out: () => string; end: Promise<void> } | undefined;
 
 	BeforeEachScenario(() => {
 		disk = new BridgeOnDisk();
 		skill = new SkillOnDisk(disk);
 		[looks, later] = [[], []];
-		script = undefined;
+		[script, settings] = [undefined, undefined];
 	});
 	AfterEachScenario(() => {
 		vi.restoreAllMocks();
@@ -62,6 +79,17 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 	};
 	/** Without what a stopped copying has left behind under other names. */
 	const placedFiles = () => Object.fromEntries(Object.entries(skill.files()).filter(([name]) => !name.includes('new-')));
+
+	const linkedFile = () => join(disk.home, 'dotfiles', 'claude.json');
+
+	/** The settings have these hooks, and every character that was there before, in its order. */
+	function expectHooks(hooks: object[], file = skill.settings): void {
+		const text = readFileSync(file, 'utf8');
+		expect(JSON.parse(text)).toEqual({ ...JSON.parse(settings || '{}'), hooks: { PostToolUse: hooks } });
+		if (!settings) return;
+		const sameStart = [...settings].findIndex((letter, at) => letter !== text[at]);
+		expect(text.endsWith(settings.slice(sameStart)), text).toBe(true);
+	}
 
 	/** Starts Graspmark 0.5.10, lets it change `count` files and holds it there for ever. False if it needed no more. */
 	async function startAndStop(count: number): Promise<boolean> {
@@ -101,6 +129,20 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		And('in Claude Code the plugin of Graspmark is {string}', (_ctx, state: string) => {
 			mkdirSync(skill.claude, { recursive: true });
 			writeFileSync(join(skill.claude, 'settings.json'), PLUGINS[state]!);
+		});
+		step('the settings of Claude Code are {string}', (_ctx, name: string) => {
+			if (name === 'no file') return;
+			settings = SETTINGS[name]!(skill.bridge);
+			if (!name.startsWith('a link')) return skill.setSettings(settings);
+			mkdirSync(dirname(linkedFile()));
+			mkdirSync(skill.claude);
+			writeFileSync(linkedFile(), settings);
+			symlinkSync(linkedFile(), skill.settings, 'file');
+		});
+		Given('Claude Code is connected, and has {string}', async (_ctx, name: string) => {
+			skill.connect();
+			await skill.graspmark('0.5.10').install();
+			skill.copy(namedSkill(name));
 		});
 		And('the script of the skill runs in Git Bash', async () => {
 			const child = spawn(BASH, [skill.script.replaceAll('\\', '/')], { windowsHide: true });
@@ -145,6 +187,33 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 
 		check('Claude Code has {string}', (_ctx, name: string) => {
 			expect(skill.files()).toEqual(namedSkill(name));
+		});
+		check('the settings are {string}', (_ctx, then: string) => {
+			const { messages } = skill.noted;
+			const own = hookOf(skill.bridge);
+			const checks: Record<string, () => void> = {
+				'a file with the hook': () => expectHooks([own]),
+				'the same settings and the hook': () => expectHooks([own]),
+				'both hooks': () => expectHooks([OTHER_HOOK, own]),
+				unchanged: () => undefined,
+				'unchanged, and the dialog does not name it': () => expect(skill.questions[0]!.detail).not.toContain('check of diagrams'),
+				'unchanged, and the user gets a warning': () => {
+					expect(messages).toEqual([expect.stringContaining(`this file is as it was: ${skill.settings}. The file is no valid JSON.`)]);
+				},
+				'the link stays, the other file has the hook': () => {
+					expect(lstatSync(skill.settings).isSymbolicLink()).toBe(true);
+					expectHooks([own], linkedFile());
+				},
+			};
+			checks[then]!();
+			if (!then.startsWith('unchanged')) return;
+			expect(existsSync(skill.settings) && readFileSync(skill.settings, 'utf8')).toBe(settings);
+		});
+		Then('the dialog names only the hook, and no terminal opens', () => {
+			expect(skill.questions).toHaveLength(1);
+			expect(skill.questions[0]!.detail).toMatch(/^"Set up" does this for you, for all your projects:\n\nIt adds a check of diagrams to /);
+			expect(skill.questions[0]!.detail).not.toMatch(/It (connects|installs|updates)/);
+			expect(skill.noted.terminals).toEqual([]);
 		});
 		And('Graspmark has asked nothing', () => {
 			expect(skill.questions).toEqual([]);

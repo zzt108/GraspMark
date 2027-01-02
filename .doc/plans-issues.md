@@ -31,7 +31,8 @@ Finished:
     - First task, from the DRY and SOLID analysis of 2a: the emoji file is a special case in the host, the frame and the worker (`src/messages.ts`, `src/markdownEditor.ts`, `src/editor/diagramFrame.js`, `src/editor/diagramWorker.js`, copied in `test/browser/editorPage.ts`). Make it "a file that the engine asks for by its name", with one list of allowed names in the host. The host has to check the name against that list, and the check needs a test.
     - In the same place: "Loader failed for emoji.js" stays after "Check", although the file can be read again. A result with a missing file must not be kept (`canChange` in `diagramFrame.js`). Rare, because the file is part of the package.
   - [ ] 2b: Mermaid, and the rule which kind of diagram goes into which language. Results of a first trial: [facts](<26-12-27 Diagrams/facts.md>).
-    - First tasks, from the DRY and SOLID analysis of 2a, without a change that the user sees: one key for each block from language, source and theme, instead of five comparisons (`src/editor/diagrams.js`); the reading of PlantUML's errors in a file of its own, apart from the wording for every language (`src/editor/diagramResult.js`); the text "did not finish in 10 seconds" made from the number in `diagramFrame.js`.
+    - First tasks, from the DRY and SOLID analysis of 2a, without a change that the user sees: one key for each block from language, source and theme, instead of five comparisons (`src/editor/diagrams.js`); the reading of PlantUML's errors in a file of its own, apart from the wording for every language (`src/editor/diagramResult.js`). (The text "did not finish in 10 seconds" has come from the number since "Diagram check".)
+    - The check of diagrams names PlantUML for every language: `TOO_MUCH_MEMORY` and `TOO_LONG` in `src/bridge/diagrams/checkFile.ts`, and the first line in `src/bridge/claudeCode/editHook.ts`. Give `DiagramChecker` a `name`, and use it there. The second engine also has to go into the list `BESIDE` of `src/bridgeCopy.ts`.
     - One frame for both languages. A second frame in the same view would most likely break the limit of 10 seconds, because VS Code runs the frames of all views in one process (concluded, not tried).
     - The check of the installed versions in `scripts/editorBuild.ts` knows only `@codemirror`, `@lezer`, `@plantuml`, `@shikijs` and `tm-grammars`. It would pass over the package `mermaid` without a word.
     - From the DRY and SOLID analysis of PR 20 (user, 2026-12-29): `src/editor/diagrams.js` reads the word behind a fence and looks for the closing fence by itself. `languageOf` and `isClosed` in `src/editor/codeText.js` do the same. The words for PlantUML also stand twice, in `diagrams.js` and in `src/editor/codeLanguages.js`.
@@ -69,6 +70,18 @@ Finished:
 
 1. "A panel with the state of the workflow". Its data can come from `dwf status --json`.
 2. The rest of Milestone 2. Its icon libraries have a low priority.
+
+### The page "Work" must show the expected finish time for all tasks (bug, 2027-01-02)
+
+- **Actual:** "Estimated end" shows only for a work that is Claude's turn, and only if the last `progress` call gave `minutesLeft` (`newsOf` in `src/workPage.ts`). **Expected (user):** the expected finish time is displayed for all tasks. Open question for Phase 1: "tasks" means every work on the page, also those that wait for the user or have stopped, or also each task of the task list. Neighbours: the rules of the estimate in `Work.feature`, the tool `progress` (`src/bridge/progress.ts`). (Reported 27-01-02 during Diagram check, Phase 4.)
+
+### The page "Work" shows every report since the work began (bug, 2027-01-02)
+
+- **Actual:** under a work that is Claude's turn, the page lists all its reports since the first one. **Expected (user):** only the reports since the user last pressed "Send" for this work; the earlier ones are dropped for this work. Cause: `src/bridge/progress.ts` appends each report to the record and nothing ever empties the list; `reportsOf` in `src/workPage.ts` shows all of them. Neighbours: the rules and tests of the reports in `Work.feature`. (Reported 27-01-02 during Diagram check, Phase 4. The user asked for it again in round 19.)
+
+### The name of the connected harness instead of "Claude" (2027-01-02)
+
+- The user wants other harnesses than Claude Code to work with Graspmark. The page "Work" shows the real name of the harness in which a work runs; the bridge can take it from the MCP handshake (`clientInfo.name`). Other texts that say "Claude", such as the state lines of a question file, need a look too. A feature of its own, after PR 30 (user).
 
 ### Graspmark on the VS Code Marketplace (2027-01-01)
 
@@ -253,6 +266,12 @@ Seen only in the test `test/support/sendOrder.test.ts`, which plays typing, send
 Played alone on 2026-12-30 with a log of each step: the order still loses the letter. Before the loss, the user reverts the file, and then types into a second view that does not show the reverted text yet. Later the host joins the file with the document (`DocumentSync.changeText`, asked by `src/fileSync.ts`), and that change takes the new letter out. So the earlier guess, a step before the save that VS Code stopped waiting for, does not fit this trace. Not proven: why the join drops the letter, and whether real VS Code can do the same. The window is very small: a key stroke between the revert and the update of the other view.
 
 Next step: find the common text that the join uses in this order (`src/fileJoin.ts`). A repair touches saving, so it takes the full phases with the spec review. To repeat it: set the variable `GRASPMARK_ORDER_RUNS` to 7154 or more.
+
+### A line of code stays plain after a short stop of the computer (bug, 2027-01-02)
+
+- **Actual:** if reading a line of code takes more than 100 ms (`LINE_LIMIT_MS` in `src/editor/codeReader.js`), the line stays without colours for good, also when only the computer was busy for a moment. **Expected:** the line gets its colours later.
+- **Seen:** most likely the cause of one red run of `CodeBlock.LanguageGuessed` (Python) in five full runs of `npm test`. Not proven: the text of that run was not kept. With a limit of 1 ms, the same step fails in all languages.
+- The ways to repair it, with measured times, are in the idea "A second try for a slow line of code" above. (Found during Diagram check. Decided by the user on 2027-01-02: a bug of its own.)
 
 ### The guess of the language is slow for an odd line of Python (2026-12-29)
 
@@ -489,22 +508,23 @@ Wanted by the user: Graspmark must not be coupled to one harness. Target design:
   - Registration of the bridge, and the check for an existing entry: `src/setUpClaude.ts`.
   - The folder of the skill and the update of its copy: `src/questionPlaces.ts` (`claudeFolder`), `src/skillCopy.ts`.
   - Discovery of projects through the trusted folders in `.claude.json`: `src/questionPlaces.ts` (`claudeListFile`, `trustedProjects`).
-  - Notification of the agent: the command `wait` relies on a harness that resumes the agent when a background process exits. OpenCode 2.7.0 does this (tried). For Codex it is not known.
-  - Texts for the agent and for the user that name Claude.
+  - Notification of the agent: the command `wait` relies on a harness that resumes the agent when a background process exits. OpenCode 2.7.0 does this (tried). Codex did not in the only trial, see below.
+  - Texts for the agent and for the user that name Claude. The first line of the question file says "Claude works on them" also while OpenCode works (seen on 2027-01-02).
 - Already independent of the harness: the protocol of the bridge. Codex 0.164.0-alpha.11.1 starts it, lists its seven tools, and `settings` and `place` answer (tried on 2027-01-02, without a model).
-- Before the design: the trial of Graspmark in Codex, in Milestone 2 of the project dev-wf-cli.
+- OpenCode can take over a work from Claude Code between two rounds and give it back, also after a broken session (tried on 2027-01-02, with OpenCode 2.7.0 and a free model).
+- Codex asked a question with Graspmark, but did not go on after Send (tried on 2027-01-02 with `gpt-6-luna`, through `codex app-server`). It started the command `wait` with `Start-Process`, as a program of its own. Not tried: the same command in a terminal of Codex itself.
 
-### `hand_over` lets a diagram with a warning or an error through (2027-01-02)
+### The page "Work" as a dashboard (2027-01-02)
 
-An agent wrote a question file with the old colour syntax of PlantUML (`#FFE08A:text;`), and the user saw it first.
+Next feature after the diagram check (user, 2027-01-02).
 
-- **Actual:** the page shows an orange box above the diagram, "This syntax is deprecated and the color is ignored", and the step has no colour. Seen in `.doc/GraspMark-dialogue-2.md`, round 9 of PR 29.
-- **Expected:** `hand_over` refuses the file and names the line, as it does for a wrong done box. The agent repairs the diagram before the user sees it.
-- **Cause:** the agent did not follow the `plantuml` skill, which has forbidden this syntax since 2026-12-30 and asks for a check of each diagram. A search for PlantUML in `src/bridge/` found only the setting `diagrams`, so no program makes this check.
-- **Neighbour:** a diagram with a syntax error is probably let through in the same way (not tried).
-- Open: whether the bridge draws each diagram with `@plantuml/core`, or only searches for known old forms.
+- The picture at the top stays about as it is, in the style of a mind map.
+- Below it, each work that waits for the user or is in progress gets a card of its own, easy to tell from the others: links to click, the list of the reports, start and end time, and everything else that helps.
+- Open for Phase 1: whether PlantUML draws the cards, or the page gets a view of its own. Graspmark's Markdown knows no cards.
 
-(Reported 2027-01-02 during the MCP server feature of `dev-wf-cli`, Phase 3.)
+### Shorten the `plantuml` skill (2027-01-02)
+
+Decided by the user on 2027-01-02, after the merge of the diagram check. When the hook works, take the check by hand and the errors that the program finds out of the skill. The choice of the kind, the style file and the colours for a dark theme stay. The skill is in the AiPrompts repository, so it gets a commit of its own there.
 
 ### TypeScript 7 when the lint supports it (2027-01-01)
 
@@ -517,3 +537,6 @@ The project stays on TypeScript 6.0.3, because `typescript-eslint` does not supp
 - [ ] A slow example does not check which tab is in front (27-01-01 Workflow panel, test-quality.md F8, low)
 - [ ] Memories and records are read by different rules (27-01-01 Workflow panel, dry-solid.md F5, low)
 - [ ] `works.ts` has several duties (27-01-01 Workflow panel, dry-solid.md F6, low)
+- [ ] A newer copy of the engine that appears meanwhile has no test (27-01-02 Diagram check, test-quality.md F10, low)
+- [ ] `setUpClaude` collects, words and acts in one function (27-01-02 Diagram check, dry-solid.md F6, low)
+- [ ] With settings that are no UTF-8, the start of VS Code can now update the skill beside the plugin (27-01-02 Diagram check, dry-solid.md F8, low)

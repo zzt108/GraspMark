@@ -2,12 +2,10 @@
  * The closed frame that draws diagrams. Somebody else may have written the source, so PlantUML runs where it
  * reaches neither the page nor VS Code nor the network. The page trusts nothing that comes from there.
  */
-import { failed, NO_ENGINE, NOT_SHOWN, readAnswer, TOO_LONG } from './diagramResult.js';
+import { failed, LIMIT_MS, MAX_SVG_SIZE, NO_ENGINE, NOT_SHOWN, readAnswer, TOO_LONG } from '../diagramResult.ts';
 import { worker } from './diagramWorker.js';
 import { readableDrawing } from './readableDrawing.js';
 
-/** How long PlantUML may take for one drawing: a source can be a program that never ends. */
-const LIMIT_MS = 10_000;
 /** How long the frame stays while nothing is drawn. A new one takes almost a second. */
 const REST_LIMIT_MS = 30_000;
 /** The same when another tab covers the view. Longer than the pause between two drawings. */
@@ -81,7 +79,7 @@ export class DiagramFrame {
 		this.askedIncludes = 0;
 	}
 	/**
-	 * Resolves to a drawing with `address`, `width` and `height`, or to an `error` as in `diagramResult.js`. With
+	 * Resolves to a drawing with `address`, `width` and `height`, or to an `error` as in `diagramResult.ts`. With
 	 * `canChange` another try can give another result: it depends on other files, or says nothing about the source.
 	 * `isChecked`: the user asks for another try, so a missing engine is loaded again. To be called again only
 	 * after the answer.
@@ -110,7 +108,7 @@ export class DiagramFrame {
 		const { svg, isMeasured, reason, hasNoEngine, isTooLate } = await new Promise((resolve) => {
 			const limit = setTimeout(() => this.stop(), LIMIT_MS);
 			this.open = { id: ++this.requests, resolve, limit };
-			this.port.postMessage({ type: 'draw', id: this.open.id, source, dark });
+			this.port.postMessage({ type: 'draw', id: this.open.id, source, dark, maxSvgSize: MAX_SVG_SIZE });
 		});
 		if (isTooLate) return { error: TOO_LONG };
 		if (hasNoEngine) return { error: NO_ENGINE };

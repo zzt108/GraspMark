@@ -2,7 +2,9 @@ Feature: Setup
   # - Skill: the text that teaches Claude to ask the user in a Markdown file, with two scripts. Claude Code reads it from
   #   a folder of its own. `SKILL.md` is the file by which Claude Code finds a skill.
   # - Bridge: the small program through which Claude reaches Graspmark.
-  # - The command: "Graspmark: Set up Claude Code". It connects Claude Code to the bridge and installs the skill.
+  # - The command: "Graspmark: Set up Claude Code". It connects Claude Code to the bridge, installs the skill and adds the hook.
+  # - Hook: an entry in the settings of Claude Code. After Claude has written a file, Claude Code runs the command of the
+  #   entry. The hook of Graspmark checks the diagrams of a Markdown file.
   # - Plugin: another way to install the skill, from inside Claude Code.
   # - "Copied by hand": the user has put the skill into the folder without the command, so Graspmark knows nothing of it.
   # - "The user has agreed": the user has once used the command and pressed "Set up".
@@ -97,8 +99,8 @@ Feature: Setup
       Examples:
         | plugin         | said                                                                | then                |
         | turned on      | Graspmark does not install it a second time                         | no skill            |
-        | turned off     | It installs the skill into this folder                              | the skill of 0.5.10 |
-        | not installed  | It installs the skill into this folder                              | the skill of 0.5.10 |
+        | turned off     | It installs a skill (instructions for Claude) into this folder      | the skill of 0.5.10 |
+        | not installed  | It installs a skill (instructions for Claude) into this folder      | the skill of 0.5.10 |
         | not readable   | it does not know whether you have the skill as a plugin too         | the skill of 0.5.10 |
 
     # As when the computer is switched off. Each run stops one step later than the one before, until nothing is left to stop.
@@ -130,3 +132,45 @@ Feature: Setup
       Then the folder of Claude Code of the test copy has the skill of the repository
       And there was no skill before the user agreed
       And the skill in the home folder of the user is as it was
+
+  Rule: Setup.HookInstalled
+    "Graspmark: Set up Claude Code" adds the hook that checks diagrams to the settings of Claude Code, after the user has agreed. Everything else in these settings stays as it was. If Graspmark cannot read the settings, it changes nothing and tells the user.
+
+    # Here Claude Code has neither the connection nor the skill, so the dialog has other steps too.
+    Scenario Outline: The user presses "Set up"
+      Given the settings of Claude Code are "<settings of Claude Code>"
+      And the user will answer "Set up"
+      When the user runs the command of Graspmark 0.5.10
+      Then the settings are "<then>"
+
+      Examples:
+        | settings of Claude Code            | then                                       |
+        | no file                            | a file with the hook                       |
+        | other settings, no hooks           | the same settings and the hook             |
+        | another hook for the same event    | both hooks                                 |
+        | the hook is there                  | unchanged, and the dialog does not name it |
+        | an empty file                      | a file with the hook                       |
+        | no valid JSON                      | unchanged, and the user gets a warning     |
+        | a link to a file in another folder | the link stays, the other file has the hook |
+
+    Scenario: Only the hook is missing
+      Given Claude Code is connected, and has "the skill of 0.5.10"
+      And the settings of Claude Code are "other settings, no hooks"
+      And the user will answer "Set up"
+      When the user runs the command of Graspmark 0.5.10
+      Then the dialog names only the hook, and no terminal opens
+      And the settings are "the same settings and the hook"
+
+    Scenario: The user has changed the skill, and the hook is missing
+      Given Claude Code is connected, and has "the skill of 0.5.9, changed by the user"
+      And the settings of Claude Code are "other settings, no hooks"
+      And the user will answer "Set up, keep my skill"
+      When the user runs the command of Graspmark 0.5.10
+      Then the settings are "the same settings and the hook"
+      And Claude Code has "the skill of 0.5.9, changed by the user"
+
+    Scenario: The user presses "Cancel"
+      Given the settings of Claude Code are "other settings, no hooks"
+      And the user will answer "nothing"
+      When the user runs the command of Graspmark 0.5.10
+      Then the settings are "unchanged"

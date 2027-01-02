@@ -114,13 +114,13 @@ function pageLines(opening: Opening): [fact: string, tell: string] {
 }
 
 export function handOverAnswer(handed: HandedOver): string {
-	const { file } = handed;
+	const { file, notChecked = [] } = handed;
 	if (handed.is === 'refused') {
-		const facts = [`file: ${file}`, 'The user has not got the file, because:', ...handed.reasons.map((reason) => `- ${reason}`)];
+		const facts = [`file: ${file}`, 'The user has not got the file, because:', ...handed.reasons.map((reason) => `- ${reason}`), ...notChecked];
 		return answer('refused', facts, 'If a reason names a tool, call this tool. Else correct the file and call "hand_over" again.');
 	}
 	const [fact, tell] = pageLines(handed);
-	return answer(handed.is, [`file: ${file}`, `round: ${handed.round}`, fact], `${tell} ${waiting(handed)}`);
+	return answer(handed.is, [`file: ${file}`, `round: ${handed.round}`, fact, ...notChecked], `${tell} ${waiting(handed)}`);
 }
 
 const STEP_ANSWERS: Record<GuidedStep['answer'], string> = {

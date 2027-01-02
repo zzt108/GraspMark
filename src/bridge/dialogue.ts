@@ -4,7 +4,7 @@
  */
 import { createHash } from 'crypto';
 import { findDoneBox } from '../doneBox';
-import { withPlainLineEnds } from '../headings';
+import { plainText } from '../headings';
 import { headingOf, type RoundToCheck } from '../questionRound';
 import { hasStateLine, PAUSED, stateLineOf } from '../stateLine';
 
@@ -69,7 +69,7 @@ export type Look =
 	| 'over';
 
 export function factsOf(text: string): TextFacts {
-	const plain = withPlainLineEnds(text.replace(/^\uFEFF/, ''));
+	const plain = plainText(text);
 	// Without the empty lines too: one can come with a state line that is put in front.
 	const own = (hasStateLine(plain) ? plain.replace(/^.*/, '') : plain).replace(/^\n+/, '');
 	const box = findDoneBox(plain);

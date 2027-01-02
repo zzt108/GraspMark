@@ -361,14 +361,25 @@ The texts of the buttons can be in any language. If a step has only one of the t
 With one command, [Claude Code](https://claude.com/claude-code) learns to ask you in a Markdown file, to open this file by itself in the VS Code window of the project, and to go on when you press "Send".
 
 1. Run "Graspmark: Set up Claude Code" from the command palette (Ctrl+Shift+P).
-2. Graspmark shows what it will do: it installs the skill, which teaches Claude to ask in a file, and it runs a line in a terminal, which connects Claude Code to Graspmark. Press "Set up".
+2. Graspmark shows what it will do: it runs a line in a terminal, which connects Claude Code to Graspmark, it installs the skill, which teaches Claude to ask in a file, and it adds [the check of diagrams](#the-check-of-diagrams) to the settings of Claude Code. Press "Set up".
 3. Start a new Claude Code session.
 
-You need [Node.js](https://nodejs.org/) 18 or newer, and the command `claude` in your terminal. If a part is there already, the command names only the other one. If both are there, it says so and changes nothing.
+You need [Node.js](https://nodejs.org/) 18 or newer, and the command `claude` in your terminal. If a part is there already, the command names only the others. If all three are there, it says so and changes nothing.
 
-**Updates.** You do this only once. When you install a newer Graspmark, it updates both parts the next time VS Code starts. If you have changed the skill, Graspmark asks before it replaces it, at each start of VS Code until you answer. After "Keep my skill" it asks again only when there is a newer skill. To replace it later, run the command again. If you delete the skill, it stays away until you run the command.
+**Updates.** You do this only once. When you install a newer Graspmark, it updates the skill and its part of the connection the next time VS Code starts. If you have set up Claude Code before Graspmark had the check of diagrams, run the command once more to add it. If you have changed the skill, Graspmark asks before it replaces it, at each start of VS Code until you answer. After "Keep my skill" it asks again only when there is a newer skill. To replace it later, run the command again. If you delete the skill, it stays away until you run the command.
 
 **The skill as a plugin.** You can install the skill from inside Claude Code instead, version 2.1.275 or newer: run `/plugin install graspmark --marketplace zzt108/GraspMark` in a terminal session, for all projects, and use the command of Graspmark only to connect. Graspmark then does not install a second skill, and does not update the plugin: run `claude plugin update graspmark@graspmark` in your shell for that. Use one of the two ways, not both, or Claude sees the skill twice.
+
+### The check of diagrams
+
+When Claude has written or changed a Markdown file, Claude Code starts the check of Graspmark. If a PlantUML diagram in the file is wrong or uses old syntax, Claude gets the line and the message, and can repair it before you see it. If all diagrams are correct, nobody notices the check.
+
+- It needs Claude Code 2.1.139 or newer. `claude --version` shows yours. With an older one, each edit would give an error, so update Claude Code before you run "Graspmark: Set up Claude Code": the command always adds the check. To go without the check, [remove its entry](#remove-it-from-claude-code) afterwards.
+- It works in all projects, also without the skill. A file that Claude writes with a command of the shell is not checked. A question file is always checked when Claude hands it over.
+- Claude hears nothing about a diagram with a library of PlantUML, such as `<C4/...>`, an archive (`!import`), a web address, a kind that Graspmark does not have, such as ditaa, or a drawing that is too large for Graspmark, because another program may draw it. So a wrong name of a library or an archive, or an error behind a library, stays silent too. In a question file, Claude has to replace such a diagram, because you read it in Graspmark.
+- Claude still gets a message in some rare cases in which another program may draw the diagram: a sprite from an SVG file, a comment in front of `@startditaa`, and an included file that is outside of the project, larger than 1 MB or named with its drive (`C:/...`).
+- If the check itself fails, Claude Code tells you, and the file stays as it is.
+- The check is an entry in `settings.json` in the folder `.claude` of your home folder, or in the folder of `CLAUDE_CONFIG_DIR` when VS Code has that variable. Graspmark inserts only this entry and leaves the rest of the file as it is. If it cannot read the file, it changes nothing and tells you why.
 
 ### How Claude asks
 
@@ -417,7 +428,7 @@ What you write in the chat or in a `CLAUDE.md` wins over the settings.
 
 The skill is in the folder `.claude/skills/graspmark` of your home folder. Claude Code reaches Graspmark through a small program, the bridge. It keeps its files in the folder `.graspmark` of your home folder:
 
-- `bridge`: a copy of the program, with its licences. Graspmark renews it when VS Code starts, and never replaces a newer copy.
+- `bridge`: a copy of the program and of the engine that checks diagrams, with their licences, about 6 MB. Graspmark renews it when VS Code starts, and never replaces a newer copy.
 - `windows`: a small file for each open VS Code window, with a key. Only a program that can read this key can open a page. The file goes away when the window closes.
 - `skill.json`: which version of the skill Graspmark has installed, and a checksum of each of its files.
 - `rounds`: for each question file its path, the name of the work, the number of the pull request, the number and the heading of the round, whether it is answered, times, and a checksum. It holds no other text of the file.
@@ -435,6 +446,8 @@ An error of the bridge can name the path of a file, and Claude Code can write it
 | `/mcp` in Claude Code says that `graspmark` has failed | Often `node` is missing: run `node --version` in a terminal. Install [Node.js](https://nodejs.org/), then start a new session. |
 | Claude Code says that `graspmark` exists already | It has an entry with another path. Run `claude mcp remove --scope user graspmark`, then "Graspmark: Set up Claude Code" again. |
 | Claude does not ask in a file | Start a new Claude Code session. If `/skills` does not list `graspmark`, run "Graspmark: Set up Claude Code" again. |
+| Graspmark did not add the check of diagrams | The message names the file and the reason. Correct the file, then run "Graspmark: Set up Claude Code" again. |
+| After each edit, Claude Code shows an error that names `check-edit` | Update Claude Code to 2.1.139 or newer. If you have deleted the folder `.graspmark`, [remove the entry](#remove-it-from-claude-code). |
 | The page does not open | Open the project in VS Code. A window in Restricted Mode does not open pages. |
 | Claude says that the bridge or Graspmark needs an update | For the bridge, start a new Claude Code session. For Graspmark, install the newest version and reload the window. |
 
@@ -446,7 +459,10 @@ claude mcp add --scope user graspmark -- node "<home folder>/.graspmark/bridge/b
 
 ### Remove it from Claude Code
 
-Run `claude mcp remove --scope user graspmark`, and delete the folder `.claude/skills/graspmark` of your home folder. Then you can delete the folder `.graspmark`.
+1. Run `claude mcp remove --scope user graspmark`.
+2. Delete the folder `.claude/skills/graspmark` of your home folder.
+3. Open `settings.json` in the folder `.claude` of your home folder. Under `hooks`, `PostToolUse`, remove the entry that names `.graspmark/bridge/bridge.js` and `check-edit`.
+4. Then you can delete the folder `.graspmark`. If the entry is still there, Claude Code shows an error after each edit.
 
 ## The page Work
 
@@ -466,7 +482,7 @@ After 30 days without activity, a work under "Claude's turn" or "No progress" le
 
 For a work under "Waiting for you" or "Claude's turn", the page shows what it knows of these:
 
-- the name of the project and of the work
+- the name of the project and of the work. A number behind the project, as in "Shop-2", names the question file: `Shop-dialogue.md` is 1, `Shop-dialogue-2.md` is 2. A work without a question file has no number.
 - a link to the question file, if the work waits for you, else the time of the last activity
 - the stage, such as "Phase 3, implementation", and the time when Claude told it
 - how many tasks are ticked, if Claude has named a file with tasks, and a link to the first open one

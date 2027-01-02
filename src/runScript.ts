@@ -139,7 +139,7 @@ function inPath(name: string, { platform, environment }: RunSystem): string[] {
 
 /** The main folder of Git for Windows, from the path of its program. `usr\bin\bash.exe` would not find Git's programs. */
 const mainFolderOfGit = (program: string) =>
-	/^(.+?)\\(?:cmd|bin|usr\\bin|(?:mingw|clang)[^\\]*\\(?:bin|libexec\\git-core))\\git\.exe$/i.exec(win32.normalize(program))?.[1];
+	/^(.+?)\\(?:cmd|bin|usr\\bin|(?:mingw|ucrt|clang)[^\\]*\\(?:bin|libexec\\git-core))\\git\.exe$/i.exec(win32.normalize(program))?.[1];
 
 /** Never the `bash.exe` of a folder in `PATH`: that can be the one of WSL. */
 async function gitBash(window: RunWindow, { environment }: RunSystem): Promise<string | undefined> {

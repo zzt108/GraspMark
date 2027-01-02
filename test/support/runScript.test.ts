@@ -68,6 +68,9 @@ describe('the search for the program', () => {
 		'bin\\git.exe',
 		'mingw64\\bin\\git.exe',
 		'mingw64\\libexec\\git-core\\git.exe',
+		// Since Git for Windows 2.56.
+		'ucrt64\\bin\\git.exe',
+		'ucrt64\\libexec\\git-core\\git.exe',
 		'usr\\bin\\git.exe',
 		// As a user can write it into the settings.
 		'cmd/git.exe',

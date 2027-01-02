@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { elsewhere, type OtherPlace, type Told } from '../../src/bridge/elsewhere';
 import { type Ending, finish, type Finished } from '../../src/bridge/finish';
-import { type HandedOver, handOver } from '../../src/bridge/handOver';
+import { checkDiagrams } from '../../src/bridge/diagrams/checkFile';
+import { type CheckDiagrams, type HandedOver, handOver } from '../../src/bridge/handOver';
 import { type Memory, projectMemory } from '../../src/bridge/memory';
 import { bridgeFolder, type Outside } from '../../src/bridge/outside';
 import { type Asked, place, type Placed } from '../../src/bridge/place';
@@ -13,6 +14,7 @@ import { type Progress, progress, type Recorded } from '../../src/bridge/progres
 import { take, type Taken } from '../../src/bridge/take';
 import type { Opening, Windows } from '../../src/bridge/windows';
 import { withDoneBoxEmptied, withDoneBoxTicked } from '../../src/doneBox';
+import { VERSION } from './bridgeProgram';
 
 export const HOUR_MS = 60 * 60 * 1000;
 
@@ -69,6 +71,8 @@ export class BridgeOnDisk {
 	/** What the tools ask. A test can put the real search for a window in its place. */
 	windows: Windows;
 	readonly falseWindows = new FalseWindows();
+	/** How diagrams are checked. The worker needs the built bridge at the path of `outside.program`. */
+	check: CheckDiagrams = (file, text) => checkDiagrams(file, text, { program: this.outside.program, version: VERSION });
 
 	constructor({ project = 'Shop', home = 'home' } = {}) {
 		this.project = join(this.base, project);
@@ -197,7 +201,7 @@ export class BridgeOnDisk {
 
 	/** Claude hands over what is in the file. */
 	handOverAsItIs(file: string): Promise<HandedOver> {
-		return handOver(file, this.windows, this.outside);
+		return handOver(file, this.windows, this.outside, this.check);
 	}
 
 	/** Claude writes a round into its file and hands it over. It gives the reasons against it. */

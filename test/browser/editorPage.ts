@@ -373,6 +373,8 @@ export interface PlacedFilesOptions {
 }
 
 export interface ShownDiagram {
+	/** The drawing itself. */
+	svg: string;
 	/** The texts in the drawing, separated by spaces. */
 	text: string;
 	/** Its size in the view, and the width of the room for text, in pixels. */
@@ -1490,6 +1492,7 @@ export async function openEditorPage(
 						const { width, height } = image.getBoundingClientRect();
 						const colour = drawn.querySelector('line')?.getAttribute('stroke');
 						return {
+							svg,
 							text: Array.from(drawn.querySelectorAll('text')).map(({ textContent }) => textContent).join(' '),
 							width,
 							height,

@@ -113,7 +113,7 @@ export function readableDrawing(svg, dark) {
 			}
 			if (!behind || contrast(over(colour, behind), behind) >= CONTRAST) continue;
 			const black = contrast([0, 0, 0], behind) > contrast([255, 255, 255], behind);
-			// The attribute stays: `diagramResult.js` finds an error of PlantUML by it.
+			// The attribute stays: `diagramResult.ts` finds an error of PlantUML by it.
 			element.style.setProperty('fill', black ? '#000000' : '#ffffff');
 			element.style.setProperty('fill-opacity', '1');
 			isChanged = true;

@@ -162,6 +162,7 @@ Feature: Package
         | src/script.ts changed                   | yes   |
         | src/guidedSteps.ts changed              | yes   |
         | src/stateLine.ts changed                | yes   |
+        | src/diagramResult.ts changed            | yes   |
         | a file in scripts/licences/ changed     | yes   |
         | package-lock.json changed               | yes   |
         | node_modules/.package-lock.json changed | yes   |

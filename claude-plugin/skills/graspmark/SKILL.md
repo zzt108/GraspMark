@@ -70,7 +70,7 @@ Remark:
 
 - **The line with `graspmark:checked`** says what you have found. It is only for a step that you have carried out yourself. Leave it out of all others.
 - **Never tick "OK" or "Something else".** They belong to the user.
-- **Each step says what to do and what the user sees when it has worked,** also a step that you have checked, because the user can repeat it. Say what comes next only where it is not the next step.
+- **Each step says what to do and what the user sees when it has worked,** also a step that you have checked, because the user can repeat it. Name the window or panel where the result appears, and say how long it takes if nothing shows at once. Say what comes next only where it is not the next step.
 - **A step ends at the next heading of any level.** So it has no headings inside. Its signs stand once each, outside of code blocks.
 - The texts can be in any language. Keep the signs exactly.
 - **Only "OK" says that the user has seen it work.** A step without an answer is open. In your record of the check, keep apart what the user has seen and what you have checked.
@@ -124,10 +124,10 @@ Leave the sound out if the path holds `$`, a backtick or a quotation mark. Play 
 - Short paragraphs, and headings that say something. Lists for three or more parallel items.
 - Tables only with short cells. Long text belongs below the table.
 - No HTML and no formulas: Graspmark shows their source.
-- **Diagrams** as the setting `diagrams` says, never drawn with text characters. PlantUML goes into a code block with the language `plantuml`, not inside a list or a quote. It draws more than UML, for example JSON, mind maps, schedules and sketches of screens: use the kind that fits. If there is a `plantuml` skill, load it before the first diagram: it has the syntax and the colours. A background colour gets a dark text colour with it, because other viewers do not repair a text that cannot be read.
+- **Diagrams** as the setting `diagrams` says, never drawn with text characters. PlantUML goes into a code block with the language `plantuml`, not inside a list or a quote. It draws more than UML, for example JSON, mind maps, schedules and sketches of screens: use the kind that fits. If there is a `plantuml` skill, load it before the first diagram: it has the syntax and the colours. A background colour gets a dark text colour with it, because other viewers do not repair a text that cannot be read. `hand_over` checks the diagrams of a question file and names the line of a fault.
 - **Images:** prefer SVG; PNG is for screenshots and photos. The path is relative to the file. Those of `Shop-dialogue.md` and `Shop-dialogue-2.md` go into the folder `Shop-dialogue-images/` beside them.
 - **A code block gets the language of its content,** because Graspmark colours it: a commit message `git-commit`, the text of a pull request `pull-request`, a BDD rule `gherkin`. Use `text` only if there is none.
-- **A block with the language `powershell`, `pwsh`, `ps1`, `bash`, `sh`, or on Windows `cmd` or `bat` has a "Run" button.** It runs in the folder of the project that is open in VS Code, for a file outside of it in the folder of the file, and you do not see the output. Make it a complete script that needs nothing from an earlier run, without invisible signs and without prompt signs such as `$ ` or `PS>`. Give a block that shall not be run another language.
+- **A block with the language `powershell`, `pwsh`, `ps1`, `bash`, `sh`, or on Windows `cmd` or `bat` has a "Run" button.** It runs in the folder of the project that is open in VS Code, for a file outside of it in the folder of the file, and you do not see the output. Make it a complete script that needs nothing from an earlier run, without invisible signs and without prompt signs such as `$ ` or `PS>`. Write the paths in it in full, because the folder depends on what the user has open in VS Code. Give a block that shall not be run another language.
 - **Links** open a file with Ctrl+click. Use them for every file that a question names. Write paths with `/`, relative to the file:
   - a file: `[the plan](notes/plan.md)`, with a space in the path: `[notes](<my notes.md>)`
   - a heading, named as on GitHub: `[the risks](notes/plan.md#open-risks)`, or in the same file: `[below](#open-risks)`

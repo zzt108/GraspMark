@@ -1,15 +1,16 @@
 /** What a voice says when a question file has new questions, or when its work is finished. Knows no VS Code. */
 import { win32 } from 'path';
+import { questionName } from './questionNumber';
 
 /** A longer name would hold up the user, and the end of a name says little. */
 const LONGEST_NAME = 60;
 
 /** The name of the project and the number of the file: "GraspMark 2" for `GraspMark-dialogue-2.md`. */
 export function spokenName(file: string): string {
-	const [, name = '', number = '1'] = /^(.*)-dialogue(?:-(\d+))?\.md$/i.exec(win32.basename(file)) ?? [];
+	const question = questionName(win32.basename(file));
 	// A voice would read these signs aloud, or run the words together.
-	const words = name.replace(/[-_.\s]+/g, ' ').trim();
-	return `${[...words].slice(0, LONGEST_NAME).join('').trim()} ${number}`.trim();
+	const words = (question?.before ?? '').replace(/[-_.\s]+/g, ' ').trim();
+	return `${[...words].slice(0, LONGEST_NAME).join('').trim()} ${question?.number ?? '1'}`.trim();
 }
 
 /** `new`: questions wait in the file. `finished`: the work is done. */

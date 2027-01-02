@@ -21,7 +21,7 @@ Feature: Work
       Given the folder of "<opened>" is opened in VS Code
       And Claude has read the answers of round 1
       When Claude asks about "the page size"
-      Then the page shows "Shop: Export to PDF" under "Waiting for you"
+      Then the page shows "Shop-1: Export to PDF" under "Waiting for you"
       And the page says "Round 2: the page size. [Open the questions](Shop/.doc/Shop-dialogue.md)"
 
       Examples:
@@ -34,7 +34,7 @@ Feature: Work
       Given Claude has asked about "the page size"
       And the user has sent the answers
       When the user empties the done box
-      Then the page shows "Shop: Export to PDF" under "Waiting for you"
+      Then the page shows "Shop-1: Export to PDF" under "Waiting for you"
 
     # The window of VS Code writes the pause into the first line.
     Scenario Outline: The user pauses
@@ -42,7 +42,7 @@ Feature: Work
       And the user has sent the answers
       And Claude has read the answers, "<read>"
       When the user empties the done box, and the first line says that the user pauses
-      Then the page shows "Shop: Export to PDF" under "Waiting for you"
+      Then the page shows "Shop-1: Export to PDF" under "Waiting for you"
       And the page says "Paused. Press Send when you have finished. [Open the questions](Shop/.doc/Shop-dialogue.md)"
 
       Examples:
@@ -53,31 +53,31 @@ Feature: Work
     Scenario: The user has changed the heading of a round that waits
       Given Claude has asked about "the page size"
       When the user changes the heading to "My notes"
-      Then the page shows "Shop: Export to PDF" under "Waiting for you"
+      Then the page shows "Shop-1: Export to PDF" under "Waiting for you"
       And the page says "My notes. [Open the questions](Shop/.doc/Shop-dialogue.md)"
 
     Scenario: A script writes a round into a file that the bridge knows
       Given Claude has read the answers of round 1
       When a script writes the round "Colours, round 7: the theme" into the same file, with "⏳" in the first line
-      Then the page shows "Shop: Export to PDF" under "Waiting for you"
+      Then the page shows "Shop-1: Export to PDF" under "Waiting for you"
       And the page says "Colours, round 7: the theme. [Open the questions](Shop/.doc/Shop-dialogue.md)"
 
     Scenario: Claude needs the user in another place
       Given Claude has read the answers of round 1
       When Claude needs the user in "the *new* terminal" to "start `npm test`"
-      Then the page shows "Shop: Export to PDF" under "Waiting for you"
+      Then the page shows "Shop-1: Export to PDF" under "Waiting for you"
       And the page says "WAITING FOR YOU ELSEWHERE: the \*new\* terminal. One task: start \`npm test\`. [Open the questions](Shop/.doc/Shop-dialogue.md)"
 
     Scenario: The user corrects an answer while Claude waits in another place
       Given Claude has read the answers of round 1
       And Claude needs the user in "the terminal" to "start the trial"
       When the user corrects an answer and sends it
-      Then the page shows "Shop: Export to PDF" under "Claude's turn"
+      Then the page shows "Shop-1: Export to PDF" under "Claude's turn"
 
     Scenario: A question file of the scripts waits
       Given the bridge was used before
       When a script writes the round "PR 7, round 2: the theme" into "Shop/Shop-dialogue-2.md", with "⏳" in the first line
-      Then the page shows "Shop: PR 7, round 2: the theme" under "Waiting for you"
+      Then the page shows "Shop-2: PR 7, round 2: the theme" under "Waiting for you"
       And the page says "[Open the questions](Shop/Shop-dialogue-2.md)"
 
     Scenario: A question file of the scripts waits before Claude has used the bridge for the first time
@@ -85,7 +85,7 @@ Feature: Work
       And a script writes the round "PR 7, round 2: the theme" into "Shop/Shop-dialogue-2.md", with "⏳" in the first line
       When the user opens the page
       And Graspmark looks again
-      Then the open page shows "Shop: PR 7, round 2: the theme" under "Waiting for you"
+      Then the open page shows "Shop-2: PR 7, round 2: the theme" under "Waiting for you"
 
     Scenario: A question file of the scripts does not wait any more
       Given the bridge was used before
@@ -95,7 +95,7 @@ Feature: Work
     Scenario: A script asks in the file of a finished work
       Given Claude has finished the work
       When a script writes the round "Colours, round 7: the theme" into the same file, with "⏳" in the first line
-      Then the page shows "Shop: Colours, round 7: the theme" under "Waiting for you"
+      Then the page shows "Shop-1: Colours, round 7: the theme" under "Waiting for you"
 
     Scenario: The question file is deleted
       Given Claude has asked about "the page size"
@@ -122,8 +122,8 @@ Feature: Work
 
       Examples:
         | opened | works                            |
-        | Chess  | Chess: Opening book, Shop: Icons |
-        | none   | Shop: Icons, Chess: Opening book |
+        | Chess  | Chess-1: Opening book, Shop-1: Icons |
+        | none   | Shop-1: Icons, Chess-1: Opening book |
 
     # "Work 10" has the later activity. A report must not move it in front of "Work 2".
     Scenario: The works of Claude are in the order of their names
@@ -137,20 +137,20 @@ Feature: Work
     Scenario: The user has sent the answers
       Given Claude has asked about "the page size"
       When the user sends the answers at "11:40"
-      Then the page shows "Shop: Export to PDF" under "Claude's turn"
+      Then the page shows "Shop-1: Export to PDF" under "Claude's turn"
       And the page says "You have sent your answers. Claude has not read them yet. Last activity: 2027-03-01 11:40."
 
     Scenario: Claude has read the answers
       Given Claude has asked about "the page size"
       And the user has sent the answers
       When Claude reads the answers at "11:40"
-      Then the page shows "Shop: Export to PDF" under "Claude's turn"
+      Then the page shows "Shop-1: Export to PDF" under "Claude's turn"
       And the page says "Claude has read your answers. Last activity: 2027-03-01 11:40."
 
     Scenario: Claude has written the next round and not handed it over
       Given Claude has read the answers of round 1
       When Claude writes questions about "the margins", but does not hand them over
-      Then the page shows "Shop: Export to PDF" under "Claude's turn"
+      Then the page shows "Shop-1: Export to PDF" under "Claude's turn"
       And the page says "Claude writes new questions. Last activity: 2027-03-01 09:00."
 
     Scenario: Claude has only told a stage
@@ -203,7 +203,7 @@ Feature: Work
 
     Scenario: No stage was told
       When Claude has asked about "the page size"
-      Then the page shows "Shop: Export to PDF" under "Waiting for you"
+      Then the page shows "Shop-1: Export to PDF" under "Waiting for you"
       And the details are "none"
 
   Rule: Work.Reports
@@ -227,7 +227,7 @@ Feature: Work
     Scenario: It is the turn of the user
       Given Claude tells the report "Task 1 is done" at "09:05"
       When Claude asks about "the page size"
-      Then the page shows "Shop: Export to PDF" under "Waiting for you"
+      Then the page shows "Shop-1: Export to PDF" under "Waiting for you"
       And the work has the reports "none"
 
   Rule: Work.EstimatedEnd
@@ -247,7 +247,7 @@ Feature: Work
     Scenario: The work waits for the user
       Given Claude has asked about "the page size"
       When Claude tells 20 minutes left at "14:10"
-      Then the page shows "Shop: Export to PDF" under "Waiting for you"
+      Then the page shows "Shop-1: Export to PDF" under "Waiting for you"
       And the work has the news "none"
 
     Scenario: The user has sent answers that Claude has not read
@@ -316,13 +316,13 @@ Feature: Work
     Scenario: Claude writes the name of the work in two ways
       Given Claude has asked in the work "Guided tests" of "Shop"
       When Claude tells the stage "Planning" of the work "guided tests" of "Shop"
-      Then the page shows the works "Shop: Guided tests" in this order
+      Then the page shows the works "Shop-1: Guided tests" in this order
       And the details are "- **Stage:** Planning (told 2027-03-01 09:00)"
 
     Scenario: The pull request shows that two names are one work
       Given Claude has asked in the work "Guided tests" of "Shop", with the pull request 25
       When Claude tells the stage "Planning" of the work "Test guide" of "Shop", with the pull request 25
-      Then the page shows the works "Shop: Guided tests" in this order
+      Then the page shows the works "Shop-1: Guided tests" in this order
       And the details are "- **Stage:** Planning (told 2027-03-01 09:00)\n- **Pull request:** 25"
 
     # The bridge has made the two records before it knew that the works are one.
@@ -356,24 +356,24 @@ Feature: Work
       Given Claude has told the stage "Planning" of the work "Guided tests" of "Shop", with the pull request 25
       And Claude has asked in the new work "<first>" of "Shop", with the pull request <first pr>
       And Claude has asked in the new work "<second>" of "Shop", with the pull request <second pr>
-      Then only the work "Shop: Test guide" shows the stage "Planning"
+      Then only the work "Shop-<number>: Test guide" shows the stage "Planning"
 
       Examples:
-        | first        | first pr | second       | second pr |
-        | Guided tests | none     | Test guide   | 25        |
-        | Test guide   | 25       | Guided tests | none      |
+        | first        | first pr | second       | second pr | number |
+        | Guided tests | none     | Test guide   | 25        | 2      |
+        | Test guide   | 25       | Guided tests | none      | 1      |
 
     Scenario Outline: The name of a stage fits one work and its pull request another one, and the pull request counts
       Given Claude has told the stage "Planning" of the work "Guided tests" of "Shop", with the pull request 26
       And Claude has told the stage "Building" of the work "Test guide" of "Shop", with the pull request 25
       And Claude has asked in the new work "<first>" of "Shop", with the pull request <first pr>
       And Claude has asked in the new work "<second>" of "Shop", with the pull request <second pr>
-      Then only the work "Shop: Other" shows the stage "Planning"
+      Then only the work "Shop-<number>: Other" shows the stage "Planning"
 
       Examples:
-        | first        | first pr | second       | second pr |
-        | Guided tests | 25       | Other        | 26        |
-        | Other        | 26       | Guided tests | 25        |
+        | first        | first pr | second       | second pr | number |
+        | Guided tests | 25       | Other        | 26        | 2      |
+        | Other        | 26       | Guided tests | 25        | 1      |
 
     Scenario: Two projects have a work with the same name
       Given Claude has told the stage "Planning" of the work "Icons" of "Shop"
@@ -409,9 +409,9 @@ Feature: Work
     Scenario: The user answers after 40 days
       Given Claude has asked about "the page size"
       When 40 days pass
-      Then the page shows "Shop: Export to PDF" under "Waiting for you"
+      Then the page shows "Shop-1: Export to PDF" under "Waiting for you"
       When the user sends the answers now
-      Then the page shows "Shop: Export to PDF" under "Claude's turn"
+      Then the page shows "Shop-1: Export to PDF" under "Claude's turn"
       And the page says "You have sent your answers. Claude has not read them yet. Last activity: 2027-04-10 09:00."
 
     Scenario: The page is open while the 7 days pass
@@ -489,7 +489,7 @@ Feature: Work
       And Claude has asked in the work "Board" of "Chess"
       And Claude has told the stage "Review" of the work "Clock" of "Chess"
       When an hour later Claude asks in the work "Icons" of "Shop"
-      Then the box "Waiting for you: 2" of the picture leads to "Shop: Icons, Chess: Board"
+      Then the box "Waiting for you: 2" of the picture leads to "Shop-1: Icons, Chess-1: Board"
       And the box "Claude's turn: 1" of the picture leads to "Chess: Clock / Review"
       And the box "No progress: 3" of the picture leads to ""
       And the picture has 6 boxes
@@ -543,13 +543,31 @@ Feature: Work
       And Claude has asked in the work "Board" of "Chess"
       When the page is shown in the formatted view, in a <theme> theme
       Then the drawing shows "Waiting for you: 1, Claude's turn: 1, No progress: 1" from top to bottom
-      And the drawing shows "Chess: Board, Shop: Export to PDF, 4 of 11" from top to bottom
+      And the drawing shows "Chess-1: Board, Shop: Export to PDF, 4 of 11" from top to bottom
       And the drawing has 3 green and 7 grey squares
 
       Examples:
         | theme |
         | light |
         | dark  |
+
+  Rule: Work.FileNumbered
+    The page "Work" shows the number of the question file behind the name of the project. So the user knows which file belongs to a work. The first file has no number in its name and counts as 1.
+
+    Scenario Outline: A work has a question file
+      Given the work "Export to PDF" has the question file "<question file>"
+      Then the page and its picture show "<the page and its picture show>"
+
+      Examples:
+        | question file      | the page and its picture show |
+        | Shop-dialogue.md   | Shop-1: Export to PDF         |
+        | Shop-dialogue-2.md | Shop-2: Export to PDF         |
+        | none, only a stage | Shop: Export to PDF           |
+
+    Scenario: A work without progress for a week keeps its number
+      Given Claude has read the answers of round 1
+      When 8 days pass
+      Then the page has the line "- Shop-1: Export to PDF. Last activity: 2027-03-01 09:00.": yes
 
   Rule: Work.PageUpToDate
     While the page is open, Graspmark checks every 3 seconds whether a work has changed, and shows the change. The user does not have to open the page again.
@@ -558,7 +576,7 @@ Feature: Work
       Given the page is open
       When Claude asks about "the page size"
       And Graspmark looks again
-      Then the open page shows "Shop: Export to PDF" under "Waiting for you"
+      Then the open page shows "Shop-1: Export to PDF" under "Waiting for you"
       And Graspmark has waited 3 seconds before each new look
 
     Scenario: A task is ticked while the page is open
@@ -585,14 +603,14 @@ Feature: Work
       When Claude asks about "the page size"
       And the next look fails
       And Graspmark looks again
-      Then the open page shows "Shop: Export to PDF" under "Waiting for you"
+      Then the open page shows "Shop-1: Export to PDF" under "Waiting for you"
 
     Scenario Outline: A program saves the question file
       Given Claude has asked about "the page size"
       And the page is open
       When the question file is <state> for a moment
       And Graspmark looks again
-      Then the open page shows "Shop: Export to PDF" under "Waiting for you"
+      Then the open page shows "Shop-1: Export to PDF" under "Waiting for you"
       And the page was written once
 
       Examples:
@@ -839,9 +857,9 @@ Feature: Work
 
       Examples:
         | file   | project | state                 | works               |
-        | record | Shop    | from a newer version  | Chess: Opening book |
-        | record | Shop    | broken                | Chess: Opening book |
-        | record | Shop    | broken in its reports | Chess: Opening book |
+        | record | Shop    | from a newer version  | Chess-1: Opening book |
+        | record | Shop    | broken                | Chess-1: Opening book |
+        | record | Shop    | broken in its reports | Chess-1: Opening book |
         | memory | Chess   | from a newer version  | Shop: Icons         |
         | memory | Chess   | broken                | Shop: Icons         |
         | memory | Chess   | whole but has no file | Shop: Icons         |
@@ -919,7 +937,7 @@ Feature: Work
       And the text in the status bar is turned off
       And VS Code starts
       When the user opens the page
-      Then the open page shows "Shop: Export to PDF" under "Waiting for you"
+      Then the open page shows "Shop-1: Export to PDF" under "Waiting for you"
       And the status bar has no text of Graspmark
 
     Scenario: The user turns the text off and on while VS Code runs

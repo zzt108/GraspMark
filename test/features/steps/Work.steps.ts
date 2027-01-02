@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { describeFeature, loadFeature } from '@amiceli/vitest-cucumber';
 import { afterAll, expect } from 'vitest';
 import { OLD_TIME } from '../../../src/fileOnDisk';
@@ -175,6 +175,18 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 				scene.write(path, scriptText(`Work ${index}`, sign));
 				scene.questionFiles.push(path);
 			}
+		});
+
+		does('the work {string} has the question file {string}', async (_ctx, work: string, name: string) => {
+			if (name === 'none, only a stage') return tell({ stage: 'Planning' }, work);
+			// Another work takes the first file.
+			if (name !== 'Shop-dialogue.md') await ask({ work: 'Icons' });
+			await ask({ work, isNew: true });
+			expect(basename(file)).toBe(name);
+		});
+		checks('the page and its picture show {string}', async (_ctx, name: string) => {
+			expect((await works()).map((work) => work.name)).toContain(name);
+			expect((await boxes()).map(({ text }) => text.split(' / ')[0])).toContain(name);
 		});
 
 		does('Claude tells the report {string} at {string}', (_ctx, report: string, time: string) => {
@@ -475,7 +487,7 @@ describeFeature(feature, ({ Rule, defineSteps, BeforeEachScenario, AfterEachScen
 		});
 		checks('the box {string} of the picture leads to {number} works and {string}', async (_ctx, text: string, count: number, last: string) => {
 			const leadsTo = await ledTo(text);
-			expect(leadsTo?.filter((other) => other.startsWith('Shop: Work '))).toHaveLength(count);
+			expect(leadsTo?.filter((other) => /^Shop-\d+: Work /.test(other))).toHaveLength(count);
 			expect(leadsTo?.slice(count)).toEqual([last]);
 		});
 		checks('the picture has one work with this name and this stage: {any}', async (_ctx, text: string) => {
