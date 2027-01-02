@@ -20,7 +20,7 @@ Spec: `spec.md`. Reviews: `spec-review.md`. Fast tests: `npm test`. Skill tests:
   - **Verification:** `npm test` green.
 - [x] **4. Ask for the reports** (`src/bridge/instructions.ts`, `answers.ts`, the description of `progress`, the skill in `claude-plugin/`): about every 5 minutes, and before a longer step; only in `recorded`, `taken` and `free`; the instructions stay under 4,096 characters. Rule `Bridge.ReportsRequested`. Fault: a waiting or paused answer asks for work.
   - **Verification:** `npm test` and `npm run test:skill` green.
-- [ ] **5. Docs:** `docs/user-guide.md` (what a record holds, what the page shows), `npm --prefix test run rules:overview`.
+- [x] **5. Docs:** `docs/user-guide.md` (what a record holds, what the page shows), `npm --prefix test run rules:overview`.
   - **Verification:** `npm test` green.
 - [x] **6. Guided manual check** (`manual-check.md`): a real session reports twice; estimate and both reports show; after the silence and the estimate pass, both lines appear.
   - **Verification:** the user has sent the result of each step.
