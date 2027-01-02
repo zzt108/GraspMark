@@ -31,7 +31,7 @@ Finished:
     - First task, from the DRY and SOLID analysis of 2a: the emoji file is a special case in the host, the frame and the worker (`src/messages.ts`, `src/markdownEditor.ts`, `src/editor/diagramFrame.js`, `src/editor/diagramWorker.js`, copied in `test/browser/editorPage.ts`). Make it "a file that the engine asks for by its name", with one list of allowed names in the host. The host has to check the name against that list, and the check needs a test.
     - In the same place: "Loader failed for emoji.js" stays after "Check", although the file can be read again. A result with a missing file must not be kept (`canChange` in `diagramFrame.js`). Rare, because the file is part of the package.
   - [ ] 2b: Mermaid, and the rule which kind of diagram goes into which language. Results of a first trial: [facts](<26-12-27 Diagrams/facts.md>).
-    - First tasks, from the DRY and SOLID analysis of 2a, without a change that the user sees: one key for each block from language, source and theme, instead of five comparisons (`src/editor/diagrams.js`); the reading of PlantUML's errors in a file of its own, apart from the wording for every language (`src/editor/diagramResult.js`). (The text "did not finish in 10 seconds" has come from the number since "Diagram check".)
+    - First tasks, from the DRY and SOLID analysis of 2a, without a change that the user sees: one key for each block from language, source and theme, instead of five comparisons (`src/editor/diagrams.js`); the reading of PlantUML's errors in a file of its own, apart from the wording for every language (`src/diagramResult.ts`). (The text "did not finish in 10 seconds" has come from the number since "Diagram check".)
     - The check of diagrams names PlantUML for every language: `TOO_MUCH_MEMORY` and `TOO_LONG` in `src/bridge/diagrams/checkFile.ts`, and the first line in `src/bridge/claudeCode/editHook.ts`. Give `DiagramChecker` a `name`, and use it there. The second engine also has to go into the list `BESIDE` of `src/bridgeCopy.ts`.
     - One frame for both languages. A second frame in the same view would most likely break the limit of 10 seconds, because VS Code runs the frames of all views in one process (concluded, not tried).
     - The check of the installed versions in `scripts/editorBuild.ts` knows only `@codemirror`, `@lezer`, `@plantuml`, `@shikijs` and `tm-grammars`. It would pass over the package `mermaid` without a word.
@@ -66,10 +66,7 @@ Finished:
 
 ## Ideas
 
-**Next (chosen by the user, 2026-12-30), in this order:**
-
-1. "A panel with the state of the workflow". Its data can come from `dwf status --json`.
-2. The rest of Milestone 2. Its icon libraries have a low priority.
+**Next (chosen by the user, 2027-01-02):** one feature for the page "Work": the expected finish time for all tasks, only the reports since the last "Send", and the page as a dashboard.
 
 ### The page "Work" must show the expected finish time for all tasks (bug, 2027-01-02)
 
@@ -81,11 +78,13 @@ Finished:
 
 ### The name of the connected harness instead of "Claude" (2027-01-02)
 
-- The user wants other harnesses than Claude Code to work with Graspmark. The page "Work" shows the real name of the harness in which a work runs; the bridge can take it from the MCP handshake (`clientInfo.name`). Other texts that say "Claude", such as the state lines of a question file, need a look too. A feature of its own, after PR 30 (user).
+- The user wants other harnesses than Claude Code to work with Graspmark. The page "Work" shows the real name of the harness in which a work runs; the bridge can take it from the MCP handshake (`clientInfo.name`). Other texts that say "Claude", such as the state lines of a question file, need a look too. A feature of its own, after PR 30 (user). Overlaps "Harness adapters for Claude Code, OpenCode and Codex".
 
 ### Graspmark on the VS Code Marketplace (2027-01-01)
 
 The user's wish: everybody can find and install Graspmark from VS Code, with an impressive presentation. Wanted after the repair of "Set up Claude Code can fail in the terminal of VS Code", so that the first users get the good version. The same holds for a `.vsix` to download from the GitHub releases.
+
+Blocker for both: the licence of the PlantUML engine (Smetana, EPL 1.0, beside the GPL) has to be settled first, see the licence note (R) under Milestone 2.
 
 Checked in the documentation of VS Code on 2027-01-01:
 
@@ -150,20 +149,7 @@ Found in the QA review of the skill. Low.
 
 ### Move the fixed steps of the `graspmark` skill into Graspmark (2026-12-29)
 
-The user's wish: analyse the `graspmark` skill, and move everything deterministic into the logic of Graspmark. Deterministic means: the same input always gives the same result, so no AI is needed. Today Claude carries out these steps from the text of `SKILL.md`. That costs tokens, and a step can be forgotten.
-
-PR 25 ("Guided tests") has moved the state line, the place and name of the file, the checks and the opening into the bridge. What is left has to be looked at again.
-
-Candidates from a first look, not analysed yet:
-
-- The state line at the top ("waiting for you", "answered, in progress"): the view could show the state by itself.
-- The place and the name of the question file, and the line in `info/exclude` that keeps it out of Git.
-- The checks of a question file before it waits: a heading, no heading twice, the done box as the last line, no forbidden signs.
-- Opening the question file in the formatted view when it is new.
-
-What stays with Claude: writing the questions, the recommendation, and understanding the answers.
-
-To decide in Phase 1: for each step whether it goes into the extension or into the scripts of the skill. The extension works only while VS Code is open with the file or its project; the scripts run without VS Code, but only when Claude starts them. Also: how Claude learns the result of a step that the extension does, and what happens when the skill is used without the extension.
+The remaining fixed steps of the skill still have to be looked at. (The state line, the place of the file, the checks and the opening moved into the bridge with PR 25.)
 
 ### The sounds of the question files on macOS and Linux (2026-12-30)
 
@@ -209,12 +195,6 @@ Decided (user, 2026-12-29): a feature of its own, after the colours for code. Th
 
 To decide in Phase 1: whether the choice is remembered when the file is opened again; YAML too or not; what happens with very large JSON, with JSON that has mistakes or comments (`jsonc`), and while the user writes in the block.
 
-### A second try for a slow line of code (2026-12-29)
-
-To be talked about (user, 2026-12-29). A line of code that takes longer than 100 ms to read stays plain. In the first C++ block this hits the first line, for example `#include <iostream>`: it takes 150 to 320 ms, because the engine prepares its patterns then. In a block of 3 lines the second line, `int main() ...`, stayed plain too, in 6 of 6 runs in Chromium. The user accepted this for the feature "Colours for code".
-
-Idea: the reader tries such a line once more, because the patterns are ready then. Tried in Node: a second try right after the first took 101 to 136 ms in 5 runs, so it can hit the limit again. A second try after the whole block was read once took at most 17 ms for each line (1 run). So the better time is after the first reading. Price: a line that is really slow holds the view up twice, about 0.2 seconds. The other way, a limit of 500 ms, is simpler, but a bad line could hold the view up for half a second at each reading.
-
 ### The diff beside the approval of a commit (2026-12-29)
 
 A question file lists the files of a commit that waits for approval. One click there would show what changed in each file. Not checked: whether a link can open a diff today.
@@ -229,13 +209,6 @@ Notes from Claude for Phase 1, nothing is decided or checked:
 - The program can come from the Git settings of the user (`diff.tool`).
 - The place of the button is the same as for "Copy" and "Run".
 
-### A panel with the state of the workflow (2026-12-29)
-
-High priority (user, 2026-12-29). A panel shows the phase, the progress, the next task and the question that waits. It only shows what another program finds out, and has no logic of its own.
-
-- Source of the data (checked 2026-12-30): `dwf status --json` gives the feature, the phase, the tasks with the next one, the open findings and the PR. It does not give the question that waits. That could come from the first line of the question file.
-- Graspmark is a public product, and `dev-workflow` is the user's own process. So the panel can be turned off, or is an extension of its own. To decide in Phase 1.
-
 ### Merge `dwf` into Graspmark (2027-01-01)
 
 An idea of the user from Phase 1 of the page "Work". Decided on 2027-01-01: not now. `dwf` stays a program of its own, and the page does not use it. Facts: [facts.md](<27-01-01 Workflow panel/facts.md>).
@@ -248,7 +221,7 @@ An idea of the user from Phase 1 of the page "Work". Decided on 2027-01-01: not 
 
 ### Find new projects without Claude Code (2026-12-31)
 
-The sound for question files outside the opened folders finds new projects in the project list of Claude Code (`~/.claude.json`). In the long run Graspmark must not depend on Claude Code: it has to work with other AI tools too. To decide: other project lists, or a way for any tool to announce a question file. See [the specification](<26-12-31 Question sound outside the workspace/spec.md>). (Decided by the user on 2026-12-31: later.)
+The sound for question files outside the opened folders finds new projects in the project list of Claude Code (`~/.claude.json`). In the long run Graspmark must not depend on Claude Code: it has to work with other AI tools too. To decide: other project lists, or a way for any tool to announce a question file. See [the specification](<26-12-31 Question sound outside the workspace/spec.md>). (Decided by the user on 2026-12-31: later.) Part of "Harness adapters for Claude Code, OpenCode and Codex".
 
 ## Issues
 
@@ -271,7 +244,13 @@ Next step: find the common text that the join uses in this order (`src/fileJoin.
 
 - **Actual:** if reading a line of code takes more than 100 ms (`LINE_LIMIT_MS` in `src/editor/codeReader.js`), the line stays without colours for good, also when only the computer was busy for a moment. **Expected:** the line gets its colours later.
 - **Seen:** most likely the cause of one red run of `CodeBlock.LanguageGuessed` (Python) in five full runs of `npm test`. Not proven: the text of that run was not kept. With a limit of 1 ms, the same step fails in all languages.
-- The ways to repair it, with measured times, are in the idea "A second try for a slow line of code" above. (Found during Diagram check. Decided by the user on 2027-01-02: a bug of its own.)
+- Ways to repair it, with measured times, are below. (Found during Diagram check. Decided by the user on 2027-01-02: a bug of its own.)
+
+A second try for a slow line:
+
+To be talked about (user, 2026-12-29). A line of code that takes longer than 100 ms to read stays plain. In the first C++ block this hits the first line, for example `#include <iostream>`: it takes 150 to 320 ms, because the engine prepares its patterns then. In a block of 3 lines the second line, `int main() ...`, stayed plain too, in 6 of 6 runs in Chromium. The user accepted this for the feature "Colours for code".
+
+Idea: the reader tries such a line once more, because the patterns are ready then. Tried in Node: a second try right after the first took 101 to 136 ms in 5 runs, so it can hit the limit again. A second try after the whole block was read once took at most 17 ms for each line (1 run). So the better time is after the first reading. Price: a line that is really slow holds the view up twice, about 0.2 seconds. The other way, a limit of 500 ms, is simpler, but a bad line could hold the view up for half a second at each reading.
 
 ### The guess of the language is slow for an odd line of Python (2026-12-29)
 
@@ -319,7 +298,7 @@ Found in Milestone 2a and its QA review. All low.
 
 ### The sounds for finished work and for a new session depend on Claude (2026-12-30)
 
-The scripts of the `graspmark` skill play them only when Claude runs `finish` or `handoff`. If Claude forgets it, there is silence. Idea: a hook of Claude Code, a command that Claude Code itself runs, for example when Claude ends its answer. It works with Claude Code only and has to be installed. (Decided by the user on 2026-12-30: later.)
+They play only when Claude calls `finish` (the bridge or a script of the `graspmark` skill) or runs `handoff` (a script). If Claude forgets it, there is silence. Idea: a hook of Claude Code, a command that Claude Code itself runs, for example when Claude ends its answer. It works with Claude Code only and has to be installed. (Decided by the user on 2026-12-30: later.)
 
 ### An included file that is a link can lead to a request to a server (2026-12-28)
 
@@ -462,7 +441,7 @@ Found by the QA review of "Colours for code" (PR 20). The code is right today, b
 
 ### The build does not notice a host file that is missing in its list (2026-12-29)
 
-`hashInputs` in `scripts/editorBuild.ts` names by hand the six files that the editor takes from `src/`. The list is complete today. If the editor imports another one and nobody adds it, a change of that file does not start a new build, so `npm run webpack` and the fast tests use an old editor. `npm run package` always builds. Idea: after the bundling, compare the list with the inputs in the `metafile` of esbuild, and stop if one is missing. (Found by the DRY and SOLID analysis of PR 20. Decided by the user on 2026-12-29: later.)
+`hashInputs` in `scripts/editorBuild.ts` names by hand the nine files that the editor takes from `src/`. The list is complete today. If the editor imports another one and nobody adds it, a change of that file does not start a new build, so `npm run webpack` and the fast tests use an old editor. `npm run package` always builds. Idea: after the bundling, compare the list with the inputs in the `metafile` of esbuild, and stop if one is missing. (Found by the DRY and SOLID analysis of PR 20. Decided by the user on 2026-12-29: later.)
 
 ### Gaps in the checks of the build (2026-12-26)
 
@@ -502,7 +481,7 @@ In the slow run of the review of "Guided tests", one window got stuck in the pre
 
 ### Harness adapters for Claude Code, OpenCode and Codex (2027-01-02)
 
-Wanted by the user: Graspmark must not be coupled to one harness. Target design: ports and adapters. The host and the bridge depend on an interface, and each harness implements it in one adapter. OpenCode gets its own adapter too, even if it is small.
+Wanted by the user: Graspmark must not be coupled to one harness. Target design: ports and adapters. The host and the bridge depend on an interface, and each harness implements it in one adapter. OpenCode gets its own adapter too, even if it is small. Related: "The name of the connected harness instead of "Claude"" and "Find new projects without Claude Code".
 
 - Coupled to Claude Code today:
   - Registration of the bridge, and the check for an existing entry: `src/setUpClaude.ts`.
