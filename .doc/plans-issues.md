@@ -494,6 +494,18 @@ Wanted by the user: Graspmark must not be coupled to one harness. Target design:
 - Already independent of the harness: the protocol of the bridge. Codex 0.164.0-alpha.11.1 starts it, lists its seven tools, and `settings` and `place` answer (tried on 2027-01-02, without a model).
 - Before the design: the trial of Graspmark in Codex, in Milestone 2 of the project dev-wf-cli.
 
+### `hand_over` lets a diagram with a warning or an error through (2027-01-02)
+
+An agent wrote a question file with the old colour syntax of PlantUML (`#FFE08A:text;`), and the user saw it first.
+
+- **Actual:** the page shows an orange box above the diagram, "This syntax is deprecated and the color is ignored", and the step has no colour. Seen in `.doc/GraspMark-dialogue-2.md`, round 9 of PR 29.
+- **Expected:** `hand_over` refuses the file and names the line, as it does for a wrong done box. The agent repairs the diagram before the user sees it.
+- **Cause:** the agent did not follow the `plantuml` skill, which has forbidden this syntax since 2026-12-30 and asks for a check of each diagram. A search for PlantUML in `src/bridge/` found only the setting `diagrams`, so no program makes this check.
+- **Neighbour:** a diagram with a syntax error is probably let through in the same way (not tried).
+- Open: whether the bridge draws each diagram with `@plantuml/core`, or only searches for known old forms.
+
+(Reported 2027-01-02 during the MCP server feature of `dev-wf-cli`, Phase 3.)
+
 ### TypeScript 7 when the lint supports it (2027-01-01)
 
 The project stays on TypeScript 6.0.3, because `typescript-eslint` does not support version 7 yet. Look again when it does.
