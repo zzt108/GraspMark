@@ -1,0 +1,45 @@
+# Check of diagrams without a skill: tasks
+
+Spec: `spec.md`. Review: `spec-review.md`. Fast tests: `npm test`. Skill tests: `npm run test:skill`. Slow tests: `npm run test:all` (only before the PR is ready, or when the user asks).
+
+**Decision (user, 2027-01-02):** the page "Work" shows the number of the question file, as `GraspMark-1: …`; the first file is 1, and a work without a question file has no number. It is part of this PR, with a commit of its own. **Why:** the user wants to see which file belongs to a work.
+
+**Decision (user, 2027-01-02):** the page "Work" as a dashboard is a feature of its own, directly after this one. **Why:** not recorded.
+
+- [ ] **1. The number of the question file** (`src/questionNumber.ts` in the place of the two copies in `src/bridge/project.ts` and `src/spokenSignal.ts`; `src/works.ts`, `src/workPage.ts`, `src/workPicture.ts`). Rule `Work.FileNumbered` in `Work.feature`; the expected values of the other rules get the number, as `spec.md` §5 says. Fault: two works of one project look the same, or a work with only a stage gets a number. Own commit.
+  - **Verification:** `npm test` green; the new examples red without the number; the order of the works is unchanged.
+
+**Decision (user, 2027-01-02):** every text in the yellow warning box of PlantUML counts as an error. **Why:** a search for the word "deprecated" misses warnings, and finds the word in correct diagrams (spec-review.md F3).
+
+- [ ] **2. One reader for the answers of PlantUML** (`src/diagramResult.ts`, moved from `src/editor/diagramResult.js`; new: the texts of the warning box). The editor, `scripts/editorBuild.ts` and `test/support/ownDiagrams.check.ts` use it (spec-review.md F3, F10). Fault: a second warning is lost, or a correct diagram with the word "deprecated" has a fault.
+  - **Verification:** `npm test` and `npm run check:page` green; `test/support/diagramResult.test.ts` has both cases.
+- [ ] **3. Find the diagrams** (`src/bridge/diagrams/findDiagrams.ts`): top-level closed fences through `@lezer/markdown`, with the line in the file (spec-review.md F11). Unit tests. Fault: a wrong line with Windows line ends, or a block inside a longer fence is checked.
+  - **Verification:** `npm test` green.
+
+**Decision (user, 2027-01-02):** strategy, registry and adapter as patterns. **Why:** Mermaid follows later and needs a checker of its own.
+
+- [ ] **4. The checker for PlantUML** (`checkers.ts`, `plantUml.ts`, `browserStandIn.ts` in `src/bridge/diagrams/`): fault, line and reason as in `spec.md` §3; included files through `readInclude`, limited by the nearest folder with `.git`; a failure of the stand-in is no fault of the diagram (spec-review.md F2, F7, F12). One test checks all diagrams of the repository and the further kinds of `spec.md` §4. Fault: a new engine needs more than the stand-in offers.
+  - **Verification:** `npm test` green; with one function of the stand-in removed, the test is red.
+- [ ] **5. The worker and its limits** (`checkFile.ts`, `src/bridge/main.ts`): 10 s for a diagram, 30 s for a file, 1 GB, all as parameters; a silent console; the check of the version (spec-review.md F6, F8). Fault: a diagram without end blocks the bridge, or a text of the engine gets into the protocol.
+  - **Verification:** `npm test` green, with the built `dist/bridge.js` and not only with the sources.
+- [ ] **6. The copy of the bridge has the engine** (`src/bridgeCopy.ts`): engine, emoji and licence before the bridge; a missing or different file is copied again. Rule `Bridge.OwnCopyKept` (changed) (spec-review.md F5). Fault: a current bridge without an engine stays without it.
+  - **Verification:** `npm test` green.
+
+**Decision (user, 2027-01-02):** `hand_over` refuses a question file with a wrong diagram; there is no separate MCP tool. **Why:** a tool of its own costs tokens in every session, and the hook and `hand_over` cover the same files.
+
+- [ ] **7. `hand_over` checks the diagrams** (`src/bridge/handOver.ts`, `answers.ts`, the description in `server.ts`). Rule `Bridge.DiagramsChecked`. Fault: a wrong diagram reaches the user, or a broken check blocks every question. This is also the check for the bug class of the backlog entry "`hand_over` lets a diagram with a warning through".
+  - **Verification:** `npm test` green; the examples with a wrong diagram are red without the check.
+
+**Decision (user, 2027-01-02):** a hook of Claude Code checks each Markdown file after it was written, and "Set up Claude Code" installs it. **Why:** it works without a skill, and a correct diagram costs no tokens.
+
+- [ ] **8. The command `check-edit`** (`src/bridge/claudeCode/editHook.ts`, `main.ts`). Rule `Bridge.EditChecked`. Fault: a text for a correct file, or the wrong exit code, so that Claude does not get the message.
+  - **Verification:** `npm test` green; the test starts `dist/bridge.js` as Claude Code does.
+
+**Decision (user, 2027-01-02):** `jsonc-parser` 3.3.1 (MIT) inserts the entry into the settings. **Why:** every other character of the user's file stays (spec-review.md F1).
+
+- [ ] **9. Install the hook** (`src/claudeHook.ts`, `src/wholeFile.ts`, `src/setUpClaude.ts`, `src/vsCodeBridge.ts`, `package.json`, the licence text in the package). Rule `Setup.HookInstalled`; `test/support/setUpClaude.test.ts` adjusted as `spec.md` §5 says (spec-review.md F1, F4, F13). Every test uses a home folder of its own. Fault: another setting is lost or reformatted, a link is replaced, or a write that failed is reported as done.
+  - **Verification:** `npm test` green; `~/.claude/settings.json` of the user is unchanged after the run.
+- [ ] **10. Docs** (`docs/user-guide.md` with the minimum version of Claude Code and the removal, `claude-plugin/skills/graspmark/SKILL.md`, `CLAUDE.md`), `npm --prefix test run rules:overview`, and a check of the list of changed files and tests against `spec.md` §2 (spec-review.md F9).
+  - **Verification:** `npm test`, `npm run test:skill` and `npm run lint` green.
+- [ ] **11. Guided manual check** (`manual-check.md`, test copy, a configuration folder of its own for Claude Code): "Set up Claude Code" shows the new step; then Claude Code writes a file with an old colour, and Claude gets the message.
+  - **Verification:** the user has sent the result of each step.

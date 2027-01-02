@@ -494,6 +494,18 @@ Wanted by the user: Graspmark must not be coupled to one harness. Target design:
 - Already independent of the harness: the protocol of the bridge. Codex 0.164.0-alpha.11.1 starts it, lists its seven tools, and `settings` and `place` answer (tried on 2027-01-02, without a model).
 - Before the design: the trial of Graspmark in Codex, in Milestone 2 of the project dev-wf-cli.
 
+### The page "Work" as a dashboard (2027-01-02)
+
+Next feature after the diagram check (user, 2027-01-02).
+
+- The picture at the top stays about as it is, in the style of a mind map.
+- Below it, each work that waits for the user or is in progress gets a card of its own, easy to tell from the others: links to click, the list of the reports, start and end time, and everything else that helps.
+- Open for Phase 1: whether PlantUML draws the cards, or the page gets a view of its own. Graspmark's Markdown knows no cards.
+
+### Shorten the `plantuml` skill (2027-01-02)
+
+Decided by the user on 2027-01-02, after the merge of the diagram check. When the hook works, take the check by hand and the errors that the program finds out of the skill. The choice of the kind, the style file and the colours for a dark theme stay. The skill is in the AiPrompts repository, so it gets a commit of its own there.
+
 ### `hand_over` lets a diagram with a warning or an error through (2027-01-02)
 
 An agent wrote a question file with the old colour syntax of PlantUML (`#FFE08A:text;`), and the user saw it first.
